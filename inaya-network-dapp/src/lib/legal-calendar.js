@@ -59,11 +59,14 @@ export async function confirmDeadline({ orgId, deadlineId, actorEmail, membershi
  *  deadline still unconfirmed within the reminder window — an
  *  unconfirmed deadline close to due is exactly the case that most needs
  *  a human's attention, not less. */
-export async function sendDeadlineReminders(daysAhead = 3) {
+// orgId is optional test scoping; the cron calls this without it and checks every org.
+export async function sendDeadlineReminders(daysAhead = 3, { orgId } = {}) {
   const { legalDeadlines, legalMatters } = await getOrgCollections();
   const now = new Date();
   const windowEnd = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000).toISOString();
-  const due = await legalDeadlines.find({ dueAt: { $gte: now.toISOString(), $lte: windowEnd }, reminderSentAt: null }).toArray();
+  const filter = { dueAt: { $gte: now.toISOString(), $lte: windowEnd }, reminderSentAt: null };
+  if (orgId) filter.orgId = toObjectId(orgId);
+  const due = await legalDeadlines.find(filter).toArray();
 
   let sent = 0;
   for (const deadline of due) {

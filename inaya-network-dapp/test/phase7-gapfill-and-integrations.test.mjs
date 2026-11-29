@@ -87,9 +87,9 @@ test("legal calendar: reminders sent exactly once, escalate for unconfirmed dead
   const soon = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   await createDeadline({ orgId: org.orgId, matterId: matter._id, description: "Urgent unconfirmed deadline", dueAt: soon, source: "external_sync", actorEmail: org.ownerEmail, membership: org.owner });
 
-  const first = await sendDeadlineReminders(3);
+  const first = await sendDeadlineReminders(3, { orgId: org.orgId });
   assert.equal(first.sent, 1);
-  const second = await sendDeadlineReminders(3);
+  const second = await sendDeadlineReminders(3, { orgId: org.orgId });
   assert.equal(second.sent, 0, "a reminder already sent must not be sent again");
 });
 
