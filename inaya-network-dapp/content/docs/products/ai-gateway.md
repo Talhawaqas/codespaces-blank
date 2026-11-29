@@ -24,6 +24,7 @@ Included in **Enterprise**; a **$99 / PKR 12,000 a month add-on for Business** (
 Admin > Integrations > **AI Assistants** shows your connector URL (`https://www.inayanetwork.com/api/mcp`).
 
 - **Claude** (web and desktop; then also the Claude mobile apps): Customize > Connectors > Add custom connector > paste the URL > Connect.
+- **Claude Code** (terminal): `claude mcp add --transport http inaya https://www.inayanetwork.com/api/mcp`, then `/mcp` > Authenticate.
 - **ChatGPT** (web; Business and Enterprise/Edu for read and write, Pro read-only): Plugins > + > Add custom MCP server > paste the URL > OAuth > Connect.
 
 Then sign in to Inaya (passkey, company SSO or email link), choose the company, check what the assistant may do, and Allow.
