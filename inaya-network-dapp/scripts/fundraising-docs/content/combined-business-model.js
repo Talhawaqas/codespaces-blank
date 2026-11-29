@@ -1,6 +1,6 @@
 // scripts/fundraising-docs/content/combined-business-model.js
 //
-// Combined business model, revised 15 Nov 2026 (INAYA-COMBINED-BM-REVISION-SOW-v1). Generated from
+// Combined business model, revised 15 Nov 2026 (INAYA-COMBINED-BM-REVISION-SOW-v1) and 29 Nov 2026 (add-ons, commission-only Account Managers). Generated from
 // Downloads/Inaya-Combined-Financial-Model.xlsx (Excel-calculated); regenerate both together.
 
 export const combinedBusinessModel = {
@@ -23,7 +23,7 @@ export const combinedBusinessModel = {
           "text": [
             "Inaya earns money from two products on one encrypted storage foundation, reported as one company. The DePIN storage network charges by the terabyte and through yearly Corporate Reserve contracts. Inaya Business OS sells monthly or yearly subscriptions, in US dollars internationally and in rupees in Pakistan.",
             "This revision replaces the old $2K placeholder for international Workspace revenue with a month-by-month customer forecast driven by two dedicated salespeople, adds the planned ten-person Pakistan team with founder salaries, and sets team and office at $200K in Year 1. DePIN storage revenue, node-operator payouts, the $400K–$800K storage infrastructure and the $300K of one-time Year 1 costs are unchanged.",
-            "Timeline (founder, 26 November 2026): Year 1 runs from Q3 2027, when the pre-seed closes, to Q2 2028; Year 2 from Q3 2028 to Q2 2029, and so on. In the Base scenario the company loses $534K in Year 1, which the $2M pre-seed covers, is profitable from Year 2, and never has less than $1.47M in cash. Profit comes overwhelmingly from Corporate Reserve storage, sold from Q3 2027 through the card checkout and on-chain from mainnet (planned Q1 2028, after the security audit); the Workspace is already earning from January 2027."
+            "Timeline (founder, 26 November 2026): Year 1 runs from Q3 2027, when the pre-seed closes, to Q2 2028; Year 2 from Q3 2028 to Q2 2029, and so on. In the Base scenario the company loses $505K in Year 1, which the $2M pre-seed covers, is profitable from Year 2, and never has less than $1.49M in cash. Profit comes overwhelmingly from Corporate Reserve storage, sold from Q3 2027 through the card checkout and on-chain from mainnet (planned Q1 2028, after the security audit); the Workspace is already earning from January 2027."
           ]
         },
         {
@@ -356,19 +356,19 @@ export const combinedBusinessModel = {
             ],
             [
               "Paying customers at year-end",
-              "58",
-              "158",
-              "300",
-              "434",
-              "598"
+              "92",
+              "222",
+              "391",
+              "549",
+              "734"
             ],
             [
-              "Recognised revenue (subscriptions, extra users, extra storage)",
-              "$42K",
-              "$204K",
-              "$426K",
-              "$675K",
-              "$946K"
+              "Recognised revenue (subscriptions, extra users, extra storage, add-ons)",
+              "$81K",
+              "$315K",
+              "$606K",
+              "$918K",
+              "$1.25M"
             ],
             [
               "MRR at year-end",
@@ -645,11 +645,11 @@ export const combinedBusinessModel = {
             ],
             [
               "Total operating costs",
-              "-$900K",
-              "-$755K",
               "-$908K",
-              "-$1.06M",
-              "-$1.21M"
+              "-$763K",
+              "-$916K",
+              "-$1.07M",
+              "-$1.22M"
             ]
           ]
         },
@@ -686,11 +686,11 @@ export const combinedBusinessModel = {
             ],
             [
               "Business OS — international",
-              "$42K",
-              "$204K",
-              "$426K",
-              "$675K",
-              "$946K"
+              "$81K",
+              "$315K",
+              "$606K",
+              "$918K",
+              "$1.25M"
             ],
             [
               "Business OS — Pakistan (not revised)",
@@ -702,11 +702,11 @@ export const combinedBusinessModel = {
             ],
             [
               "Total revenue",
-              "$546K",
-              "$2.72M",
-              "$9.13M",
-              "$29.0M",
-              "$72.4M"
+              "$585K",
+              "$2.83M",
+              "$9.31M",
+              "$29.3M",
+              "$72.8M"
             ],
             [
               "Node-operator share (35% of storage)",
@@ -718,43 +718,43 @@ export const combinedBusinessModel = {
             ],
             [
               "Payment, hosting and platform costs",
-              "-$5.4K",
-              "-$18K",
-              "-$38K",
-              "-$67K",
-              "-$103K"
+              "-$7.3K",
+              "-$23K",
+              "-$46K",
+              "-$78K",
+              "-$117K"
             ],
             [
               "Gross profit",
-              "$366K",
-              "$1.83M",
-              "$6.07M",
-              "$19.1M",
-              "$47.4M"
+              "$403K",
+              "$1.94M",
+              "$6.24M",
+              "$19.3M",
+              "$47.7M"
             ],
             [
               "Gross margin",
-              "67%",
+              "69%",
+              "68%",
               "67%",
               "66%",
-              "66%",
-              "65%"
+              "66%"
             ],
             [
               "Total operating costs",
-              "-$900K",
-              "-$755K",
               "-$908K",
-              "-$1.06M",
-              "-$1.21M"
+              "-$763K",
+              "-$916K",
+              "-$1.07M",
+              "-$1.22M"
             ],
             [
               "Net income",
-              "-$534K",
-              "$1.08M",
-              "$5.16M",
-              "$18.0M",
-              "$46.2M"
+              "-$505K",
+              "$1.17M",
+              "$5.33M",
+              "$18.2M",
+              "$46.5M"
             ],
             [
               "Funding received",
@@ -766,25 +766,25 @@ export const combinedBusinessModel = {
             ],
             [
               "Cash at year-end",
-              "$1.47M",
-              "$2.54M",
-              "$7.71M",
-              "$25.7M",
-              "$71.9M"
+              "$1.49M",
+              "$2.67M",
+              "$7.99M",
+              "$26.2M",
+              "$72.7M"
             ]
           ]
         },
         {
           "type": "note",
           "label": "Reading the table.",
-          "text": "Profitability is measured for the whole company, after DePIN infrastructure, team, office, legal, security and marketing. Inaya is profitable from Year 2; the Year 1 loss is covered by the pre-seed, which is funding, not income. DePIN storage is 91% of revenue in Year 1 and 98% in Year 5."
+          "text": "Profitability is measured for the whole company, after DePIN infrastructure, team, office, legal, security and marketing. Inaya is profitable from Year 2; the Year 1 loss is covered by the pre-seed, which is funding, not income. DePIN storage is 85% of revenue in Year 1 and 98% in Year 5."
         },
         {
           "type": "table",
           "headers": [
             "Year 1, Base",
-            "Previous model",
-            "Revised model"
+            "Before 15 Nov 2026",
+            "15 Nov 2026 revision"
           ],
           "rows": [
             [
@@ -842,7 +842,7 @@ export const combinedBusinessModel = {
         {
           "type": "table",
           "headers": [
-            "Year 1 net income bridge",
+            "Year 1 net income bridge, 15 Nov 2026 revision",
             "USD"
           ],
           "rows": [
@@ -877,6 +877,44 @@ export const combinedBusinessModel = {
           ]
         },
         {
+          "type": "table",
+          "headers": [
+            "Year 1 net income bridge, 29 Nov 2026 revision",
+            "USD"
+          ],
+          "rows": [
+            [
+              "Year 1 net income after the 15 Nov revision",
+              "-$534K"
+            ],
+            [
+              "1. Customers signed by the 3 commission-only Account Managers (1 each a month from launch): subscriptions",
+              "+$34K"
+            ],
+            [
+              "2. AI Gateway, Power BI and Payroll add-ons (moderate take-up)",
+              "+$4.9K"
+            ],
+            [
+              "3. Account Manager commission (Business 10%/15%, Enterprise 15%/20%, costed at signing)",
+              "-$8.1K"
+            ],
+            [
+              "4. Payment processing and hosting on the new revenue",
+              "-$1.8K"
+            ],
+            [
+              "Year 1 net income, 29 Nov 2026 revision",
+              "-$505K"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "label": "29 November 2026 revision.",
+          "text": "Owner decisions: the AI Gateway ($99), Power BI ($79) and Payroll ($35) add-ons are modelled at moderate take-up (25% and 10% of Business customers, 30% of Professional customers; Enterprise includes them), and 3 commission-only Account Managers sign 1 new international customer each a month from the 1 January 2027 launch, paid only commission. The salaried international salespeople are unchanged and are hired when the office opens. Pakistan revenue is still not revised. Year 1 international customers signed rise from 60 to 96."
+        },
+        {
           "type": "note",
           "label": "Where the improvement comes from.",
           "text": "Higher international Workspace revenue and the lower team-and-office figure, less the extra payment and hosting costs. None of it comes from reducing DePIN storage infrastructure or the one-time costs."
@@ -892,6 +930,11 @@ export const combinedBusinessModel = {
           "text": "Conservative stores a quarter of the Base storage volume and follows the slower sales plan; Optimistic stores 1.5× and follows the faster plan. Operating costs are the same in every scenario: the extra staff and commission that faster sales need still fit inside the team-and-office figure. The Optimistic case is not the expected outcome."
         },
         {
+          "type": "note",
+          "label": "Which figures are current.",
+          "text": "The scenario table below is recalculated for the 29 November 2026 revision. The lever-by-lever sensitivity tables further down were recorded on 17 November, before the add-ons and the commission-only Account Managers were added; their direction and size are still a fair guide, but their starting point is the earlier Base."
+        },
+        {
           "type": "table",
           "headers": [
             "USD",
@@ -904,147 +947,147 @@ export const combinedBusinessModel = {
           "rows": [
             [
               "Conservative — international customers at year-end",
-              "29",
-              "83",
-              "159",
-              "233",
-              "321"
+              "63",
+              "147",
+              "250",
+              "348",
+              "457"
             ],
             [
               "Conservative — international Workspace revenue",
-              "$21K",
-              "$93K",
-              "$199K",
-              "$318K",
-              "$449K"
+              "$54K",
+              "$185K",
+              "$346K",
+              "$516K",
+              "$693K"
             ],
             [
               "Conservative — total revenue",
-              "$148K",
-              "$728K",
-              "$2.39M",
-              "$7.44M",
-              "$18.4M"
+              "$181K",
+              "$821K",
+              "$2.54M",
+              "$7.63M",
+              "$18.6M"
             ],
             [
               "Conservative — gross margin",
-              "68%",
+              "73%",
+              "71%",
+              "69%",
+              "67%",
+              "66%"
+            ],
+            [
+              "Conservative — net income",
+              "-$775K",
+              "-$176K",
+              "$836K",
+              "$4.04M",
+              "$11.1M"
+            ],
+            [
+              "Conservative — cash at year-end",
+              "$1.22M",
+              "$1.05M",
+              "$1.88M",
+              "$5.93M",
+              "$17.0M"
+            ],
+            [
+              "Base — international customers at year-end",
+              "92",
+              "222",
+              "391",
+              "549",
+              "734"
+            ],
+            [
+              "Base — international Workspace revenue",
+              "$81K",
+              "$315K",
+              "$606K",
+              "$918K",
+              "$1.25M"
+            ],
+            [
+              "Base — total revenue",
+              "$585K",
+              "$2.83M",
+              "$9.31M",
+              "$29.3M",
+              "$72.8M"
+            ],
+            [
+              "Base — gross margin",
+              "69%",
               "68%",
               "67%",
               "66%",
               "66%"
             ],
             [
-              "Conservative — net income",
-              "-$800K",
-              "-$257K",
-              "$703K",
-              "$3.86M",
-              "$10.9M"
-            ],
-            [
-              "Conservative — cash at year-end",
-              "$1.20M",
-              "$943K",
-              "$1.65M",
-              "$5.51M",
-              "$16.4M"
-            ],
-            [
-              "Base — international customers at year-end",
-              "58",
-              "158",
-              "300",
-              "434",
-              "598"
-            ],
-            [
-              "Base — international Workspace revenue",
-              "$42K",
-              "$204K",
-              "$426K",
-              "$675K",
-              "$946K"
-            ],
-            [
-              "Base — total revenue",
-              "$546K",
-              "$2.72M",
-              "$9.13M",
-              "$29.0M",
-              "$72.4M"
-            ],
-            [
-              "Base — gross margin",
-              "67%",
-              "67%",
-              "66%",
-              "66%",
-              "65%"
-            ],
-            [
               "Base — net income",
-              "-$534K",
-              "$1.08M",
-              "$5.16M",
-              "$18.0M",
-              "$46.2M"
+              "-$505K",
+              "$1.17M",
+              "$5.33M",
+              "$18.2M",
+              "$46.5M"
             ],
             [
               "Base — cash at year-end",
-              "$1.47M",
-              "$2.54M",
-              "$7.71M",
-              "$25.7M",
-              "$71.9M"
+              "$1.49M",
+              "$2.67M",
+              "$7.99M",
+              "$26.2M",
+              "$72.7M"
             ],
             [
               "Optimistic — international customers at year-end",
-              "82",
-              "205",
-              "380",
-              "546",
-              "749"
+              "116",
+              "269",
+              "472",
+              "660",
+              "885"
             ],
             [
               "Optimistic — international Workspace revenue",
-              "$84K",
-              "$365K",
-              "$735K",
-              "$1.15M",
-              "$1.60M"
+              "$136K",
+              "$512K",
+              "$972K",
+              "$1.47M",
+              "$2.00M"
             ],
             [
               "Optimistic — total revenue",
-              "$840K",
-              "$4.14M",
-              "$13.8M",
-              "$43.7M",
-              "$108.9M"
+              "$892K",
+              "$4.29M",
+              "$14.0M",
+              "$44.0M",
+              "$109.3M"
             ],
             [
               "Optimistic — gross margin",
-              "68%",
-              "68%",
+              "70%",
+              "69%",
               "67%",
               "66%",
-              "65%"
+              "66%"
             ],
             [
               "Optimistic — net income",
-              "-$330K",
-              "$2.05M",
-              "$8.30M",
-              "$27.7M",
-              "$70.1M"
+              "-$291K",
+              "$2.18M",
+              "$8.51M",
+              "$28.0M",
+              "$70.5M"
             ],
             [
               "Optimistic — cash at year-end",
-              "$1.67M",
-              "$3.72M",
-              "$12.0M",
-              "$39.7M",
-              "$109.8M"
+              "$1.71M",
+              "$3.89M",
+              "$12.4M",
+              "$40.4M",
+              "$110.9M"
             ]
           ]
         },
@@ -1157,7 +1200,7 @@ export const combinedBusinessModel = {
         {
           "type": "note",
           "label": "25% fewer customers.",
-          "text": "Cutting new international customers by 25% lowers Year 1 international revenue from $42K to $32K and Year 5 from $946K to $710K. Company cash barely moves, because consolidated results are driven by Corporate Reserve storage: the storage volume and the mainnet date matter far more to the company than any Workspace assumption."
+          "text": "Recorded on 17 November, before the 29 November revision: cutting new international customers by 25% lowered Year 1 international revenue from $42K to $32K and Year 5 from $946K to $710K. Company cash barely moves, because consolidated results are driven by Corporate Reserve storage: the storage volume and the mainnet date matter far more to the company than any Workspace assumption."
         }
       ]
     },
