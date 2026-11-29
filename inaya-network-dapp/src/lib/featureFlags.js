@@ -79,7 +79,8 @@ export async function isFeatureEnabled(name, orgId) {
   if (!FEATURES.includes(name)) return false;
   const e = envFlag(name);
   if (e === "off") return false;
-  if (e === "on") return true;
+  // A package-gated feature switched on for everyone still needs the right package (resolveFeature checks it).
+  if (e === "on" && !FLAG_PLAN_FEATURE[name]) return true;
   if (!orgId) return false;
   try {
     const { orgs } = await getOrgCollections();
