@@ -232,6 +232,12 @@ export const combinedBusinessModel = {
               "85"
             ],
             [
+              "Plus customers from the 3 commission-only Account Managers (29 Nov revision)",
+              "36",
+              "36",
+              "36"
+            ],
+            [
               "Ramp: month 1 → month 12",
               "1 → 4",
               "1 → 10",
@@ -286,46 +292,46 @@ export const combinedBusinessModel = {
             ],
             [
               "Modelled Year 1 cohort revenue",
-              "$21K",
-              "$42K",
-              "$84K"
+              "$50K",
+              "$76K",
+              "$129K"
             ],
             [
               "Difference from target",
-              "$699",
-              "$2.0K",
-              "$3.8K"
+              "+$30K",
+              "+$36K",
+              "+$49K"
             ],
             [
               "New customers signed in Year 1",
-              "30",
-              "60",
-              "85"
+              "66",
+              "96",
+              "121"
             ],
             [
               "Paying customers at year-end",
-              "29",
-              "58",
-              "82"
+              "63",
+              "92",
+              "116"
             ],
             [
               "Year-end MRR",
-              "$3.8K",
-              "$8.6K",
-              "$17K"
+              "$8.3K",
+              "$14K",
+              "$23K"
             ],
             [
               "Year-end ARR (run rate, not earned)",
-              "$45K",
-              "$104K",
-              "$198K"
+              "$99K",
+              "$165K",
+              "$281K"
             ]
           ]
         },
         {
           "type": "note",
           "label": "Targets are not forced.",
-          "text": "Revenue is counted only for months in which a customer pays, so a customer won in month 10 adds three months, not twelve. Each scenario falls slightly short of its target, and the gap is shown rather than hidden. Reaching the targets depends on 13–22% of new customers choosing Enterprise ($799 a month); that share is a founder assumption, not observed demand."
+          "text": "Revenue is counted only for months in which a customer pays, so a customer won in month 10 adds three months, not twelve. Before the 29 November revision each scenario fell slightly short of its target; with the commission-only Account Managers' 36 customers a year, each scenario now exceeds it. The difference is shown either way. Reaching the targets depends on 13–22% of new customers choosing Enterprise ($799 a month); that share is a founder assumption, not observed demand."
         },
         {
           "type": "table",
@@ -340,19 +346,19 @@ export const combinedBusinessModel = {
           "rows": [
             [
               "New customers signed",
-              "60",
-              "113",
-              "169",
-              "177",
-              "225"
+              "96",
+              "149",
+              "205",
+              "213",
+              "261"
             ],
             [
               "Customers cancelled (1% a month)",
-              "2",
-              "13",
-              "27",
-              "44",
-              "61"
+              "4",
+              "18",
+              "36",
+              "56",
+              "76"
             ],
             [
               "Paying customers at year-end",
@@ -372,19 +378,19 @@ export const combinedBusinessModel = {
             ],
             [
               "MRR at year-end",
-              "$8.6K",
-              "$24K",
-              "$45K",
-              "$65K",
-              "$89K"
+              "$14K",
+              "$33K",
+              "$58K",
+              "$82K",
+              "$110K"
             ],
             [
               "ARR at year-end (run rate)",
-              "$104K",
-              "$283K",
-              "$538K",
-              "$778K",
-              "$1.07M"
+              "$165K",
+              "$398K",
+              "$701K",
+              "$984K",
+              "$1.32M"
             ],
             [
               "International salespeople",
@@ -1094,7 +1100,7 @@ export const combinedBusinessModel = {
         {
           "type": "note",
           "label": "What the scenarios say.",
-          "text": "All three scenarios stay cash-positive on the $2M pre-seed alone. Base and Optimistic are profitable from Year 2; Conservative from Year 3, with cash never below $943K."
+          "text": "All three scenarios stay cash-positive on the $2M pre-seed alone. Base and Optimistic are profitable from Year 2; Conservative from Year 3, with cash never below $1.05M."
         },
         {
           "type": "table",
@@ -1272,7 +1278,7 @@ export const combinedBusinessModel = {
           "type": "bullets",
           "items": [
             "Storage revenue before mainnet depends on selling Corporate Reserve through the card checkout on today's storage; moving it on-chain depends on the mainnet launch, which depends on independent security audits.",
-            "The Workspace targets depend on Enterprise adoption; with half the assumed Enterprise share, Base Year 1 international revenue falls to about $28K.",
+            "The Workspace targets depend on Enterprise adoption; with half the assumed Enterprise share, Base Year 1 international revenue fell to about $28K (recorded before the 29 November revision).",
             "Not included: INAYA retrieval and maintenance fees, token sales, Sovereign Infrastructure fees, taxes, interest, depreciation, working-capital timing and later funding rounds.",
             "Every figure reconciles to Inaya-Combined-Financial-Model.xlsx, whose Checks sheet shows all formula and reconciliation checks passing."
           ]
