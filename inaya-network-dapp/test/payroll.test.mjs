@@ -146,3 +146,22 @@ test("one-off pay (bonus, overtime) is taxed in the month paid, not projected ov
   const us = computePayslip({ settings: { country: "US" }, profile: { basic: 5000 }, period: "2026-03", adjustments: [{ name: "Bonus", amount: 1000 }] });
   assert.equal(us.tax, 638.33, "supplemental wages at the 22% flat rate");
 });
+
+test("pay earlier in the tax year (before Inaya) counts towards this year's tax only", async () => {
+  const org = await mkOrg("business"); const o = String(org); const e = await mkEmployee(org, "Mid Year", `mid-${RUN}@pay.test`, "2026-01-01");
+  await P.saveSettings({ orgId: o, membership: hr, actorEmail: hr.email, input: { country: "PK", currency: "PKR" } }); await P.confirmPreset({ orgId: o, membership: hr, actorEmail: hr.email });
+  await P.saveProfile({ orgId: o, membership: hr, actorEmail: hr.email, employeeId: e, input: { basic: 150000 } });
+  const period = new Date().toISOString().slice(0, 7); const monthsLeft = 13 - Number(taxMonthIndex(period, 7));
+  const taxOf = async () => { const r = (await P.createRun({ orgId: o, membership: hr, actorEmail: hr.email, period })).run; const f = await P.getRun({ orgId: o, membership: hr, runId: r.id }); await P.transitionRun({ orgId: o, membership: hr, actorEmail: hr.email, runId: r.id, action: "cancel", reason: "test" }); return f.slips[0].tax; };
+  const without = await taxOf();
+  assert.equal(without, Math.round(slabTax(150000 * monthsLeft, PK_SLABS_TY2027) / monthsLeft * 100) / 100);
+  await P.saveProfile({ orgId: o, membership: hr, actorEmail: hr.email, employeeId: e, input: { basic: 150000, priorTaxable: 600000, priorTax: 1000 } });
+  const prof = (await P.getProfile({ orgId: o, membership: hr, employeeId: String(e) })).profile; assert.equal(prof.prior.taxYearStart, taxYearStart(period, 7));
+  const withPrior = await taxOf();
+  assert.equal(withPrior, Math.round((slabTax(600000 + 150000 * monthsLeft, PK_SLABS_TY2027) - 1000) / monthsLeft * 100) / 100);
+  assert.ok(withPrior > without, "earlier pay raises this year's tax");
+  // a different tax year ignores it
+  const c = (await db()).collection("calendar_records"); const p = await c.findOne({ orgId: org, kind: "p_profile" });
+  const d = P.unseal(p.data); d.prior.taxYearStart = "2020-07"; await c.updateOne({ _id: p._id }, { $set: { data: P.seal(d) } });
+  assert.equal(await taxOf(), without);
+});

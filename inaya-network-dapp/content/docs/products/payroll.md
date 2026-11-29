@@ -37,6 +37,7 @@ Each set of rules names its source and the date it was checked. **Before the fir
 
 1. **Payroll › Settings**: choose the country and currency, and adjust overtime, monthly hours, EOBI/provident fund (Pakistan), establishment ID and routing code (UAE WPS), and so on. Then confirm the rules.
 2. **Payroll › Employees' pay**: for each employee, enter the basic salary, allowances (taxable or not), fixed deductions, bank details and the country's tax fields (for example, the W-4 in the US).
+   Starting mid-year, or staff joined from another job? Enter **taxable pay earlier this tax year** and **tax already deducted** so this year's tax is worked out on the full year. These figures count for the current tax year only.
 3. **Payroll › Loans & advances**: record any advance with its monthly instalment.
 
 Salary, bank and tax details are stored encrypted.

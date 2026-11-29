@@ -103,6 +103,8 @@ function cleanProfile(input = {}) {
   if (input.w4 && typeof input.w4 === "object") p.w4 = { filingStatus: ["single", "married", "head"].includes(input.w4.filingStatus) ? input.w4.filingStatus : "single", step2: !!input.w4.step2, credits: num(input.w4.credits) || 0, otherIncome: num(input.w4.otherIncome) || 0, deductions: num(input.w4.deductions) || 0, extraWithholding: num(input.w4.extraWithholding) || 0 };
   if (input.statePercent !== undefined) { const n = Number(input.statePercent); p.statePercent = Number.isFinite(n) && n >= 0 && n <= 20 ? n : 0; }
   for (const k of ["uaeNational", "kzStandardDeduction", "kzBornBefore1975", "eobiExempt", "pfExempt"]) if (input[k] !== undefined) p[k] = !!input[k];
+  // Pay and tax from earlier in the current tax year, before this company ran payroll in Inaya (mid-year switch or new joiner).
+  if (input.priorTaxable !== undefined || input.priorTax !== undefined) p.prior = { taxable: num(input.priorTaxable) || 0, tax: num(input.priorTax) || 0 };
   return { profile: p };
 }
 async function employeeOf(orgId, employeeId) { const { employees } = await getOrgCollections(); return employees.findOne({ _id: toObjectId(employeeId), orgId: toObjectId(orgId), deletedAt: null }); }
@@ -128,6 +130,7 @@ export async function saveProfile({ orgId, membership, actorEmail, employeeId, i
   const r = cleanProfile(input); if (r.error) return r;
   const c = await ccol(); const prev = await c.findOne({ orgId: oid(orgId), kind: K.profile, employeeId: e._id });
   const old = prev ? unseal(prev.data) : {}; const data = { ...old, ...r.profile }; // keeps the employee's own payslip password
+  if (r.profile.prior) { const s = await getSettings(orgId); const now = new Date().toISOString().slice(0, 7); data.prior = { ...r.profile.prior, taxYearStart: s?.country ? taxYearStart(now, PRESETS[s.country].taxYearStartMonth) : null }; }
   await c.updateOne({ orgId: oid(orgId), kind: K.profile, employeeId: e._id }, { $set: { data: seal(data), email: empEmail(e), active: input.active !== false, updatedAt: nowIso(), updatedBy: actorEmail }, $setOnInsert: { createdAt: nowIso() } }, { upsert: true });
   await audit(orgId, actorEmail, prev ? "PAYROLL_PROFILE_UPDATED" : "PAYROLL_PROFILE_CREATED", e._id, { employee: e.fullName, salaryChanged: prev ? old.basic !== data.basic : true });
   return { ok: true };
@@ -177,11 +180,13 @@ async function attendanceFor(orgId, e, period, settings) {
   }
   return { unpaidDays: Math.min(unpaid, days), overtimeHours: Math.round(overtime * 100) / 100, daysInPeriod: settings.workingDaysBasis || 30 };
 }
-async function ytdFor(orgId, employeeId, period, settings) {
+async function ytdFor(orgId, employeeId, period, settings, profile = {}) {
   const start = taxYearStart(period, PRESETS[settings.country].taxYearStartMonth); const c = await ccol();
   const slips = await c.find({ orgId: oid(orgId), kind: K.slip, employeeId: oid(employeeId), status: "PAID", period: { $gte: start, $lt: period } }).toArray();
   const y = { taxable: 0, tax: 0, ssWages: 0, medicareWages: 0, futaWages: 0 };
   for (const s of slips) { const d = unseal(s.data); y.taxable += d.taxBase ?? d.taxableGross; y.tax += d.tax; y.ssWages += d.gross; y.medicareWages += d.gross; y.futaWages += d.gross; }
+  // Opening balance entered on the pay profile: counts only in the tax year it was entered for.
+  const pr = profile?.prior; if (pr && pr.taxYearStart === start) { y.taxable += pr.taxable || 0; y.tax += pr.tax || 0; y.ssWages += pr.taxable || 0; y.medicareWages += pr.taxable || 0; y.futaWages += pr.taxable || 0; }
   return y;
 }
 function serviceYears(e, period) { const j = Date.parse(e.joiningDate || ""); if (!Number.isFinite(j)) return 0; return Math.max(0, (Date.parse(period + "-28") - j) / (365.25 * 86400000)); }
@@ -200,7 +205,7 @@ async function buildSlips(orgId, run, settings, adjustments = {}) {
     const e = await employees.findOne({ _id: p.employeeId, orgId: toObjectId(orgId), deletedAt: null }); if (!e || e.employmentStatus === "TERMINATED") continue;
     const prof = { ...unseal(p.data), serviceYears: serviceYears(e, run.period) };
     const loans = (await c.find({ orgId: oid(orgId), kind: K.loan, employeeId: e._id, status: "ACTIVE" }).toArray()).map((l) => ({ id: sid(l._id), name: l.name, installment: unseal(l.data).installment, remaining: unseal(l.remaining) }));
-    const slip = computePayslip({ settings, profile: prof, period: run.period, attendance: await attendanceFor(orgId, e, run.period, settings), loans, ytd: await ytdFor(orgId, e._id, run.period, settings), adjustments: adjustments[sid(e._id)] || [] });
+    const slip = computePayslip({ settings, profile: prof, period: run.period, attendance: await attendanceFor(orgId, e, run.period, settings), loans, ytd: await ytdFor(orgId, e._id, run.period, settings, prof), adjustments: adjustments[sid(e._id)] || [] });
     for (const w of slip.warnings) warnings.push(`${e.fullName}: ${w}`);
     out.push({ employeeId: e._id, email: empEmail(e), slip: { ...slip, employeeName: e.fullName, employeeRef: prof.employeeRef || sid(e._id).slice(-6).toUpperCase(), jobTitle: e.jobTitle || null, companyName: o?.name || "" }, bank: { name: prof.bankName || null, account: prof.accountNumber || null, iban: prof.iban || null, routing: prof.routingCode || null, personId: prof.personId || null } });
   }
