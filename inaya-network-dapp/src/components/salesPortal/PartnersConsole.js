@@ -1,0 +1,168 @@
+"use client";
+// Inaya Sales Partner management console (/partners): partners, onboarding, lead review, pipeline, commission, library.
+import { useCallback, useEffect, useState } from "react";
+import { api, money, date, label, Shell, Card, Btn, Input, Select, Text, Field, Badge, tone, Empty, Stat, Table, useMsg, Msg, SignIn } from "./ui";
+
+export default function PartnersConsole() {
+  const [d, setD] = useState(null); const [err, setErr] = useState(null); const [tab, setTab] = useState("overview"); const [m, say] = useMsg();
+  const load = useCallback(async () => { try { setD(await api("/api/partners")); setErr(null); } catch (e) { setErr(e); } }, []);
+  useEffect(() => { load(); }, [load]);
+  const act = async (url, body, okText, confirmText) => { if (confirmText && !window.confirm(confirmText)) return null; try { const r = await api(url, { method: "POST", body: JSON.stringify(body || {}) }); if (okText) say(okText); await load(); return r; } catch (e) { say(e.message, true); return null; } };
+  if (err?.status === 401) return <SignIn title="Inaya Partner Console" returnTo="/partners" note="For Inaya management. Sign in with your Inaya Network company email." />;
+  if (err) return <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6"><Card title="Access not available"><p className="text-sm text-slate-600">{err.message}</p></Card></div>;
+  if (!d) return <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
+  const mgr = d.me.roles.includes("manager"), fin = d.me.roles.includes("finance");
+  const pendingLeads = (d.leads || []).filter((l) => ["submitted", "duplicate_review", "under_review"].includes(l.status)).length;
+  const nav = [["overview", "Sales Overview"], ...(mgr ? [["partners", "Sales Partners"], ["leads", "Lead Management", pendingLeads || null], ["pipeline", "Pipeline"], ["library", "Sales Library"], ["announce", "Announcements & Support"]] : []), ...(fin ? [["commission", "Commission Review"]] : []), ...(d.me.isOwner ? [["settings", "Policy & Settings"]] : [])];
+  const P = { d, act, say, pName: (id) => d.partners.find((p) => p.id === id)?.name || "–" };
+  const signOut = async () => { await fetch("/api/orgs/logout", { method: "POST", credentials: "include" }).catch(() => {}); location.reload(); };
+  return (
+    <Shell title="Inaya Partner Console" subtitle="Sales partner management" nav={nav} tab={tab} setTab={setTab} user={`${d.me.email} · ${d.me.roles.join(", ")}`} onSignOut={signOut}>
+      {tab === "overview" && <Overview {...P} />}
+      {tab === "partners" && <Partners {...P} />}
+      {tab === "leads" && <LeadReview {...P} />}
+      {tab === "pipeline" && <Pipeline {...P} />}
+      {tab === "library" && <Library {...P} />}
+      {tab === "announce" && <Announce {...P} />}
+      {tab === "commission" && <Commission {...P} />}
+      {tab === "settings" && <Settings {...P} />}
+      <Msg m={m} />
+    </Shell>
+  );
+}
+
+function Overview({ d, pName }) {
+  const leads = d.leads || [], opps = d.opps || [], ledger = d.ledger || []; const sum = (f) => { const o = {}; ledger.filter(f).forEach((e) => (o[e.currency] = (o[e.currency] || 0) + e.amount)); return Object.entries(o).map(([c, v]) => money(v, c)).join(" · ") || "–"; };
+  const open = opps.filter((o) => !["won", "lost", "disqualified"].includes(o.stage));
+  return (<>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <Stat k="Active partners" v={d.partners.filter((p) => p.status === "active").length} sub={`${d.partners.filter((p) => ["invited", "onboarding"].includes(p.status)).length} onboarding`} />
+      <Stat k="Leads awaiting review" v={leads.filter((l) => ["submitted", "duplicate_review", "under_review"].includes(l.status)).length} sub={`${leads.filter((l) => l.status === "approved").length} approved`} />
+      <Stat k="Open opportunities" v={open.length} sub="Estimated pipeline is not revenue" />
+      <Stat k="Won customers" v={opps.filter((o) => o.stage === "won").length} sub={`${opps.filter((o) => o.customer).length} linked to a paying company`} />
+    </div>
+    {d.ledger && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><Stat k="Commission earned (to approve)" v={sum((e) => e.status === "earned")} /><Stat k="Approved, unpaid" v={sum((e) => e.status === "approved")} /><Stat k="Paid" v={sum((e) => e.status === "paid")} /><Stat k="Reversed" v={sum((e) => e.amount < 0)} /></div>}
+    <Card title="By partner"><Table empty="No partners yet." cols={["Partner", "Status", "Onboarding", "Leads", "Opportunities", "Won", "Last sign-in"]} rows={d.partners.map((p) => [p.name, <Badge key="s" tone={tone(p.status)}>{label(p.status)}</Badge>, `${p.checklistDone}/${p.checklistTotal}`, leads.filter((l) => l.partnerId === p.id).length, opps.filter((o) => o.partnerId === p.id && !["won", "lost", "disqualified"].includes(o.stage)).length, opps.filter((o) => o.partnerId === p.id && o.stage === "won").length, date(p.lastLoginAt)])} />
+      <p className="text-xs text-slate-500 mt-2">Counts cover all time. Conversion rates are shown once enough deals have closed to be meaningful.</p></Card>
+  </>);
+}
+
+function Partners({ d, act }) {
+  const [f, setF] = useState({ name: "", email: "" }); const [sel, setSel] = useState(null); const p = d.partners.find((x) => x.id === sel);
+  return (<>
+    <Card title="Invite a sales partner"><form className="grid sm:grid-cols-3 gap-3" onSubmit={async (e) => { e.preventDefault(); if (await act("/api/partners/partners", f, "Invitation sent.")) setF({ name: "", email: "" }); }}>
+      <Field label="Full name"><Input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      <Field label="Email"><Input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+      <div className="flex items-end"><Btn type="submit">Invite</Btn></div></form>
+      <p className="text-xs text-slate-500 mt-2">Partners sign in at inayanetwork.com/sales with this email. They get no access to Business OS.</p></Card>
+    <Card title="Partners"><Table empty="No partners yet." cols={["Name", "Email", "Status", "Onboarding", "Agreement", ""]} rows={d.partners.map((x) => [x.name, x.email, <Badge key="s" tone={tone(x.status)}>{label(x.status)}</Badge>, `${x.checklistDone}/${x.checklistTotal}`, x.agreement ? date(x.agreement.signedAt) : "–", <Btn key="o" kind="secondary" onClick={() => setSel(x.id)}>Manage</Btn>])} /></Card>
+    {p && <PartnerDetail key={p.id} p={p} act={act} />}
+  </>);
+}
+function PartnerDetail({ p, act }) {
+  const [full, setFull] = useState(null); const [ag, setAg] = useState({ signedAt: "", reference: "", documentUrl: "" }); const [off, setOff] = useState({ terminationType: "resigned", endDate: "", reason: "" }); const [why, setWhy] = useState("");
+  useEffect(() => { api("/api/partners").then((r) => setFull(r.partners.find((x) => x.id === p.id))); }, [p.id, p.status, p.checklistDone]);
+  const reload = async (...a) => { const r = await act(...a); const fresh = await api("/api/partners"); setFull(fresh.partners.find((x) => x.id === p.id)); return r; };
+  const checklist = full ? (full.checklist || []) : [];
+  return <Card title={`Manage ${p.name}`}>
+    <div className="grid lg:grid-cols-2 gap-6">
+      <div><p className="text-xs font-semibold text-slate-500 mb-2">ONBOARDING CHECKLIST</p>
+        {checklist.length === 0 && <ChecklistLoader id={p.id} />}
+        <ul className="space-y-1.5">{checklist.map((c) => <li key={c.key} className="flex items-center justify-between text-sm gap-2"><span className="flex items-center gap-2"><span className={`w-3.5 h-3.5 rounded-full ${c.done ? "bg-emerald-500" : "border border-slate-300"}`} />{c.label}</span>{c.by === "management" && c.key !== "activation" && c.key !== "agreement_signed" && <Btn kind="secondary" onClick={() => reload(`/api/partners/partners/${p.id}/checklist`, { key: c.key, done: !c.done })}>{c.done ? "Undo" : "Done"}</Btn>}</li>)}</ul>
+        <p className="text-xs font-semibold text-slate-500 mt-4 mb-2">RECORD SIGNED AGREEMENT</p>
+        <div className="grid grid-cols-2 gap-2"><Input type="date" value={ag.signedAt} onChange={(e) => setAg({ ...ag, signedAt: e.target.value })} /><Input placeholder="Reference (e.g. e-signature id)" value={ag.reference} onChange={(e) => setAg({ ...ag, reference: e.target.value })} /><Input className="col-span-2" placeholder="Secure link to the signed copy (https://…)" value={ag.documentUrl} onChange={(e) => setAg({ ...ag, documentUrl: e.target.value })} /></div>
+        <Btn className="mt-2" kind="secondary" onClick={() => reload(`/api/partners/partners/${p.id}/agreement`, ag, "Agreement recorded.")}>Record agreement</Btn>
+      </div>
+      <div className="space-y-4"><p className="text-xs font-semibold text-slate-500">ACCOUNT</p>
+        <p className="text-sm">Status: <Badge tone={tone(p.status)}>{label(p.status)}</Badge> · last sign-in {date(p.lastLoginAt)}</p>
+        <div className="flex flex-wrap gap-2">
+          {p.status !== "active" && p.status !== "offboarded" && <Btn onClick={() => reload(`/api/partners/partners/${p.id}/status`, { action: "activate" }, "Partner activated.", `Activate ${p.name}? They can then register leads.`)}>Activate</Btn>}
+          {p.status === "active" && <><Input placeholder="Reason for suspension" value={why} onChange={(e) => setWhy(e.target.value)} /><Btn kind="danger" onClick={() => reload(`/api/partners/partners/${p.id}/status`, { action: "suspend", reason: why }, "Suspended; sessions revoked.", `Suspend ${p.name} now? Their access ends immediately.`)}>Suspend</Btn></>}
+        </div>
+        {p.status !== "offboarded" && <div className="border border-slate-200 rounded-md p-3 space-y-2"><p className="text-sm font-medium">Offboard (records how the engagement ended)</p>
+          <Select value={off.terminationType} onChange={(e) => setOff({ ...off, terminationType: e.target.value })} options={[["resigned", "Partner resigned"], ["without_cause", "Inaya ended it without cause"], ["for_cause", "Inaya ended it for cause"]]} />
+          <Input type="date" value={off.endDate} onChange={(e) => setOff({ ...off, endDate: e.target.value })} /><Input placeholder="Reason" value={off.reason} onChange={(e) => setOff({ ...off, reason: e.target.value })} />
+          <p className="text-xs text-slate-500">Without cause: monthly commission continues for the remaining months. Resigned: commission on payments up to 30 days after the end date. For cause: none after the end date.</p>
+          <Btn kind="danger" onClick={() => reload(`/api/partners/partners/${p.id}/status`, { action: "offboard", ...off }, "Partner offboarded.", `Offboard ${p.name}? Access ends and the commission rule for "${label(off.terminationType)}" applies.`)}>Offboard</Btn></div>}
+      </div>
+    </div>
+  </Card>;
+}
+function ChecklistLoader() { return <p className="text-xs text-slate-400">Loading…</p>; }
+
+function LeadReview({ d, act, pName }) {
+  const [filter, setFilter] = useState("pending"); const [notes, setNotes] = useState({}); const [re, setRe] = useState({});
+  const list = (d.leads || []).filter((l) => (filter === "pending" ? ["submitted", "duplicate_review", "under_review", "clarification"].includes(l.status) : filter === "all" ? true : l.status === filter));
+  const go = (l, decision) => act(`/api/partners/leads/${l.id}/review`, { decision, note: notes[l.id] || "", newPartnerId: re[l.id] }, `Lead ${decision === "approve" ? "approved" : decision === "reject" ? "rejected" : decision === "clarify" ? "sent back" : "reassigned"}.`);
+  return <Card title="Lead management" action={<div className="w-48"><Select value={filter} onChange={(e) => setFilter(e.target.value)} options={[["pending", "Awaiting review"], ["approved", "Approved"], ["rejected", "Rejected"], ["converted", "Converted"], ["all", "All"]]} /></div>}>
+    {list.length ? list.map((l) => <div key={l.id} className="border border-slate-200 rounded-md p-3 mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium text-sm">{l.company} <span className="text-xs text-slate-500">· {l.country} · {l.website || l.contactEmail || ""}</span></p><span className="text-xs">by <b>{pName(l.partnerId)}</b> · {date(l.submittedAt)} <Badge tone={tone(l.status)}>{label(l.status)}</Badge></span></div>
+      {l.dupReason && <p className="text-xs text-amber-800 bg-amber-50 rounded px-2 py-1 mt-2">Duplicate check: {l.dupReason === "inaya_contact" ? "Inaya is already in contact with this company (outreach list)." : l.dupReason === "another_partner" ? "Another partner has an active registration for this company." : l.dupReason}</p>}
+      {l.need && <p className="text-sm text-slate-600 mt-1">{l.need}</p>}
+      {l.disputes?.length > 0 && <p className="text-xs text-slate-600 mt-1">Dispute: {l.disputes.map((x) => x.text).join(" | ")}</p>}
+      {l.status === "approved" && <p className="text-xs text-slate-500 mt-1">Protected until {date(l.protectedUntil)}{l.extended ? " (extended)" : ""}</p>}
+      <div className="flex flex-wrap gap-2 mt-2 items-center"><Input className="max-w-sm" placeholder="Note / reason (required to reject, clarify, reassign or approve a duplicate)" value={notes[l.id] || ""} onChange={(e) => setNotes({ ...notes, [l.id]: e.target.value })} />
+        {l.status !== "approved" && l.status !== "converted" && <><Btn onClick={() => go(l, "approve")}>Approve</Btn><Btn kind="secondary" onClick={() => go(l, "clarify")}>Ask to clarify</Btn><Btn kind="danger" onClick={() => go(l, "reject")}>Reject</Btn></>}
+        <div className="w-44"><Select value={re[l.id] || ""} onChange={(e) => setRe({ ...re, [l.id]: e.target.value })} options={[["", "Reassign to…"], ...d.partners.filter((p) => p.id !== l.partnerId && p.status === "active").map((p) => [p.id, p.name])]} /></div>{re[l.id] && <Btn kind="secondary" onClick={() => go(l, "reassign")}>Reassign</Btn>}</div>
+    </div>) : <Empty>Nothing here.</Empty>}
+  </Card>;
+}
+
+function Pipeline({ d, act, pName }) {
+  const [link, setLink] = useState({});
+  return <Card title="Team pipeline"><Table empty="No opportunities yet." cols={["Opportunity", "Partner", "Stage", "Plan", "List price", "Expected close", "Customer link"]} rows={(d.opps || []).map((o) => [o.name, pName(o.partnerId), <Badge key="s" tone={tone(o.stage)}>{label(d.stages.find(([s]) => s === o.stage)?.[1] || o.stage)}</Badge>, `${label(o.package)} · ${o.billing}`, money(o.listPrice, o.currency), date(o.expectedClose),
+    o.customer ? o.customer.name : o.stage === "won" ? <span key="l" className="flex gap-1"><select className="border border-slate-300 rounded px-1 py-1 text-xs max-w-[160px]" value={link[o.id] || ""} onChange={(e) => setLink({ ...link, [o.id]: e.target.value })}><option value="">Choose customer…</option>{(d.customers || []).map((c) => <option key={c.orgId} value={c.orgId}>{c.name} ({c.plan}, {c.billing})</option>)}</select><Btn kind="secondary" disabled={!link[o.id]} onClick={() => act(`/api/partners/opps/${o.id}/link`, { customerOrgId: link[o.id] }, "Customer linked; its confirmed payments now drive commission.", "Link this won deal to the selected paying company? Commission will follow that company's confirmed payments.")}>Link</Btn></span> : "–"])} />
+    <p className="text-xs text-slate-500 mt-2">Commission starts only after a won deal is linked to the real customer company and that company's payment is confirmed in the License Manager.</p></Card>;
+}
+
+function Library({ d, act }) {
+  const blank = { id: null, title: "", category: "Product", description: "", body: "", url: "", required: false, ackKey: "" }; const [f, setF] = useState(blank);
+  return (<>
+    <Card title={f.id ? "Publish a new version" : "Publish material"}><form className="grid sm:grid-cols-2 gap-3" onSubmit={async (e) => { e.preventDefault(); if (await act("/api/partners/materials", f, f.id ? "New version published." : "Published.")) setF(blank); }}>
+      <Field label="Title"><Input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+      <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} options={["Product", "Pricing", "Industry", "Demo", "Presentations", "Scripts", "Objections", "Competitive", "Policy", "Brand"]} /></Field>
+      <Field label="Link (https)"><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
+      <Field label="Counts as acknowledgement of"><Select value={f.ackKey} onChange={(e) => setF({ ...f, ackKey: e.target.value })} options={[["", "Nothing"], ["commission_ack", "Commission plan"], ["conduct_ack", "Sales conduct rules"], ["lead_policy_ack", "Lead registration policy"]]} /></Field>
+      <div className="sm:col-span-2"><Field label="Short description"><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
+      <div className="sm:col-span-2"><Field label="Content (optional)"><Text value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field></div>
+      <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={f.required} onChange={(e) => setF({ ...f, required: e.target.checked })} /> Required reading (partners must acknowledge)</label>
+      <div className="flex gap-2"><Btn type="submit">{f.id ? "Publish version" : "Publish"}</Btn>{f.id && <Btn kind="secondary" type="button" onClick={() => setF(blank)}>Cancel</Btn>}</div></form></Card>
+    <Card title="Library"><Table empty="Nothing published yet." cols={["Title", "Category", "Version", "Status", "Required", ""]} rows={(d.materials || []).map((x) => [x.title, x.category, `v${x.version}`, <Badge key="s" tone={x.status === "current" ? "green" : "slate"}>{label(x.status)}</Badge>, x.required ? "Yes" : "No", x.status === "current" ? <span key="a" className="flex gap-1"><Btn kind="secondary" onClick={() => setF({ ...x, ackKey: x.ackKey || "", url: x.url || "" })}>New version</Btn><Btn kind="secondary" onClick={() => act(`/api/partners/materials/${x.id}/archive`, {}, "Archived.")}>Archive</Btn></span> : ""])} /></Card>
+  </>);
+}
+
+function Announce({ d, act, pName }) {
+  const [f, setF] = useState({ title: "", body: "", category: "Update", requireAck: false }); const [rep, setRep] = useState({});
+  return (<>
+    <Card title="Publish an announcement"><form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (await act("/api/partners/announcements", f, "Published.")) setF({ ...f, title: "", body: "" }); }}>
+      <div className="grid sm:grid-cols-3 gap-3"><Field label="Title"><Input required value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field><Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} options={["Update", "Product", "Pricing", "Policy", "Training", "Launch"]} /></Field><label className="text-sm flex items-end gap-2 pb-2"><input type="checkbox" checked={f.requireAck} onChange={(e) => setF({ ...f, requireAck: e.target.checked })} /> Ask partners to acknowledge</label></div>
+      <Text required value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /><Btn type="submit">Publish</Btn></form>
+      <div className="mt-3"><Table empty="None yet." cols={["Published", "Title", "Category", "Acknowledged"]} rows={(d.announcements || []).map((a) => [date(a.publishedAt), a.title, a.category, a.requireAck ? a.ackCount : "–"])} /></div></Card>
+    <Card title="Support requests">{(d.support || []).length ? d.support.map((s) => <div key={s.id} className="border border-slate-200 rounded-md p-3 mb-2"><p className="text-sm font-medium">{s.subject} <span className="text-xs text-slate-500">· {pName(s.partnerId)} · {s.category} · {date(s.createdAt)}</span> <Badge tone={tone(s.status)}>{label(s.status)}</Badge></p><p className="text-sm text-slate-600">{s.description}</p>{s.replies.map((r, i) => <p key={i} className="text-xs mt-1 text-slate-600">{r.by}: {r.text}</p>)}
+      <div className="flex gap-2 mt-2"><Input placeholder="Reply" value={rep[s.id] || ""} onChange={(e) => setRep({ ...rep, [s.id]: e.target.value })} /><Btn kind="secondary" onClick={() => act(`/api/partners/support/${s.id}`, { text: rep[s.id], status: "waiting" }, "Reply sent.")}>Reply</Btn><Btn kind="secondary" onClick={() => act(`/api/partners/support/${s.id}`, { status: "resolved" }, "Resolved.")}>Resolve</Btn></div></div>) : <Empty>No requests.</Empty>}</Card>
+  </>);
+}
+
+function Commission({ d, act, pName }) {
+  const [sel, setSel] = useState([]); const [pay, setPay] = useState({ partnerId: "", currency: "USD", reference: "" }); const [ref, setRef] = useState({});
+  const L = d.ledger || []; const earned = L.filter((e) => e.status === "earned" && e.amount !== 0);
+  return (<>
+    <Card title="Commission ledger" action={<Btn kind="secondary" onClick={() => act("/api/partners/commission/sync", {}, "Synced with confirmed payments.")}>Sync payments</Btn>}>
+      <Table empty="No commission yet. Lines appear when a linked customer's payment is confirmed in the License Manager." cols={["", "Earned", "Partner", "Customer", "Rule", "Amount", "Status", "Pay by"]} rows={L.map((e) => [e.status === "earned" && e.amount !== 0 ? <input key="c" type="checkbox" checked={sel.includes(e.id)} onChange={(x) => setSel(x.target.checked ? [...sel, e.id] : sel.filter((i) => i !== e.id))} /> : "", date(e.earnedAt), pName(e.partnerId), e.customer, <span key="r" className="text-xs">{e.explanation}{e.type === "earned" && e.status !== "paid" && <span className="flex gap-1 mt-1"><input className="border border-slate-300 rounded px-1 w-24 text-xs" placeholder="refund amt" value={ref[e.id] || ""} onChange={(x) => setRef({ ...ref, [e.id]: x.target.value })} /><button className="text-xs underline" onClick={() => { const reason = window.prompt("Reason for the partial refund adjustment?"); if (reason) act(`/api/partners/commission/${e.id}/partial-refund`, { refundAmount: ref[e.id], reason }, "Adjustment recorded."); }}>partial refund</button></span>}</span>, money(e.amount, e.currency), <Badge key="s" tone={tone(e.type === "earned" ? e.status : e.type)}>{label(e.type === "earned" ? e.status : e.type)}</Badge>, date(e.expectedPayDate)])} />
+      <div className="flex gap-2 mt-3"><Btn disabled={!sel.length} onClick={async () => { if (await act("/api/partners/commission/approve", { ids: sel }, `${sel.length} line(s) approved.`)) setSel([]); }}>Approve selected ({sel.length})</Btn>{earned.length > 0 && <Btn kind="secondary" onClick={() => setSel(earned.map((e) => e.id))}>Select all earned</Btn>}</div></Card>
+    <Card title="Record a payout"><div className="grid sm:grid-cols-4 gap-3">
+      <Field label="Partner"><Select value={pay.partnerId} onChange={(e) => setPay({ ...pay, partnerId: e.target.value })} options={[["", "Choose…"], ...d.partners.map((p) => [p.id, p.name])]} /></Field>
+      <Field label="Currency"><Select value={pay.currency} onChange={(e) => setPay({ ...pay, currency: e.target.value })} options={["USD", "PKR"]} /></Field>
+      <Field label="Bank transfer reference"><Input value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></Field>
+      <div className="flex items-end"><Btn disabled={!pay.partnerId || !pay.reference} onClick={() => act("/api/partners/commission/payout", pay, "Payout recorded.", "Record this payout? All approved lines for this partner and currency are marked paid.")}>Record payout</Btn></div></div>
+      <p className="text-xs text-slate-500 mt-2">Pay by the 15th of the month after the payment was received. Partners can't approve or mark their own commission paid.</p></Card>
+  </>);
+}
+
+function Settings({ d, act }) {
+  const p = d.policy; const [r, setR] = useState(JSON.parse(JSON.stringify(p.rates)));
+  return <Card title={`Commission policy v${p.version}`}><p className="text-sm text-slate-600 mb-3">Source: {p.source}. Changes create a new version from the effective date; earlier commission keeps the version it was calculated with. Only the owner can change this.</p>
+    <Table cols={["Package", "Annual (once)", "Monthly (each paid month)"]} rows={Object.keys(r).map((k) => [label(k), <Input key="a" type="number" step="0.01" value={r[k].annual} onChange={(e) => setR({ ...r, [k]: { ...r[k], annual: Number(e.target.value) } })} />, <Input key="m" type="number" step="0.01" value={r[k].monthly} onChange={(e) => setR({ ...r, [k]: { ...r[k], monthly: Number(e.target.value) } })} />])} />
+    <p className="text-xs text-slate-500 mt-2">Lead protection {p.protectionDays} days (+{p.extensionDays} after a demo or proposal) · monthly commission for {p.monthlyMonths} paid months · refunds within {p.refundWindowDays} days reverse commission ({p.partialRefund} for partial refunds).</p>
+    <Btn className="mt-3" onClick={() => act("/api/partners/policy", { rates: r }, "New policy version saved.", "Save a new commission policy version? It must match the signed agreements.")}>Save new version</Btn></Card>;
+}
