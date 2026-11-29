@@ -9,7 +9,7 @@ audience: [business-admin, operations, finance]
 status: live
 version: current
 tags: [ai gateway, mcp, model context protocol, chatgpt, claude, openai, anthropic, connector, ai assistant, oauth]
-lastVerifiedAt: "2026-11-28"
+lastVerifiedAt: "2026-11-29"
 relatedDocs: [payroll-tax-providers, sign-in-and-package-features]
 ---
 

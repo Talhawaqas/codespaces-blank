@@ -9,7 +9,7 @@ audience: [business-admin, finance, hr]
 status: live
 version: current
 tags: [payroll, tax, employment hero, keypay, hmrc, vat, making tax digital, mtd, deel, avalara, reconciliation, vat return]
-lastVerifiedAt: "2026-11-28"
+lastVerifiedAt: "2026-11-29"
 relatedDocs: [ai-gateway, payroll]
 ---
 

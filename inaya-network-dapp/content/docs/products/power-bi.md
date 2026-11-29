@@ -6,10 +6,10 @@ product: Business Workspace
 category: guide
 contentType: Product Guide
 audience: [business-admin, finance, operations, it-admin, analyst]
-status: beta
+status: live
 version: current
 tags: [power bi, microsoft, analytics, reports, dashboards, connector, data dictionary, metrics, refresh, gateway, enterprise, add-on]
-lastVerifiedAt: "2026-11-27"
+lastVerifiedAt: "2026-11-29"
 relatedDocs: [sign-in-and-package-features, business-workspace]
 ---
 

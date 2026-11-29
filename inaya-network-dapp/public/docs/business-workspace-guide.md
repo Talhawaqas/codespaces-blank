@@ -64,7 +64,7 @@ The top row of big buttons takes you to each part of the business: Home, Sales, 
 2. Type what you are looking for, or browse the tiles.
 3. Press a tile to open it. Pin the ones you use most so they are always one click away.
 
-Part 2, Back Office: Run the company: customers, stock and buying, accounts, staff, documents, teamwork, WhatsApp and reports.
+Part 2, Back Office: Run the company: customers, stock and buying, accounts, staff and payroll, documents, teamwork, WhatsApp and reports.
 
 ## 3. Sales and Customers (Part 2: Back Office)
 
@@ -150,7 +150,30 @@ People keeps your staff records, leave, team structure, rotas and commissions.
 2. Plan the week's shifts per branch and publish them. Staff clock in and out at their branch.
 3. Set a commission rule (for example 2% of sales) and Inaya works it out from the till.
 
-## 7. Documents (Part 2: Back Office)
+## 7. Payroll (Part 2: Back Office)
+
+For: Owners, HR and finance
+
+Payroll pays your staff every month on top of their HR records, clock-ins and leave. Inaya works out tax and contributions from rules you review and confirm, a second person approves each payroll, and staff get their payslips in the app or as password-locked PDFs by email and WhatsApp. Included in Business and Enterprise; an add-on for Professional ($35 / PKR 7,500 a month). Inaya calculates; it never files payroll taxes for you.
+
+**Set up once**
+
+1. Open People > Payroll > Settings (start here): choose your country (Pakistan, UAE, United States, Kazakhstan, Uzbekistan, Azerbaijan, or your own rates) and currency, then press "I've reviewed these rules: confirm".
+2. Open Employees' pay, press Open on each person and enter their basic salary, allowances, fixed deductions and bank details, then Save pay.
+3. Staff who joined mid-year, or a company switching to Inaya mid-year: enter the taxable pay and tax already deducted earlier in the tax year, so the year's tax comes out right.
+
+**Run the month**
+
+1. Open Payroll runs, choose the month and press Prepare payroll. Inaya uses pay, approved unpaid leave, overtime from clock-ins and loan instalments.
+2. Check the totals and press Submit for approval.
+3. A second person (an owner, admin or finance manager) presses Approve, then Mark as paid. The payroll entry is posted to your books automatically.
+
+**Payslips**
+
+1. Each person sets their own payslip password in People > Payroll > My payslips. HR never sees it.
+2. On a paid month press Email payslips or Send on WhatsApp (WhatsApp uses your Inaya Connect number and an approved Meta template). Download the bank file (CSV) for your bank.
+
+## 8. Documents (Part 2: Back Office)
 
 For: Everyone
 
@@ -167,7 +190,7 @@ Keep company documents in one safe place, organised by department and project. F
 1. Send a document for review. The approver approves or rejects it under Home > Approvals.
 2. To share outside the company, create a secure link with an end date. You can cancel it at any time.
 
-## 8. Workplace: Tasks, Chat and Help (Part 2: Back Office)
+## 9. Workplace: Tasks, Chat and Help (Part 2: Back Office)
 
 For: Everyone
 
@@ -184,7 +207,7 @@ Workplace is for day-to-day teamwork: tasks, projects, team chat and video meeti
 2. Describe what you need and how important it is, then send. Others can vote for the same idea.
 3. We plan ideas into our work and tell you when yours is planned and when it is ready.
 
-## 9. Inaya Connect: WhatsApp for Your Business (Part 2: Back Office)
+## 10. Inaya Connect: WhatsApp for Your Business (Part 2: Back Office)
 
 For: Owners, managers, support and sales staff
 
@@ -213,7 +236,7 @@ Inaya Connect links your company's own WhatsApp Business number to Inaya. Staff 
 
 > Full guide: inayanetwork.com/docs/products/inaya-connect
 
-## 10. Reports (Part 2: Back Office)
+## 11. Reports (Part 2: Back Office)
 
 For: Owners, managers
 
@@ -227,7 +250,7 @@ Reports shows how the business is doing across sales, stock, money and every bra
 
 Part 3, Front Office: Sell at the counter: the till, printing and the cash drawer, scanning and labels, and selling when the internet drops.
 
-## 11. Commerce: the Shop Counter (Front Office) (Part 3: Front Office)
+## 12. Commerce: the Shop Counter (Front Office) (Part 3: Front Office)
 
 For: Cashiers, supervisors, shop managers
 
@@ -259,7 +282,7 @@ Point of Sale is your till. It works on a normal computer, a laptop, a tablet or
 
 > Keyboard shortcuts: F2 search, F4 customer, F8 park a sale for later, F9 pay, Esc close a window.
 
-## 12. Commerce: Printing, Cash Drawer, Scanning and Labels (Part 3: Front Office)
+## 13. Commerce: Printing, Cash Drawer, Scanning and Labels (Part 3: Front Office)
 
 For: Shop managers, cashiers
 
@@ -294,7 +317,7 @@ These till extras are in Beta: they are being confirmed with our first pilot sho
 
 > Inaya does not supply hardware. You buy your own printer, cash drawer and scanner; see our Compatible Hardware guide for what works.
 
-## 13. Commerce: Selling When the Internet Drops (Beta) (Part 3: Front Office)
+## 14. Commerce: Selling When the Internet Drops (Beta) (Part 3: Front Office)
 
 For: Shop managers, cashiers
 
@@ -325,7 +348,7 @@ If the internet goes down, your till can keep selling cash sales. The sales are 
 
 Part 4, Online Selling: WooCommerce and Shopify: Your own web store, and your WooCommerce or Shopify store, on the same stock and books as your shop.
 
-## 14. Commerce: Online Selling, Shopify and WooCommerce (Part 4: Online Selling: WooCommerce and Shopify)
+## 15. Commerce: Online Selling, Shopify and WooCommerce (Part 4: Online Selling: WooCommerce and Shopify)
 
 For: Shop owners, online sales staff
 
@@ -359,9 +382,9 @@ Sell online from the same products, stock and books as your shop. You can have y
 
 > Your plan also sets how many Shopify and WooCommerce orders come in each month: 300 on Commerce Starter, 1,000 on the Business add-on, unlimited on Enterprise. Need more? Extra 1,000 orders cost $15 (PKR 2,500), every month or for one month only, up to three blocks. Orders over the limit wait and come in by themselves once there is room.
 
-Part 5, IT Services: Sign-in and security, ransomware protection, backups, network storage, company settings, add-ons, users and help.
+Part 5, IT Services: Sign-in and security, ransomware protection, backups, network storage, integrations (Power BI, Claude and ChatGPT, payroll and tax), company settings, add-ons, users and help.
 
-## 15. IT and Security (Part 5: IT Services)
+## 16. IT and Security (Part 5: IT Services)
 
 For: IT staff, owners and admins
 
@@ -419,7 +442,47 @@ Admin holds the IT and security tools. Most small businesses only need a few of 
 
 > Integrations, Webhooks and API Keys (under Admin) connect Inaya to your other software. Only give API keys to people you trust, and cancel them when no longer needed.
 
-## 16. Company Settings, Users and Billing (Part 5: IT Services)
+## 17. Integrations: Power BI, AI Assistants, Payroll and Tax (Part 5: IT Services)
+
+For: Owners, admins and finance
+
+Connect the tools your company already uses. Each one sees only what the signed-in person can see in Inaya, can be disconnected at any time, and is recorded in the audit trail.
+
+| Integration | What it does | Package |
+| --- | --- | --- |
+| Microsoft Power BI | Your own dashboards on Inaya data: 17 datasets, a starter report, scheduled refresh | Enterprise; Business add-on $79 / PKR 10,000 |
+| AI Assistants (Claude and ChatGPT) | Ask about live sales, stock, finance, payroll and more; prepare drafts; request approvals | Enterprise; Business add-on $99 / PKR 12,000 |
+| Payroll and tax providers | Employment Hero pay runs; UK VAT prepared and filed with HMRC after a second approval | With the AI Gateway |
+
+**Connect Claude**
+
+1. In Claude, open Settings > Connectors > Add custom connector, name it Inaya and paste https://www.inayanetwork.com/api/mcp.
+2. Press Connect, sign in to Inaya (magic link, passkey or company SSO), choose your company and press Allow.
+3. Ask a question that mentions Inaya, for example "Using Inaya, what needs my attention today?". The connector also appears in the Claude phone app.
+
+**Connect ChatGPT (web)**
+
+1. On chatgpt.com open Plugins > Add > Add custom MCP server.
+2. Name it Inaya Business OS, keep Server URL, paste https://www.inayanetwork.com/api/mcp, leave OAuth, tick "I understand" and press Create as a plugin.
+3. Sign in to Inaya and press Allow, then turn the Inaya plugin on in a chat.
+
+**Stay in control (owners and admins)**
+
+1. Open Admin > Integrations > AI Assistants to see every connection, switch members on or off, and (Enterprise) allow approval requests and manager changes, which need a confirm code, are capped at 100 a day and can be undone.
+2. Press Disconnect to stop an assistant at once. Assistants can never pay, refund, mark invoices paid, or change people or permissions.
+
+**Payroll and tax providers**
+
+1. Open Admin > Integrations > Payroll & Tax Providers.
+2. Employment Hero: paste an API key from My Account > Generate API Key and press Connect. Pay runs sync every night; staff are matched by email; press Check vs books, then Post to books.
+3. UK VAT: enter your VAT number and press Sign in with HMRC, then Sync with HMRC. Prepare a draft for exactly HMRC's period, press Request filing approval, and a second person presses Approve and file.
+
+**Microsoft Power BI**
+
+1. Open Admin > Integrations > Microsoft Power BI and download the Inaya connector and starter report.
+2. In Power BI Desktop choose Get data > Inaya Business OS, sign in and approve. For cloud refresh, add the connector to your on-premises data gateway.
+
+## 18. Company Settings, Users and Billing (Part 5: IT Services)
 
 For: Owners and admins
 
@@ -464,7 +527,7 @@ Set up your company once, then add your team.
 1. Open Admin > Company setup > Billing to see your package, add extra users or change package.
 2. Owners and admins can download all the company's data as a file from Billing at any time.
 
-## 17. Getting Help (Part 5: IT Services)
+## 19. Getting Help (Part 5: IT Services)
 
 For: Everyone
 

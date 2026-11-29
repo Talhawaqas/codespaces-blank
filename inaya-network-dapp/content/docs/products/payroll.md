@@ -9,7 +9,7 @@ audience: [business-admin, hr, finance]
 status: live
 version: current
 tags: [payroll, payslip, salary, wages, tax, eobi, provident fund, gratuity, wps, sif, withholding, fica, kazakhstan, uzbekistan, azerbaijan, uae, pakistan, united states, bank file, loans, advances]
-lastVerifiedAt: "2026-11-27"
+lastVerifiedAt: "2026-11-29"
 relatedDocs: [business-workspace, inaya-connect, sign-in-and-package-features]
 ---
 

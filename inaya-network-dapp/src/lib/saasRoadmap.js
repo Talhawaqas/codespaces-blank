@@ -1268,7 +1268,44 @@ export const ROADMAP_STAGES = [
       { title: "Running payroll", items: ["Prepare, recalculate, submit, approve by a second person, mark paid", "Loans and advances repaid by instalments", "Bank transfer file (CSV) and the ledger entry posted automatically"] },
       { title: "Payslips", items: ["My payslips with Download PDF on web, desktop and Android", "Password-locked PDF by email and on WhatsApp through Inaya Connect"] },
     ],
-    notes: "Included in Business and Enterprise; a $35 / PKR 7,500 a month add-on for Professional (owner decision 27 Nov 2026). Tested end to end on the test database; the first live WhatsApp payslip needs a company's approved Meta template.",
+    notes: "Included in Business and Enterprise; a $35 / PKR 7,500 a month add-on for Professional (owner decision 27 Nov 2026). Live-verified on 29 November 2026 on Inaya's own company: a November payroll prepared by the owner, approved and paid by a second person, posted to the books, and the password-locked payslip emailed and opened. Pay and tax from earlier in the tax year (staff who join mid-year, or companies switching to Inaya mid-year) now count towards the year's tax. The WhatsApp payslip waits on the company's own Meta template approval.",
+  },
+  {
+    number: 48,
+    title: "Microsoft Power BI Integration",
+    status: ROADMAP_STATUS.LIVE,
+    description: "A Power BI connector for Inaya Business OS: install it, choose Get data > Inaya Business OS, sign in the same way as Inaya and approve. Power BI then loads 17 datasets across sales, stock, purchasing, finance, HR and work orders, with a starter report and scheduled refresh in the Power BI cloud service through a gateway.",
+    securityStatement: "Read-only; every person sees only the datasets and branches their Inaya role allows; OAuth 2.0 with PKCE and rotating tokens; disconnecting in Inaya stops the next refresh; every connection and dataset read is in the audit trail.",
+    groups: [
+      { title: "For analysts", items: ["17 datasets with clean names and types", "Starter report: 5 pages, 18 tables, 23 measures", "Power BI Desktop and cloud refresh through the on-premises data gateway"] },
+      { title: "For admins", items: ["Admin > Integrations > Microsoft Power BI: every connection, last use and instant disconnect", "Members blocked until the owner allows them"] },
+    ],
+    notes: "Included in Enterprise; a $79 / PKR 10,000 a month add-on for Business. Live-tested 26-27 November 2026 on Power BI Desktop and a Power BI cloud refresh through a gateway.",
+  },
+  {
+    number: 49,
+    title: "AI Gateway: Claude and ChatGPT on Your Inaya Data",
+    status: ROADMAP_STATUS.LIVE,
+    description: "Connect Claude or ChatGPT to Inaya Business OS as a custom connector, sign in with a magic link, passkey or company SSO, and ask about live sales, stock, finance, payroll, work orders and more. 136 AI tools cover all 89 modules, each with a written exposure decision. New AI tools for Sales/POS, stock, work orders and payroll also power Inaya's own assistant.",
+    securityStatement: "OAuth 2.1 with PKCE; the assistant sees only what the person can see in Inaya, checked again on every call; it can never pay, refund, mark invoices paid, change people or permissions, run SQL or read encrypted chat; disconnecting stops the next call; every call is in the audit trail without storing questions or answers.",
+    groups: [
+      { title: "Permission levels", items: ["Read (default)", "Draft: nothing saved or sent", "Request approval: a person accepts it in Inaya (Enterprise)", "Change: owners, admins, Finance Controllers and area managers, with preview, confirm, 100 a day and Undo (Enterprise)"] },
+      { title: "For admins", items: ["Admin > Integrations > AI Assistants: setup steps, company policy switches, every connection, AI changes with Undo, recent activity", "New Finance Controller role (finance only, above manager)"] },
+      { title: "Assistants", items: ["Claude on the web and desktop, synced to mobile", "ChatGPT on the web", "Gemini planned for March 2027"] },
+    ],
+    notes: "Included in Enterprise (2,000 calls per person a day); a $99 / PKR 12,000 a month add-on for Business (read and draft, 500 a day). Live-tested 28-29 November 2026 with Claude and with ChatGPT (on a Free account): connect, sign in, live answers, disconnect and reconnect. Released to customers 29 November 2026.",
+  },
+  {
+    number: 50,
+    title: "Payroll and Tax Provider Integrations",
+    status: ROADMAP_STATUS.LIVE,
+    description: "Keep the payroll and tax services you already use. Inaya brings in Employment Hero pay runs, matches staff by email, checks each run against the books and posts it once, and warns about double payroll. For UK companies it syncs HMRC VAT periods, prepares the 9-box return from Inaya's sales and expenses, and files it with HMRC after a second person approves. Claude and ChatGPT can read all of it through the AI Gateway.",
+    securityStatement: "Provider keys and HMRC tokens are encrypted and never shown again; whoever prepares a VAT return can't approve it; the draft must match HMRC's period exactly; approved figures are locked and filed only once; HMRC's fraud-prevention data is sent with every call.",
+    groups: [
+      { title: "Now", items: ["Employment Hero Payroll (UK, Australia, New Zealand, Singapore, Malaysia)", "HMRC VAT, Making Tax Digital", "Prepare and export a VAT working as CSV or JSON"] },
+      { title: "After March 2027", items: ["Deel Global Payroll", "Avalara AvaTax (US sales tax)", "HMRC live filing (needs the registered company)"] },
+    ],
+    notes: "Comes with the AI Gateway: included in Enterprise, part of the Business add-on. HMRC VAT filing live-tested in HMRC's sandbox on 29 November 2026 (form bundle 587570347592). Employment Hero live sync waits on a customer or trial key.",
   },
 ];
 
