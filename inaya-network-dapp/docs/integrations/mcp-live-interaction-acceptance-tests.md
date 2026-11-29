@@ -2,13 +2,13 @@
 
 Status legend: AUTO = automated test passes on the test database; LIVE = verified on production with a real client; PENDING.
 
-| # | Scenario | Claude (web) | ChatGPT (parked by owner until a customer asks) |
+| # | Scenario | Claude (web) | ChatGPT (web; tested on a Free account) |
 |---|---|---|---|
-| 1 | Add connector; OAuth opens Inaya consent | LIVE 29 Nov 2026 (CIMD detected) | PENDING |
-| 2 | Sign in with magic link / passkey / SSO | LIVE (owner sign-in) | PENDING |
-| 3 | Correct company + scopes shown; Allow returns to client | LIVE | PENDING |
-| 4 | Tools discovered (read only by default) | LIVE (grant inaya.read) | PENDING |
-| 5 | Live answers from Inaya (attention items, brief, departments/projects, provider status) | LIVE: 8 calls ok, audited | PENDING |
+| 1 | Add connector; OAuth opens Inaya consent | LIVE 29 Nov 2026 (CIMD detected) | LIVE 29 Nov 2026 (CIMD chatgpt.com/oauth/client.json) |
+| 2 | Sign in with magic link / passkey / SSO | LIVE (owner sign-in) | LIVE (owner magic link) |
+| 3 | Correct company + scopes shown; Allow returns to client | LIVE | LIVE |
+| 4 | Tools discovered (read only by default) | LIVE (grant inaya.read) | LIVE (grant inaya.read) |
+| 5 | Live answers from Inaya (attention items, brief, departments/projects, provider status) | LIVE: 8 calls ok, audited | LIVE: 12+ calls ok (profile, departments, documents, attention, brief, tasks, expenses, invoices, POs), audited |
 | 6 | Branch-limited member sees only their branch | AUTO | AUTO |
 | 7 | Draft does not commit | AUTO | AUTO |
 | 8 | Approval request created, not executed | AUTO | AUTO |
