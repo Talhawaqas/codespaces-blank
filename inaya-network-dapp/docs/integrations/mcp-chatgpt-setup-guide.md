@@ -6,4 +6,4 @@
 - Steps: chatgpt.com/plugins > + > Add custom MCP server > URL `https://www.inayanetwork.com/api/mcp` > OAuth > Connect > Inaya sign-in and consent > Allow. Developer Mode does not need to be turned on first.
 - OAuth: ChatGPT uses CIMD when the server advertises it (we do: `client_id_metadata_document_supported`) or DCR (supported). Redirect URI is registered by the client itself.
 - Write tools: allowed; confirmation by default; tools without `readOnlyHint` are treated as writes.
-- Status: implemented and automated-tested; live verification pending (needs a ChatGPT Business/Enterprise or Pro workspace).
+- Status: LIVE 29 Nov 2026 on a ChatGPT **Free** account: client identified by CIMD (`https://chatgpt.com/oauth/client.json`, redirect `https://chatgpt.com/connector_platform_oauth_redirect`), owner magic-link sign-in, grant inaya.read, 12+ read calls ok and audited. Evidence 11-16 in the AI Gateway evidence folder. Write/approval tiers on ChatGPT are not yet tested live (Enterprise-only in Inaya; OpenAI plan limits apply).

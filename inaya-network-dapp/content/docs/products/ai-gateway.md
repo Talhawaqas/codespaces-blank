@@ -25,7 +25,7 @@ Admin > Integrations > **AI Assistants** shows your connector URL (`https://www.
 
 - **Claude** (web and desktop; then also the Claude mobile apps): Customize > Connectors > Add custom connector > paste the URL > Connect.
 - **Claude Code** (terminal): `claude mcp add --transport http inaya https://www.inayanetwork.com/api/mcp`, then `/mcp` > Authenticate.
-- **ChatGPT** (web; Business and Enterprise/Edu for read and write, Pro read-only): Plugins > + > Add custom MCP server > paste the URL > OAuth > Connect.
+- **ChatGPT** (web only; tested live on a ChatGPT Free account on 29 Nov 2026): Plugins > Add > Add custom MCP server > name it, paste the URL, keep OAuth, tick "I understand" > Create > sign in to Inaya and Allow. Then turn the Inaya plugin on in a chat. Which ChatGPT plans may use actions that change data is decided by OpenAI.
 
 Then sign in to Inaya (passkey, company SSO or email link), choose the company, check what the assistant may do, and Allow.
 
