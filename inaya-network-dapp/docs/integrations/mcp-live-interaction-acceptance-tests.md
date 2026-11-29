@@ -16,6 +16,6 @@ Status legend: AUTO = automated test passes on the test database; LIVE = verifie
 | 10 | Refresh + reconnect | LIVE (reconnect) | AUTO |
 | 11 | Disconnect in Inaya stops the next call | LIVE 29 Nov 2026 (refused, then reconnected) | AUTO |
 | 12 | Payroll provider data via pt_ tools | AUTO | AUTO |
-| 13 | HMRC sandbox: obligations, draft, approve-and-file | PENDING (needs owner's HMRC Developer Hub sandbox app) | - |
+| 13 | HMRC sandbox: obligations, draft, approve-and-file | LIVE (sandbox) 29 Nov 2026: connected, synced 18A1/18A2, draft requested by owner, approved+filed by Finance manager, HMRC form bundle 587570347592 | - |
 | 14 | Employment Hero live sync | PENDING (needs a trial/customer key) | - |
 Production release requires every PENDING row LIVE and the owner's written approval.

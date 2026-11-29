@@ -102,6 +102,9 @@ export async function requestFilingApproval({ orgId, membership, actorEmail, dra
   const pk = String(periodKey || d.periodKey || ""); if (!/^[A-Z0-9#]{4}$/i.test(pk)) return fail("Choose the HMRC period (period key) this return is for.");
   const ob = await c.findOne({ orgId: oid(orgId), kind: K.rec, providerId: "hmrc_vat", resource: "obligation", externalId: pk }); if (!ob) return fail("That period isn't one of your HMRC VAT obligations. Sync HMRC first.", 409);
   if (ob.data.status === "fulfilled") return fail("HMRC already has a return for that period.", 409);
+  // The draft must cover exactly HMRC's period (seen live 29 Nov 2026: a date box read 01/04 as 4 January).
+  const dayAfter = (iso) => { const t = new Date(`${iso}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  if (ob.data.start && ob.data.end && (d.from !== ob.data.start || d.to !== dayAfter(ob.data.end))) return fail(`This draft covers ${d.from} to ${d.to}, but HMRC period ${pk} runs ${ob.data.start} to ${ob.data.end}. Prepare a draft for exactly that period (period end = the day after ${ob.data.end}).`, 409, "PERIOD_MISMATCH");
   const approval = { status: "PENDING", periodKey: pk, vrn: conn.config.vrn, environment: conn.config.environment, payloadHash: payloadHash(conn.config.vrn, pk, d.boxes), requestedBy: actorEmail, requestedAt: nowIso(), summary: { from: d.from, to: d.to, netVatDue: d.boxes.netVatDue, totalVatDue: d.boxes.totalVatDue, vatReclaimed: d.boxes.vatReclaimedCurrPeriod } };
   await c.updateOne({ _id: d._id }, { $set: { approval, periodKey: pk, status: "AWAITING_APPROVAL" } });
   await logOrgActivity({ orgId: toObjectId(orgId), recordType: "TAX_RETURN", recordId: d._id, actorEmail, action: "VAT_FILING_APPROVAL_REQUESTED", previousState: "DRAFT", newState: "AWAITING_APPROVAL", metadata: { periodKey: pk, payloadHash: approval.payloadHash } }).catch(() => {});

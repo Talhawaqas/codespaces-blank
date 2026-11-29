@@ -92,6 +92,8 @@ test("VAT: draft from Inaya records, approval bound to the figures, file once, u
   await d.collection("integration_connections").insertOne({ orgId: org, providerId: "hmrc_vat", status: "ACTIVE", credentialEnc: encryptIntegrationSecret(JSON.stringify({ accessToken: "at", refreshToken: "rt", expiresAt: Date.now() + 3600000 })), config: { vrn: "123456789", environment: "sandbox" } });
   await d.collection("calendar_records").insertOne({ orgId: org, kind: "pt_rec", providerId: "hmrc_vat", resource: "obligation", externalId: "26C3", data: { periodKey: "26C3", start: "2026-07-01", end: "2026-09-30", due: "2026-11-07", status: "open" } });
   assert.match((await V.requestFilingApproval({ orgId: o, membership: staff, actorEmail: staff.email, draftId: draft.id, periodKey: "ZZZZ" })).error, /obligations/);
+  const { draft: wrong } = await V.prepareVatDraft({ orgId: o, membership: staff, actorEmail: staff.email, from: "2026-01-07", to: "2026-10-01" });
+  assert.equal((await V.requestFilingApproval({ orgId: o, membership: staff, actorEmail: staff.email, draftId: wrong.id, periodKey: "26C3" })).code, "PERIOD_MISMATCH", "draft dates must match HMRC's period");
   const rq = await V.requestFilingApproval({ orgId: o, membership: staff, actorEmail: staff.email, draftId: draft.id, periodKey: "26C3" }); assert.ok(rq.ok);
   assert.equal((await V.approveAndFile({ orgId: o, membership: { ...staff }, actorEmail: staff.email, draftId: draft.id })).status, 403, "staff can't approve");
   assert.equal((await V.approveAndFile({ orgId: o, membership: owner, actorEmail: staff.email, draftId: draft.id })).code, "SAME_PERSON", "requester can't approve");
