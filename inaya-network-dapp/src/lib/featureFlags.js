@@ -42,6 +42,8 @@ export const FEATURES = [
   "FEATURE_INAYA_CONNECT",
   // Microsoft Power BI integration (Enterprise): pilot-first rollout, switched on by Inaya, never self-service.
   "FEATURE_POWER_BI",
+  "FEATURE_AI_GATEWAY",
+  "FEATURE_PAYROLL_TAX_PROVIDERS",
 ];
 
 const ON = new Set(["1", "on", "true", "yes"]);

@@ -32,7 +32,7 @@ export async function notifyUser({ orgId, targetEmail, type, severity = "info", 
 export async function listApprovers({ orgId, finance, excludeEmail }) {
   const { orgMembers } = await getOrgCollections();
   const or = [{ role: { $in: ["owner", "admin"] } }];
-  if (finance) or.push({ financeRole: "manager" });
+  if (finance) or.push({ financeRole: { $in: ["manager", "controller"] } });
   const members = await orgMembers.find({ orgId: toObjectId(orgId), status: "active", $or: or }).toArray();
   return members.map((m) => m.email).filter((e) => e && e !== excludeEmail);
 }

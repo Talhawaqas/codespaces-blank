@@ -17,10 +17,11 @@ export const ROLE_TEMPLATES = {
   area_manager: { label: "Area manager", role: "member", commerceRole: "manager", financeRole: "staff", hrRole: "manager" },
   supervisor: { label: "Shift supervisor", role: "member", commerceRole: "supervisor", financeRole: null, hrRole: null },
   accountant: { label: "Accountant", role: "member", commerceRole: null, financeRole: "manager", hrRole: null },
+  finance_controller: { label: "Finance Controller", role: "member", commerceRole: null, financeRole: "controller", hrRole: null },
   hr_officer: { label: "HR officer", role: "member", commerceRole: null, financeRole: null, hrRole: "manager" },
   staff: { label: "Staff (no special access)", role: "member", commerceRole: null, financeRole: null, hrRole: null },
 };
-const FIELDS = { role: ["member", "admin"], commerceRole: ["cashier", "supervisor", "manager"], financeRole: ["staff", "manager"], hrRole: ["staff", "manager"], supportRole: ["agent", "manager"] };
+const FIELDS = { role: ["member", "admin"], commerceRole: ["cashier", "supervisor", "manager"], financeRole: ["staff", "manager", "controller"], hrRole: ["staff", "manager"], supportRole: ["agent", "manager"] };
 export const BRANCH_LIMITS = { professional: { branches: 1, tills: 1 }, business: { branches: 2, tills: 3 }, enterprise: { branches: null, tills: null } }; // pricing approved 23 Nov 2026 (src/lib/commercePricing.js)
 
 /** null = every branch; otherwise the list of branch ids (strings) this member may work in. */

@@ -147,6 +147,16 @@ const nextConfig = {
   // this app already relies on -- this value still isolates the page from being able to read a
   // popup's properties across origins, which is the actual protection it buys (against
   // window-reference-based tabnabbing/reverse-tabnabbing), without touching how those popups work.
+  // Inaya AI Gateway (MCP) OAuth discovery documents live at the standard /.well-known paths (RFC 9728 / RFC 8414).
+  async rewrites() {
+    return [
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/mcp/meta/resource" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/mcp/meta/resource" },
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/mcp/meta/as" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/mcp/meta/as" },
+      { source: "/.well-known/openid-configuration", destination: "/api/mcp/meta/as" },
+    ];
+  },
   async headers() {
     return [
       {
@@ -168,7 +178,7 @@ const nextConfig = {
       // their own redirect page to message the opener. Any page in that popup chain with a same-origin*
       // COOP severs window.opener for good (seen live 27 Nov 2026: blank OAuthRedirect, code never
       // redeemed), so these pages and the sign-in hops they pass through opt out. The later entry wins.
-      ...["/business/powerbi-authorize", "/api/orgs/login/:path*"].map((source) => ({ source, headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }] })),
+      ...["/business/powerbi-authorize", "/business/ai-authorize", "/api/orgs/login/:path*"].map((source) => ({ source, headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }] })),
       {
         // The Outlook add-in task pane (public/outlook) is shown by Outlook inside an iframe, so it may be framed by Microsoft's own Office hosts and nobody else.
         source: "/outlook/:path*",

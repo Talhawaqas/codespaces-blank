@@ -140,7 +140,7 @@ function Users({ orgId, me }) {
   if (!d) return <><p className={`text-sm ${mu}`}>Loading…</p><Msg {...a} /></>;
   const tplLabel = new Map(d.templates.map((t) => [t.key, t.label]));
   const save = () => a.run(async () => { const { email, template, commerceRole, financeRole, hrRole, locationIds, defaultLocationId, status, role } = edit; const body = { email, locationIds, defaultLocationId: defaultLocationId || null, status, commerceRole: commerceRole || null, financeRole: financeRole || null, hrRole: hrRole || null, ...(role ? { role } : {}), ...(template ? { template } : {}) }; if (template) { delete body.commerceRole; delete body.financeRole; delete body.hrRole; } const r = await api("users", { orgId, method: "PUT", body }); setEdit(null); await load(); return r; }, "Access updated and logged.");
-  const opt = (arr) => [["", "None"], ...arr.map((v) => [v, v[0].toUpperCase() + v.slice(1)])];
+  const opt = (arr) => [["", "None"], ...arr.map((v) => [v, v === "controller" ? "Finance Controller" : v[0].toUpperCase() + v.slice(1)])];
   return <div className="space-y-3">
     <div className={card + " overflow-x-auto"}>
       <table className="w-full text-sm"><thead><tr className={`text-left text-xs ${mu}`}><th>User</th><th>Role</th><th>Branches</th><th>Status</th><th></th></tr></thead>
@@ -160,7 +160,7 @@ function Users({ orgId, me }) {
       </div>
       {!edit.template && <div className="grid gap-2 sm:grid-cols-3">
         <L t="Shop / POS"><select className={f} value={edit.commerceRole || ""} onChange={(e) => setEdit({ ...edit, commerceRole: e.target.value })}>{opt(["cashier", "supervisor", "manager"]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></L>
-        <L t="Finance"><select className={f} value={edit.financeRole || ""} onChange={(e) => setEdit({ ...edit, financeRole: e.target.value })}>{opt(["staff", "manager"]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></L>
+        <L t="Finance"><select className={f} value={edit.financeRole || ""} onChange={(e) => setEdit({ ...edit, financeRole: e.target.value })}>{opt(["staff", "manager", "controller"]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></L>
         <L t="HR"><select className={f} value={edit.hrRole || ""} onChange={(e) => setEdit({ ...edit, hrRole: e.target.value })}>{opt(["staff", "manager"]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></L>
       </div>}
       <div><p className="text-xs font-semibold text-[var(--inaya-text-secondary)] mb-1">Branches this person works at</p>

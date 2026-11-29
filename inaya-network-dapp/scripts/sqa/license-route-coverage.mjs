@@ -36,6 +36,8 @@ export const JUSTIFIED = {
   "orgs/app-handoff/exchange": "Mobile app redeems a one-time sign-in code for a session (no company data).",
   "analytics/v1/datasets": "Power BI Analytics API: requireAnalyticsToken (src/lib/analytics/oauth.js) runs connectEligibility -> companyMayOperate on every request.",
   "analytics/v1/datasets/[name]": "Power BI Analytics API: requireAnalyticsToken (src/lib/analytics/oauth.js) runs connectEligibility -> companyMayOperate on every request.",
+  "mcp": "Inaya AI Gateway MCP endpoint: resolveBearer (src/lib/mcp/oauth.js) runs gatewayEligibility -> companyMayOperate on every request.",
+  "mcp/oauth/consent": "AI Gateway consent for the signed-in person; approve() runs gatewayEligibility (licence, package, policy); no company data.",
   "analytics/oauth/token": "Power BI OAuth token endpoint: issues/refreshes only after connectEligibility (licence, Enterprise, membership); no company data.",
   "analytics/oauth/revoke": "Power BI OAuth revocation (RFC 7009); no company data.",
   "analytics/oauth/approve": "Power BI consent for the signed-in person; connectEligibility checks the licence; no company data.",

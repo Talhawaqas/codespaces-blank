@@ -174,7 +174,8 @@ export async function ssoRequiredFor(email) {
 }
 
 async function pending() { const { db } = await connectToDatabase(); return db.collection("mfa_pending"); }
-const safeReturn = (r) => (String(r || "").startsWith("/") && !String(r).startsWith("//") ? String(r).slice(0, 300) : "/business");
+// OAuth consent pages (AI Gateway, Power BI) carry long authorise queries: allow up to 3,000 characters for those, 300 otherwise.
+const safeReturn = (r) => { const s = String(r || ""); if (!s.startsWith("/") || s.startsWith("//")) return "/business"; return /^\/business\/(ai-authorize|powerbi-authorize)\?/.test(s) ? s.slice(0, 3000) : s.slice(0, 300); };
 
 /** SAML InResponseTo cache backed by mfa_pending (works across serverless instances). */
 function samlCache(orgId) {

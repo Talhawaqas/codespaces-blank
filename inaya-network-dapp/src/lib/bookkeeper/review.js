@@ -191,7 +191,7 @@ export async function act({ orgId, itemId, action, body = {}, membership, actorE
     case "escalate": {
       const to = body.to ? String(body.to).trim().toLowerCase() : (await financeAudience(orgId)).find((m) => m.email !== actorEmail)?.email;
       if (!to) return fail("There is nobody to escalate to.", 409);
-      const target = await c.orgMembers.findOne({ orgId: oid, email: to, status: "active" }); if (!target || !(["owner", "admin"].includes(target.role) || target.financeRole === "manager")) return fail("Escalate to an owner, admin or Finance Manager.", 400);
+      const target = await c.orgMembers.findOne({ orgId: oid, email: to, status: "active" }); if (!target || !(["owner", "admin"].includes(target.role) || ["manager", "controller"].includes(target.financeRole))) return fail("Escalate to an owner, admin, Finance Controller or Finance Manager.", 400);
       await c.bkReviewItems.updateOne({ _id: item._id }, { $set: { assignedTo: to, escalatedBy: actorEmail, escalatedAt: nowIso() } });
       await notify({ orgId, title: "Finance item escalated to you", body: String(body.note || item.reason).slice(0, 300), dedupeKey: `bk:esc:${item._id}:${to}`, severity: "warning", recordId: item._id });
       return { assignedTo: to };

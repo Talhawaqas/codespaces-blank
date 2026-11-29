@@ -44,7 +44,8 @@ export function canAccessDepartment(membership, departmentId) {
 // ============================================================
 
 export function canManageFinance(membership) {
-  return canManageOrg(membership) || membership?.financeRole === "manager";
+  // Finance Controller (owner decision 28 Nov 2026): above Finance manager; everything a Finance manager can do, finance only.
+  return canManageOrg(membership) || membership?.financeRole === "manager" || membership?.financeRole === "controller";
 }
 
 export function canAccessFinance(membership) {

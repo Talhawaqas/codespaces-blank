@@ -43,7 +43,7 @@ export function _resetPayrollKey() { key = null; }
 
 // ---------------------------------------------------------------- access
 const isPreparer = (m) => canManageHR(m);
-const isApprover = (m) => canManageOrg(m) || m?.financeRole === "manager";
+const isApprover = (m) => canManageOrg(m) || m?.financeRole === "manager" || m?.financeRole === "controller";
 async function org(orgId) { const { orgs } = await getOrgCollections(); return orgs.findOne({ _id: toObjectId(orgId) }, { projection: { name: 1, ...PLAN_GATE_PROJECTION } }); }
 export async function entitled(orgId) { const o = await org(orgId); if (!o) return fail("Company not found.", 404); if (!planAllows(o, "payroll")) return { ...fail(planGateMessage(o, "payroll"), 403), code: "PLAN_UPGRADE_REQUIRED" }; return { ok: true, org: o }; }
 async function audit(orgId, actorEmail, action, recordId, metadata = {}) { await logOrgActivity({ orgId: toObjectId(orgId), recordType: "PAYROLL", recordId: recordId ? toObjectId(String(recordId)) : null, actorEmail, action, previousState: null, newState: null, metadata }).catch(() => {}); }

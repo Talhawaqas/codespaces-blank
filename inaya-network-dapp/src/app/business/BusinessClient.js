@@ -129,6 +129,8 @@ const OfficeIntegrationView = dynamic(() => import("../../components/business/ad
 const ComplianceReadinessView = dynamic(() => import("../../components/business/admin/ComplianceReadinessView"), { ssr: false, loading: ScreenLoading });
 const BrandingPanel = dynamic(() => import("../../components/business/admin/BrandingPanel"), { ssr: false, loading: () => null });
 const PowerBiView = dynamic(() => import("../../components/business/PowerBiView"), { ssr: false, loading: () => null });
+const PayrollTaxView = dynamic(() => import("../../components/business/PayrollTaxView"), { ssr: false, loading: () => null });
+const AiAssistantsView = dynamic(() => import("../../components/business/AiAssistantsView"), { ssr: false, loading: () => null });
 const PayrollView = dynamic(() => import("../../components/business/PayrollView"), { ssr: false, loading: () => null });
 const MyPayslipsView = dynamic(() => import("../../components/business/PayrollView").then((m) => m.MyPayslips), { ssr: false, loading: () => null });
 const SsoPanel = dynamic(() => import("../../components/business/admin/SsoPanel"), { ssr: false, loading: () => null });
@@ -1510,6 +1512,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     resilienceTesting: { title: "Resilience Testing", description: "Disaster-recovery test results, RTO/RPO compliance, and test history." },
     integrations: { title: "Integrations", description: "Connect external identity, productivity, and financial systems." },
     powerBi: { title: "Microsoft Power BI", description: "Read-only Power BI reports on your Inaya data (Enterprise)." },
+    payrollTax: { title: "Payroll & Tax Providers", description: "Connect Employment Hero and HMRC VAT: sync, reconcile with your books, and file VAT with a second approval." },
+    aiAssistants: { title: "AI Assistants", description: "Connect ChatGPT or Claude to your live Inaya data, under your permissions and approvals." },
     payroll: { title: "Payroll", description: "Monthly payroll with tax, contributions, loans, approval, payslips and bank files." },
     myPayslips: { title: "My payslips", description: "Your payslips: view, download, and how you receive them." },
     apiKeys: { title: "API Keys", description: "Programmatic access to this company's data." },
@@ -1664,6 +1668,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "resilienceTesting" && <ResilienceView orgId={orgId} />}
       {activeView === "integrations" && <IntegrationsView orgId={orgId} email={email} />}
       {activeView === "powerBi" && <PowerBiView orgId={orgId} />}
+      {activeView === "aiAssistants" && <AiAssistantsView orgId={orgId} />}
+      {activeView === "payrollTax" && <PayrollTaxView orgId={orgId} />}
       {activeView === "payroll" && <PayrollView orgId={orgId} />}
       {activeView === "myPayslips" && <MyPayslipsView orgId={orgId} />}
       {activeView === "apiKeys" && <ApiKeysView orgId={orgId} />}

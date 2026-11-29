@@ -157,6 +157,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/cron/payroll-tax-sync",
+      "schedule": "40 2 * * *"
+    },
+    {
       "path": "/api/cron/connect",
       "schedule": "*/5 * * * *"
     }

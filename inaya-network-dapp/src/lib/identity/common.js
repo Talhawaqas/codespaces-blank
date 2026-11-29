@@ -20,7 +20,7 @@ export const EXTERNAL_SOURCES = ["ENTRA", "AD", "HR", "PSA", "RMM", "SCIM", "GEN
 
 // grant kinds an external policy may produce. `owner` is deliberately absent: ownership is never granted from outside.
 export const GRANT_KINDS = ["role", "department", "project", "financeRole", "hrRole", "supportRole", "storageRole", "escrowRole", "complianceRole"];
-export const ROLE_VALUES = { role: ["member", "admin"], financeRole: ["staff", "manager"], hrRole: ["staff", "manager"], supportRole: ["agent", "manager"], storageRole: ["staff", "manager"], escrowRole: ["staff", "manager"], complianceRole: ["staff", "manager"] };
+export const ROLE_VALUES = { role: ["member", "admin"], financeRole: ["staff", "manager", "controller"], hrRole: ["staff", "manager"], supportRole: ["agent", "manager"], storageRole: ["staff", "manager"], escrowRole: ["staff", "manager"], complianceRole: ["staff", "manager"] };
 export const RANK = { staff: 1, agent: 1, member: 1, manager: 2, admin: 2 };
 
 export const EVENT_TYPES = [

@@ -1206,7 +1206,8 @@ export async function consumeLoginToken(token) {
     );
   }
 
-  return createSession(link.email);
+  const session = await createSession(link.email);
+  return link.returnTo ? { ...session, returnTo: link.returnTo } : session;
 }
 
 /** "Employee" (the SOW's 7th role, "personal HR information and permitted

@@ -56,7 +56,7 @@ export async function event({ orgId, type, recordId, actorEmail, previousState =
 /** Members allowed to see finance data: owners, admins, and holders of a finance role. */
 export async function financeAudience(orgId) {
   const { orgMembers } = await getOrgCollections();
-  return orgMembers.find({ orgId: toObjectId(orgId), status: "active", $or: [{ role: { $in: ["owner", "admin"] } }, { financeRole: { $in: ["manager", "staff"] } }] }).project({ email: 1 }).toArray();
+  return orgMembers.find({ orgId: toObjectId(orgId), status: "active", $or: [{ role: { $in: ["owner", "admin"] } }, { financeRole: { $in: ["controller", "manager", "staff"] } }] }).project({ email: 1 }).toArray();
 }
 
 export async function notify({ orgId, title, body, dedupeKey, severity = "info", recordId = null }) {

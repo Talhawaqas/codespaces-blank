@@ -33,7 +33,9 @@ import { ssoRequiredFor } from "../../../../../lib/workforceSso.js";
 
 export async function POST(req) {
   try {
-    const { email: rawEmail } = await req.json();
+    const { email: rawEmail, returnTo: rawReturnTo } = await req.json();
+    // Optional return path after sign-in: only Inaya's own OAuth consent pages (AI Gateway, Power BI), never another site.
+    const returnTo = typeof rawReturnTo === "string" && /^\/business\/(ai-authorize|powerbi-authorize)\?[^\s]{0,4000}$/.test(rawReturnTo) && !rawReturnTo.includes("//") ? rawReturnTo : null;
     const email = normalizeEmail(rawEmail);
     if (!email || !isValidEmail(email)) {
       return NextResponse.json({ error: "A valid email is required." }, { status: 400 });
@@ -82,6 +84,7 @@ export async function POST(req) {
       email,
       orgId: null,
       purpose: "login",
+      ...(returnTo ? { returnTo } : {}),
       expiresAt: new Date(Date.now() + MAGIC_LINK_TTL_MS).toISOString(),
       usedAt: null,
       createdAt: new Date().toISOString(),
@@ -93,7 +96,9 @@ export async function POST(req) {
 
     // Only fall back to returning the link when we couldn't actually email it —
     // see the module comment for why this matters once delivery is configured.
-    return NextResponse.json({ sent: true, ...(emailResult.sent ? {} : { loginUrl }) });
+    // SECURITY (28 Nov 2026): the link is NEVER returned in production. Anyone can request a link for any member's email,
+    // so handing it back when email delivery fails would let them sign in as that member. Local development only.
+    return NextResponse.json({ sent: true, ...(emailResult.sent || process.env.NODE_ENV === "production" ? {} : { loginUrl }) });
   } catch (err) {
     console.error("orgs/login/request failed:", err);
     return NextResponse.json({ error: "Could not generate a login link." }, { status: 500 });

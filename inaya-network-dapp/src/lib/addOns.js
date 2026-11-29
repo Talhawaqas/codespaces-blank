@@ -31,6 +31,7 @@ export const ADD_ONS = {
   apiAccess: { name: "API access", usd: 15, pkr: 3000, planFeature: "apiAccess" },
   storageTB: { name: "Extra storage (per TB)", usd: 30, pkr: 7500, perUnit: true, max: MAX_STORAGE_TB },
   payroll: { name: "Payroll (payslips, tax, bank files)", usd: 35, pkr: 7500, planFeature: "payroll" },
+  aiGateway: { name: "AI Gateway: ChatGPT, Claude and payroll/tax connections", usd: 99, pkr: 12000, planFeature: "aiGateway", plans: ["business"] },
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, planFeature: "powerBi", plans: ["business"] },
 };
 for (const a of Object.values(ADD_ONS)) a.plans ||= [ADD_ON_PLAN];

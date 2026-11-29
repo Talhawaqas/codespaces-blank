@@ -45,6 +45,8 @@ import { buildHospitalityContext, runHospitalityTool, HOSPITALITY_TOOL_DECLARATI
 import { buildResilienceContext, runResilienceTool, RESILIENCE_TOOL_DECLARATIONS, resilienceSystemInstruction } from "./ai-resilience-tools.js";
 import { retrieveContext, formatAttribution } from "./rag/retrieve.js";
 import { getAttentionItems } from "./institutional-attention.js";
+import { OPERATIONS_TOOL_DECLARATIONS, runOperationsTool } from "./ai-operations-tools.js";
+import { PAYROLL_TAX_TOOL_DECLARATIONS, runPayrollTaxTool } from "./ai-payroll-tax-tools.js";
 
 const DOCS_TOOL_DECLARATION = {
   name: "search_docs",
@@ -132,7 +134,7 @@ export async function buildOsContext(input) {
       // Hospitality OS: every hospitality_ tool re-checks the caller's role and location scope itself.
       buildHospitalityContext({ orgId, membership, email }).catch(() => null),
     ]);
-    return { scope: "org", businessCtx, securityCtx, healthCtx, legalCtx, complianceCtx, investmentCtx, privateCapitalCtx, auditCtx, regulatoryCtx, governmentCtx, resilienceCtx, governanceCtx, educationCtx, hospitalityCtx };
+    return { scope: "org", opsCtx: { orgId, membership, email }, businessCtx, securityCtx, healthCtx, legalCtx, complianceCtx, investmentCtx, privateCapitalCtx, auditCtx, regulatoryCtx, governmentCtx, resilienceCtx, governanceCtx, educationCtx, hospitalityCtx };
   }
   if (input?.scope === "wallet") {
     const { walletAddress } = input;
@@ -147,6 +149,8 @@ export function getOsToolDeclarations(scope) {
     return [
       ATTENTION_TOOL_DECLARATION,
       ...withPrefix(BUSINESS_TOOL_DECLARATIONS, "business"),
+      ...withPrefix(OPERATIONS_TOOL_DECLARATIONS, "ops"),
+      ...withPrefix(PAYROLL_TAX_TOOL_DECLARATIONS, "pt"),
       ...withPrefix(SECURITY_TOOL_DECLARATIONS, "security"),
       ...withPrefix(HEALTH_TOOL_DECLARATIONS, "health"),
       ...withPrefix(LEGAL_TOOL_DECLARATIONS, "legal"),
@@ -175,6 +179,8 @@ export async function runOsTool(name, args, ctx) {
   if (name === "get_attention_items" && ctx.businessCtx) {
     return getAttentionItems({ orgId: ctx.businessCtx.orgId, membership: ctx.businessCtx.membership, email: ctx.businessCtx.email, businessCtx: ctx.businessCtx });
   }
+  if (name.startsWith("pt_") && ctx.opsCtx) return runPayrollTaxTool(name.slice("pt_".length), args, ctx.opsCtx);
+  if (name.startsWith("ops_") && ctx.opsCtx) return runOperationsTool(name.slice("ops_".length), args, ctx.opsCtx);
   if (name.startsWith("business_") && ctx.businessCtx) return runBusinessTool(name.slice("business_".length), args, ctx.businessCtx);
   if (name.startsWith("security_") && ctx.securityCtx) return runSecurityTool(name.slice("security_".length), args, ctx.securityCtx);
   if (name.startsWith("health_") && ctx.healthCtx) return runHealthTool(name.slice("health_".length), args, ctx.healthCtx);
@@ -214,7 +220,13 @@ export function osSystemInstruction({ scope, orgName, role, isManager }) {
       `\n\nYou ALSO have Autonomous Resilience Layer tools (prefixed resilience_). ${resilienceSystemInstruction()}` +
       `\n\nYou ALSO have read-only governance tools (prefixed governance_). ${governanceSystemInstruction()}` +
       `\n\nYou ALSO have Education OS tools (prefixed education_), for schools and colleges. ${educationSystemInstruction()}` +
-      `\n\nYou ALSO have Hospitality OS tools (prefixed hospitality_), for restaurants, cafes and caterers. ${hospitalitySystemInstruction()}`;
+      `\n\nYou ALSO have Hospitality OS tools (prefixed hospitality_), for restaurants, cafes and caterers. ${hospitalitySystemInstruction()}` +
+      `
+
+You ALSO have operations tools (prefixed ops_): ops_sales_summary (point-of-sale sales by branch/day/product/cashier for a period), ops_stock_levels (stock on hand, low stock), ops_work_orders (Manage Orders work and repair orders, overdue, unassigned) and ops_payroll_summary (latest payroll run totals, liabilities, exceptions, change from last month; payroll staff only). Use them for sales, stock, work-order and payroll questions; quote the period, currency and as-of time they return, and never invent figures.` +
+      `
+
+You ALSO have payroll & tax provider tools (prefixed pt_): connected providers (Employment Hero, Deel, HMRC VAT, Avalara), provider pay runs and their reconciliation with Inaya's books, sync exceptions, HMRC VAT periods and liabilities, VAT return drafts and filing status. pt_draft_vat_return only prepares a draft; pt_propose_vat_filing only asks for approval: never say a return was filed unless vat_return_status shows an HMRC receipt.`;
   }
   return `You are the Inaya OS Assistant for a connected wallet — you help with general questions about how Inaya works (via search_docs, Inaya's indexed documentation) and this wallet's own security status (via the security_ tools: recent events, threat lookups, reputation detail).
 

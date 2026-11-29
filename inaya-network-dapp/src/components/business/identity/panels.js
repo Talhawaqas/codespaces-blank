@@ -113,7 +113,7 @@ export function MappingsPanel({ orgId, canManage }) {
             <Select label="Inaya role" value={f.role} onChange={(v) => setF({ ...f, role: v })} options={[{ value: "", label: "(none)" }, "member", "admin"]} />
             <Input label="Department name" value={f.department} onChange={(v) => setF({ ...f, department: v })} />
             <Input label="Project name" value={f.project} onChange={(v) => setF({ ...f, project: v })} />
-            <Select label="Finance role" value={f.financeRole} onChange={(v) => setF({ ...f, financeRole: v })} options={[{ value: "", label: "(none)" }, "viewer", "staff", "manager"]} />
+            <Select label="Finance role" value={f.financeRole} onChange={(v) => setF({ ...f, financeRole: v })} options={[{ value: "", label: "(none)" }, "viewer", "staff", "manager", "controller"]} />
           </div>
           <Btn busy={act.busy} disabled={!f.value} onClick={add}>Add mapping</Btn>
           <Note>Owner can never be granted from a directory. Admin is privileged: it waits for a human approval (Controlled Actions) before it applies.</Note>
