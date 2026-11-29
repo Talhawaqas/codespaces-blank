@@ -870,7 +870,7 @@ export const ecosystemOverview = {
         {
           type: "note",
           label: "What is not built, stated plainly.",
-          text: "Inaya has no general ledger and none was invented — \"posted\" means a recorded payment or a draft expense. Live bank feeds, a live email provider, and a real WhatsApp Business account are not yet verified against real outside accounts; OCR of scanned images depends on the configured AI model and is never auto-processed.",
+          text: "Inaya has no general ledger and none was invented — \"posted\" means a recorded payment or a draft expense. Live bank feeds, a live email provider, and a real WhatsApp Business account are not yet verified against real outside accounts; OCR of scanned images depends on the configured AI model and is never auto-processed. Update (November 2026): Inaya now has a double-entry general ledger (chart of accounts, journal entries and reversals) that payroll and the point of sale post into; inbound email has been live since October 2026, and a real WhatsApp Business number is connected through Inaya Connect.",
         },
         {
           type: "note",

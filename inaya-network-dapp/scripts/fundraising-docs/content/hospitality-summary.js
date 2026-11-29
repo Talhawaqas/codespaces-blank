@@ -121,7 +121,7 @@ export const hospitalitySummary = {
           type: "table",
           headers: ["Not built", "What it means today"],
           rows: [
-            ["Point-of-sale (till) and sales figures", "No sales or food-cost figures; stock is not reduced when dishes are sold. Stock counts and wastage keep stock accurate"],
+            ["Link to the till and sales figures", "Inaya's point of sale launched separately in November 2026 but is not yet linked to hospitality recipes: no food-cost figures, and stock is not reduced when dishes are sold. Stock counts and wastage keep stock accurate"],
             ["Payments and deposits", "No card details are taken anywhere"],
             ["Kitchen display, payroll, loyalty points, delivery apps", "Out of scope"],
             ["Two-way Google or Outlook calendar sync", "Planned"],

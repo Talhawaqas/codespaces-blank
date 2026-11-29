@@ -547,7 +547,7 @@ export const ecosystemArchitecture = {
             "Neither desktop app is code-signed (Authenticode) — investigated, no free option exists for closed-source software, deferred to mainnet rather than spend on it now.",
             "Genesis Airdrop has no on-chain claim function — both mechanics are display/manual-review only, real distribution happens off-app at TGE.",
             "macOS is out of scope for both desktop apps, per Apple Developer Program cost + notarization constraint.",
-            "Finance & HR (Section 24) is explicitly a testnet demonstration/validation layer — no PDF invoice generation, no multi-currency conversion, no regulated banking/payment-processor integration, no payroll/tax processing.",
+            "Finance & HR (Section 24) is explicitly a testnet demonstration/validation layer — no PDF invoice generation, no multi-currency conversion, no regulated banking/payment-processor integration, no payroll/tax processing. Update (November 2026): payroll with second-person approval and payslips, a double-entry general ledger, and 22 currencies were added later; Inaya still never files taxes for a customer.",
             "RAG (Section 25) deliberately never ingests custody-sdk's own docs or the legacy KNOWLEDGE_ARTICLES collection, and never ingests private per-org Business OS data or per-identity Security events into the shared vector index — those stay live, permission-scoped tool calls, by design.",
           ],
         },
@@ -1774,7 +1774,7 @@ export const ecosystemArchitecture = {
         {
           type: "note",
           label: "Boundaries, stated plainly.",
-          text: "Inbound email (Resend adapter, Svix signature verification) is built but not yet live — its provider setup is pending. Company single sign-on and the malware scanner are implemented but not yet verified against a real identity provider or a real infected file in production.",
+          text: "Inbound email (Resend adapter, Svix signature verification) is built but not yet live — its provider setup is pending. Company single sign-on and the malware scanner are implemented but not yet verified against a real identity provider or a real infected file in production. Update (November 2026): inbound email went live on 11 October 2026, and company SAML single sign-on was verified with Microsoft in November 2026; the malware scanner is still to be verified with a real infected file.",
         },
       ],
     },

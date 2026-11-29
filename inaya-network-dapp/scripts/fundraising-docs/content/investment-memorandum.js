@@ -124,7 +124,7 @@ export const investmentMemorandum = {
         // Business Workspace bullet. See fundraising docs SOW §5.
         {
           type: "note",
-          text: "On top of this infrastructure, Inaya also ships a Business Workspace — encrypted document management, workflow, and permissions for companies that need SaaS simplicity, not blockchain literacy (see Product Suite, next).",
+          text: "On top of this infrastructure, Inaya also ships a Business OS — encrypted document management, workflow, and permissions for companies that need SaaS simplicity, not blockchain literacy (see Product Suite, next).",
         },
       ],
     },
@@ -145,17 +145,17 @@ export const investmentMemorandum = {
             "Templates & Knowledge Base — quick-start boilerplates and a technical wiki accelerating enterprise onboarding.",
             "Open Source Ecosystem — core file management components are publicly verifiable, ensuring trust and community-driven security review.",
             // Approved addition. See fundraising docs SOW §5.
-            "Business Workspace — a B2B SaaS layer for companies: organizations, departments, projects, and documents with server-enforced approval workflows, VIEW/EDIT/MANAGE permissions, secure external sharing, full audit history, and a permission-aware AI assistant. Email-based sign-in, no wallet required — available on web, Android and desktop, with published plans from $7.99 to $799 per month. Six industry editions run on the same workspace (Health, Legal, Regulated Enterprise, Financial, Government and Education), with an optional ERP-style layout. The founding team is based in Pakistan.",
+            "Inaya Business OS — a B2B SaaS layer for companies: organizations, departments, projects, and documents with server-enforced approval workflows, VIEW/EDIT/MANAGE permissions, secure external sharing, full audit history, and a permission-aware AI assistant. Email-based sign-in, no wallet required — available on web, Android and desktop, with published plans from $7.99 to $799 per month. Six industry editions run on the same workspace (Health, Legal, Regulated Enterprise, Financial, Government and Education), with an optional ERP-style layout. The founding team is based in Pakistan.",
             // New addition, ecosystem-doc audit pass, August 2026 — factual,
             // no financial claims, mirrors the same additive pattern as the
             // Business Workspace line above.
             "Security Layer (\"Inaya Firewall\") — decentralized, node-reported threat intelligence with reputation-weighted, on-chain-confirmed verdicts. Public web transparency page, mobile protection screen, and real OS-level firewall enforcement on desktop.",
             "Inaya Learn — an educational video platform with a built-in AI tutor, on web and mobile, built to make the product a daily-use destination beyond storage and staking.",
             "Investor Data Room — a branded, access-controlled document room for sharing investor materials, with per-visitor engagement tracking.",
-            "Two native desktop apps (Windows + Linux) — thin Tauri wrappers around the Business Workspace and the main dApp, with system tray, native notifications, and signed auto-updates.",
+            "Two native desktop apps (Windows + Linux) — thin Tauri wrappers around Inaya Business OS and the main dApp, with system tray, native notifications, and signed auto-updates.",
             // New addition, Finance & HR Layer SOW, August 2026 — same
             // factual, no-financial-claims pattern as the lines above.
-            "Business Operations & Finance/HR — Tasks, CRM, Procurement, and Inventory built on the Business Workspace's own permission foundation, plus a Finance & HR layer (invoices, expenses, payments, employee records, leave management) — a testnet demonstration layer, not regulated banking or payroll.",
+            "Business Operations & Finance/HR — Tasks, CRM, Procurement, and Inventory built on Inaya Business OS's own permission foundation, plus a Finance & HR layer (invoices, expenses, payments, employee records, leave management) — a testnet demonstration layer, not regulated banking or payroll.",
             "Four purpose-built AI assistants — Docs, Business, Security, and Learn — sharing one Gemini-powered tool-calling architecture; Docs, Security, and Learn are additionally grounded by a shared retrieval-augmented-generation (RAG) layer over the project's real documentation.",
             // New addition, ecosystem-doc audit pass, August 2026 — same
             // factual, no-financial-claims pattern as the Security Layer
@@ -163,7 +163,7 @@ export const investmentMemorandum = {
             "Oracle & Automation Layer — an on-chain registry of approved data sources plus a self-operating keeper that executes pre-approved contract actions under smart-contract rules, not manual admin commands. Deployed and running live on BSC Testnet, publicly verifiable at inayanetwork.com/automation.",
             // New addition, Sovereign Enterprise OS SOW, September 2026 — same
             // factual, no-financial-claims pattern as the lines above.
-            "Sovereign Enterprise OS — a connecting layer tying the whole product together on both web and Business Workspace: unified identity, real cross-module notifications, one search across every module, a trust & health signal built from the real audit trail and backup data, and a single AI assistant spanning business and security questions. Desktop apps additionally support popping a module out into its own window.",
+            "Sovereign Enterprise OS — a connecting layer tying the whole product together on both web and Inaya Business OS: unified identity, real cross-module notifications, one search across every module, a trust & health signal built from the real audit trail and backup data, and a single AI assistant spanning business and security questions. Desktop apps additionally support popping a module out into its own window.",
             // New addition, Institutional Trust Infra + Autonomous
             // Resilience Layer SOWs, September 2026 — same factual,
             // no-financial-claims pattern as the lines above.
@@ -173,11 +173,11 @@ export const investmentMemorandum = {
             // no-financial-claims pattern as the lines above.
             "Identity Integration & MSP Multi-Tenancy — Microsoft Entra ID and on-premises Active Directory sign-in, SCIM user provisioning, a Rewst automation connector, and multi-tenant management for managed service providers, verified against a real Entra tenant and a real Windows Server AD domain controller.",
             "AI Bookkeeper — AI-assisted transaction categorization, reconciliation, and reporting on top of the existing Finance & HR layer, with every suggested entry reviewed and confirmed by a person before it posts.",
-            "Managed Database, Document Intelligence & AI/ML Studio — a provisioned PostgreSQL database managed from inside the Business Workspace, a document-understanding studio for invoices, purchase orders, receipts and contracts, and an AI workbench for data cataloguing, model registration, and running one governed script at a time in an isolated, disposable sandbox.",
+            "Managed Database, Document Intelligence & AI/ML Studio — a provisioned PostgreSQL database managed from inside Inaya Business OS, a document-understanding studio for invoices, purchase orders, receipts and contracts, and an AI workbench for data cataloguing, model registration, and running one governed script at a time in an isolated, disposable sandbox.",
             // New addition, September 2026 — Node Operator Dashboard,
             // four new business primitives, real OAuth, voice AI, and the
             // Business Workspace UX/UI makeover. Same factual pattern.
-            "Node Operator Dashboard, four new business primitives (Inaya Sign, DePIN Storage Manager, Milestone Escrow, Financial Attestation), real OAuth connections to nine external business tools, a spoken-voice mode for the Business AI Assistant, and a Business Workspace usability pass — each described in the ecosystem architecture and dev-deepdive documents with the precise scope of what's real versus what's UI-only, so no claim here overstates the underlying mechanism.",
+            "Node Operator Dashboard, four new business primitives (Inaya Sign, DePIN Storage Manager, Milestone Escrow, Financial Attestation), real OAuth connections to nine external business tools, a spoken-voice mode for the Business AI Assistant, and a Business OS usability pass — each described in the ecosystem architecture and dev-deepdive documents with the precise scope of what's real versus what's UI-only, so no claim here overstates the underlying mechanism.",
             // New addition, Competitive Expansion SOW, October 2026 — same
             // factual, no-financial-claims, off-by-default pattern as every
             // line above.
@@ -189,7 +189,8 @@ export const investmentMemorandum = {
             // New addition, Sovereign Infrastructure Fabric SOW, October
             // 2026 — same factual, no-financial-claims pattern as the lines
             // above.
-            "Sovereign Infrastructure (October 2026) — bring-your-own-hardware compute: a customer connects their own server and runs real virtual machines, block storage, and private networking on it, managed from the Business Workspace. Includes a working subset of AWS CLI compatibility, a real HAProxy load balancer, and real Kubernetes (k3s) on guest VMs this stage creates — each verified against real hardware, not simulated. GPU passthrough, full AWS coverage, and TPM-backed execution remain explicitly out of scope today.",
+            "Sovereign Infrastructure (October 2026) — bring-your-own-hardware compute: a customer connects their own server and runs real virtual machines, block storage, and private networking on it, managed from Inaya Business OS. Includes a working subset of AWS CLI compatibility, a real HAProxy load balancer, and real Kubernetes (k3s) on guest VMs this stage creates — each verified against real hardware, not simulated. GPU passthrough, full AWS coverage, and TPM-backed execution remain explicitly out of scope today.",
+            "Inaya Business OS additions, November 2026 — a point of sale with offline selling and Shopify/WooCommerce sync, WhatsApp Business through Inaya Connect, payroll with payslips for Pakistan, UAE, the US and Central Asia, a Microsoft Power BI connector, and an AI Gateway that lets Claude and ChatGPT work on a company's live data within its permissions, plus Employment Hero payroll and UK HMRC VAT integrations. Each was tested live before release.",
           ],
         },
         {
@@ -291,7 +292,7 @@ export const investmentMemorandum = {
         // Approved addition. See fundraising docs SOW §5.
         {
           type: "note",
-          text: "Alongside token/storage economics, the Business Workspace opens a second, structurally distinct revenue path: SaaS subscription and seat-based pricing for document management, workflow, and the AI Business Assistant — priced and sold independently of storage consumption, the same way a company would evaluate any B2B software tool, with Inaya's DePIN infrastructure underneath but not part of the buying decision.",
+          text: "Alongside token/storage economics, Inaya Business OS opens a second, structurally distinct revenue path: SaaS subscription and seat-based pricing for document management, workflow, and the AI Business Assistant — priced and sold independently of storage consumption, the same way a company would evaluate any B2B software tool, with Inaya's DePIN infrastructure underneath but not part of the buying decision.",
         },
       ],
     },
@@ -384,7 +385,7 @@ export const investmentMemorandum = {
         },
         {
           type: "note",
-          text: "Projections assume successful execution of the pre-seed use-of-funds and rapid onboarding of targeted Web2 enterprise pilot programs. Enterprise ARR is the stored volume billed at the 1,000 TB Corporate Reserve rate (5.49 USDT per TB per month, 65.88 per TB per year). Net Income is ARR less the 35% paid to node operators, less operating costs. Business Workspace subscriptions are not included here; the combined financial model adds them. Operating costs are the team and office in Pakistan ($200K in Year 1, rising $50K a year, covering a planned ten-person team), Inaya's own file storage infrastructure ($400K rising $100K a year), paid Workspace marketing capped at $10K a year, and $300K of one-time Year 1 legal, security-audit and launch-marketing costs.",
+          text: "Projections assume successful execution of the pre-seed use-of-funds and rapid onboarding of targeted Web2 enterprise pilot programs. Enterprise ARR is the stored volume billed at the 1,000 TB Corporate Reserve rate (5.49 USDT per TB per month, 65.88 per TB per year). Net Income is ARR less the 35% paid to node operators, less operating costs. Inaya Business OS subscriptions are not included here; the combined financial model adds them. Operating costs are the team and office in Pakistan ($200K in Year 1, rising $50K a year, covering a planned ten-person team), Inaya's own file storage infrastructure ($400K rising $100K a year), paid Workspace marketing capped at $10K a year, and $300K of one-time Year 1 legal, security-audit and launch-marketing costs.",
         },
       ],
     },
@@ -436,7 +437,7 @@ export const investmentMemorandum = {
             // assisted development remains real and load-bearing to the
             // velocity described below, it's just no longer attributed to
             // one person working solo.
-            "AI-assisted development remains a core part of Inaya's execution model — not a supplementary tool, but a genuine mechanism behind shipping a full product surface (web dApp, mobile app, SDK ecosystem, a complete B2B Business Workspace, a decentralized Security Layer, and more) at this pace with a small founding team. This velocity is a genuine, current differentiator, and expanding the broader team is an explicit, funded use of pre-seed proceeds.",
+            "AI-assisted development remains a core part of Inaya's execution model — not a supplementary tool, but a genuine mechanism behind shipping a full product surface (web dApp, mobile app, SDK ecosystem, a complete B2B Inaya Business OS, a decentralized Security Layer, and more) at this pace with a small founding team. This velocity is a genuine, current differentiator, and expanding the broader team is an explicit, funded use of pre-seed proceeds.",
           ],
         },
         {
