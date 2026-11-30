@@ -51,7 +51,8 @@ export function recommendConfig(ans, prices) {
   const ob = prices.commerce.orderBlock;
   const blocksFor = (base) => (orders <= base ? 0 : Math.ceil((orders - base) / ob.orders));
   if (!commerce) {
-    const plan = users <= prices.users.starter ? "starter" : users <= prices.users.professional ? "professional" : users <= prices.users.business ? "business" : "enterprise";
+    // From 30 Nov 2026 finance, inventory and HR start at Professional, so the business system starts there (Starter is documents only).
+    const plan = users <= prices.users.professional ? "professional" : users <= prices.users.business ? "business" : "enterprise";
     options.push({ plan, lines: [{ label: `${cap(plan)} package`, amount: P[plan] }] });
   } else {
     if (users <= prices.users.professional && branches <= 1 && !(shopify && woo)) {

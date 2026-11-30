@@ -64,6 +64,44 @@ test("planAllows: package order, legacy unrestricted, grandfathered", () => {
   assert.equal(planFeatureMap({ plan: "business" }).customDomain.allowed, true);
 });
 
+test("business modules (30 Nov 2026): finance, inventory and HR start at Professional; pilot, grandfathered and legacy keep them", async () => {
+  const { moduleForPath, moduleGate } = await import("../src/lib/moduleGate.js");
+  assert.equal(moduleForPath("/api/orgs/finance/bookkeeper/x"), "finance");
+  assert.equal(moduleForPath("/api/orgs/financial/counterparties"), "finance");
+  assert.equal(moduleForPath("/api/orgs/stock"), "inventory");
+  assert.equal(moduleForPath("/api/orgs/procurement/orders"), "inventory");
+  assert.equal(moduleForPath("/api/orgs/workforce/rota"), "hr");
+  assert.equal(moduleForPath("/api/orgs/crm/contacts"), null, "CRM stays on Starter");
+  assert.equal(moduleForPath("/api/orgs/hrx"), null);
+  for (const k of ["finance", "inventory", "hr"]) {
+    assert.equal(planAllows({ plan: "starter" }, k), false);
+    assert.equal(planAllows({ noPlanConfirmedAt: "x" }, k), false);
+    assert.equal(planAllows({ plan: "professional" }, k), true);
+    assert.equal(planAllows({ plan: "starter", pilotModulesAt: "2026-11-30" }, k), true, "pilot exception");
+    assert.equal(planAllows({ plan: "starter", billingRegion: "PK" }, k), true, "Pakistan Starter keeps the modules");
+    assert.equal(planAllows({ plan: "starter", billingRegion: "INTL" }, k), false);
+    assert.equal(planAllows({ plan: "starter", planGrandfatheredAt: "2026-11-26" }, k), true, "grandfathered");
+    assert.equal(planAllows({}, k), true, "legacy");
+  }
+  // Real gate on the test database: a Starter company is refused; one whose domain was emailed the pilot offer is let in and stamped.
+  const d = await db(); const req = (p) => ({ url: `https://www.inayanetwork.com${p}` });
+  const plain = await mkOrg("starter"); await mkMember(plain, `a-${RUN}@plain-${RUN}.test`);
+  const g = await moduleGate(req("/api/orgs/finance/invoices"), plain);
+  assert.equal(g.status, 403); assert.equal(g.requiredPlan, "professional"); assert.match(g.error, /Professional, Business and Enterprise packages/);
+  assert.equal(await moduleGate(req("/api/orgs/crm/contacts"), plain), null);
+  const pilot = await mkOrg("starter"); await mkMember(pilot, `owner-${RUN}@pilot-${RUN}.test`);
+  const leadId = new ObjectId();
+  await d.collection("sales_leads").insertOne({ _id: leadId, email: `ops-${RUN}@pilot-${RUN}.test`, company: `Pilot ${RUN}`, status: "EMAILED", emailedAt: "2026-11-20T10:00:00.000Z", planCapTest: RUN });
+  const late = await mkOrg("starter"); await mkMember(late, `x-${RUN}@late-${RUN}.test`);
+  await d.collection("sales_leads").insertOne({ email: `x-${RUN}@late-${RUN}.test`, status: "EMAILED", emailedAt: "2026-12-05T10:00:00.000Z", planCapTest: RUN });
+  try {
+    assert.equal(await moduleGate(req("/api/orgs/inventory/items"), pilot), null, "emailed before the cutoff (same company domain)");
+    const stamped = await d.collection("orgs").findOne({ _id: new ObjectId(pilot) });
+    assert.ok(stamped.pilotModulesAt); assert.equal(String(stamped.pilotLeadId), String(leadId));
+    assert.equal((await moduleGate(req("/api/orgs/hr/employees"), late)).status, 403, "emailed after the cutoff: no exception");
+  } finally { await d.collection("sales_leads").deleteMany({ planCapTest: RUN }); }
+});
+
 test("requirePlanFeature: 403 with the package to upgrade to", async () => {
   const pro = await mkOrg("professional");
   const g = await requirePlanFeature(pro, "adminDashboard");
@@ -220,8 +258,10 @@ test("add-ons: catalogue, validation, prices, upgrade hint", async () => {
   assert.equal(addOnsPrice({ appointments: true, customDomain: true }, { currency: "PKR" }), 5000);
   assert.equal(describeAddOns({ connect: true, storageTB: 1 }), "Inaya Connect (WhatsApp Business & AI), 1 TB extra storage");
   assert.equal(upgradeHint({ customDomain: true }), null);
-  assert.match(upgradeHint({ storageTB: 2 }), /Business is \$99 and includes all of them/);
-  assert.match(upgradeHint({ connect: true, appointments: true }), /For \$10 more/);
+  // Business is $199 from 30 Nov 2026 (was $99).
+  assert.equal(upgradeHint({ storageTB: 2 }), null, "$99 is well under Business now");
+  assert.match(upgradeHint({ storageTB: 4, payroll: true, appointments: true }), /Business is \$199 and includes all of them/);
+  assert.match(upgradeHint({ connect: true, storageTB: 4 }), /For \$5 more/);
 });
 
 test("add-ons: they unlock features and storage only on Professional", async () => {

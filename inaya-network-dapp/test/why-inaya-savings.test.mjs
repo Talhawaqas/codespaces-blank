@@ -7,7 +7,7 @@ import { pricingFacts } from "../src/lib/whyInaya/pricing.server.js";
 const P = pricingFacts();
 
 test("prices come from the canonical pricing code", () => {
-  assert.equal(P.usd.professional, 39); assert.equal(P.usd.commerceStarter, 49); assert.equal(P.usd.bundle, 169); assert.equal(P.usd.enterprise, 799);
+  assert.equal(P.usd.professional, 39); assert.equal(P.usd.commerceStarter, 49); assert.equal(P.usd.bundle, 269); assert.equal(P.usd.business, 199); assert.equal(P.usd.enterprise, 799);
   assert.equal(P.pkr.professional, 20000); assert.equal(P.pkr.commerceStarter, 8000); assert.equal(P.pkr.bundle, 40000); assert.equal(P.usd.orderBlock, 15); assert.equal(P.pkr.orderBlock, 2500);
 });
 
@@ -33,18 +33,18 @@ test("PKR region uses PKR prices; the visitor's entered costs are in the same ch
 
 test("branches, tills, connected stores and order blocks pick the cheapest covering configuration", () => {
   // two connected platforms need the Business add-on (1 Shopify + 1 WooCommerce)
-  assert.equal(recommendConfig(normaliseAnswers({ region: "INTL", channels: ["shopify", "woocommerce"] }), P).monthlyTotal, 169);
-  // 3-5 branches: bundle + 3 extra branches (5 - 2) = 169 + 57 = 226, cheaper than Enterprise 799
+  assert.equal(recommendConfig(normaliseAnswers({ region: "INTL", channels: ["shopify", "woocommerce"] }), P).monthlyTotal, 269);
+  // 3-5 branches: bundle + 3 extra branches (5 - 2) = 269 + 57 = 326, cheaper than Enterprise 799
   const b = recommendConfig(normaliseAnswers({ region: "INTL", sellsInPerson: true, branches: "3-5" }), P);
-  assert.equal(b.monthlyTotal, 226); assert.match(b.lines[1].label, /3 extra branches/);
+  assert.equal(b.monthlyTotal, 326); assert.match(b.lines[1].label, /3 extra branches/);
   // 1,001-2,000 synced orders on Starter: 300 + 2 blocks = 2,300 -> 39 + 49 + 30 = 118
   const o = recommendConfig(normaliseAnswers({ region: "INTL", channels: ["shopify"], orders: "1001-2000" }), P);
   assert.equal(o.monthlyTotal, 118); assert.equal(o.plan, "professional");
   // 4,000+ orders: Starter would need 4 blocks (> 3), Business 4 blocks (> 3) -> Enterprise
   assert.equal(recommendConfig(normaliseAnswers({ region: "INTL", channels: ["shopify"], orders: "4000+" }), P).plan, "enterprise");
-  // no selling at all: package by staff count, no Commerce
-  assert.equal(recommendConfig(normaliseAnswers({ region: "INTL", staff: "1-2" }), P).monthlyTotal, 7.99);
-  assert.equal(recommendConfig(normaliseAnswers({ region: "INTL", staff: "6-10" }), P).monthlyTotal, 99);
+  // no selling at all: package by staff count, no Commerce; the business system starts at Professional (30 Nov 2026)
+  assert.equal(recommendConfig(normaliseAnswers({ region: "INTL", staff: "1-2" }), P).monthlyTotal, 39);
+  assert.equal(recommendConfig(normaliseAnswers({ region: "INTL", staff: "6-10" }), P).monthlyTotal, 199);
 });
 
 test("time cost: only from the visitor's numbers; the reduction is the visitor's own hypothetical", () => {

@@ -55,6 +55,7 @@ export const PLANS = {
       "5 Users",
       "1 TB Secure Storage",
       "Everything in Starter",
+      "Finance & Accounting, Inventory and HR",
       "Advanced File Sharing",
       "Team Folders",
       "Role-based Permissions",
@@ -70,8 +71,8 @@ export const PLANS = {
     name: "Business",
     tagline: "For organizations managing sensitive data.",
     color: "purple",
-    priceMonthly: 99, // 17 Nov 2026 (was 49.99): covers a full 5 TB of storage
-    priceYearly: 990,
+    priceMonthly: 199, // 30 Nov 2026 founder decision (was 99; 49.99 before 17 Nov): priced against Odoo / Zoho One, halves the gap to Enterprise
+    priceYearly: 1990,
     maxUsers: 10,
     maxExtraUsers: 15,
     maxStorageGB: 5000,

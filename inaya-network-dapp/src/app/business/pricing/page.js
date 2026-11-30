@@ -30,7 +30,7 @@ function CommercePricing({ region, onPick }) {
   const cards = [
     { id: "professional", name: "Commerce Starter", price: m(CP.starter), note: "add-on to Professional", points: ["1 branch and 1 till", "Your own web store", "1 connected store: Shopify or WooCommerce", "300 online orders a month"] },
     { id: "business", name: "Commerce add-on", price: m(CP.addon), note: "add-on to Business", points: ["2 branches and 3 tills", "Your own web store", "1 Shopify + 1 WooCommerce store", "1,000 online orders a month"] },
-    { id: "business", name: "Business + Commerce", price: m(CP.bundle), note: pk ? `a month, saves PKR ${(30000 + CP.addon.pkr - CP.bundle.pkr).toLocaleString("en-US")}` : `a month, saves $${99 + CP.addon.usd - CP.bundle.usd}`, featured: true, points: ["Everything in Business, plus full Commerce", "2 branches and 3 tills", "Web store + Shopify + WooCommerce", "Point of sale, stock, orders, loyalty, staff rota"] },
+    { id: "business", name: "Business + Commerce", price: m(CP.bundle), note: pk ? `a month, saves PKR ${(30000 + CP.addon.pkr - CP.bundle.pkr).toLocaleString("en-US")}` : `a month, saves $${CP.bundle.businessUsd + CP.addon.usd - CP.bundle.usd}`, featured: true, points: ["Everything in Business, plus full Commerce", "2 branches and 3 tills", "Web store + Shopify + WooCommerce", "Point of sale, stock, orders, loyalty, staff rota"] },
     { id: "enterprise", name: "Enterprise", price: "Included", note: "in the Enterprise plan", points: ["Unlimited branches and tills", "3 connected stores", "Unlimited online orders", "Priority onboarding"] },
   ];
   return (

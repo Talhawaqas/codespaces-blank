@@ -19,6 +19,13 @@ export const PLAN_FEATURES = {
   rolePermissions: { min: "professional", label: "Role-based permissions" },
   activityLogs: { min: "professional", label: "Advanced activity logs" },
   documentAi: { min: "professional", label: "The AI document assistant" },
+  // Founder decision 30 Nov 2026: the business modules start at Professional; Starter is documents, storage and CRM.
+  // Not isNew, so grandfathered companies keep them; pilotException: companies whose people were already emailed
+  // the "from $7.99" pilot offer before 1 Dec 2026 keep them on Starter (see moduleGate.js); pkIncluded: Pakistan's
+  // Starter (PKR 8,000, billingRegion "PK") keeps them (founder decision 30 Nov 2026: the restriction is USD-only).
+  finance: { min: "professional", label: "Finance and accounting", pilotException: true, pkIncluded: true },
+  inventory: { min: "professional", label: "Inventory, stock and purchasing", pilotException: true, pkIncluded: true },
+  hr: { min: "professional", label: "HR and workforce", pilotException: true, pkIncluded: true },
   adminDashboard: { min: "business", label: "The advanced admin dashboard" },
   orgPolicies: { min: "business", label: "Organization-wide policies" },
   auditLogs: { min: "business", label: "Advanced audit logs" },
@@ -58,6 +65,8 @@ export function planAllows(org, key) {
   const plan = getOrgPlan(org);
   if (plan.id === null) return true; // legacy, unrestricted
   if (org?.planGrandfatheredAt && !f.isNew) return true;
+  if (f.pilotException && org?.pilotModulesAt) return true; // emailed the "from $7.99" pilot offer before the change
+  if (f.pkIncluded && org?.billingRegion === "PK") return true; // Pakistan's Starter keeps the business modules
   if (FEATURE_ADD_ON[key] && hasAddOn(org, FEATURE_ADD_ON[key])) return true; // bought as a Professional add-on
   return PLAN_ORDER.indexOf(plan.id) >= PLAN_ORDER.indexOf(f.min);
 }
@@ -67,10 +76,10 @@ export function planGateMessage(org, key) {
   const f = PLAN_FEATURES[key]; const plan = getOrgPlan(org);
   const target = PLANS[f.min].name;
   const addOn = FEATURE_ADD_ON[key] && addOnForPlan(FEATURE_ADD_ON[key], plan.id);
-  return `${f.label} is included in the ${target}${f.min === "enterprise" ? "" : " and Enterprise"} package${f.min === "enterprise" ? "" : "s"}. Your company is on ${plan.name}. ${addOn ? "Add it in Billing > Add-ons, or upgrade" : "Upgrade in Billing"} to use it.`;
+  return `${f.label} is included in the ${target}${f.min === "enterprise" ? "" : f.min === "professional" ? ", Business and Enterprise" : " and Enterprise"} package${f.min === "enterprise" ? "" : "s"}. Your company is on ${plan.name}. ${addOn ? "Add it in Billing > Add-ons, or upgrade" : "Upgrade in Billing"} to use it.`;
 }
 
-export const PLAN_GATE_PROJECTION = { plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, planGrandfatheredAt: 1, addOns: 1 };
+export const PLAN_GATE_PROJECTION = { plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, planGrandfatheredAt: 1, addOns: 1, pilotModulesAt: 1, billingRegion: 1 };
 
 /** Route helper: null when allowed, else { error, status: 403, code: "PLAN_UPGRADE_REQUIRED", requiredPlan }. */
 export async function requirePlanFeature(orgId, key, org = null) {

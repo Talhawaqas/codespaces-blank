@@ -1161,6 +1161,10 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
   const { licenseGate } = await import("./licensing/gate.js");
   const blocked = await licenseGate(req, orgId, { isManager: canManageOrg(membership) });
   if (blocked) return { error: blocked.error, status: blocked.status, code: blocked.code, licenseState: blocked.licenseState };
+  // Business modules by package (founder decision 30 Nov 2026): finance, inventory and HR start at Professional.
+  const { moduleGate } = await import("./moduleGate.js");
+  const gated = await moduleGate(req, orgId);
+  if (gated) return gated;
 
   return { session, membership };
 }
