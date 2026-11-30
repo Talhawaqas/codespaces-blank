@@ -188,6 +188,9 @@ export async function registerLead(p, input) {
   if (p.status !== "active") fail(403, "You can register leads once Inaya has activated your account.", "NOT_ACTIVE");
   const f = { company: t(input.company, 160), website: t(input.website, 200), country: t(input.country, 60), region: t(input.region, 60), industry: t(input.industry, 80), contactName: t(input.contactName, 120), contactEmail: normalizeEmail(input.contactEmail || "") || "", contactPhone: t(input.contactPhone, 40), contactRole: t(input.contactRole, 120), companySize: t(input.companySize, 40), interest: PACKAGES.concat(["unsure"]).includes(input.interest) ? input.interest : "unsure", source: t(input.source, 80), need: t(input.need, 1500), firstContactAt: input.firstContactAt || null, nextAction: t(input.nextAction, 300), notes: t(input.notes, 2000) };
   if (!f.company || !f.country) fail(400, "Company name and country are required.", "REQUIRED");
+  // Founder decision 30 Nov 2026: partners sell outside Pakistan; Inaya sells there directly for now.
+  const host = String(f.website || "").replace(/^[a-z]+:\/\//i, "").split("/")[0].toLowerCase();
+  if (/^\s*(pakistan|pk)\s*$/i.test(f.country) || /\.pk$/.test(host) || /\.pk$/i.test(String(f.contactEmail || ""))) fail(400, "Pakistan is outside your territory: Inaya sells there directly. If you have a Pakistan lead, tell Inaya through Support.", "OUT_OF_TERRITORY");
   if (!f.website && !f.contactEmail) fail(400, "Give the company website or a business email so the lead can be checked.", "NEED_KEY");
   if (f.contactEmail && !isValidEmail(f.contactEmail)) fail(400, "The business email isn't valid.", "BAD_EMAIL");
   const keys = dupKeys({ company: f.company, country: f.country, website: f.website, email: f.contactEmail });

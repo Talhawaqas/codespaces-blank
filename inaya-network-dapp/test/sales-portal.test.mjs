@@ -66,6 +66,10 @@ test("onboarding gates activation; partners can't do management steps; inactive 
 });
 
 test("leads: duplicate privacy, approval, protection + extension, isolation, ownership history", async () => {
+  // Pakistan is outside the partners' territory (founder decision 30 Nov 2026)
+  await assert.rejects(S.registerLead(pa, { company: "Karachi Traders", country: "Pakistan", website: "karachitraders.test" }), /outside your territory/);
+  await assert.rejects(S.registerLead(pa, { company: "Lahore Mart", country: "UAE", website: "https://www.lahoremart.com.pk/shop" }), /outside your territory/);
+  await assert.rejects(S.registerLead(pa, { company: "PK Foods", country: "UK", contactEmail: "ops@pkfoods.pk" }), /outside your territory/);
   const r = await S.registerLead(pa, { company: "Acme Retail LLC", country: "United States", website: "https://www.acme-retail.test/shop", contactEmail: "ceo@acme-retail.test" });
   assert.equal(r.lead.status, "submitted"); leadA = r.lead.id;
   await assert.rejects(S.registerLead(pa, { company: "Acme Retail", country: "United States", website: "acme-retail.test" }), /already registered/);
