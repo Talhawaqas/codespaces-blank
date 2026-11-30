@@ -73,7 +73,12 @@ test("business modules (30 Nov 2026): finance, inventory and HR start at Profess
   assert.equal(moduleForPath("/api/orgs/workforce/rota"), "hr");
   assert.equal(moduleForPath("/api/orgs/crm/contacts"), null, "CRM stays on Starter");
   assert.equal(moduleForPath("/api/orgs/hrx"), null);
-  for (const k of ["finance", "inventory", "hr"]) {
+  assert.equal(moduleForPath("/api/orgs/hospitality/menu"), "industry");
+  assert.equal(moduleForPath("/api/orgs/education/students"), "industry");
+  assert.equal(moduleForPath("/api/orgs/private-capital/funds"), "industry");
+  assert.equal(moduleForPath("/api/orgs/regulated-export-packages"), "industry");
+  assert.equal(moduleForPath("/api/orgs/trust-health"), null, "trust health is not Health OS");
+  for (const k of ["finance", "inventory", "hr", "industry"]) {
     assert.equal(planAllows({ plan: "starter" }, k), false);
     assert.equal(planAllows({ noPlanConfirmedAt: "x" }, k), false);
     assert.equal(planAllows({ plan: "professional" }, k), true);

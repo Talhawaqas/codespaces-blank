@@ -180,7 +180,7 @@ export const saasBusinessModel = {
         },
         { type: "bullets", items: [
           "Plan limits apply only to companies on the new prices; existing customers are never blocked.",
-          "From 30 November 2026, finance, inventory and HR start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module.",
+          "From 30 November 2026, finance, inventory, HR and the industry editions start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module.",
           "Card payments in the online store go through the shop's own Stripe or Safepay account; Inaya never holds the money.",
           "Offline selling and till hardware are in Beta with the first pilot shops and move to \"Available now\" once pilots confirm them on their own equipment.",
         ] },

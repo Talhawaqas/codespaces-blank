@@ -83,7 +83,7 @@ export const workspaceOnboardingGuide = {
           ],
         },
         { type: "note", label: "Pakistan:", text: "packages are invoiced in PKR, with a one-time setup fee of PKR 10,000 for Starter and PKR 25,000 for the other packages. Pilot companies pay 30% less for the first 6 months and a lower setup fee (PKR 7,500 or 12,500)." },
-        { type: "note", label: "Modules:", text: "From 30 November 2026, finance, inventory and HR start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module." },
+        { type: "note", label: "Modules:", text: "From 30 November 2026, finance, inventory, HR and the industry editions start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module." },
         { type: "note", label: "Extras:", text: "Payroll is included in Business and Enterprise (a $35 / PKR 7,500 a month add-on for Professional). Enterprise includes Microsoft Power BI and the AI Gateway for Claude and ChatGPT; Business can add them for $79 / PKR 10,000 and $99 / PKR 12,000 a month." },
         { type: "note", label: "Later:", text: "add extra users (up to 3 on Starter, 10 on Professional, 15 on Business, 20 on Enterprise) or change package from Settings, then Billing. Owners and admins can also download all of the company's data as a ZIP file there." },
       ],

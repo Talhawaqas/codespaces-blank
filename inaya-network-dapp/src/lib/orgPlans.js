@@ -55,7 +55,7 @@ export const PLANS = {
       "5 Users",
       "1 TB Secure Storage",
       "Everything in Starter",
-      "Finance & Accounting, Inventory and HR",
+      "Finance & Accounting, Inventory, HR and Industry Editions",
       "Advanced File Sharing",
       "Team Folders",
       "Role-based Permissions",

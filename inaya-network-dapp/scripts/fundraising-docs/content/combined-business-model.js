@@ -952,7 +952,7 @@ export const combinedBusinessModel = {
         {
           "type": "note",
           "label": "30 November 2026 revision.",
-          "text": "Owner decisions after investor feedback and a competitor price check: Business moves from $99 to $199 a month (Odoo and Zoho One cost roughly $310 to $450 a month for 10 users), and the USD Starter package no longer includes finance, inventory or HR, which now start at Professional ($39). Pakistan prices are unchanged. The model keeps the same customer numbers at the new price, so the gain is a price effect only."
+          "text": "Owner decisions after investor feedback and a competitor price check: Business moves from $99 to $199 a month (Odoo and Zoho One cost roughly $310 to $450 a month for 10 users), and the USD Starter package no longer includes finance, inventory, HR or the industry editions, which now start at Professional ($39). Pakistan prices are unchanged. The model keeps the same customer numbers at the new price, so the gain is a price effect only."
         },
         {
           "type": "note",

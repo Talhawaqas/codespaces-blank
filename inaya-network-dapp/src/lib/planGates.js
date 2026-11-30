@@ -26,6 +26,8 @@ export const PLAN_FEATURES = {
   finance: { min: "professional", label: "Finance and accounting", pilotException: true, pkIncluded: true },
   inventory: { min: "professional", label: "Inventory, stock and purchasing", pilotException: true, pkIncluded: true },
   hr: { min: "professional", label: "HR and workforce", pilotException: true, pkIncluded: true },
+  // Founder decision 30 Nov 2026: the industry editions follow the same Starter rule.
+  industry: { min: "professional", label: "The industry editions (Health, Legal, Education, Hospitality, Government, Private Capital and Regulated OS)", pilotException: true, pkIncluded: true },
   adminDashboard: { min: "business", label: "The advanced admin dashboard" },
   orgPolicies: { min: "business", label: "Organization-wide policies" },
   auditLogs: { min: "business", label: "Advanced audit logs" },

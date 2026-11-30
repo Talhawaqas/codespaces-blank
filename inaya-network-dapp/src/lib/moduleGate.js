@@ -1,6 +1,6 @@
 // src/lib/moduleGate.js -- package gate for the business modules (founder decision 30 Nov 2026).
 //
-// Finance, inventory and HR start at Professional. Called from requireMembership (src/lib/orgs.js), like the
+// Finance, inventory, HR and the industry editions start at Professional. Called from requireMembership (src/lib/orgs.js), like the
 // license gate, so every API under these paths is covered in one place. It is an ADDITIONAL gate: it never grants
 // anything the role, department or record permissions would refuse.
 //
@@ -16,6 +16,8 @@ const MODULE_PATHS = [
   [/^\/api\/orgs\/(finance|financial)(\/|$)/, "finance"],
   [/^\/api\/orgs\/(inventory|stock|procurement)(\/|$)/, "inventory"],
   [/^\/api\/orgs\/(hr|workforce)(\/|$)/, "hr"],
+  // Industry editions (Financial OS is under "finance" above)
+  [/^\/api\/orgs\/(health|legal|education|hospitality|government|private-capital|regulated|regulated-export-packages)(\/|$)/, "industry"],
 ];
 
 const FREE_MAIL = new Set(["gmail.com", "googlemail.com", "yahoo.com", "outlook.com", "hotmail.com", "live.com", "icloud.com", "aol.com", "proton.me", "protonmail.com", "msn.com", "ymail.com", "gmx.com", "mail.com"]);

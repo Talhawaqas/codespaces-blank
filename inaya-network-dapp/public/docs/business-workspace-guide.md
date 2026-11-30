@@ -39,7 +39,7 @@ Inaya Business OS is one system for your whole business: the office (accounts, s
 3. Passkey (fastest): press "Sign in with a passkey" and confirm with your fingerprint, face or phone PIN. Add a passkey first under Account Security (see IT and Security).
 4. Company sign-in (SSO, Enterprise): type your work email and press "Sign in with company SSO". You sign in on your company's Microsoft, Google or Okta page and come straight back.
 
-> Finance, inventory and HR start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) includes every module.
+> Finance, inventory, HR and the industry editions start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) includes every module.
 
 > On Professional you can add single Business features as add-ons: appointments, email campaigns, Inaya Connect (WhatsApp), a client portal, a custom domain, API access or extra storage. Choose them on the request form or later in Billing. Prices are in the Billing section of this guide.
 

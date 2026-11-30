@@ -1333,7 +1333,7 @@ export const gtmStrategy = {
         },
         {
           type: "note",
-          text: "From 30 November 2026, finance, inventory and HR start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module. Pricing Principles: transparent, predictable, scalable, enterprise-friendly, and easy to understand. Complex pricing discourages adoption; simple pricing accelerates purchasing decisions. Both price books are published on the website and enforced in code, so the price a customer sees is the price the system charges.",
+          text: "From 30 November 2026, finance, inventory, HR and the industry editions start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module. Pricing Principles: transparent, predictable, scalable, enterprise-friendly, and easy to understand. Complex pricing discourages adoption; simple pricing accelerates purchasing decisions. Both price books are published on the website and enforced in code, so the price a customer sees is the price the system charges.",
         },
       ],
     },
