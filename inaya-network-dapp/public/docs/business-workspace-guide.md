@@ -14,7 +14,7 @@ Inaya Business OS is one system for your whole business: the office (accounts, s
 | --- | --- | --- | --- | --- |
 | Starter | 2 | 250 GB | $7.99 | PKR 8,000 |
 | Professional | 5 | 1 TB | $39 | PKR 20,000 |
-| Business | 10 | 5 TB | $99 | PKR 30,000 |
+| Business | 10 | 5 TB | $199 | PKR 30,000 |
 | Enterprise | 25 | 10 TB | $799 | PKR 60,000 |
 
 **Create your company**
@@ -38,6 +38,8 @@ Inaya Business OS is one system for your whole business: the office (accounts, s
 2. Email link: type your email and press "Send sign-in link", then open the email. Or press "Continue with Google".
 3. Passkey (fastest): press "Sign in with a passkey" and confirm with your fingerprint, face or phone PIN. Add a passkey first under Account Security (see IT and Security).
 4. Company sign-in (SSO, Enterprise): type your work email and press "Sign in with company SSO". You sign in on your company's Microsoft, Google or Okta page and come straight back.
+
+> Finance, inventory and HR start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) includes every module.
 
 > On Professional you can add single Business features as add-ons: appointments, email campaigns, Inaya Connect (WhatsApp), a client portal, a custom domain, API access or extra storage. Choose them on the request form or later in Billing. Prices are in the Billing section of this guide.
 

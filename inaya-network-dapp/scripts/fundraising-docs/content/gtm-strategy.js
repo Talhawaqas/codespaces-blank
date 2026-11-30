@@ -271,7 +271,7 @@ export const gtmStrategy = {
           heading: "Revenue Strategy",
           body: "Inaya combines multiple complementary revenue streams designed to scale with network adoption:",
           bullets: [
-            "Pay-As-You-Go storage (6.49 USDT per TB a month)", "Corporate Reserve subscriptions (17,970 / 34,740 / 65,880 USDT a year)", "Business OS packages ($7.99 to $799 a month, or PKR 8,000 to 60,000 in Pakistan)", "Inaya Commerce add-ons ($49 to $169 a month; included in Enterprise)",
+            "Pay-As-You-Go storage (6.49 USDT per TB a month)", "Corporate Reserve subscriptions (17,970 / 34,740 / 65,880 USDT a year)", "Business OS packages ($7.99 to $799 a month, or PKR 8,000 to 60,000 in Pakistan)", "Inaya Commerce add-ons ($49 to $269 a month; included in Enterprise)",
             "Extra users and one-time setup fees", "Enterprise storage plans and API consumption", "Future premium enterprise services",
           ],
         },
@@ -1312,7 +1312,7 @@ export const gtmStrategy = {
           rows: [
             ["Starter", "2", "250 GB", "$7.99", "$79", "8,000", "10,000"],
             ["Professional", "5", "1 TB", "$39", "$390", "20,000", "25,000"],
-            ["Business", "10", "5 TB", "$99", "$990", "30,000", "25,000"],
+            ["Business", "10", "5 TB", "$199", "$1,990", "30,000", "25,000"],
             ["Enterprise", "25", "10 TB", "$799", "$7,990", "60,000", "25,000"],
           ],
         },
@@ -1327,13 +1327,13 @@ export const gtmStrategy = {
           rows: [
             ["Commerce Starter (on Professional)", "$49", "8,000", "1 branch, 1 till, own web store, 1 Shopify or WooCommerce store, 300 online orders a month"],
             ["Commerce add-on (on Business)", "$79", "12,000", "2 branches, 3 tills, own web store, 1 Shopify + 1 WooCommerce store, 1,000 online orders a month"],
-            ["Business + Commerce bundle", "$169", "40,000", "The Business package with the Commerce add-on"],
+            ["Business + Commerce bundle", "$269", "40,000", "The Business package with the Commerce add-on"],
             ["Enterprise", "Included", "Included", "Unlimited branches and tills, 3 connected stores"],
           ],
         },
         {
           type: "note",
-          text: "Pricing Principles: transparent, predictable, scalable, enterprise-friendly, and easy to understand. Complex pricing discourages adoption; simple pricing accelerates purchasing decisions. Both price books are published on the website and enforced in code, so the price a customer sees is the price the system charges.",
+          text: "From 30 November 2026, finance, inventory and HR start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module. Pricing Principles: transparent, predictable, scalable, enterprise-friendly, and easy to understand. Complex pricing discourages adoption; simple pricing accelerates purchasing decisions. Both price books are published on the website and enforced in code, so the price a customer sees is the price the system charges.",
         },
       ],
     },

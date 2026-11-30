@@ -23,7 +23,7 @@ export const combinedBusinessModel = {
           "text": [
             "Inaya earns money from two products on one encrypted storage foundation, reported as one company. The DePIN storage network charges by the terabyte and through yearly Corporate Reserve contracts. Inaya Business OS sells monthly or yearly subscriptions, in US dollars internationally and in rupees in Pakistan.",
             "This revision replaces the old $2K placeholder for international Workspace revenue with a month-by-month customer forecast driven by two dedicated salespeople, adds the planned ten-person Pakistan team with founder salaries, and sets team and office at $200K in Year 1. DePIN storage revenue, node-operator payouts, the $400K–$800K storage infrastructure and the $300K of one-time Year 1 costs are unchanged.",
-            "Timeline (founder, 26 November 2026): Year 1 runs from Q3 2027, when the pre-seed closes, to Q2 2028; Year 2 from Q3 2028 to Q2 2029, and so on. In the Base scenario the company loses $505K in Year 1, which the $2M pre-seed covers, is profitable from Year 2, and never has less than $1.49M in cash. Profit comes overwhelmingly from Corporate Reserve storage, sold from Q3 2027 through the card checkout and on-chain from mainnet (planned Q1 2028, after the security audit); the Workspace is already earning from January 2027."
+            "Timeline (founder, 26 November 2026): Year 1 runs from Q3 2027, when the pre-seed closes, to Q2 2028; Year 2 from Q3 2028 to Q2 2029, and so on. In the Base scenario the company loses $497K in Year 1, which the $2M pre-seed covers, is profitable from Year 2, and never has less than $1.50M in cash. Profit comes overwhelmingly from Corporate Reserve storage, sold from Q3 2027 through the card checkout and on-chain from mainnet (planned Q1 2028, after the security audit); the Workspace is already earning from January 2027."
           ]
         },
         {
@@ -73,7 +73,7 @@ export const combinedBusinessModel = {
             [
               "Business OS (international)",
               "Companies",
-              "$7.99 / $39 / $99 / $799 a month",
+              "$7.99 / $39 / $199 / $799 a month",
               "Live on the website"
             ],
             [
@@ -370,11 +370,11 @@ export const combinedBusinessModel = {
             ],
             [
               "Recognised revenue (subscriptions, extra users, extra storage, add-ons)",
-              "$81K",
-              "$315K",
-              "$606K",
-              "$918K",
-              "$1.25M"
+              "$91K",
+              "$352K",
+              "$678K",
+              "$1.03M",
+              "$1.40M"
             ],
             [
               "MRR at year-end",
@@ -651,8 +651,8 @@ export const combinedBusinessModel = {
             ],
             [
               "Total operating costs",
-              "-$908K",
-              "-$763K",
+              "-$909K",
+              "-$764K",
               "-$916K",
               "-$1.07M",
               "-$1.22M"
@@ -692,11 +692,11 @@ export const combinedBusinessModel = {
             ],
             [
               "Business OS — international",
-              "$81K",
-              "$315K",
-              "$606K",
-              "$918K",
-              "$1.25M"
+              "$91K",
+              "$352K",
+              "$678K",
+              "$1.03M",
+              "$1.40M"
             ],
             [
               "Business OS — Pakistan (not revised)",
@@ -708,11 +708,11 @@ export const combinedBusinessModel = {
             ],
             [
               "Total revenue",
-              "$585K",
-              "$2.83M",
-              "$9.31M",
-              "$29.3M",
-              "$72.8M"
+              "$594K",
+              "$2.87M",
+              "$9.39M",
+              "$29.4M",
+              "$72.9M"
             ],
             [
               "Node-operator share (35% of storage)",
@@ -724,43 +724,43 @@ export const combinedBusinessModel = {
             ],
             [
               "Payment, hosting and platform costs",
-              "-$7.3K",
-              "-$23K",
-              "-$46K",
-              "-$78K",
-              "-$117K"
+              "-$7.6K",
+              "-$24K",
+              "-$48K",
+              "-$81K",
+              "-$121K"
             ],
             [
               "Gross profit",
-              "$403K",
-              "$1.94M",
-              "$6.24M",
-              "$19.3M",
-              "$47.7M"
+              "$412K",
+              "$1.97M",
+              "$6.31M",
+              "$19.4M",
+              "$47.8M"
             ],
             [
               "Gross margin",
               "69%",
-              "68%",
+              "69%",
               "67%",
               "66%",
               "66%"
             ],
             [
               "Total operating costs",
-              "-$908K",
-              "-$763K",
+              "-$909K",
+              "-$764K",
               "-$916K",
               "-$1.07M",
               "-$1.22M"
             ],
             [
               "Net income",
-              "-$505K",
-              "$1.17M",
-              "$5.33M",
-              "$18.2M",
-              "$46.5M"
+              "-$497K",
+              "$1.21M",
+              "$5.40M",
+              "$18.3M",
+              "$46.6M"
             ],
             [
               "Funding received",
@@ -772,11 +772,11 @@ export const combinedBusinessModel = {
             ],
             [
               "Cash at year-end",
-              "$1.49M",
-              "$2.67M",
-              "$7.99M",
-              "$26.2M",
-              "$72.7M"
+              "$1.50M",
+              "$2.71M",
+              "$8.11M",
+              "$26.5M",
+              "$73.1M"
             ]
           ]
         },
@@ -921,6 +921,40 @@ export const combinedBusinessModel = {
           "text": "Owner decisions: the AI Gateway ($99), Power BI ($79) and Payroll ($35) add-ons are modelled at moderate take-up (25% and 10% of Business customers, 30% of Professional customers; Enterprise includes them), and 3 commission-only Account Managers sign 1 new international customer each a month from the 1 January 2027 launch, paid only commission. The salaried international salespeople are unchanged and are hired when the office opens. Pakistan revenue is still not revised. Year 1 international customers signed rise from 60 to 96."
         },
         {
+          "type": "table",
+          "headers": [
+            "Year 1 net income bridge, 30 Nov 2026 revision",
+            "USD"
+          ],
+          "rows": [
+            [
+              "Year 1 net income, 29 Nov 2026 revision",
+              "-$505K"
+            ],
+            [
+              "1. Business package at $199 a month ($1,990 a year), was $99; Business + Commerce bundle $269, was $169: same customer numbers",
+              "+$9.6K"
+            ],
+            [
+              "2. Account Manager commission on the higher Business price",
+              "-$0.8K"
+            ],
+            [
+              "3. Payment processing and hosting on the new revenue",
+              "-$0.3K"
+            ],
+            [
+              "Year 1 net income, 30 Nov 2026 revision",
+              "-$497K"
+            ]
+          ]
+        },
+        {
+          "type": "note",
+          "label": "30 November 2026 revision.",
+          "text": "Owner decisions after investor feedback and a competitor price check: Business moves from $99 to $199 a month (Odoo and Zoho One cost roughly $310 to $450 a month for 10 users), and the USD Starter package no longer includes finance, inventory or HR, which now start at Professional ($39). Pakistan prices are unchanged. The model keeps the same customer numbers at the new price, so the gain is a price effect only."
+        },
+        {
           "type": "note",
           "label": "Where the improvement comes from.",
           "text": "Higher international Workspace revenue and the lower team-and-office figure, less the extra payment and hosting costs. None of it comes from reducing DePIN storage infrastructure or the one-time costs."
@@ -961,43 +995,43 @@ export const combinedBusinessModel = {
             ],
             [
               "Conservative — international Workspace revenue",
-              "$54K",
-              "$185K",
-              "$346K",
-              "$516K",
-              "$693K"
+              "$60K",
+              "$207K",
+              "$386K",
+              "$575K",
+              "$772K"
             ],
             [
               "Conservative — total revenue",
-              "$181K",
-              "$821K",
-              "$2.54M",
-              "$7.63M",
-              "$18.6M"
+              "$187K",
+              "$842K",
+              "$2.58M",
+              "$7.69M",
+              "$18.7M"
             ],
             [
               "Conservative — gross margin",
               "73%",
-              "71%",
+              "72%",
               "69%",
               "67%",
               "66%"
             ],
             [
               "Conservative — net income",
-              "-$775K",
-              "-$176K",
-              "$836K",
-              "$4.04M",
-              "$11.1M"
+              "-$770K",
+              "-$156K",
+              "$874K",
+              "$4.10M",
+              "$11.2M"
             ],
             [
               "Conservative — cash at year-end",
-              "$1.22M",
-              "$1.05M",
-              "$1.88M",
-              "$5.93M",
-              "$17.0M"
+              "$1.23M",
+              "$1.07M",
+              "$1.95M",
+              "$6.05M",
+              "$17.2M"
             ],
             [
               "Base — international customers at year-end",
@@ -1009,43 +1043,43 @@ export const combinedBusinessModel = {
             ],
             [
               "Base — international Workspace revenue",
-              "$81K",
-              "$315K",
-              "$606K",
-              "$918K",
-              "$1.25M"
+              "$91K",
+              "$352K",
+              "$678K",
+              "$1.03M",
+              "$1.40M"
             ],
             [
               "Base — total revenue",
-              "$585K",
-              "$2.83M",
-              "$9.31M",
-              "$29.3M",
-              "$72.8M"
+              "$594K",
+              "$2.87M",
+              "$9.39M",
+              "$29.4M",
+              "$72.9M"
             ],
             [
               "Base — gross margin",
               "69%",
-              "68%",
+              "69%",
               "67%",
               "66%",
               "66%"
             ],
             [
               "Base — net income",
-              "-$505K",
-              "$1.17M",
-              "$5.33M",
-              "$18.2M",
-              "$46.5M"
+              "-$497K",
+              "$1.21M",
+              "$5.40M",
+              "$18.3M",
+              "$46.6M"
             ],
             [
               "Base — cash at year-end",
-              "$1.49M",
-              "$2.67M",
-              "$7.99M",
-              "$26.2M",
-              "$72.7M"
+              "$1.50M",
+              "$2.71M",
+              "$8.11M",
+              "$26.5M",
+              "$73.1M"
             ],
             [
               "Optimistic — international customers at year-end",
@@ -1057,19 +1091,19 @@ export const combinedBusinessModel = {
             ],
             [
               "Optimistic — international Workspace revenue",
-              "$136K",
-              "$512K",
-              "$972K",
-              "$1.47M",
-              "$2.00M"
+              "$148K",
+              "$557K",
+              "$1.06M",
+              "$1.60M",
+              "$2.18M"
             ],
             [
               "Optimistic — total revenue",
-              "$892K",
-              "$4.29M",
-              "$14.0M",
-              "$44.0M",
-              "$109.3M"
+              "$904K",
+              "$4.33M",
+              "$14.1M",
+              "$44.1M",
+              "$109.4M"
             ],
             [
               "Optimistic — gross margin",
@@ -1081,19 +1115,19 @@ export const combinedBusinessModel = {
             ],
             [
               "Optimistic — net income",
-              "-$291K",
-              "$2.18M",
-              "$8.51M",
-              "$28.0M",
-              "$70.5M"
+              "-$280K",
+              "$2.22M",
+              "$8.60M",
+              "$28.1M",
+              "$70.6M"
             ],
             [
               "Optimistic — cash at year-end",
-              "$1.71M",
-              "$3.89M",
-              "$12.4M",
-              "$40.4M",
-              "$110.9M"
+              "$1.72M",
+              "$3.94M",
+              "$12.5M",
+              "$40.7M",
+              "$111.3M"
             ]
           ]
         },

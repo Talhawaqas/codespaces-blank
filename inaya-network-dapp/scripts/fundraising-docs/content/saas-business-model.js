@@ -133,7 +133,7 @@ export const saasBusinessModel = {
           rows: [
             ["Starter", "$7.99/mo · $79/yr", "2", "250 GB", "5 GB"],
             ["Professional (Most Popular)", "$39/mo · $390/yr", "5", "1 TB", "10 GB"],
-            ["Business", "$99/mo · $990/yr", "10", "5 TB", "25 GB"],
+            ["Business", "$199/mo · $1,990/yr", "10", "5 TB", "25 GB"],
             ["Enterprise", "$799/mo · $7,990/yr", "Up to 25", "10 TB", "100 GB"],
           ],
         },
@@ -172,7 +172,7 @@ export const saasBusinessModel = {
           rows: [
             ["Commerce Starter (add-on to Professional)", "$49", "PKR 8,000", "1 branch, 1 till, own web store, 1 Shopify or WooCommerce store, 300 online orders a month"],
             ["Commerce add-on (add-on to Business)", "$79", "PKR 12,000", "2 branches, 3 tills, own web store, 1 Shopify + 1 WooCommerce store, 1,000 online orders a month"],
-            ["Business + Commerce bundle", "$169", "PKR 40,000", "The Business package with the Commerce add-on, saving $9 / PKR 2,000 a month"],
+            ["Business + Commerce bundle", "$269", "PKR 40,000", "The Business package with the Commerce add-on, saving $9 / PKR 2,000 a month"],
             ["Enterprise", "Included", "Included", "Unlimited branches and tills, 3 connected stores, unlimited online orders"],
             ["Extra branch / extra till", "$19 / $12", "PKR 5,000 / 3,000", "Per month"],
             ["Extra 1,000 online orders", "$15", "PKR 2,500", "Per block, monthly or for one month only; Commerce Starter and Commerce add-on, up to 3 blocks a month"],
@@ -180,6 +180,7 @@ export const saasBusinessModel = {
         },
         { type: "bullets", items: [
           "Plan limits apply only to companies on the new prices; existing customers are never blocked.",
+          "From 30 November 2026, finance, inventory and HR start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) keeps every module.",
           "Card payments in the online store go through the shop's own Stripe or Safepay account; Inaya never holds the money.",
           "Offline selling and till hardware are in Beta with the first pilot shops and move to \"Available now\" once pilots confirm them on their own equipment.",
         ] },
