@@ -245,7 +245,7 @@ export async function createOpp(p, input) {
   const l = await ownLead(p, input.leadId); if (!["approved"].includes(l.status)) fail(409, "Create opportunities from approved leads.", "LEAD_NOT_APPROVED");
   if (!protection(l, await currentPolicy()).active) fail(409, "This lead's protection has expired; ask management to review it.", "LEAD_EXPIRED");
   const pkg = PACKAGES.includes(input.package) ? input.package : fail(400, "Choose Business or Enterprise.", "PACKAGE");
-  const billing = input.billing === "annual" ? "annual" : "monthly"; const currency = input.currency === "PKR" ? "PKR" : "USD";
+  const billing = input.billing === "annual" ? "annual" : "monthly"; const currency = "USD"; // founder 30 Nov 2026: partners sell outside Pakistan, in USD only (Pakistan sales are handled by Inaya)
   const price = await listPrice(pkg, billing, currency);
   const doc = { ...scope(), kind: K.opp, partnerId: p._id, leadId: l._id, name: t(input.name, 160) || l.company, package: pkg, billing, currency, listPrice: price, estimatedValue: price, stage: "new", expectedClose: input.expectedClose || null, nextAction: t(input.nextAction, 300), contacts: t(input.contacts, 1000), notes: t(input.notes, 3000), stageHistory: [{ stage: "new", at: nowIso(), by: p.email }], createdAt: nowIso() };
   const c = await col(); const r = await c.insertOne(doc); await audit(p.email, "SALES_OPP_CREATED", r.insertedId, { lead: String(l._id) }); return oppView({ ...doc, _id: r.insertedId });

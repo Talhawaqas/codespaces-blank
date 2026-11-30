@@ -83,7 +83,7 @@ function Pipeline({ d, act, active }) {
       <Field label="Approved lead"><Select value={f.leadId} onChange={(e) => setF({ ...f, leadId: e.target.value })} options={[["", "Choose…"], ...approved.map((l) => [l.id, l.company])]} /></Field>
       <Field label="Package"><Select value={f.package} onChange={(e) => setF({ ...f, package: e.target.value })} options={[["business", "Business"], ["enterprise", "Enterprise"]]} /></Field>
       <Field label="Billing"><Select value={f.billing} onChange={(e) => setF({ ...f, billing: e.target.value })} options={[["monthly", "Monthly"], ["annual", "Annual"]]} /></Field>
-      <Field label="Currency"><Select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} options={["USD", "PKR"]} /></Field>
+      <Field label="Currency"><Input value="USD" disabled /></Field>
       <Field label="Expected close"><Input type="date" value={f.expectedClose} onChange={(e) => setF({ ...f, expectedClose: e.target.value })} /></Field>
       <Field label="Next action"><Input value={f.nextAction} onChange={(e) => setF({ ...f, nextAction: e.target.value })} /></Field>
       <div><Btn type="submit" disabled={!f.leadId}>Create</Btn></div>
