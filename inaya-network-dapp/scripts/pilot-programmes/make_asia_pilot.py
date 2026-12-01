@@ -30,7 +30,7 @@ s.append(Paragraph("Summary", H2))
 s.append(Paragraph("We invite your company to a 6-month pilot of Inaya Business OS at 30% off, from <b>$5.59 a month</b>, to run your HR, operations, accounting, sales, purchasing and inventory in one secure system.", P))
 s += bl([
     "<b>Priced in US dollars</b>, so the price doesn't move with exchange rates, and paid by bank transfer against our invoice.",
-    "<b>Set up for you:</b> we create your workspace, import your staff, customers and products, and train your team, for a one-time setup fee from $29 for pilot companies.",
+    "<b>Set up for you:</b> we create your workspace, import your staff, customers and products, and train your team, for a one-time setup fee from $99.",
     "<b>Low risk:</b> 30% off for the full 6 months, cancel with 14 days' notice, and take all your data with you at any time.",
     "<b>Shaped by you:</b> pilot companies help decide what we build next. One pilot company's suggestion became our classic ERP layout.",
 ])
@@ -45,7 +45,7 @@ s.append(table([
     ["The owner asks five people to know where things stand", "One dashboard showing what needs attention today"],
 ], [W * 0.48, W * 0.52]))
 s.append(Paragraph("What's included", H2))
-s.append(Paragraph("Every package includes the modules below, on Windows, Linux, Android and in the browser, laid out like a classic desktop ERP.", P))
+s.append(Paragraph("From Professional up, every package includes the modules below, on Windows, Linux, Android and in the browser, laid out like a classic desktop ERP. Starter covers documents, storage and CRM.", P))
 s.append(table([
     ["Area", "What your team can do"],
     ["People (HR)", "Employee records, leave requests and approvals, department managers, onboarding checklists"],
@@ -77,7 +77,7 @@ s.append(table([
 ], [W * 0.18, W * 0.14, W * 0.22, W * 0.26, W * 0.20]))
 s += bl([
     "<b>Extra users:</b> $3 per user per month ($2.10 during the pilot), up to 3 extra on Starter, 10 on Professional, 15 on Business and 20 on Enterprise. For more users, move up a package. One package per company; you can upgrade at any time.",
-    "<b>Setup, data import and training (one time):</b> pilot companies pay $29 (Starter) or $49 (other packages); the standard fee is $39 or $89.",
+    "<b>Setup, data import and training (one time):</b> $99 (Starter), $299 (Professional), $599 (Business) or $1,499 (Enterprise: data migration and configuration, with dedicated onboarding included). Companies invited to the pilot before 1 December 2026 keep the $29 (Starter) or $49 setup fee quoted to them.",
     "<b>After the pilot:</b> the standard price applies from month 7. Pilot companies keep that price for their first 12 months after the pilot, and an annual contract costs 10 months for 12.",
     "<b>Larger companies:</b> for more than 45 users, we prepare a custom quote.",
 ])

@@ -55,6 +55,7 @@ export async function GET(req) {
       contactSalesOnly: !!p.contactSalesOnly,
       priceMonthly: p.priceMonthly,
       priceYearly: p.priceYearly,
+      setupFeeUsd: p.setupFeeUsd,
       maxUsers: p.maxUsers,
       maxStorageGB: p.maxStorageGB,
       maxFileSizeMB: p.maxFileSizeMB,

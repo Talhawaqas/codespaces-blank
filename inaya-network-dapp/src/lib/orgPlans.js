@@ -23,6 +23,7 @@ export const PLANS = {
     color: "green",
     priceMonthly: 7.99,
     priceYearly: 79,
+    setupFeeUsd: 99, // one-time USD setup (founder decision 1 Dec 2026)
     maxUsers: 2,
     maxExtraUsers: 3,
     maxStorageGB: 250,
@@ -47,6 +48,7 @@ export const PLANS = {
     popular: true,
     priceMonthly: 39, // 17 Nov 2026 (was 28)
     priceYearly: 390,
+    setupFeeUsd: 299,
     maxUsers: 5,
     maxExtraUsers: 10,
     maxStorageGB: 1000,
@@ -73,6 +75,7 @@ export const PLANS = {
     color: "purple",
     priceMonthly: 199, // 30 Nov 2026 founder decision (was 99; 49.99 before 17 Nov): priced against Odoo / Zoho One, halves the gap to Enterprise
     priceYearly: 1990,
+    setupFeeUsd: 599,
     maxUsers: 10,
     maxExtraUsers: 15,
     maxStorageGB: 5000,
@@ -105,6 +108,7 @@ export const PLANS = {
     contactSalesOnly: true,
     priceMonthly: 799,
     priceYearly: 7990,
+    setupFeeUsd: 1499, // data migration and configuration; dedicated onboarding stays included
     maxUsers: 25,
     maxExtraUsers: 20,
     maxStorageGB: 10000,

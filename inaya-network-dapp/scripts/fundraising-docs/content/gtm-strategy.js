@@ -694,7 +694,7 @@ export const gtmStrategy = {
           headers: ["Pilot programme (November 2026)", "Who", "Terms"],
           rows: [
             ["Pakistan", "Mid-size manufacturers and pharma, traders and distributors, clinics, schools", "Priced in PKR. 10 pilot places at 30% off for 6 months; setup free for the first 5, then PKR 7,500 or 12,500"],
-            ["Asia — India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines", "The same four industries", "Priced in USD. 10 pilot places per country at 30% off for 6 months; setup always charged ($29 or $49)"],
+            ["Asia — India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines", "The same four industries", "Priced in USD. 10 pilot places per country at 30% off for 6 months; setup always charged (from $99)"],
             ["United Kingdom", "Food and drink producers, cosmetics, food supplements, trade wholesale", "Direct email outreach to company role addresses"],
           ],
         },
@@ -1362,7 +1362,7 @@ export const gtmStrategy = {
         {
           type: "subsection",
           heading: "Revenue Stream Four — Business OS Subscriptions",
-          body: "Monthly or yearly package fees from companies, paid before the workspace opens, plus extra users and one-time setup fees (PKR 10,000 or 25,000 in Pakistan; $39 or $89 in the Asia programme). This stream does not depend on the token, the mainnet date or crypto adoption.",
+          body: "Monthly or yearly package fees from companies, paid before the workspace opens, plus extra users and one-time setup fees (PKR 10,000 or 25,000 in Pakistan; from $99 to $1,499 for USD customers). This stream does not depend on the token, the mainnet date or crypto adoption.",
         },
         {
           type: "table",

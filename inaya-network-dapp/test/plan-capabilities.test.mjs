@@ -291,6 +291,21 @@ test("add-ons: requested with the package, charged, and applied on activation", 
   const usdOrg = await mkOrg(null, { plan: null });
   const r = await requestUsdPlan({ orgId: usdOrg, planId: "professional", addOns: { connect: true, storageTB: 1 }, actorEmail: `a-${RUN}@plancap.test`, membership: owner, contact: { name: "A", phone: "+92 300 0000000" } });
   assert.equal(r.request.amountUsd, 39 + 35 + 30);
+  assert.equal(r.request.setupFeeUsd, 299, "USD setup fee with the first package (1 Dec 2026)");
+  {
+    const { invoiceLines } = await import("../src/lib/invoicing.js");
+    const inv = invoiceLines({ planId: "professional", interval: "month", currency: "USD", amountUsd: 104, setupFeeUsd: 299 }, 1);
+    assert.equal(inv.total, 104 + 299); assert.match(inv.lines[1].description, /One-time setup/);
+    // a company whose domain was emailed our earlier terms before 1 Dec 2026 keeps the lowest fee quoted then ($49; $29 on Starter)
+    const d0 = await db(); const early = await mkOrg(null, { plan: null }); await mkMember(early, `boss-${RUN}@early-${RUN}.test`);
+    await d0.collection("sales_leads").insertOne({ email: `info-${RUN}@early-${RUN}.test`, status: "EMAILED", emailedAt: "2026-11-20T09:00:00.000Z", planCapTest: RUN });
+    try {
+      const e = await requestUsdPlan({ orgId: early, planId: "business", actorEmail: `boss-${RUN}@early-${RUN}.test`, membership: owner });
+      assert.equal(e.request.setupFeeUsd, 49);
+      const fresh = await requestUsdPlan({ orgId: await mkOrg(null, { plan: null }), planId: "enterprise", actorEmail: `z-${RUN}@fresh-${RUN}.test`, membership: owner });
+      assert.equal(fresh.request.setupFeeUsd, 1499);
+    } finally { await d0.collection("sales_leads").deleteMany({ planCapTest: RUN }); }
+  }
   const bad = await requestUsdPlan({ orgId: usdOrg, planId: "business", addOns: { connect: true }, actorEmail: "a@x.test", membership: owner });
   assert.equal(bad.status, 400);
   const pkOrg = await mkOrg(null, { plan: null });

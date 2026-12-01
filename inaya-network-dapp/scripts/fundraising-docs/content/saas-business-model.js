@@ -161,7 +161,7 @@ export const saasBusinessModel = {
           lead: "Pilot programmes (current terms):",
           items: [
             "Pakistan — 10 pilot companies pay 30% less for the first 6 months (extra users PKR 1,750). The first 5 get setup free; pilot companies 6–10 pay PKR 7,500 (Starter) or 12,500 (other packages).",
-            "Asia (India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines) — priced in USD, 10 pilot places per country, 30% off the package and extra users ($2.10) for 6 months. Setup is always charged: $29 (Starter) or $49 for pilot companies, $39 or $89 otherwise.",
+            "Asia (India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines) — priced in USD, 10 pilot places per country, 30% off the package and extra users ($2.10) for 6 months. Setup is always charged: $99 (Starter), $299 (Professional), $599 (Business) or $1,499 (Enterprise: data migration and configuration, with dedicated onboarding included).",
           ],
         },
 
@@ -194,7 +194,7 @@ export const saasBusinessModel = {
           type: "bullets",
           items: [
             "Recurring subscription revenue. Monthly or annual per-company billing across four packages, invoiced and paid by NayaPay or bank transfer before the workspace opens (prepaid, so no unpaid usage).",
-            "One-time setup fees. Charged per company in Pakistan (PKR 10,000 or 25,000) and in the Asia programme ($39 or $89; $29 or $49 for pilots), covering onboarding time.",
+            "One-time setup fees. Charged per company in Pakistan (PKR 10,000 or 25,000) and for USD customers ($99 (Starter), $299 (Professional), $599 (Business) or $1,499 (Enterprise: data migration and configuration, with dedicated onboarding included)), covering setup time.",
             "Seat and storage expansion revenue. Companies that outgrow their package's limits pay incrementally for additional users or storage rather than being forced into a full package jump.",
             "Enterprise contracts. Organizations beyond Enterprise's listed capacity are handled as direct sales engagements with custom pricing.",
             "Inaya Commerce add-on revenue. Commerce Starter, the Commerce add-on, the Business + Commerce bundle, extra branches and tills, and extra online-order blocks ($15 / PKR 2,500 per 1,000 orders, added 24 Nov 2026 and not yet in the forecast below). The Combined Financial Model's base case (take-up of 20% of Professional, 30% of Business and 50% of Enterprise customers) puts Commerce revenue at about $2.2K in year 1 rising to about $57.5K in year 5, shown separately from the package revenue above.",

@@ -72,6 +72,7 @@ export function invoiceLines(r, months = 1) {
   const label = `${plan?.name || r.planId} package${r.extraUsers ? ` with ${r.extraUsers} extra users` : ""}${r.pilot ? " (pilot price, 30% off)" : ""}`;
   const lines = [{ description: `${label}, ${r.interval === "year" ? "1 year" : `${periods} month${periods > 1 ? "s" : ""}`}`, quantity: periods, unit: per, amount: per * periods }];
   if (r.setupFeePkr && currency === "PKR") lines.push({ description: "One-time setup", quantity: 1, unit: r.setupFeePkr, amount: r.setupFeePkr });
+  if (r.setupFeeUsd && currency === "USD") lines.push({ description: r.planId === "enterprise" ? "One-time setup: data migration and configuration" : "One-time setup: data import, configuration and training", quantity: 1, unit: r.setupFeeUsd, amount: r.setupFeeUsd });
   return { currency, lines, total: lines.reduce((a, l) => a + l.amount, 0), periods };
 }
 

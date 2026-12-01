@@ -117,10 +117,21 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
 
   const method = PAYMENT_METHODS[paymentMethod] ? paymentMethod : "bank_transfer";
   const amountUsd = (interval === "year" ? plan.priceYearly + extra * EXTRA_USER_MONTHLY_USD * 10 : plan.priceMonthly + extra * EXTRA_USER_MONTHLY_USD) + addOnsPrice(ao.addOns, { currency: "USD", interval });
+  // One-time USD setup fee with a company's first package only, never on upgrades or renewals (founder decision 1 Dec 2026:
+  // Starter $99, Professional $299, Business $599, Enterprise $1,499). Companies our outreach emailed before 1 Dec 2026 keep
+  // the lowest setup fee quoted then ($29 Starter, $49 other packages, the Asia pilot terms); companies promised free setup pay nothing.
+  let setupFeeUsd = 0, setupFeeReason = null;
+  if (!org.plan) {
+    const { wasEmailedPilotLead } = await import("./moduleGate.js");
+    const promised = await setupPromisedTo([actorEmail, org.ownerEmail]);
+    const earlier = !promised && (await wasEmailedPilotLead(db, org._id));
+    setupFeeUsd = promised ? 0 : earlier ? (planId === "starter" ? 29 : 49) : plan.setupFeeUsd || 0;
+    setupFeeReason = promised ? "promised_in_outreach" : earlier ? "earlier_terms" : "standard";
+  }
   const now = new Date().toISOString();
   const doc = {
     orgId: toObjectId(orgId), orgName: org.name || null, planId, interval, pilot: false, extraUsers: extra, addOns: ao.addOns,
-    currency: "USD", amountUsd: Math.round(amountUsd * 100) / 100, paymentMethod: method, contact,
+    currency: "USD", amountUsd: Math.round(amountUsd * 100) / 100, setupFeeUsd, setupFeeReason, paymentMethod: method, contact,
     status: "pending", requestedByEmail: actorEmail, requestedAt: now,
   };
   const col = await requests();
@@ -132,9 +143,9 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
 
   const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
   const extras = describeAddOns(ao.addOns);
-  const what = `${plan.name} (${users})${extras ? ` with add-ons: ${extras}` : ""}, $${doc.amountUsd.toLocaleString("en-US")} per ${interval}`;
+  const what = `${plan.name} (${users})${extras ? ` with add-ons: ${extras}` : ""}, $${doc.amountUsd.toLocaleString("en-US")} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of $${setupFeeUsd.toLocaleString("en-US")}` : ""}`;
   await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: method, currency: "USD" });
-  return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, amountUsd: doc.amountUsd, paymentMethod: method, status: "pending" } };
+  return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, amountUsd: doc.amountUsd, setupFeeUsd, paymentMethod: method, status: "pending" } };
 }
 
 const INTERVALS = ["month", "year"];
@@ -238,7 +249,7 @@ export async function listBillingRequests({ limit = 100 } = {}) {
   const rows = await col.find({ kind: { $exists: false } }).sort({ requestedAt: -1 }).limit(limit).toArray();
   return rows.map((r) => ({
     id: String(r._id), orgId: String(r.orgId), orgName: r.orgName, planId: r.planId, interval: r.interval, pilot: !!r.pilot,
-    extraUsers: r.extraUsers || 0, addOns: r.addOns || {}, amountPkr: r.amountPkr, setupFeePkr: r.setupFeePkr || 0, setupFeeReason: r.setupFeeReason || null, status: r.status, requestedByEmail: r.requestedByEmail, requestedAt: r.requestedAt,
+    extraUsers: r.extraUsers || 0, addOns: r.addOns || {}, amountPkr: r.amountPkr, setupFeePkr: r.setupFeePkr || 0, setupFeeUsd: r.setupFeeUsd || 0, setupFeeReason: r.setupFeeReason || null, status: r.status, requestedByEmail: r.requestedByEmail, requestedAt: r.requestedAt,
     activatedAt: r.activatedAt || null, paidUntil: r.paidUntil || null, paymentReference: r.paymentReference || null,
     currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, paymentMethod: r.paymentMethod || "bank_transfer", contact: r.contact || null,
     invoices: (r.invoices || []).map((i) => ({ number: i.number, issuedAt: i.issuedAt, total: i.total, currency: i.currency, months: i.months })),

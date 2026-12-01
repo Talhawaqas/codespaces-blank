@@ -132,7 +132,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. One-time setup {pkr(plan.setupFee)} ({pkr(plan.pilotSetupFee)} for pilot companies).</p>
       )}
       {!isPkr && !compact && (
-        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. No card needed.</p>
+        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. No card needed.{plan.setupFeeUsd ? ` One-time setup $${plan.setupFeeUsd.toLocaleString("en-US")}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
       )}
       <button
         onClick={onSelect}

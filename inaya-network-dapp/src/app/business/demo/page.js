@@ -107,7 +107,7 @@ export default async function BusinessDemoPage() {
               </>
             ) : isAsiaPilot ? (
               <>
-                <p className="text-[#94a3b8] text-[13px]">6-month pilot for companies in Asia: 30% off, priced in US dollars, with setup, data import and training from $29.</p>
+                <p className="text-[#94a3b8] text-[13px]">6-month pilot for companies in Asia: 30% off, priced in US dollars, with setup, data import and training from $99.</p>
                 <a href="/documents/inaya-pilot-programme-asia.pdf" target="_blank" rel="noreferrer" className="text-center text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-4 py-2.5 rounded-lg">Read the pilot programme (PDF)</a>
               </>
             ) : (
