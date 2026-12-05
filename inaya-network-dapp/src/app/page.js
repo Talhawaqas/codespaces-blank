@@ -7562,6 +7562,18 @@ export default function Home() {
                     </p>
                   </div>
 
+                  <div className="border border-white/10 bg-black/20 rounded-xl p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <span className="text-white font-bold text-base">Umer Farooq Awan</span>
+                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Finance &amp; Sales Operations Lead</span>
+                    </div>
+                    <p className="text-[13px] text-slate-500 italic font-mono mb-3">Accountant — Finance Operations &amp; Sales Team</p>
+                    <div className="text-[11px] font-bold text-amber-400/80 uppercase tracking-widest mb-1.5">Professional Expertise</div>
+                    <p className="text-xs text-[#94a3b8] font-mono leading-relaxed">
+                      Over 15 years of accounting experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya Network's finance operations and expense records, and leads the sales team, including commissions and payouts.
+                    </p>
+                  </div>
+
                 </div>
               </div>
 

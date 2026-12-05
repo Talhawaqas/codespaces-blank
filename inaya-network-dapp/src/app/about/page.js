@@ -30,6 +30,11 @@ const leadership = [
     title: "Chief Financial Officer",
     bio: "B.Com in Accounting & Finance. Leads financial planning, budgeting, compliance, and operational finance.",
   },
+  {
+    name: "Umer Farooq Awan",
+    title: "Finance & Sales Operations Lead",
+    bio: "Accountant with over 15 years of experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya's finance operations and expense records, and leads the sales team, including commissions and payouts.",
+  },
 ];
 
 const founderStory = [

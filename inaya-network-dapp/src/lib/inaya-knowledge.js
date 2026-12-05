@@ -44,6 +44,7 @@ When asked this, answer with BOTH sides in detail, drawing on the full ecosystem
 - Talha Waqas — Founder & CTO. Core system architect, smart contract architect, and lead Web3 full-stack engineer. Builds the cryptographic engineering, EVM contracts, encrypted storage protocols, and node telemetry systems.
 - Yakub Adnan — Co-Founder & Growth Lead. Web3 growth and community: DePIN user acquisition, campaigns and ecosystem partnerships.
 - Fibha Urooj — CFO. B.Com in Accounting & Finance. Financial planning, budgeting and compliance.
+- Umer Farooq Awan — Finance & Sales Operations Lead. Accountant with over 15 years of experience in Pakistan and Australia. Runs finance operations and expense records, and leads the sales team, including commissions and payouts.
 
 ## PRICING — PAY-AS-YOU-GO (RETAIL)
 - Storage: 6.49 USDT per TB per month.

@@ -54,7 +54,10 @@ const organizationJsonLd = {
     { "@type": "Person", name: "Talha Waqas", jobTitle: "Founder & CTO" },
     { "@type": "Person", name: "Yakub Adnan", jobTitle: "Co-Founder & Growth Lead" },
   ],
-  employee: [{ "@type": "Person", name: "Fibha Urooj", jobTitle: "Chief Financial Officer" }],
+  employee: [
+    { "@type": "Person", name: "Fibha Urooj", jobTitle: "Chief Financial Officer" },
+    { "@type": "Person", name: "Umer Farooq Awan", jobTitle: "Finance & Sales Operations Lead" },
+  ],
   sameAs: [
     "https://t.me/inayanetwork",
     "https://youtube.com/@inayanetworkofficial",
