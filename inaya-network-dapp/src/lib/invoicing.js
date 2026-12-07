@@ -10,6 +10,7 @@
 import PDFDocument from "pdfkit";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { PLANS } from "./orgPlans.js";
+import { INAYA_LOGO_PNG } from "./invoiceLogo.js";
 import { sendEmail } from "./email.js";
 import { ACTIVATION_INBOX, PAYMENT_METHODS } from "./billingRequests.js";
 
@@ -104,66 +105,100 @@ export function invoiceLines(r, months = 1) {
   return { currency, lines, total: lines.reduce((a, l) => a + l.amount, 0), periods };
 }
 
-/** Renders the invoice PDF and resolves to a Buffer. */
+/** Payoneer's card minimum per payment (seen on the payment page, 7 Dec 2026): below it the card link is left off. */
+export const CARD_MIN = { USD: 20, EUR: 20, GBP: 20, PKR: Infinity };
+const cardLinkFor = (channels, currency, total) => (total >= (CARD_MIN[currency] ?? Infinity) ? payLinkFor(channels, currency) : "");
+const niceDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** Renders the invoice PDF and resolves to a Buffer. Brand layout (8 Dec 2026): dark header band with the logo, gold accents. */
 export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months }) {
   const { currency, lines, total } = invoiceLines(r, months);
   const method = r.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const intlBank = payoneerAccount(channels, currency);
+  const cardLink = method === "nayapay" ? "" : cardLinkFor(channels, currency, total);
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 50 });
+    const doc = new PDFDocument({ size: "A4", margin: 0 });
     const chunks = [];
     doc.on("data", (c) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
-    const teal = "#0B6E75", grey = "#5b6475";
+    const ink = "#14161c", gold = "#c9a24a", goldDark = "#9a7a2e", grey = "#6b6459", rule = "#e6dcc6", cream = "#f7f4ec", W = 595.28, L = 48, R = W - 48, CW = R - L;
+    const label = (t, x, y, w, align = "left") => doc.fillColor(goldDark).font("Helvetica-Bold").fontSize(7.5).text(t.toUpperCase(), x, y, { width: w, align, characterSpacing: 1.2 });
 
-    doc.fillColor(teal).font("Helvetica-Bold").fontSize(20).text(ascii(channels.issuer.name || "Inaya Network"), 50, 50);
-    doc.fillColor(grey).font("Helvetica").fontSize(9);
-    if (channels.issuer.address) doc.text(ascii(channels.issuer.address), { width: 250 });
-    doc.text(ascii([channels.issuer.email, channels.issuer.phone].filter(Boolean).join("  |  ")));
-    doc.fillColor("#0f172a").font("Helvetica-Bold").fontSize(22).text("INVOICE", 350, 50, { width: 195, align: "right" });
-    doc.font("Helvetica").fontSize(10).fillColor(grey)
-      .text(`Invoice no.  ${number}`, 350, 80, { width: 195, align: "right" })
-      .text(`Date  ${issuedAt.slice(0, 10)}`, { width: 195, align: "right" })
-      .text(`Due  ${dueAt.slice(0, 10)}`, { width: 195, align: "right" });
+    // Header band
+    doc.rect(0, 0, W, 118).fill(ink);
+    doc.rect(0, 118, W, 3).fill(gold);
+    try { doc.image(INAYA_LOGO_PNG, L, 28, { width: 62, height: 62 }); } catch { /* logo is optional */ }
+    doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(15).text(ascii((channels.issuer.name || "Inaya Network").toUpperCase()), L + 78, 38, { characterSpacing: 2.2 });
+    doc.fillColor(gold).font("Helvetica-Bold").fontSize(7.5).text("INAYA BUSINESS OS", L + 78, 60, { characterSpacing: 2 });
+    doc.fillColor("#d9d2c2").font("Helvetica").fontSize(8.5).text(ascii([channels.issuer.email, channels.issuer.phone, "www.inayanetwork.com"].filter(Boolean).join("   |   ")), L + 78, 76, { width: 300 });
+    if (channels.issuer.address) doc.text(ascii(channels.issuer.address), L + 78, 89, { width: 300 });
+    doc.fillColor(gold).font("Helvetica-Bold").fontSize(26).text("INVOICE", 330, 34, { width: R - 330, align: "right", characterSpacing: 3 });
+    doc.fillColor("#ffffff").font("Helvetica").fontSize(10).text(ascii(number), 330, 70, { width: R - 330, align: "right" });
 
-    doc.moveTo(50, 140).lineTo(545, 140).strokeColor("#e2e8f0").stroke();
-    doc.fillColor(grey).fontSize(9).text("BILL TO", 50, 155);
-    doc.fillColor("#0f172a").font("Helvetica-Bold").fontSize(11).text(ascii(r.orgName && r.orgName !== "(Company name not set)" ? r.orgName : r.contact?.name || r.requestedByEmail), 50, 168);
+    // Bill to | dates | amount due
+    let y = 146;
+    label("Bill to", L, y, 200);
+    doc.fillColor(ink).font("Helvetica-Bold").fontSize(12).text(ascii(r.orgName && r.orgName !== "(Company name not set)" ? r.orgName : r.contact?.name || r.requestedByEmail || ""), L, y + 14, { width: 200 });
     doc.font("Helvetica").fontSize(9).fillColor(grey);
-    if (r.contact?.name) doc.text(ascii(r.contact.name));
-    doc.text(ascii(r.requestedByEmail || ""));
-    if (r.contact?.phone) doc.text(ascii(r.contact.phone));
+    for (const t of [r.contact?.name, r.requestedByEmail, r.contact?.phone].filter(Boolean)) doc.text(ascii(t), { width: 200 });
+    label("Issue date", 262, y, 110); doc.fillColor(ink).font("Helvetica").fontSize(10).text(niceDate(issuedAt), 262, y + 14);
+    label("Due date", 262, y + 38, 110); doc.fillColor(ink).font("Helvetica-Bold").fontSize(10).text(niceDate(dueAt), 262, y + 52);
+    doc.roundedRect(392, y - 6, R - 392, 74, 4).fill(cream);
+    doc.rect(392, y - 6, 3, 74).fill(gold);
+    label("Amount due", 406, y + 4, R - 416);
+    doc.fillColor(ink).font("Helvetica-Bold").fontSize(19).text(money(currency, total), 406, y + 20, { width: R - 416 });
+    doc.fillColor(grey).font("Helvetica").fontSize(8).text(`Due ${niceDate(dueAt)}`, 406, y + 46, { width: R - 416 });
 
-    let y = 240;
-    doc.rect(50, y, 495, 22).fill("#f1f5f9");
-    doc.fillColor(grey).font("Helvetica-Bold").fontSize(9)
-      .text("DESCRIPTION", 58, y + 7).text("QTY", 330, y + 7, { width: 40, align: "right" })
-      .text("UNIT", 380, y + 7, { width: 75, align: "right" }).text("AMOUNT", 460, y + 7, { width: 78, align: "right" });
-    y += 30;
-    doc.font("Helvetica").fontSize(10).fillColor("#0f172a");
+    // Line items
+    y = 250;
+    label("Description", L, y, 260); label("Qty", 330, y, 40, "right"); label("Unit price", 378, y, 80, "right"); label("Amount", 462, y, R - 462, "right");
+    doc.moveTo(L, y + 14).lineTo(R, y + 14).lineWidth(1.2).strokeColor(gold).stroke();
+    y += 24;
     for (const l of lines) {
-      doc.text(ascii(l.description), 58, y, { width: 265 }).text(String(l.quantity), 330, y, { width: 40, align: "right" })
-        .text(money(currency, l.unit), 380, y, { width: 75, align: "right" }).text(money(currency, l.amount), 460, y, { width: 78, align: "right" });
-      y += 24;
+      doc.fillColor(ink).font("Helvetica").fontSize(10).text(ascii(l.description), L, y, { width: 270 });
+      const h = Math.max(16, doc.heightOfString(ascii(l.description), { width: 270 }));
+      doc.text(String(l.quantity), 330, y, { width: 40, align: "right" }).text(money(currency, l.unit), 378, y, { width: 80, align: "right" }).text(money(currency, l.amount), 462, y, { width: R - 462, align: "right" });
+      y += h + 8;
+      doc.moveTo(L, y - 4).lineTo(R, y - 4).lineWidth(0.6).strokeColor(rule).stroke();
     }
-    doc.moveTo(330, y).lineTo(545, y).strokeColor("#e2e8f0").stroke();
-    doc.font("Helvetica-Bold").fontSize(12).text("Total due", 330, y + 10, { width: 120 }).text(money(currency, total), 440, y + 10, { width: 98, align: "right" });
+    y += 6;
+    doc.fillColor(grey).font("Helvetica").fontSize(9.5).text("Subtotal", 362, y, { width: 96 }).fillColor(ink).text(money(currency, total), 462, y, { width: R - 462, align: "right" });
+    y += 18;
+    doc.roundedRect(352, y, R - 352, 30, 3).fill(ink);
+    doc.fillColor(gold).font("Helvetica-Bold").fontSize(8).text("TOTAL DUE", 364, y + 11, { characterSpacing: 1.2 });
+    doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(13).text(money(currency, total), 430, y + 8, { width: R - 442, align: "right" });
+    y += 54;
 
-    y += 60;
-    doc.fillColor(teal).font("Helvetica-Bold").fontSize(11).text(`How to pay: ${intlBank && method !== "nayapay" ? "Payoneer (bank transfer)" : PAYMENT_METHODS[method]}`, 50, y);
-    doc.fillColor("#0f172a").font("Helvetica").fontSize(10);
+    // How to pay
+    label("How to pay", L, y, CW); y += 14;
     const rows = method === "nayapay"
       ? [["Account name", channels.nayapay.accountName], ["NayaPay ID / number", channels.nayapay.nayapayId], ["IBAN", channels.nayapay.iban]]
       : intlBank ? [["Bank", intlBank.bankName], ["Account holder", intlBank.accountTitle], ["Account number", intlBank.accountNumber], ["IBAN", intlBank.iban], ["SWIFT / BIC", intlBank.swift], ["Routing (ABA)", intlBank.routingNumber], ["Sort code", intlBank.sortCode], ["Bank address", intlBank.bankAddress]]
       : [["Bank", channels.bank.bankName], ["Account title", channels.bank.accountTitle], ["Account number", channels.bank.accountNumber], ["IBAN", channels.bank.iban], ["SWIFT / BIC", channels.bank.swift], ["Branch", channels.bank.branch]];
-    y += 20;
-    for (const [k, v] of rows.filter(([, v]) => v)) { doc.fillColor(grey).text(k, 50, y, { width: 140 }); doc.fillColor("#0f172a").text(ascii(v), 190, y, { width: 355 }); y += 16; }
-    const payLink = payLinkFor(channels, currency);
-    if (payLink && method !== "nayapay") { doc.fillColor(grey).text("Or pay online (card)", 50, y, { width: 140 }); doc.fillColor("#0b63ce").text(ascii(payLink), 190, y, { width: 355, link: payLink, underline: true }); doc.fillColor("#0f172a"); y += 30; }
-    doc.fillColor(grey).text("Payment reference", 50, y, { width: 140 }); doc.fillColor("#0f172a").font("Helvetica-Bold").text(number, 190, y); y += 24;
-    doc.font("Helvetica").fillColor(grey).fontSize(9).text(ascii(`Please include the invoice number as the payment reference and pay by ${dueAt.slice(0, 10)}. Your package is activated as soon as the payment arrives.${channels.note ? ` ${channels.note}` : ""}`), 50, y, { width: 495 });
-    doc.fontSize(8).text(ascii(`Questions about this invoice: ${channels.issuer.email || ACTIVATION_INBOX}`), 50, 770, { width: 495, align: "center" });
+    const shown = [...rows.filter(([, v]) => v), ["Payment reference", number]];
+    const bankW = cardLink ? 300 : CW; const boxH = 30 + shown.length * 15;
+    doc.roundedRect(L, y, bankW, boxH, 4).fill(cream); doc.rect(L, y, 3, boxH).fill(gold);
+    doc.fillColor(ink).font("Helvetica-Bold").fontSize(10).text(method === "nayapay" ? "NayaPay" : intlBank ? "Bank transfer (Payoneer)" : "Bank transfer", L + 14, y + 10);
+    let ry = y + 27;
+    for (const [k, v] of shown) { doc.fillColor(grey).font("Helvetica").fontSize(8.5).text(k, L + 14, ry, { width: 100 }); doc.fillColor(ink).font(k === "Payment reference" ? "Helvetica-Bold" : "Helvetica").fontSize(8.5).text(ascii(v), L + 118, ry, { width: bankW - 130 }); ry += 15; }
+    if (cardLink) {
+      const cx = L + bankW + 14, cw = R - cx;
+      doc.roundedRect(cx, y, cw, boxH, 4).lineWidth(1).strokeColor(rule).stroke();
+      doc.fillColor(ink).font("Helvetica-Bold").fontSize(10).text("Pay online by card", cx + 14, y + 10, { width: cw - 28 });
+      doc.fillColor(grey).font("Helvetica").fontSize(8.5).text("Visa, Mastercard, American Express. Secure Payoneer page; enter the amount due and this invoice number.", cx + 14, y + 27, { width: cw - 28 });
+      const by = y + boxH - 40;
+      doc.roundedRect(cx + 14, by, cw - 28, 26, 13).fill(gold);
+      doc.fillColor(ink).font("Helvetica-Bold").fontSize(9.5).text("PAY NOW BY CARD", cx + 14, by + 8.5, { width: cw - 28, align: "center", characterSpacing: 1, link: cardLink });
+      doc.link(cx + 14, by, cw - 28, 26, cardLink);
+    }
+    y += boxH + 16;
+    doc.fillColor(grey).font("Helvetica").fontSize(8.5).text(ascii(`Please use ${number} as the payment reference and pay by ${niceDate(dueAt)}. Your package is activated as soon as the payment arrives.${channels.note ? ` ${channels.note}` : ""}`), L, y, { width: CW });
+
+    // Footer
+    doc.moveTo(L, 780).lineTo(R, 780).lineWidth(0.8).strokeColor(gold).stroke();
+    doc.fillColor(ink).font("Helvetica-Bold").fontSize(8.5).text("Thank you for choosing Inaya Business OS.", L, 790, { width: CW / 2 });
+    doc.fillColor(grey).font("Helvetica").fontSize(8).text(ascii(`Questions: ${channels.issuer.email || ACTIVATION_INBOX}   |   www.inayanetwork.com`), L + CW / 2, 790, { width: CW / 2, align: "right" });
     doc.end();
   });
 }
@@ -228,7 +263,7 @@ export async function emailInvoice({ requestId, months }) {
       `Please find attached invoice ${number} for your Inaya Business OS ${plan?.name || r.planId} package: ${money(currency, total)}, due by ${dueAt.slice(0, 10)}.`,
       "",
       `Payment method: ${method === "nayapay" ? "NayaPay" : payoneerAccount(channels, currency) ? "Payoneer" : PAYMENT_METHODS[method]}. The payment details are on the invoice. Please use ${number} as the payment reference.`,
-      ...(payLinkFor(channels, currency) && method !== "nayapay" ? ["", `Or pay online by card: ${payLinkFor(channels, currency)}`] : []),
+      ...(cardLinkFor(channels, currency, total) && method !== "nayapay" ? ["", `Or pay online by card: ${cardLinkFor(channels, currency, total)}`] : []),
       "",
       "Your package is activated as soon as the payment arrives, and we will email you when it is active.",
       "",
