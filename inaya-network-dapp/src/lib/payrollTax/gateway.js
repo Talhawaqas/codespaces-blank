@@ -44,7 +44,8 @@ export async function overview({ orgId, membership }) {
   const c = await conns(); const rows = await c.find({ orgId: toObjectId(orgId), providerId: { $in: Object.keys(PROVIDERS) } }).toArray();
   const x = await ccol(); const openExc = await x.countDocuments({ orgId: oid(orgId), kind: K.exc, status: "OPEN" });
   const { listSyncRuns } = await import("../integrations.js");
-  return { providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, ...p, connection: view(rows.find((r) => r.providerId === id)) })), openExceptions: openExc, syncHistory: (await listSyncRuns(orgId, { limit: 40 })).filter((r) => PROVIDERS[r.providerId]).slice(0, 20).map((r) => ({ providerId: r.providerId, result: r.result, at: r.completedAt, records: (r.newCount || 0) + (r.updatedCount || 0), conflicts: r.conflicts || 0, error: r.errorMessage || null })) };
+  // Owner decision 8 Dec 2026: providers that aren't available (Deel, Avalara) are hidden until Inaya has developer accounts.
+  return { providers: Object.entries(PROVIDERS).filter(([, p]) => p.available).map(([id, p]) => ({ id, ...p, connection: view(rows.find((r) => r.providerId === id)) })), openExceptions: openExc, syncHistory: (await listSyncRuns(orgId, { limit: 40 })).filter((r) => PROVIDERS[r.providerId]).slice(0, 20).map((r) => ({ providerId: r.providerId, result: r.result, at: r.completedAt, records: (r.newCount || 0) + (r.updatedCount || 0), conflicts: r.conflicts || 0, error: r.errorMessage || null })) };
 }
 
 /** Connect a provider with an API key (Employment Hero, Avalara). Credentials are encrypted; the connection only becomes

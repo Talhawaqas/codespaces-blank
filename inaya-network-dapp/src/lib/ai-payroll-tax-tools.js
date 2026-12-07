@@ -25,7 +25,7 @@ const IMPL = {
   propose_vat_filing: guard(async (a, ctx, { V }) => V.requestFilingApproval({ ...base(ctx), draftId: a.draftId, periodKey: a.periodKey })),
 };
 export const PAYROLL_TAX_TOOL_DECLARATIONS = [
-  { name: "connections", description: "Status of the company's connected payroll and tax providers (Employment Hero, Deel, HMRC VAT, Avalara): connected or not, last sync, last error, open exceptions.", parameters: { type: Type.OBJECT, properties: {} } },
+  { name: "connections", description: "Status of the company's connected payroll and tax providers (Employment Hero, HMRC VAT): connected or not, last sync, last error, open exceptions.", parameters: { type: Type.OBJECT, properties: {} } },
   { name: "provider_payroll_runs", description: "Pay runs synced from the external payroll provider, with gross, net, tax and employer totals. Payroll staff only.", parameters: { type: Type.OBJECT, properties: { providerId: { type: Type.STRING, enum: ["employment_hero", "deel"] }, limit: { type: Type.INTEGER, description: "Max runs, default 6." } } } },
   { name: "payroll_reconciliation", description: "Compares one provider pay run's totals with what Inaya posted to its books, and lists differences. Payroll staff only.", parameters: { type: Type.OBJECT, properties: { providerId: { type: Type.STRING, enum: ["employment_hero", "deel"] }, runId: { type: Type.STRING, description: "Provider pay run id (from provider_payroll_runs)." } }, required: ["providerId", "runId"] } },
   { name: "integration_exceptions", description: "Open problems from payroll/tax provider syncs (unmapped employees, possible double payroll, failed totals).", parameters: { type: Type.OBJECT, properties: {} } },

@@ -82,7 +82,10 @@ async function ensureVersioned(orgId, bucket) {
 }
 
 // ---------------------------------------------------------------- policies
-export async function setBackupPolicy({ orgId, shareId, includePaths = [], excludePatterns = [], intervalMinutes = 1440, keepRecoveryPoints = 14, targetIds = [INAYA_TARGET_ID], verify = "sample", enabled = true, membership, actorEmail }) {
+/** Off-site recovery points are never pruned automatically (owner decision 8 Dec 2026: keep everything). */
+export const OFFSITE_PRUNE = false;
+
+export async function setBackupPolicy({ orgId, shareId, includePaths = [], excludePatterns = [], intervalMinutes = 1440, keepRecoveryPoints = 0, targetIds = [INAYA_TARGET_ID], verify = "sample", enabled = true, membership, actorEmail }) {
   const denied = gate(membership, true);
   if (denied) return denied;
   const res = await loadShare({ orgId, shareId });
@@ -226,7 +229,9 @@ export async function runBackup({ orgId, shareId, targetId = INAYA_TARGET_ID, ve
   if (ok) {
     const { nasBackupPolicies } = await getOrgCollections();
     const pol = await nasBackupPolicies.findOne({ orgId: toObjectId(orgId), shareId: share._id });
-    if (pol?.keepRecoveryPoints) retention = await pruneRecoveryPoints({ orgId, shareId: share._id, targetKey: adapter.targetKey, keep: pol.keepRecoveryPoints }).catch((e) => ({ error: e.message }));
+    // Owner decision 8 Dec 2026: off-site recovery points are kept for ever (never pruned automatically).
+    // pruneRecoveryPoints stays available for a deliberate, manual clean-up.
+    if (OFFSITE_PRUNE && pol?.keepRecoveryPoints) retention = await pruneRecoveryPoints({ orgId, shareId: share._id, targetKey: adapter.targetKey, keep: pol.keepRecoveryPoints }).catch((e) => ({ error: e.message }));
   }
   await recordNasEvidence({ orgId, applianceId: appliance._id, subjectId: share._id, action: ok ? "BACKUP_VERIFIED" : "BACKUP_FAILED", actorEmail, actorType, result: ok ? "OK" : status, integrityHash: recoveryManifestHash, data: { runId: String(run._id), target: adapter.label, filesTotal: all.length, filesBackedUp: backedUp, filesSkipped: skip.length, filesFailed: allFailures.length, filesVerified: verified, verifyMode: verify } });
   if (ok) await nasShares.updateOne({ _id: share._id }, { $set: { lastBackup: { at: iso(), runId: run._id, target: adapter.targetKey, manifestHash: recoveryManifestHash, verifiedFiles: verified } } });

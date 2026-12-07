@@ -90,3 +90,15 @@ test("Payoneer replaces the local bank on invoices and the billing page; only Pa
   assert.equal(cleanPayLink("https://evil.test/payoneer.com"), null);
   assert.equal(cleanPayLink("http://payoneer.com/x"), null);
 });
+
+test("quality add-on: on by default for paying companies only (owner decision 8 Dec 2026)", async () => {
+  const { resolveFeature } = await import("../src/lib/featureFlags.js");
+  const on = (plan, f = {}, extra = {}) => resolveFeature("FEATURE_QUALITY_ATP", f, {}, plan, { plan, features: f, ...extra });
+  assert.equal(on("enterprise"), true);
+  assert.equal(on("business", {}, { addOns: { qualityAtp: true } }), true);
+  assert.equal(on("professional", {}, { addOns: { qualityAtp: true } }), true);
+  assert.equal(on("business"), false, "Business without the add-on");
+  assert.equal(on("professional"), false);
+  assert.equal(on("starter", {}, { addOns: { qualityAtp: true } }), false, "not sold on Starter");
+  assert.equal(on("enterprise", { FEATURE_QUALITY_ATP: false }), false, "switched off on purpose");
+});

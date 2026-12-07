@@ -122,6 +122,6 @@ test("AI tools: payroll/tax tools reach the gateway services, never providers", 
   assert.equal(allTools().find((t) => t.name === "pt_propose_vat_filing").tier, "approval"); assert.equal(allTools().find((t) => t.name === "pt_draft_vat_return").tier, "draft"); assert.equal(allTools().find((t) => t.name === "pt_connections").module, "integrations");
   assert.ok(PAYROLL_TAX_TOOL_DECLARATIONS.length >= 9);
   const org = await mkOrg(); A.__setTransport(async () => { throw new Error("must not call a provider"); });
-  const r = await runPayrollTaxTool("connections", {}, { orgId: String(org), membership: owner, email: owner.email }); assert.ok(r.providers?.length === 4, JSON.stringify(r));
+  const r = await runPayrollTaxTool("connections", {}, { orgId: String(org), membership: owner, email: owner.email }); assert.ok(r.providers?.length === 2, JSON.stringify(r)); // Deel + Avalara hidden until accounts exist (owner, 8 Dec 2026)
   const off = await mkOrg("professional"); assert.match((await runPayrollTaxTool("connections", {}, { orgId: String(off), membership: owner, email: owner.email })).error, /Enterprise/);
 });

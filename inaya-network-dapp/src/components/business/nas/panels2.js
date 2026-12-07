@@ -116,6 +116,7 @@ export function BackupPanel({ orgId, shares }) {
             </div>
           </Card>
           <Card title="Backup runs / recovery points">
+            <Note>Off-site recovery points are kept for ever. None are deleted automatically.</Note>
             <Table columns={[{ label: "Started", render: (r) => fmtTime(r.startedAt) }, { label: "Status", render: (r) => <Pill value={r.status} /> }, { label: "Uploaded", key: "filesBackedUp" }, { label: "Skipped (unchanged)", key: "filesSkipped" }, { label: "Verified", key: "filesVerified" }, { label: "Failed", key: "filesFailed" }, { label: "", render: (r) => (r.recoveryPoint ? <Btn small onClick={() => act.run(() => api(`/api/orgs/nas/shares/${shareId}/backup/${r._id}`, { method: "POST", body: body(orgId, { target: "original" }) }), "Restore this recovery point into .restored/ (live data is not overwritten)?")}>Restore copy</Btn> : null) }]} rows={runs.data?.runs || []} empty="No backups yet." />
           </Card>
           <Result result={act.result} />

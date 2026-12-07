@@ -5,8 +5,8 @@
 //     growing for ever;
 //   - every NEW NAS share starts with a daily snapshot schedule: one snapshot a day, the last 14 kept, each immutable
 //     (cannot be deleted, even with stolen credentials) for 7 days.
-//   - every NEW NAS share also gets a nightly OFF-SITE backup to Inaya cloud storage (encrypted, verified, the last 14
-//     recovery points kept), so a stolen, destroyed or failed appliance does not take the snapshots' only copy with it.
+//   - every NEW NAS share also gets a nightly OFF-SITE backup to Inaya cloud storage (encrypted, verified, every
+//     recovery point kept: off-site copies are never deleted automatically, owner decision 8 Dec 2026), so a stolen, destroyed or failed appliance does not take the snapshots' only copy with it.
 //   - every NEW S3-compatible bucket gets a hidden tripwire (decoy) file: rewriting it pauses the account automatically,
 //     deleting it raises an alert (src/lib/ransomware/cloud.js).
 // Buckets and shares that existed before 17 Nov 2026 get the same protection once through scripts/ops/apply-protection-defaults.mjs
@@ -21,7 +21,7 @@ export const NONCURRENT_VERSION_DAYS = 30;
 export const DEFAULT_LIFECYCLE_RULE_ID = "inaya-default-keep-old-versions-30-days";
 export const DEFAULT_NAS_SNAPSHOT_POLICY = { intervalMinutes: 1440, keepLast: 14, immutable: true, retentionDays: 7 };
 
-export const DEFAULT_NAS_BACKUP_POLICY = { intervalMinutes: 1440, keepRecoveryPoints: 14, verify: "sample" };
+export const DEFAULT_NAS_BACKUP_POLICY = { intervalMinutes: 1440, keepRecoveryPoints: 0, verify: "sample" };
 
 export const s3DefaultVersioning = () => !isOff(process.env.S3_DEFAULT_VERSIONING);
 export const nasDefaultSnapshots = () => !isOff(process.env.NAS_DEFAULT_SNAPSHOTS);

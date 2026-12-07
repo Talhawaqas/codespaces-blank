@@ -70,6 +70,9 @@ export function resolveFeature(name, orgFeatures, env = process.env, orgPlan = n
   if (planKey) {
     if (!planAllows(org, planKey)) return false;
     if (DEFAULT_ON_FLAGS.has(name) && ["business", "enterprise"].includes(org.plan) && orgFeatures?.[name] !== false) return true;
+    // Quality control & ATP (owner decision 8 Dec 2026): on by default for every company that pays for it (Enterprise, or
+    // the $29 add-on on Professional / Business), unless switched off on purpose. Legacy companies with no package don't get it by default.
+    if (name === "FEATURE_QUALITY_ATP" && org.plan && orgFeatures?.[name] !== false) return true;
   }
   if (e === "on") return true;
   // Pricing approved 23 Nov 2026: Commerce is INCLUDED in Enterprise (unless switched off for that company on purpose).
