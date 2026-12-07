@@ -36,20 +36,20 @@ Tiers: **Read** (no side effects), **Draft** (nothing saved or sent), **Approval
 | 25 | Appointments | Operations | members | Read | `business_get_appointments_and_campaigns` |
 | 26 | Email Campaigns | Operations | members | Covered by other tools | Covered by business get_appointments_and_campaigns (read). |
 | 27 | Manage Orders | Operations | members, Manage Orders users | Read + Change (Enterprise, admin switch, managers; confirm + undo) | `ops_work_orders`, `change_work_order`, `change_work_order_status` |
-| 28 | Inaya Connect (WhatsApp) | Operations | members, Inaya Connect users | Deferred | Deferred: WhatsApp conversations hold customer personal data; draft-only design needs owner approval. |
+| 28 | Inaya Connect (WhatsApp) | Operations | members, Inaya Connect users | Draft | `ops_draft_whatsapp_reply` |
 | 29 | Procurement | Operations | members | Read + Approval-submit (Enterprise, admin switch) | `business_list_suppliers`, `business_list_purchase_orders`, `business_list_purchase_requests`, `business_propose_purchase_order_transition`, `business_propose_purchase_request_transition` |
 | 30 | Inventory | Operations | members | Read + Change (Enterprise, admin switch, managers; confirm + undo) | `business_list_products`, `ops_stock_levels`, `change_stock_transfer_request`, `change_stock_count_start` |
 | 31 | Point of Sale | Operations | members | Read | `ops_sales_summary` |
-| 32 | Customer Growth | Operations | members | Deferred | Deferred: loyalty/promotions read tool. |
-| 33 | Online Store | Operations | members | Deferred | Deferred: online-store orders read tool. |
+| 32 | Customer Growth | Operations | members | Read | `ops_loyalty_promotions` |
+| 33 | Online Store | Operations | members | Read | `ops_online_orders` |
 | 34 | Finance | Operations | members | Read + Approval-submit (Enterprise, admin switch) + Change (Enterprise, admin switch, managers; confirm + undo) | `business_list_invoices`, `business_list_expenses`, `business_propose_expense_decision`, `business_propose_invoice_decision`, `decide_expense`, `decide_invoice`, `decide_purchase_request`, `decide_purchase_order` |
 | 35 | AI Bookkeeper | Operations | members | Read | `business_get_bookkeeping_status` |
 | 36 | Document Automation | Operations | members | Approval-submit (Enterprise, admin switch) | `business_propose_invoice_document` |
 | 37 | HR | Operations | members | Read + Approval-submit (Enterprise, admin switch) + Change (Enterprise, admin switch, managers; confirm + undo) | `business_list_employees`, `business_list_leave_requests`, `business_propose_employee_transition`, `business_propose_leave_decision`, `decide_leave` |
-| 38 | Time & Rota | Operations | members | Deferred | Deferred: timesheets (Power BI workforce_hours dataset exists; tool next batch). |
+| 38 | Time & Rota | Operations | members | Read | `ops_timesheets` |
 | 39 | Payroll | Operations | members | Read | `ops_payroll_summary` |
 | 40 | My payslips | Operations | members | No exposure | No exposure: personal payslips stay in the app (download there). |
-| 41 | Inaya Sign | Operations | members | Deferred | Deferred: e-signature status. |
+| 41 | Inaya Sign | Operations | members | Read | `ops_signing_status` |
 | 42 | Milestone Escrow | Operations | members | Deferred | Deferred: milestone escrow (payments excluded). |
 | 43 | DePIN Storage | Operations | members | No exposure | No exposure: DePIN wallet storage (token/wallet operations excluded by SOW). |
 | 44 | Attestations | Operations | members | Deferred | Deferred: attestations. |
@@ -65,8 +65,8 @@ Tiers: **Read** (no side effects), **Draft** (nothing saved or sent), **Approval
 | 54 | Resilience Testing | Trust & Security | admins | No exposure | No exposure: running recovery tests is an excluded action (read status via Security & Resilience tools). |
 | 55 | Approvals | Trust & Security | admins | Covered by other tools | Covered by get_attention_items (what's waiting for the person). |
 | 56 | AI Action Requests | Trust & Security | members | Covered by other tools | Covered by get_attention_items and the approval tools. |
-| 57 | Automations | Operations | members | Deferred | Deferred: automations run status (read tool next batch); running them is excluded. |
-| 58 | Customer Support | Operations | members | Deferred | Deferred: support desk read tool. |
+| 57 | Automations | Operations | members | Read | `ops_automation_runs` |
+| 58 | Customer Support | Operations | members | Read | `ops_support_tickets` |
 | 59 | Help & Support | Trust & Security | members | No exposure | No exposure: help content; the assistant has its own docs. |
 | 60 | Suggest an improvement | Trust & Security | members | No exposure | No exposure: product feedback form. |
 | 61 | Document Intelligence | Operations | members | Deferred | Deferred: document understanding results. |
@@ -99,4 +99,4 @@ Tiers: **Read** (no side effects), **Draft** (nothing saved or sent), **Approval
 | 88 | Settings | Settings | admins | No exposure | No exposure: company settings. |
 | 89 | Appearance | Settings | members | No exposure | No exposure: display preferences. |
 
-Totals: 136 tools (102 read, 4 draft, 15 approval-submit, 15 change).
+Totals: 143 tools (108 read, 5 draft, 15 approval-submit, 15 change).

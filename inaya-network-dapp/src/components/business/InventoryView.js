@@ -25,6 +25,25 @@ async function api(path, options) {
   return data;
 }
 
+// One-time notice about the December 2026 stock rules (owner decision 8 Dec 2026). Dismissal is remembered per browser;
+// the notice stops showing after 31 Mar 2027 by itself.
+const STOCK_NOTICE_KEY = "inaya.notice.stockRules.2026-12";
+function StockRulesNotice() {
+  const [show, setShow] = useState(false);
+  useEffect(() => { try { setShow(Date.now() < Date.parse("2027-04-01") && localStorage.getItem(STOCK_NOTICE_KEY) !== "1"); } catch { /* storage blocked */ } }, []);
+  if (!show) return null;
+  const close = () => { try { localStorage.setItem(STOCK_NOTICE_KEY, "1"); } catch { /* ignore */ } setShow(false); };
+  return (
+    <div role="status" className="rounded-xl border border-[#c9a24a]/40 bg-[#c9a24a]/10 p-4 text-sm text-[var(--inaya-text-primary)] flex gap-3 items-start">
+      <div className="flex-1">
+        <p className="font-bold">Your &quot;available&quot; stock is now more accurate</p>
+        <p className="text-[var(--inaya-text-muted)] mt-1">Expired batches, stock on hold or awaiting a quality check, and stock still in transit or on order no longer count as available to sell. Some products may show a slightly lower available number. Nothing was removed: your on-hand stock is unchanged, and incoming stock shows as &quot;projected&quot; on the Availability tab.</p>
+      </div>
+      <button onClick={close} className="text-xs font-bold uppercase text-[var(--inaya-text-muted)] hover:text-[var(--inaya-text-primary)]" aria-label="Dismiss this notice">Got it</button>
+    </div>
+  );
+}
+
 export default function InventoryView({ orgId }) {
   const [tab, setTab] = useErpSection("products", ["products", "availability", "quality", "transfers", "counts", "replenish", "suppliers", "batches", "boms", "production", "movements", "warehouses"]);
   // "New production order" / "New bill of materials" from the ERP task panel open those tabs' forms.
@@ -42,6 +61,7 @@ export default function InventoryView({ orgId }) {
 
   return (
     <div className="space-y-5">
+      <StockRulesNotice />
       {!tabsHidden && (
         <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
           {[["products", "Products"], ["availability", "Availability"], ["quality", "Quality"], ["transfers", "Transfers"], ["counts", "Stock counts"], ["replenish", "Reorder planning"], ["suppliers", "Supplier catalogue"], ["batches", "Batches"], ["boms", "Bills of materials"], ["production", "Production"], ["movements", "Movements"], ["warehouses", "Warehouses"]].map(([key, label]) => (

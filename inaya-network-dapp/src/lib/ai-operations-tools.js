@@ -95,6 +95,109 @@ async function payrollSummary(args, ctx) {
   });
 }
 
+// --- Dec 2026 (owner decision): read-only tools for online orders, support tickets, timesheets, automations, loyalty,
+// e-signatures, and WhatsApp chats (draft replies only: nothing is ever sent). Each one goes through the same access
+// check as the screen it mirrors.
+const lim = (v, d, m) => Math.min(Number(v) || d, m);
+async function onlineOrders(args, ctx) {
+  return guard(async () => {
+    const { commerceAccess } = await import("./commerce/store.js");
+    const denied = await commerceAccess({ orgId: ctx.orgId, membership: ctx.membership, need: "supervise" }); if (denied) return { error: denied.error, status: denied.status };
+    const { getOrgCollections, toObjectId } = await import("./orgs.js"); const { salesOrders, crmContacts } = await getOrgCollections();
+    const w = windowOf(args, 30);
+    const q = { orgId: toObjectId(ctx.orgId), channel: { $in: ["ONLINE", "SHOPIFY", "WOOCOMMERCE"] }, deletedAt: null, orderDate: { $gte: new Date(w.from), $lte: new Date(w.to) }, ...(args.status ? { status: String(args.status).toUpperCase() } : {}) };
+    const rows = await salesOrders.find(q).sort({ orderDate: -1 }).limit(500).toArray();
+    const names = new Map((await crmContacts.find({ _id: { $in: rows.map((r) => r.contactId).filter(Boolean) } }, { projection: { name: 1 } }).toArray()).map((c) => [String(c._id), c.name]));
+    const byStatus = {}; const byChannel = {}; let total = 0; const cur = new Set();
+    for (const o of rows) { byStatus[o.status] = (byStatus[o.status] || 0) + 1; byChannel[o.channel] = (byChannel[o.channel] || 0) + 1; total += Number(o.total) || 0; if (o.currency) cur.add(o.currency); }
+    const paidOf = (o) => (o.payments || []).reduce((n, p) => n + (p.kind === "REFUND" ? -p.amountMinor : p.amountMinor), 0) / 100;
+    return { ...asOf(), period: w, count: rows.length, byStatus, byChannel, orderValue: r2(total), currency: [...cur].join(", ") || null,
+      orders: rows.slice(0, lim(args.limit, 25, 100)).map((o) => ({ number: o.orderNumber, channel: o.channel, date: o.orderDate, customer: names.get(String(o.contactId)) || null, status: o.status, stage: o.stage || null, total: o.total, currency: o.currency, paid: r2(paidOf(o)), trackingRef: o.shipping?.trackingRef || null })) };
+  });
+}
+async function supportTickets(args, ctx) {
+  return guard(async () => {
+    const { listTickets, agentSummary } = await import("./support/tickets.js"); const { getSettings } = await import("./support/settings.js");
+    const settings = await getSettings(ctx.orgId);
+    const r = await listTickets({ orgId: ctx.orgId, settings, membership: ctx.membership, email: ctx.email, view: args.view || "all_open", status: args.status || null, priority: args.priority || null, q: args.search || null, limit: lim(args.limit, 25, 100) });
+    if (r.error) return { error: r.error, status: r.status };
+    const list = (r.tickets || []).map((t) => (t.number ? t : agentSummary(t, settings)));
+    const byStatus = {}; let breached = 0; for (const t of list) { byStatus[t.status] = (byStatus[t.status] || 0) + 1; if (t.sla?.state === "BREACHED") breached++; }
+    return { ...asOf(), count: list.length, total: r.total ?? list.length, byStatus, slaBreached: breached,
+      tickets: list.map((t) => ({ number: t.number, subject: t.subject, status: t.status, priority: t.priority, requester: t.requester?.name || t.requester?.email || null, assignee: t.assigneeEmail, createdAt: t.createdAt, sla: t.sla ? t.sla.state : null })) };
+  });
+}
+async function timesheets(args, ctx) {
+  return guard(async () => {
+    const T = await import("./workforce/time.js"); const w = windowOf(args, 7);
+    const r = await T.timesheet({ orgId: ctx.orgId, membership: ctx.membership, email: args.person || ctx.email, from: w.from, to: w.to });
+    if (r.error) return { error: r.error, status: r.status };
+    const { settings, ...rest } = r; void settings;
+    let pending = null; try { const c = await T.listCorrections({ orgId: ctx.orgId, membership: ctx.membership, status: "PENDING" }); if (!c.error) pending = (c.corrections || c.items || []).length; } catch { /* managers only */ }
+    return { ...asOf(), ...rest, pendingCorrections: pending };
+  });
+}
+async function automationRuns(args, ctx) {
+  return guard(async () => {
+    const S = await import("./workflows/service.js");
+    const wf = await S.listWorkflows({ orgId: ctx.orgId, membership: ctx.membership, email: ctx.email }); if (wf.error) return { error: wf.error, status: wf.status };
+    const q = String(args.workflow || "").toLowerCase(); const pick = q ? wf.workflows.find((x) => String(x.name || "").toLowerCase().includes(q)) : null;
+    if (q && !pick) return { ...asOf(), message: `No automation you can see matches "${args.workflow}".` };
+    const ex = await S.listExecutions({ orgId: ctx.orgId, membership: ctx.membership, email: ctx.email, workflowId: pick?.id || null, status: args.status ? String(args.status).toUpperCase() : null, limit: lim(args.limit, 25, 100) });
+    if (ex.error) return { error: ex.error, status: ex.status };
+    const runs = ex.executions || ex.items || []; const byStatus = {}; for (const e of runs) byStatus[e.status] = (byStatus[e.status] || 0) + 1;
+    const names = new Map(wf.workflows.map((x) => [x.id, x.name]));
+    return { ...asOf(), automations: wf.workflows.map((x) => ({ name: x.name, active: x.active ?? x.status === "ACTIVE", status: x.status || null })).slice(0, 100), recentRuns: byStatus,
+      runs: runs.map((e) => ({ automation: names.get(String(e.workflowId)) || e.workflowName || null, status: e.status, startedAt: e.startedAt || e.createdAt, finishedAt: e.finishedAt || null, error: e.error?.message || (typeof e.error === "string" ? e.error : null) })) };
+  });
+}
+async function loyaltyPromotions(args, ctx) {
+  return guard(async () => {
+    const L = await import("./growth/loyalty.js"); const P = await import("./growth/promotions.js");
+    const [liab, promos] = await Promise.all([L.loyaltyLiability({ orgId: ctx.orgId, membership: ctx.membership }), P.listPromotions({ orgId: ctx.orgId, membership: ctx.membership })]);
+    if (liab?.error && promos?.error) return { error: promos.error, status: promos.status };
+    const list = promos?.error ? [] : promos.promotions.filter((p) => !args.activeOnly || String(p.status).toUpperCase() === "ACTIVE");
+    return { ...asOf(), loyalty: liab?.error ? null : liab, promotions: list.slice(0, lim(args.limit, 50, 300)) };
+  });
+}
+async function signingStatus(args, ctx) {
+  return guard(async () => {
+    const { listSigningRequests } = await import("./signing-workflow.js");
+    if (!ctx.membership) return { error: "Sign in to continue.", status: 401 };
+    let rows = await listSigningRequests({ orgId: ctx.orgId });
+    if (args.status) rows = rows.filter((r) => String(r.status).toUpperCase() === String(args.status).toUpperCase());
+    const now = Date.now(); if (args.overdueOnly) rows = rows.filter((r) => r.deadline && Date.parse(r.deadline) < now && !["COMPLETED", "REVOKED", "REJECTED", "SUPERSEDED"].includes(String(r.status)));
+    const byStatus = {}; for (const r of rows) byStatus[r.status] = (byStatus[r.status] || 0) + 1;
+    return { ...asOf(), count: rows.length, byStatus,
+      requests: rows.slice(0, lim(args.limit, 25, 100)).map((r) => ({ id: String(r._id), status: r.status, createdBy: r.createdByEmail, createdAt: r.createdAt, sentAt: r.sentAt || null, deadline: r.deadline || null, completedAt: r.completedAt || null,
+        signers: (r.signers || []).map((s) => ({ email: s.email || null, role: s.role || null, status: s.status, signedAt: s.signedAt || null })) })) };
+  });
+}
+async function draftWhatsappReply(args, ctx) {
+  // Draft only: reads the chat (without marking it read) and hands back the context for a suggested reply.
+  // It never sends anything; a person sends from the Inaya Connect inbox.
+  return guard(async () => {
+    const C = await import("./connect/core.js");
+    const d = await C.connectAccess({ orgId: ctx.orgId, membership: ctx.membership, need: "agent" }); if (d) return { error: d.error, status: d.status };
+    const c = await C.ccol(); const f = { orgId: C.oid(ctx.orgId), kind: C.K.conv };
+    let conv = null;
+    if (args.conversationId) { try { conv = await c.findOne({ ...f, _id: C.oid(args.conversationId) }); } catch { conv = null; } }
+    if (!conv) {
+      const open = await c.find({ ...f, status: "OPEN" }).sort({ lastMessageAt: -1 }).limit(50).toArray();
+      const q = String(args.customer || "").toLowerCase();
+      const pick = q ? open.filter((x) => String(x.profileName || "").toLowerCase().includes(q) || C.digits(x.number).endsWith(C.digits(q) || "x")) : open;
+      if (!q || pick.length !== 1) return { ...asOf(), message: q ? (pick.length ? "More than one chat matches; say which one." : "No open chat matches.") : "Say which chat (customer name or conversationId).",
+        openChats: (pick.length ? pick : open).slice(0, 20).map((x) => ({ conversationId: C.sid(x._id), customer: x.profileName || C.maskPhone(x.number), mode: x.mode, unread: x.unread || 0, lastMessageAt: x.lastMessageAt })) };
+      conv = pick[0];
+    }
+    const msgs = (await c.find({ orgId: C.oid(ctx.orgId), kind: C.K.msg, convId: conv._id, direction: { $ne: "note" } }).sort({ at: -1 }).limit(20).toArray()).reverse();
+    const windowOpen = !!(conv.lastInboundAt && Date.now() - new Date(conv.lastInboundAt).getTime() < 24 * 3600000);
+    return { ...asOf(), draftOnly: true, conversationId: C.sid(conv._id), customer: conv.profileName || C.maskPhone(conv.number), mode: conv.mode, windowOpen,
+      messages: msgs.map((m) => ({ from: m.direction === "in" || m.direction === "inbound" ? "customer" : "business", text: m.text || (m.media ? `[${m.media.mime || "file"}]` : null), at: m.at })),
+      instructions: `Write a suggested reply${args.goal ? ` that ${args.goal}` : ""}. It is a DRAFT: nothing has been or will be sent. A team member reviews it and sends it from the Inaya Connect inbox.${windowOpen ? "" : " The 24-hour reply window is closed, so only an approved WhatsApp template can be sent."}` };
+  });
+}
+
 export const OPERATIONS_TOOL_DECLARATIONS = [
   { name: "sales_summary", description: "Point-of-sale sales for a period (default: the last 24 hours): net and gross sales, discounts, tax, units, transactions and refunds, grouped by branch, day, product or cashier. Only branches the caller may see.",
     parameters: { type: Type.OBJECT, properties: { from: { type: Type.STRING, description: "Start (ISO date/time). Default: 24 hours ago." }, to: { type: Type.STRING, description: "End (ISO date/time). Default: now." }, groupBy: { type: Type.STRING, enum: ["branch", "day", "product", "cashier"], description: "How to group. Default branch." }, branch: { type: Type.STRING, description: "Only branches whose name contains this text." }, limit: { type: Type.INTEGER, description: "Max groups, default 25, max 100." } } } },
@@ -104,6 +207,21 @@ export const OPERATIONS_TOOL_DECLARATIONS = [
     parameters: { type: Type.OBJECT, properties: { status: { type: Type.STRING, description: "Only this status." }, overdueOnly: { type: Type.BOOLEAN, description: "Only open orders past their due date." }, unassignedOnly: { type: Type.BOOLEAN, description: "Only open orders with no technician." }, from: { type: Type.STRING, description: "Created on/after (ISO). Default: a year ago." }, to: { type: Type.STRING, description: "Created before (ISO). Default: now." }, limit: { type: Type.INTEGER, description: "Max orders, default 25, max 100." } } } },
   { name: "payroll_summary", description: "The latest (or a given month's) payroll run: status, totals, tax and contribution liabilities, exceptions (unpaid leave, negative net pay, warnings) and the change from the previous run. Payroll staff only.",
     parameters: { type: Type.OBJECT, properties: { period: { type: Type.STRING, description: "Month as YYYY-MM. Default: the latest run." }, includeEmployees: { type: Type.BOOLEAN, description: "Also list each employee's gross, tax, deductions and net." } } } },
+  { name: "online_orders", description: "Online store orders (own store, Shopify, WooCommerce) for a period (default: last 30 days): counts by status and channel, order value and a list. Needs commerce supervisor access.",
+    parameters: { type: Type.OBJECT, properties: { from: { type: Type.STRING, description: "Start (ISO date). Default: 30 days ago." }, to: { type: Type.STRING, description: "End (ISO date). Default: now." }, status: { type: Type.STRING, description: "Only this status." }, limit: { type: Type.NUMBER, description: "Orders to list (max 100)." } } } },
+  { name: "support_tickets", description: "Customer support tickets and requests the caller may see: counts by status, SLA breaches and a list. Uses the same queue and team visibility as the support console.",
+    parameters: { type: Type.OBJECT, properties: { view: { type: Type.STRING, description: "all_open (default), mine, unassigned or all." }, status: { type: Type.STRING }, priority: { type: Type.STRING }, search: { type: Type.STRING, description: "Text to search for." }, limit: { type: Type.NUMBER } } } },
+  { name: "timesheets", description: "A person's timesheet for a period (default: the last 7 days): hours worked, breaks, lateness and overtime. Staff see their own; managers can ask for someone in their scope.",
+    parameters: { type: Type.OBJECT, properties: { person: { type: Type.STRING, description: "Email of the person. Default: the caller." }, from: { type: Type.STRING }, to: { type: Type.STRING } } } },
+  { name: "automation_runs", description: "Automations (workflows) the caller may see and their recent runs: succeeded, failed or running, with errors.",
+    parameters: { type: Type.OBJECT, properties: { workflow: { type: Type.STRING, description: "Automation name contains this text." }, status: { type: Type.STRING, description: "Only runs with this status, e.g. FAILED." }, limit: { type: Type.NUMBER } } } },
+  { name: "loyalty_promotions", description: "Loyalty points outstanding and this month's activity, plus promotions and their status. Needs commerce access.",
+    parameters: { type: Type.OBJECT, properties: { activeOnly: { type: Type.BOOLEAN, description: "Only active promotions." }, limit: { type: Type.NUMBER } } } },
+  { name: "signing_status", description: "Inaya Sign e-signature requests: status counts and a list with each signer's status, optionally only overdue ones.",
+    parameters: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, overdueOnly: { type: Type.BOOLEAN, description: "Only unfinished requests past their deadline." }, limit: { type: Type.NUMBER } } } },
+  { name: "draft_whatsapp_reply", description: "DRAFT ONLY: reads a WhatsApp chat in the Inaya Connect inbox so you can suggest a reply. Never sends anything; a team member reviews and sends it. Needs a support role.",
+    parameters: { type: Type.OBJECT, properties: { customer: { type: Type.STRING, description: "Customer name or the last digits of their number." }, conversationId: { type: Type.STRING }, goal: { type: Type.STRING, description: "What the reply should do, e.g. confirm the delivery time." } } } },
 ];
-const IMPL = { sales_summary: salesSummary, stock_levels: stockLevels, work_orders: workOrders, payroll_summary: payrollSummary };
+const IMPL = { sales_summary: salesSummary, stock_levels: stockLevels, work_orders: workOrders, payroll_summary: payrollSummary,
+  online_orders: onlineOrders, support_tickets: supportTickets, timesheets, automation_runs: automationRuns, loyalty_promotions: loyaltyPromotions, signing_status: signingStatus, draft_whatsapp_reply: draftWhatsappReply };
 export async function runOperationsTool(name, args, ctx) { const f = IMPL[name]; return f ? f(args || {}, ctx) : { error: `Unknown tool: ${name}` }; }
