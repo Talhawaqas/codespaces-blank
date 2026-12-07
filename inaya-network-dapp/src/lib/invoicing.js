@@ -195,7 +195,12 @@ export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months 
       doc.link(cx + 14, by, cw - 28, 26, cardLink);
     }
     y += boxH + 16;
-    doc.fillColor(grey).font("Helvetica").fontSize(8.5).text(ascii(`Please use ${number} as the payment reference and pay by ${niceDate(dueAt)}. Your package is activated as soon as the payment arrives.${channels.note ? ` ${channels.note}` : ""}`), L, y, { width: CW });
+    // Payoneer receiving-account rules (owner's account guidelines, 8 Dec 2026): business bank accounts only; the USD
+    // account takes US transfers (ACH / Fedwire) only, so payers outside the US use card or the EUR / GBP account.
+    const rulesNote = method === "nayapay" || !intlBank ? "" : currency === "USD"
+      ? " Bank transfers must come from a US business bank account (ACH or Fedwire). From outside the US, please pay by card."
+      : " Bank transfers must come from a business bank account; payments from personal accounts are returned.";
+    doc.fillColor(grey).font("Helvetica").fontSize(8.5).text(ascii(`Please use ${number} as the payment reference and pay by ${niceDate(dueAt)}. Your package is activated as soon as the payment arrives.${rulesNote}${channels.note ? ` ${channels.note}` : ""}`), L, y, { width: CW });
 
     // Footer
     doc.moveTo(L, 780).lineTo(R, 780).lineWidth(0.8).strokeColor(gold).stroke();
