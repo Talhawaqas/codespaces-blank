@@ -30,7 +30,7 @@ export const KINDS = {
   settings: "h_settings", location: "h_location", area: "h_area", table: "h_table", reservation: "h_reservation", lock: "h_lock", cap: "h_cap",
   waitlist: "h_waitlist", counter: "h_counter", menu: "h_menu", category: "h_category", item: "h_item", wastage: "h_wastage", count: "h_count",
   receiving: "h_receiving", supplierPref: "h_supplier_pref", shift: "h_shift", unavailable: "h_unavailable", checklistTpl: "h_checklist_tpl",
-  checklistRun: "h_checklist_run", incident: "h_incident",
+  checklistRun: "h_checklist_run", incident: "h_incident", ticket: "h_ticket",
 };
 
 export const fail = (error, status = 400) => ({ error, status });
@@ -68,6 +68,10 @@ export async function ensureHospitalityIndexes() {
       c.createIndex({ orgId: 1, kind: 1, reservationId: 1 }, { partialFilterExpression: { kind: "h_lock" }, name: "h_lock_res" }),
       c.createIndex({ orgId: 1, kind: 1, key: 1 }, { unique: true, partialFilterExpression: { kind: "h_counter" }, name: "h_counter_unique" }),
       c.createIndex({ orgId: 1, kind: 1, runKey: 1 }, { unique: true, partialFilterExpression: { kind: "h_checklist_run" }, name: "h_run_unique" }),
+      // Kitchen tickets (Dec 2026): one per POS sale or guest order request; the table ordering link finds its table.
+      c.createIndex({ orgId: 1, kind: 1, ticketKey: 1 }, { unique: true, partialFilterExpression: { kind: "h_ticket" }, name: "h_ticket_unique" }),
+      c.createIndex({ orgId: 1, kind: 1, locationId: 1, status: 1, createdAt: 1 }, { partialFilterExpression: { kind: "h_ticket" }, name: "h_ticket_open" }),
+      c.createIndex({ kind: 1, orderToken: 1 }, { unique: true, partialFilterExpression: { kind: "h_table", orderToken: { $type: "string" } }, name: "h_table_order_token" }),
     ]);
   })().catch((e) => { indexesReady = null; throw e; });
   return indexesReady;
@@ -98,6 +102,7 @@ export const CAN = {
   incidentsCreate: canAccessHospitality,
   incidentsAll: canManageHospitality,
   reports: canManageHospitality,
+  kitchen: (m) => anyOf(m, ["kitchen", "service", "host"]),
   integrations: canManageOrg,
 };
 

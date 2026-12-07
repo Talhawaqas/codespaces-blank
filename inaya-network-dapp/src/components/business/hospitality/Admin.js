@@ -5,7 +5,8 @@
 // Campaigns (a doorway into the existing Campaigns module, never a second sender), Reports and Settings
 // (locations, hours, reservation policy, seating, staff roles, integration status) for Hospitality OS.
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import QRCode from "qrcode";
 import { api, H, send, panel, row, input, primary, ghost, danger, muted, h3, label, today, addDays, useLoad, useAction, Msg, Field, State, Stat, Rate, Confirm } from "./shared";
 
 // ================= Campaigns =================
@@ -169,6 +170,35 @@ function LocationForm({ orgId, location, options, onSaved }) {
   );
 }
 
+// Table ordering (Dec 2026): a QR link per table. Guests order from it; orders go to the kitchen display; they pay at the till.
+function TableOrderLink({ orgId, locationId, table }) {
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState(null);
+  const [qr, setQr] = useState("");
+  const { busy, msg, run } = useAction();
+  const call = (action) => run(() => send(orgId, `locations/${locationId}/tables/${table.id}/order-link`, "POST", { action })).then((x) => x && setLink(x));
+  useEffect(() => { if (open && !link) call("get"); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (link?.url) QRCode.toDataURL(link.url, { margin: 1, width: 220 }).then(setQr).catch(() => setQr("")); else setQr(""); }, [link?.url]);
+  if (!open) return <button className={ghost} onClick={() => setOpen(true)}>Ordering QR</button>;
+  return (
+    <div className="fixed inset-0 z-40 bg-black/60 flex items-center justify-center" role="dialog" aria-modal="true" aria-label={`Ordering QR for table ${table.label}`} onClick={() => setOpen(false)}>
+      <div className={`${panel} max-w-sm w-full space-y-3`} onClick={(e) => e.stopPropagation()}>
+        <h3 className={h3}>Table {table.label}: order from the table</h3>
+        <Msg msg={msg} />
+        {link && (link.enabled ? (
+          <>
+            {qr && <img src={qr} alt={`QR code for table ${table.label}`} className="bg-white p-2 rounded mx-auto" width={220} height={220} />}
+            <p className="text-[12px] break-all text-[var(--inaya-text-primary)]">{link.url}</p>
+            <p className={muted}>Print this and put it on the table. Guests see the published menu, order, and pay at the till. Orders appear on the Kitchen screen.</p>
+            <div className="flex gap-2 flex-wrap"><button className={ghost} disabled={busy} onClick={() => call("new")}>New link (old one stops)</button><button className={danger} disabled={busy} onClick={() => call("off")}>Turn off</button></div>
+          </>
+        ) : <button className={primary} disabled={busy} onClick={() => call("on")}>Turn on ordering for this table</button>)}
+        <button className={ghost} onClick={() => setOpen(false)}>Close</button>
+      </div>
+    </div>
+  );
+}
+
 function Seating({ orgId, location }) {
   const [data, reload, error, loading] = useLoad(() => api(H(orgId, `locations/${location.id}/seating`)), [orgId, location.id]);
   const { busy, msg, run } = useAction();
@@ -190,7 +220,7 @@ function Seating({ orgId, location }) {
               {data.tables.filter((t) => t.areaId === a.id).map((t) => (
                 <div key={t.id} className={row}>
                   <span className="text-sm text-[var(--inaya-text-primary)]">Table {t.label} · seats {t.minParty} to {t.maxParty}{t.active ? "" : " · out of use"}{t.combinableWith.length ? ` · combines with ${t.combinableWith.map((x) => data.tables.find((y) => y.id === x)?.label).filter(Boolean).join(", ")}` : ""}{t.blocks.length ? ` · ${t.blocks.length} planned closure${t.blocks.length > 1 ? "s" : ""}` : ""}</span>
-                  <span className="flex gap-2"><button className={ghost} onClick={() => setEdit({ ...t })}>Edit</button><Confirm text={`Remove table ${t.label}?`} className={danger} disabled={busy} onYes={() => act(() => api(H(orgId, `locations/${location.id}/tables/${t.id}`), { method: "DELETE", body: JSON.stringify({ orgId }) }), "Table removed.")}>Remove</Confirm></span>
+                  <span className="flex gap-2"><TableOrderLink orgId={orgId} locationId={location.id} table={t} /><button className={ghost} onClick={() => setEdit({ ...t })}>Edit</button><Confirm text={`Remove table ${t.label}?`} className={danger} disabled={busy} onYes={() => act(() => api(H(orgId, `locations/${location.id}/tables/${t.id}`), { method: "DELETE", body: JSON.stringify({ orgId }) }), "Table removed.")}>Remove</Confirm></span>
                 </div>
               ))}
               <button className={ghost} onClick={() => setEdit({ areaId: a.id, label: "", minParty: 1, maxParty: 4, active: true, combinableWith: [], blocks: [] })}>Add a table</button>

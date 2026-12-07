@@ -176,8 +176,8 @@ export async function buildSale({ orgId, membership, actorEmail, input, ctx, ses
         let movement = null; let kitCost = null;
         const legs = await stockLegs({ orgId, productId: l.productId, productType: l.productType, quantity: l.quantity, session });
         for (const [k, leg] of legs.entries()) {
-          const mv = await recordStockMovement({ orgId, productId: leg.productId, warehouseId: sid(warehouse._id), delta: -leg.quantity, type: "SALE", relatedSaleId: saleId, actorEmail, session, idempotencyKey: legs.length === 1 && leg.productId === String(l.productId) ? `${idem}:${i}` : `${idem}:${i}:k${k}`, note: `POS ${saleNumber}${leg.productId !== String(l.productId) ? ` (kit ${l.sku})` : ""}`,
-            ...(settings.allowNegativeStock ? { allowNegative: { reason: "Company setting allows selling below zero stock" } } : {}) });
+          const mv = await recordStockMovement({ orgId, productId: leg.productId, warehouseId: sid(warehouse._id), delta: -leg.quantity, type: "SALE", relatedSaleId: saleId, actorEmail, session, idempotencyKey: legs.length === 1 && leg.productId === String(l.productId) ? `${idem}:${i}` : `${idem}:${i}:k${k}`, note: `POS ${saleNumber}${leg.productId !== String(l.productId) ? ` (${leg.recipe ? "recipe" : "kit"} ${l.sku})` : ""}`,
+            ...(leg.recipe ? { allowNegative: { reason: "Recipe ingredients: a dish is never refused because of a stock count" } } : settings.allowNegativeStock ? { allowNegative: { reason: "Company setting allows selling below zero stock" } } : {}) });
           if (mv.error) throw new StockError(mv.error, mv.status || 409, mv.code || "STOCK");
           if (leg.productId === String(l.productId)) movement = mv;
           else if (mv.movement?.unitCost !== undefined && mv.movement?.unitCost !== null) kitCost = (kitCost || 0) + (mv.movement.unitCost * leg.quantity) / l.quantity;
@@ -223,6 +223,8 @@ export async function afterSale({ orgId, actorEmail, saleDoc, cid, idem, skipLed
   if (!skipLedger) try { const { syncLedger } = await import("../ledger.js"); await syncLedger(orgId, { actorEmail: "system:pos" }); } catch (e) { console.error("pos: ledger sync after sale failed (nightly sync will retry):", e?.message); }
   await audit({ orgId, actorEmail, recordType: "POS_SALE", recordId: saleDoc._id, action: "SALE_COMPLETED", newState: { saleNumber: saleDoc.saleNumber, total: fromMinor(saleDoc.totals.totalMinor), currency: saleDoc.currency, lines: saleDoc.lines.length }, metadata: { correlationId: cid, approval: saleDoc.approval ? { by: saleDoc.approval.decidedBy } : null } });
   const payload = { saleNumber: saleDoc.saleNumber, total: fromMinor(saleDoc.totals.totalMinor), currency: saleDoc.currency, lines: saleDoc.lines.map((l) => ({ sku: l.sku, quantity: l.quantity })), warehouseId: sid(saleDoc.warehouseId) };
+  // restaurant dishes linked to menu items go to the kitchen display (never affects the sale)
+  if (saleDoc.lines.some((l) => l.productType === "NON_STOCK")) { const { ticketFromSale } = await import("../hospitality/kitchen.js"); await ticketFromSale({ orgId, sale: saleDoc }); }
   await emitCommerceEvent({ orgId, name: "sale.completed", entityId: saleDoc._id, actorEmail, correlationId: cid, idempotencyKey: idem, payload });
   await emitCommerceEvent({ orgId, name: "payment.recorded", entityId: saleDoc._id, actorEmail, correlationId: cid, idempotencyKey: `${idem}:pay`, payload: { saleNumber: saleDoc.saleNumber, tenders: saleDoc.tenders.map((t) => ({ method: t.method, amount: fromMinor(t.amountMinor), manual: true })) } });
   return { sale: saleView(saleDoc) };

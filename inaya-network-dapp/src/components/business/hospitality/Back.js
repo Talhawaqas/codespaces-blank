@@ -6,7 +6,7 @@
 // deliveries) and daily operations (roster, checklists, incidents). Inventory and Procurement remain the
 // authoritative modules; these screens link to them.
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { api, H, send, panel, row, input, primary, ghost, danger, muted, h3, label, today, addDays, money, useLoad, useAction, Msg, Field, State, Confirm } from "./shared";
 
 const Sub = ({ tabs, value, onChange }) => (
@@ -14,6 +14,46 @@ const Sub = ({ tabs, value, onChange }) => (
     {tabs.map(([k, t]) => <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)} className={`px-3 py-1.5 text-[11px] font-bold uppercase rounded-lg border ${value === k ? "border-[#00f2fe]/40 text-[#00f2fe]" : "border-white/10 text-[var(--inaya-text-muted)]"}`}>{t}</button>)}
   </div>
 );
+
+// ================= Kitchen display (Dec 2026) =================
+// Open tickets from POS sales of linked dishes and from table QR orders, oldest first. Refreshes every 10 seconds.
+const NEXT = { NEW: ["PREPARING", "Start"], PREPARING: ["READY", "Ready"], READY: ["SERVED", "Served"] };
+export function KitchenTab({ orgId, locationId }) {
+  const [data, reload, error, loading] = useLoad(() => api(H(orgId, "kitchen", { locationId, includeDone: "1" })), [orgId, locationId]);
+  const { busy, msg, run } = useAction();
+  const [cancel, setCancel] = useState(null);
+  useEffect(() => { const t = setInterval(reload, 10000); return () => clearInterval(t); }, [reload]);
+  const move = (id, to, reason) => run(() => send(orgId, `kitchen/${id}`, "POST", { to, reason })).then((x) => { if (x) { setCancel(null); reload(); } });
+  const tone = (t) => (t.status === "READY" ? "border-emerald-400/60" : t.ageMinutes >= 20 ? "border-red-400/70" : t.ageMinutes >= 10 ? "border-amber-400/60" : "border-white/10");
+  return (
+    <div className="space-y-4">
+      <Msg msg={msg} />
+      <State loading={loading && !data} error={error} empty={data && !data.tickets.length} emptyText="No open orders. Table QR orders and till sales of dishes linked to the menu appear here.">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {data?.tickets.map((t) => (
+            <div key={t.id} className={`${panel} border-2 ${tone(t)} space-y-2`}>
+              <div className="flex justify-between items-baseline"><h3 className={h3}>#{t.number} {t.table ? `· Table ${t.table}` : t.saleNumber ? `· Till ${t.saleNumber}` : ""}</h3><span className={muted}>{t.ageMinutes} min</span></div>
+              <p className={muted}>{label(t.status)}{t.guestName ? ` · ${t.guestName}` : ""}{t.source === "TABLE" ? " · to pay at the till" : ""}</p>
+              <ul className="text-sm text-[var(--inaya-text-primary)] space-y-1">{t.lines.map((l, k) => <li key={k}><b>{l.quantity} ×</b> {l.name}{l.options?.length ? <span className={`${muted} block pl-4`}>{l.options.join(" · ")}</span> : null}{l.note ? <span className="block pl-4 text-amber-300 text-[12px]">{l.note}</span> : null}</li>)}</ul>
+              {t.note && <p className="text-amber-300 text-[12px]">Note: {t.note}</p>}
+              <div className="flex gap-2 flex-wrap">
+                {NEXT[t.status] && <button className={primary} disabled={busy} onClick={() => move(t.id, NEXT[t.status][0])}>{NEXT[t.status][1]}</button>}
+                {["NEW", "PREPARING"].includes(t.status) && <button className={ghost} disabled={busy} onClick={() => setCancel({ id: t.id, reason: "" })}>Cancel</button>}
+              </div>
+              {cancel?.id === t.id && (
+                <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); move(t.id, "CANCELLED", cancel.reason); }}>
+                  <input className={input} required placeholder="Why?" value={cancel.reason} onChange={(e) => setCancel({ ...cancel, reason: e.target.value })} aria-label="Reason for cancelling" />
+                  <button className={danger} disabled={busy}>Cancel order</button>
+                </form>
+              )}
+            </div>
+          ))}
+        </div>
+      </State>
+      {data?.done?.length > 0 && <details><summary className={`${muted} cursor-pointer`}>Finished in the last 3 hours ({data.done.length})</summary><ul className="mt-2 space-y-1">{data.done.map((t) => <li key={t.id} className={muted}>#{t.number}{t.table ? ` · Table ${t.table}` : ""} · {label(t.status)} · {t.lines.map((l) => `${l.quantity} × ${l.name}`).join(", ")}</li>)}</ul></details>}
+    </div>
+  );
+}
 
 // ================= Menu & recipes =================
 export function MenuTab({ orgId, locationId, location }) {
@@ -89,13 +129,14 @@ export function MenuTab({ orgId, locationId, location }) {
 
 function ItemForm({ orgId, data, item, currency, onClose, onSaved }) {
   const isNew = !item.id;
-  const [f, setF] = useState({ name: item.name || "", description: item.description || "", categoryId: item.categoryId || data.categories[0]?.id, price: item.priceMinor !== undefined ? (item.priceMinor / 100).toString() : "", currency: item.currency || currency, status: item.status || "draft", allergens: item.allergens || [], dietary: item.dietary || [], modifiers: JSON.stringify(item.modifiers || [], null, 1) });
+  const [f, setF] = useState({ name: item.name || "", description: item.description || "", categoryId: item.categoryId || data.categories[0]?.id, price: item.priceMinor !== undefined ? (item.priceMinor / 100).toString() : "", currency: item.currency || currency, status: item.status || "draft", allergens: item.allergens || [], dietary: item.dietary || [], modifiers: item.modifiers || [], posProductId: item.posProductId || "" });
   const { busy, msg, run, setMsg } = useAction();
   const toggle = (k, v) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
   const save = (e) => {
     e.preventDefault();
-    let modifiers; try { modifiers = JSON.parse(f.modifiers || "[]"); } catch { setMsg({ ok: false, text: "Options must be valid: a list of groups, each with a name and options." }); return; }
-    const body = { name: f.name, description: f.description, categoryId: f.categoryId, priceMinor: Math.round(Number(f.price) * 100), currency: f.currency, allergens: f.allergens, dietary: f.dietary, modifiers, ...(data.can.publish ? { status: f.status } : {}) };
+    const modifiers = f.modifiers.map((g) => ({ ...g, options: g.options.map((o) => ({ name: o.name, priceDeltaMinor: Math.round(Number(o.price !== undefined ? o.price || 0 : (o.priceDeltaMinor || 0) / 100) * 100) })) }));
+    if (modifiers.some((g) => !g.name.trim() || !g.options.length || g.options.some((o) => !o.name.trim()))) { setMsg({ ok: false, text: "Each option group needs a name and at least one named option." }); return; }
+    const body = { name: f.name, description: f.description, categoryId: f.categoryId, priceMinor: Math.round(Number(f.price) * 100), currency: f.currency, allergens: f.allergens, dietary: f.dietary, modifiers, ...(data.can.publish ? { status: f.status, posProductId: f.posProductId || null } : {}) };
     run(() => send(orgId, isNew ? "menu/items" : `menu/items/${item.id}`, isNew ? "POST" : "PATCH", body), "Saved.").then((x) => x && onSaved());
   };
   return (
@@ -112,10 +153,51 @@ function ItemForm({ orgId, data, item, currency, onClose, onSaved }) {
       <fieldset><legend className="text-[11px] uppercase font-bold text-[var(--inaya-text-muted)] mb-1">Allergens it contains</legend><div className="flex gap-2 flex-wrap">{data.allergens.map((a) => <label key={a} className="flex items-center gap-1 text-[12px] text-[var(--inaya-text-muted)]"><input type="checkbox" checked={f.allergens.includes(a)} onChange={() => toggle("allergens", a)} />{label(a)}</label>)}</div></fieldset>
       <fieldset><legend className="text-[11px] uppercase font-bold text-[var(--inaya-text-muted)] mb-1">Dietary labels</legend><div className="flex gap-2 flex-wrap">{data.dietary.map((a) => <label key={a} className="flex items-center gap-1 text-[12px] text-[var(--inaya-text-muted)]"><input type="checkbox" checked={f.dietary.includes(a)} onChange={() => toggle("dietary", a)} />{label(a)}</label>)}</div></fieldset>
       <p className={muted}>{data.can.publish ? "Saving as a manager records you as having reviewed the allergen and dietary information." : "A manager reviews allergen information and publishes the item."}</p>
-      <details><summary className={`${muted} cursor-pointer`}>Options (sizes, add-ons)</summary><textarea className={`${input} w-full h-28 font-mono mt-2`} value={f.modifiers} onChange={(e) => setF({ ...f, modifiers: e.target.value })} aria-label="Options" /><p className={muted}>Example: [{`{"name":"Size","required":true,"options":[{"name":"Large","priceDeltaMinor":20000}]}`}]</p></details>
+      <ModifierBuilder groups={f.modifiers} currency={f.currency} onChange={(modifiers) => setF((x) => ({ ...x, modifiers }))} />
+      {data.can.publish && (
+        <Field label="Till product (POS sales use this recipe's ingredients)">
+          <select className={input} value={f.posProductId} onChange={(e) => setF({ ...f, posProductId: e.target.value })}>
+            <option value="">Not linked</option>{(data.tillProducts || []).map((p) => <option key={p.id} value={p.id}>{p.name}{p.sku ? ` (${p.sku})` : ""}</option>)}
+          </select>
+          <span className={muted}>Only Non-stock products are listed: the dish isn't counted, its ingredients are. Every sale takes one serving of the recipe out of stock; a refund doesn't put it back.</span>
+        </Field>
+      )}
       <Msg msg={msg} />
       <div className="flex gap-2"><button className={primary} disabled={busy}>Save</button><button type="button" className={ghost} onClick={onClose}>Cancel</button></div>
     </form>
+  );
+}
+
+// Visual option builder (Dec 2026, replaces the raw JSON box): groups such as Size or Add-ons, each with named options
+// and a price change. Stored exactly as before ({ name, required, multiple, options: [{ name, priceDeltaMinor }] }).
+function ModifierBuilder({ groups, currency, onChange }) {
+  const view = groups.map((g) => ({ ...g, options: g.options.map((o) => ({ name: o.name, price: o.price !== undefined ? o.price : ((o.priceDeltaMinor || 0) / 100).toString() })) }));
+  const set = (i, patch) => onChange(view.map((g, k) => (k === i ? { ...g, ...patch } : g)));
+  const setOpt = (i, j, patch) => set(i, { options: view[i].options.map((o, k) => (k === j ? { ...o, ...patch } : o)) });
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-[11px] uppercase font-bold text-[var(--inaya-text-muted)] mb-1">Options (sizes, add-ons, preparation)</legend>
+      {view.map((g, i) => (
+        <div key={i} className={`${row} space-y-2`}>
+          <div className="flex gap-2 flex-wrap items-center">
+            <input className={input} placeholder="Group name, e.g. Size" value={g.name} onChange={(e) => set(i, { name: e.target.value })} aria-label="Option group name" />
+            <label className="flex items-center gap-1 text-[12px] text-[var(--inaya-text-muted)]"><input type="checkbox" checked={!!g.required} onChange={(e) => set(i, { required: e.target.checked })} />Guest must choose</label>
+            <label className="flex items-center gap-1 text-[12px] text-[var(--inaya-text-muted)]"><input type="checkbox" checked={!!g.multiple} onChange={(e) => set(i, { multiple: e.target.checked })} />More than one allowed</label>
+            <button type="button" className={ghost} onClick={() => onChange(view.filter((_, k) => k !== i))}>Remove group</button>
+          </div>
+          {g.options.map((o, j) => (
+            <div key={j} className="flex gap-2 items-center flex-wrap pl-3">
+              <input className={input} placeholder="Option, e.g. Large" value={o.name} onChange={(e) => setOpt(i, j, { name: e.target.value })} aria-label="Option name" />
+              <input className={`${input} w-28`} type="number" step="0.01" value={o.price} onChange={(e) => setOpt(i, j, { price: e.target.value })} aria-label={`Price change (${currency})`} />
+              <span className={muted}>{currency} extra</span>
+              <button type="button" className={ghost} onClick={() => set(i, { options: g.options.filter((_, k) => k !== j) })} aria-label="Remove option">✕</button>
+            </div>
+          ))}
+          <button type="button" className={ghost} onClick={() => set(i, { options: [...g.options, { name: "", price: "0" }] })}>+ Add option</button>
+        </div>
+      ))}
+      {view.length < 12 && <button type="button" className={ghost} onClick={() => onChange([...view, { name: "", required: false, multiple: false, options: [{ name: "", price: "0" }] }])}>+ Add option group</button>}
+    </fieldset>
   );
 }
 

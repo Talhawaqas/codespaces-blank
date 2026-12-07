@@ -54,7 +54,7 @@ async function handle(req, ctx) {
     await S.ensureHospitalityIndexes();
     // orgId, membership and actorEmail always come from the session, never from the request body.
     const { orgId: _o, membership: _m, actorEmail: _a, ...input } = body;
-    const base = { orgId, membership, actorEmail }; const [a, b, c, d] = path; const loc = q.locationId || input.locationId;
+    const base = { orgId, membership, actorEmail }; const [a, b, c, d, e] = path; const loc = q.locationId || input.locationId;
 
     if (a === "overview" && method === "GET") return out(await REP.hospitalityOverview({ ...base, locationId: q.locationId }));
     if (a === "options" && method === "GET") return json({ roles: S.HOSPITALITY_ROLES, role: S.hRole(membership), can: S.capabilitiesOf(membership), statuses: RES.STATUSES, transitions: RES.TRANSITIONS, sources: RES.SOURCES, types: RES.TYPES, wastageReasons: STOCK.WASTAGE_REASONS, supplierCategories: STOCK.SUPPLIER_CATEGORIES, shiftRoles: OPS.SHIFT_ROLES, incidentCategories: OPS.INCIDENT_CATEGORIES, defaultPolicy: LOC.DEFAULT_POLICY });
@@ -98,6 +98,15 @@ async function handle(req, ctx) {
       if (b && !c && method === "PATCH") return out(await RES.updateGuestProfile({ ...base, contactId: b, preferences: input.preferences, preferredChannel: input.preferredChannel, preferredLocationId: input.preferredLocationId }));
       if (b && c === "export" && method === "GET") return out(await RES.exportGuest({ ...base, contactId: b }));
       if (b && c === "erase" && method === "POST") return out(await RES.eraseGuest({ ...base, contactId: b, confirm: input.confirm, reason: input.reason }));
+    }
+    if (a === "kitchen") {
+      const K = await import("../../../../../lib/hospitality/kitchen.js");
+      if (!b && method === "GET") return out(await K.listTickets({ ...base, locationId: q.locationId, includeDone: q.includeDone === "1" }));
+      if (b && method === "POST") return out(await K.moveTicket({ ...base, id: b, to: input.to, reason: input.reason }));
+    }
+    if (a === "locations" && b && c === "tables" && d && e === "order-link" && method === "POST") {
+      const K = await import("../../../../../lib/hospitality/kitchen.js");
+      return out(await K.tableOrderLink({ ...base, locationId: b, tableId: d, action: input.action || "get" }));
     }
     if (a === "menu") {
       if (!b && method === "GET") return out(await MENU.getCatalogue({ ...base, locationId: q.locationId, includeArchived: q.includeArchived === "1" }));

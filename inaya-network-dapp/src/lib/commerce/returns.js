@@ -215,7 +215,7 @@ export async function processReturn({ orgId, membership, actorEmail, input }) {
         if (l.disposition === "RESTOCK" && qset?.returnsRequireInspection) l.disposition = "INSPECT";
         const into = l.disposition === "QUARANTINE" ? settings.quarantineWarehouseId : sid(returnWh._id);
         const intoStatus = l.disposition === "INSPECT" ? "RETURN_INSPECTION" : l.disposition === "QUARANTINE" && qualityOn ? "QUARANTINED" : null;
-        const legs = await stockLegs({ orgId, productId: l.productId, productType: l.productType, quantity: l.quantity, session });
+        const legs = (await stockLegs({ orgId, productId: l.productId, productType: l.productType, quantity: l.quantity, session })).filter((x) => !x.recipe); // cooked food doesn't go back into stock
         for (const [k, leg] of legs.entries()) {
           const own = leg.productId === sid(l.productId); const tag = own ? "" : `k${k}`;
           const back = await recordStockMovement({ orgId, productId: leg.productId, warehouseId: into, delta: leg.quantity, type: "RETURN", relatedSaleId: sale._id, actorEmail, session, idempotencyKey: `${idem}:r${l.lineIndex}${tag}`, note: `Return ${refundNumber} (${sale.saleNumber}) ${l.disposition.toLowerCase()}${own ? "" : ` (kit ${l.sku})`}`, ...(intoStatus ? { intoStatus } : {}), ...(own && l.unitCost !== null ? { unitCost: l.unitCost } : {}) });

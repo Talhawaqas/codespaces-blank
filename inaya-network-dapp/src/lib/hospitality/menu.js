@@ -2,7 +2,8 @@
 //
 // Menu catalogue, modifiers, allergen and dietary information, recipes and availability (SOW 10).
 // Ingredients are ordinary Inventory products: a recipe only references them. Stock is never deducted from menu
-// sales here (SOW 10.4: that needs a verified order event from a POS, which isn't integrated).
+// sales here directly. Dec 2026: a manager can link an item to a Non-stock POS product; its recipe (per serving) is then
+// copied onto that product and every POS sale of it uses the ingredients (src/lib/commerce/catalogue.js stockLegs).
 //
 // Publishing rule: kitchen staff draft; a manager publishes. Price and allergen changes on a published item are
 // manager-only and written to the audit chain with the old and new values (SOW 10.5, 20.3).
@@ -86,7 +87,7 @@ export function normalizeRecipe(input, productsById) {
 const itemView = (i, extra = {}) => ({
   id: sid(i._id), menuId: sid(i.menuId), categoryId: sid(i.categoryId), name: i.name, description: i.description || null, priceMinor: i.priceMinor, currency: i.currency,
   status: i.status, displayOrder: i.displayOrder || 0, locationIds: (i.locationIds || []).map(String), availability: i.availability || null, dietary: i.dietary || [], allergens: i.allergens || [],
-  allergenReview: i.allergenReview || null, imageDocumentId: sid(i.imageDocumentId), modifiers: i.modifiers || [], manualUnavailable: i.manualUnavailable || null,
+  allergenReview: i.allergenReview || null, imageDocumentId: sid(i.imageDocumentId), posProductId: sid(i.posProductId), modifiers: i.modifiers || [], manualUnavailable: i.manualUnavailable || null,
   recipe: i.recipe ? { ...i.recipe, ingredients: i.recipe.ingredients.map((x) => ({ ...x, productId: String(x.productId) })), version: i.recipeVersion || 1 } : null,
   updatedAt: i.updatedAt, ...extra,
 });
@@ -102,12 +103,14 @@ export async function getCatalogue({ orgId, membership, locationId, includeArchi
     c.find({ orgId: org, kind: KINDS.category, deletedAt: null }).sort({ order: 1, name: 1 }).limit(300).toArray(),
     c.find({ orgId: org, kind: KINDS.item, ...(includeArchived ? {} : { status: { $ne: "archived" } }) }).sort({ displayOrder: 1, name: 1 }).limit(2000).toArray(),
   ]);
+  let tillProducts = [];
+  if (CAN.menuPublish(membership)) { const { products } = await getOrgCollections(); tillProducts = (await products.find({ orgId: org, deletedAt: null, productType: "NON_STOCK" }, { projection: { name: 1, sku: 1 } }).sort({ name: 1 }).limit(1000).toArray()).map((p) => ({ id: sid(p._id), name: p.name, sku: p.sku || null })); }
   const scoped = oid(locationId) ? items.filter((i) => !(i.locationIds || []).length || i.locationIds.some((l) => String(l) === String(locationId))) : items;
   return {
     menus: menus.map((m) => ({ id: sid(m._id), name: m.name, version: m.version || 1, status: m.status, notes: m.notes || null })),
     categories: categories.map((x) => ({ id: sid(x._id), menuId: sid(x.menuId), name: x.name, order: x.order || 0 })),
     items: scoped.map((i) => itemView(i)), allergens: ALLERGENS, dietary: DIETARY, disclaimer: ALLERGEN_DISCLAIMER,
-    can: { edit: CAN.menuEdit(membership), publish: CAN.menuPublish(membership) },
+    can: { edit: CAN.menuEdit(membership), publish: CAN.menuPublish(membership) }, tillProducts,
   };
 }
 
@@ -185,6 +188,19 @@ export async function saveItem({ orgId, membership, actorEmail, itemId, ...body 
   if (body.dietary !== undefined) set.dietary = [...new Set((Array.isArray(body.dietary) ? body.dietary : []).filter((d) => DIETARY.includes(d)))];
   if (body.allergens !== undefined) set.allergens = [...new Set((Array.isArray(body.allergens) ? body.allergens : []).filter((d) => ALLERGENS.includes(d)))];
   if (body.status !== undefined) { if (!ITEM_STATUSES.includes(body.status)) return fail(`Status must be one of: ${ITEM_STATUSES.join(", ")}.`); set.status = body.status; }
+  if (body.posProductId !== undefined) {
+    // Linking changes what POS sales take out of stock, so only a manager may do it.
+    if (!publish) return fail("Only a manager can link a menu item to a till product.", 403);
+    if (!body.posProductId) set.posProductId = null;
+    else {
+      const p = (await productsMap(orgId, [body.posProductId])).get(String(body.posProductId));
+      if (!p) return fail("That till product wasn't found.", 404);
+      if ((p.productType || "STOCK") !== "NON_STOCK") return fail(`Set "${p.name}" to Non-stock first: the dish itself isn't counted, its ingredients are.`, 409);
+      const taken = await c.findOne({ orgId: org, kind: KINDS.item, posProductId: p._id, ...(existing ? { _id: { $ne: existing._id } } : {}), status: { $ne: "archived" } });
+      if (taken) return fail(`"${p.name}" is already linked to the menu item "${taken.name}".`, 409);
+      set.posProductId = p._id;
+    }
+  }
 
   const live = existing && existing.status !== "draft";
   const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
@@ -204,6 +220,7 @@ export async function saveItem({ orgId, membership, actorEmail, itemId, ...body 
   let doc;
   if (existing) { await c.updateOne({ _id: existing._id, orgId: org, kind: KINDS.item }, { $set: set }); doc = { ...existing, ...set }; }
   else { doc = { orgId: org, kind: KINDS.item, status: "draft", locationIds: [], dietary: [], allergens: [], modifiers: [], availability: null, recipe: null, displayOrder: 0, ...set, createdByEmail: actorEmail, createdAt: nowIso() }; doc._id = (await c.insertOne(doc)).insertedId; }
+  if (set.posProductId !== undefined || set.status === "archived") await syncRecipeToProduct(orgId, doc, existing?.posProductId);
   await logH({ orgId, recordType: "MENU_ITEM", recordId: doc._id, actorEmail, action: existing ? "MENU_ITEM_UPDATED" : "MENU_ITEM_CREATED", metadata: { name: doc.name, fields: Object.keys(set).filter((k) => !k.startsWith("updated")) } });
   if (priceChanged) await logH({ orgId, recordType: "MENU_ITEM", recordId: doc._id, actorEmail, action: "MENU_PRICE_CHANGED", previousState: String(existing.priceMinor), newState: String(set.priceMinor), metadata: { name: doc.name, currency: doc.currency } });
   if (allergenChanged) await logH({ orgId, recordType: "MENU_ITEM", recordId: doc._id, actorEmail, action: "ALLERGEN_INFO_CHANGED", metadata: { name: doc.name, from: { allergens: existing.allergens || [], dietary: existing.dietary || [] }, to: { allergens: doc.allergens, dietary: doc.dietary } } });
@@ -225,6 +242,19 @@ export async function setItemAvailability({ orgId, membership, actorEmail, itemI
 }
 
 // ---- recipes ----
+/** Pure: the stock each serving uses, in each ingredient's stock unit. */
+export function perServing(recipe) {
+  if (!recipe?.ingredients?.length) return [];
+  return recipe.ingredients.map((i) => ({ productId: i.productId, quantity: Math.round((i.stockQuantity / (recipe.yieldServings || 1)) * 1e6) / 1e6 }));
+}
+/** Copies a linked item's recipe onto its till product (or clears it when unlinked, archived or recipe removed). */
+async function syncRecipeToProduct(orgId, item, previousProductId = null) {
+  const { products } = await getOrgCollections(); const org = toObjectId(orgId);
+  if (previousProductId && String(previousProductId) !== String(item.posProductId || "")) await products.updateOne({ _id: previousProductId, orgId: org }, { $unset: { recipeComponents: "", recipeMenuItemId: "" } });
+  if (!item.posProductId) return;
+  const comps = item.status === "archived" ? [] : perServing(item.recipe);
+  await products.updateOne({ _id: item.posProductId, orgId: org }, comps.length ? { $set: { recipeComponents: comps, recipeMenuItemId: item._id } } : { $unset: { recipeComponents: "", recipeMenuItemId: "" } });
+}
 async function productsMap(orgId, ids) {
   const { products } = await getOrgCollections();
   const rows = ids.length ? await products.find({ _id: { $in: ids.map((x) => oid(x)).filter(Boolean) }, orgId: toObjectId(orgId), deletedAt: null }).toArray() : [];
@@ -243,6 +273,7 @@ export async function saveRecipe({ orgId, membership, actorEmail, itemId, recipe
   // The previous version is kept (last 20) so a change can be traced (SOW 10.3: recipe version history).
   const history = item.recipe ? [...(item.recipeHistory || []), { version: item.recipeVersion || 1, recipe: item.recipe, replacedAt: nowIso(), replacedByEmail: actorEmail }].slice(-20) : item.recipeHistory || [];
   await c.updateOne({ _id: item._id }, { $set: { recipe: n.recipe, recipeVersion: n.recipe ? version : item.recipeVersion || 0, recipeHistory: history, updatedAt: nowIso() } });
+  await syncRecipeToProduct(orgId, { ...item, recipe: n.recipe });
   await logH({ orgId, recordType: "MENU_ITEM", recordId: item._id, actorEmail, action: n.recipe ? "RECIPE_SAVED" : "RECIPE_REMOVED", metadata: { name: item.name, version, ingredients: n.recipe?.ingredients.length || 0 } });
   return { item: itemView({ ...item, recipe: n.recipe, recipeVersion: version }) };
 }

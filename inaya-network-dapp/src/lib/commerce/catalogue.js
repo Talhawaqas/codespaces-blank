@@ -92,6 +92,14 @@ export const isKit = (p) => p?.productType === "KIT";
 /** The stock movements behind selling or returning `quantity` of a line: the product itself, or a kit's components. */
 export async function stockLegs({ orgId, productId, productType, quantity, session = null }) {
   if (isStocked({ productType })) return [{ productId: String(productId), quantity }];
+  if (productType === "NON_STOCK") {
+    // Restaurant recipe (src/lib/hospitality/menu.js copies a linked menu item's recipe here): each serving sold uses its
+    // ingredients. Marked `recipe` so a sale never stops for an ingredient count and a refund doesn't put cooked food back.
+    const { getOrgCollections, toObjectId } = await import("../orgs.js");
+    const { products } = await getOrgCollections();
+    const p = await products.findOne({ _id: toObjectId(productId), orgId: toObjectId(orgId) }, { projection: { recipeComponents: 1 }, session });
+    return (p?.recipeComponents || []).map((c) => ({ productId: String(c.productId), quantity: Math.round(c.quantity * quantity * 1e6) / 1e6, recipe: true }));
+  }
   if (!isKit({ productType })) return [];
   const { getOrgCollections, toObjectId } = await import("../orgs.js");
   const { products } = await getOrgCollections();

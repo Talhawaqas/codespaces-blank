@@ -10,10 +10,10 @@
 import { useState, useEffect, useMemo } from "react";
 import { useErpSection } from "./erp/ErpNavContext";
 import { api, H, send, panel, row, input, primary, ghost, danger, muted, h3, label, today, addDays, STATUS_TONE, useLoad, useAction, Msg, Field, State, Stat, Confirm } from "./hospitality/shared";
-import { MenuTab, StockTab, OperationsTab } from "./hospitality/Back";
+import { MenuTab, StockTab, OperationsTab, KitchenTab } from "./hospitality/Back";
 import { CampaignsTab, ReportsTab, SettingsTab } from "./hospitality/Admin";
 
-const TABS = [["overview", "Overview"], ["reservations", "Reservations"], ["floor", "Floor & tables"], ["waitlist", "Waitlist"], ["guests", "Guests"], ["menu", "Menu & recipes"], ["stock", "Stock"], ["operations", "Operations"], ["campaigns", "Campaigns"], ["reports", "Reports"], ["settings", "Settings"]];
+const TABS = [["overview", "Overview"], ["reservations", "Reservations"], ["floor", "Floor & tables"], ["waitlist", "Waitlist"], ["guests", "Guests"], ["kitchen", "Kitchen"], ["menu", "Menu & recipes"], ["stock", "Stock"], ["operations", "Operations"], ["campaigns", "Campaigns"], ["reports", "Reports"], ["settings", "Settings"]];
 
 export default function HospitalityView({ orgId, canManage, email }) {
   const [tab, setTab] = useErpSection("overview", TABS);
@@ -30,7 +30,7 @@ export default function HospitalityView({ orgId, canManage, email }) {
   const location = locations.find((l) => l.id === locationId) || null;
   const can = overview?.can || {};
   const ctx = { orgId, email, canManage, can, options, location, locationId, locations, reloadOverview, go: setTab };
-  const visible = TABS.filter(([k]) => ({ reservations: can.reservationsRead, floor: can.reservationsRead, waitlist: can.reservationsRead, guests: can.guestNotes, stock: can.stockRead, campaigns: can.manage, reports: can.reports }[k] ?? true));
+  const visible = TABS.filter(([k]) => ({ reservations: can.reservationsRead, floor: can.reservationsRead, waitlist: can.reservationsRead, guests: can.guestNotes, kitchen: can.kitchen, stock: can.stockRead, campaigns: can.manage, reports: can.reports }[k] ?? true));
   const needsLocation = !["overview", "settings", "campaigns", "menu"].includes(tab);
 
   return (
@@ -63,6 +63,7 @@ export default function HospitalityView({ orgId, canManage, email }) {
             {tab === "floor" && <FloorTab {...ctx} />}
             {tab === "waitlist" && <WaitlistTab {...ctx} />}
             {tab === "guests" && <GuestsTab {...ctx} />}
+            {tab === "kitchen" && <KitchenTab {...ctx} />}
             {tab === "menu" && <MenuTab {...ctx} />}
             {tab === "stock" && <StockTab {...ctx} />}
             {tab === "operations" && <OperationsTab {...ctx} />}
