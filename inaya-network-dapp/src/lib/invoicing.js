@@ -174,6 +174,20 @@ async function loadRequest(requestId) {
   return { col: db.collection("billing_requests"), r };
 }
 
+/** A sample invoice (no customer request needed) to check the saved payment details: Professional, one month. */
+export async function previewSample({ currency = "USD" }) {
+  const cur = ["PKR", "USD", "EUR", "GBP"].includes(currency) ? currency : "USD";
+  const { INTL_PRICES } = await import("./regionalPricing.js");
+  const { PK_PACKAGES } = await import("./pkPricing.js");
+  const r = cur === "PKR" ? { amountPkr: PK_PACKAGES.professional.monthly }
+    : cur === "USD" ? { amountUsd: PLANS.professional.priceMonthly, setupFeeUsd: PLANS.professional.setupFeeUsd || 0 }
+    : { amount: INTL_PRICES[cur].plans.professional.monthly, setupFee: INTL_PRICES[cur].plans.professional.setupFee };
+  const channels = await getPaymentChannels();
+  const now = new Date();
+  const pdf = await renderInvoicePdf({ number: "SAMPLE", issuedAt: now.toISOString(), dueAt: new Date(now.getTime() + DUE_DAYS * 86400000).toISOString(), r: { ...r, planId: "professional", interval: "month", currency: cur, paymentMethod: "bank_transfer", orgName: "Sample customer" }, channels, months: 1 });
+  return { pdf };
+}
+
 /** A draft PDF (number "DRAFT") for checking before sending. */
 export async function previewInvoice({ requestId, months }) {
   const { r } = await loadRequest(requestId);

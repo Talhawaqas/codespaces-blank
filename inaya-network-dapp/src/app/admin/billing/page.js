@@ -173,6 +173,8 @@ function PaymentDetails() {
           <div className="md:col-span-3 flex items-center gap-3">
             <button disabled={saving} className="text-[11px] font-bold uppercase bg-[#00f2fe] text-black px-4 py-2 rounded disabled:opacity-50">{saving ? "Saving…" : "Save payment details"}</button>
             {msg && <span className="text-[11px] text-[#94a3b8]">{msg}</span>}
+            <span className="text-[11px] text-[#94a3b8] ml-auto">Preview sample invoice (saved details):</span>
+            {["USD", "EUR", "GBP", "PKR"].map((c) => <a key={c} href={`/api/admin/billing-invoices?sample=${c}`} target="_blank" rel="noreferrer" className="text-[11px] font-bold uppercase bg-white/5 border border-white/10 text-[#e2e8f0] px-3 py-1.5 rounded">{c}</a>)}
           </div>
         </form>
       )}

@@ -3,12 +3,13 @@
 // Admin only (admin dashboard session). The invoice portal behind /admin/billing (src/lib/invoicing.js):
 //   GET                                   -> saved payment details
 //   GET ?preview=<requestId>&months=<n>   -> draft invoice PDF for checking
+//   GET ?sample=USD|EUR|GBP|PKR           -> sample invoice with the saved payment details
 //   POST { action: "saveChannels", channels }
 //   POST { action: "email", requestId, months } -> numbers, renders and emails the invoice
 
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
-import { getPaymentChannels, savePaymentChannels, previewInvoice, emailInvoice } from "../../../../lib/invoicing.js";
+import { getPaymentChannels, savePaymentChannels, previewInvoice, previewSample, emailInvoice } from "../../../../lib/invoicing.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,6 +18,11 @@ export async function GET(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   try {
     const url = new URL(req.url);
+    const sample = url.searchParams.get("sample");
+    if (sample) {
+      const { pdf } = await previewSample({ currency: sample });
+      return new Response(pdf, { headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline; filename=\"invoice-sample.pdf\"", "Cache-Control": "no-store" } });
+    }
     const preview = url.searchParams.get("preview");
     if (preview) {
       const r = await previewInvoice({ requestId: preview, months: url.searchParams.get("months") });
