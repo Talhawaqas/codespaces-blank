@@ -191,7 +191,8 @@ export async function createSupplierReturn({ orgId, membership, actorEmail, inpu
   for (const l of input.lines) {
     const p = await products.findOne({ _id: oid(l.productId), orgId: o, deletedAt: null }); if (!p) return fail("Product not found.", 404);
     const q = Number(l.quantity); if (!(q > 0)) return fail("Quantities must be positive.");
-    lines.push({ productId: p._id, sku: p.sku, name: p.name, quantity: q, unitCost: Number.isFinite(Number(l.unitCost)) ? Number(l.unitCost) : (p.avgCost ?? p.costPrice ?? null), lotNumber: l.lotNumber || null });
+    lines.push({ productId: p._id, sku: p.sku, name: p.name, quantity: q, unitCost: Number.isFinite(Number(l.unitCost)) ? Number(l.unitCost) : (p.avgCost ?? p.costPrice ?? null), lotNumber: l.lotNumber || null, ...(l.fromStatus ? { fromStatus: String(l.fromStatus) } : {}) });
+    if (l.fromStatus && !["REJECTED", "DAMAGED", "EXPIRED", "QUARANTINED", "QUALITY_HOLD"].includes(String(l.fromStatus))) return fail("A return from held stock takes rejected, damaged, expired, quarantined or on-hold units.");
   }
   await ensureCommerceIndexes(); const c = await ccol(); const now = nowIso();
   const doc = { orgId: o, kind: KINDS.supplierReturn, number: `SR-${String(await nextNumber(orgId, "supplier_return")).padStart(5, "0")}`, status: "DRAFT", supplierId: sup._id, supplierName: sup.name, warehouseId: wh._id, poId: input.poId ? oid(input.poId) : null, reason, lines, value: r2(lines.reduce((n, l) => n + (l.unitCost || 0) * l.quantity, 0)), createdBy: actorEmail, createdAt: now, history: [{ to: "DRAFT", by: actorEmail, at: now }] };
@@ -208,7 +209,7 @@ export async function transitionSupplierReturn({ orgId, membership, actorEmail, 
     try {
       await withStockTransaction(async (session) => {
         for (const [i, l] of x.lines.entries()) {
-          const mv = await recordStockMovement({ orgId, productId: l.productId, warehouseId: x.warehouseId, delta: -l.quantity, type: "SUPPLIER_RETURN", lotNumber: l.lotNumber || undefined, relatedPurchaseOrderId: x.poId || undefined, reason: x.reason, note: `Return ${x.number} to ${x.supplierName}`, actorEmail, session, idempotencyKey: `sr:${x._id}:${i}` });
+          const mv = await recordStockMovement({ orgId, productId: l.productId, warehouseId: x.warehouseId, delta: -l.quantity, type: "SUPPLIER_RETURN", lotNumber: l.lotNumber || undefined, ...(l.fromStatus ? { fromStatus: l.fromStatus } : {}), relatedPurchaseOrderId: x.poId || undefined, reason: x.reason, note: `Return ${x.number} to ${x.supplierName}`, actorEmail, session, idempotencyKey: `sr:${x._id}:${i}` });
           if (mv.error) throw Object.assign(new Error(`${l.name}: ${mv.error}`), { status: mv.status || 409 });
         }
         const r = await c.updateOne({ _id: x._id, status: "DRAFT" }, { $set: { status: "SENT", sentAt: now, sentBy: actorEmail }, $push: { history: { to: "SENT", by: actorEmail, at: now } } }, { session });

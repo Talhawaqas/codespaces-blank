@@ -16,7 +16,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import EmptyState from "../EmptyState";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import { BomsTab, ProductionTab } from "./ProductionViews";
-import { AvailabilityTab, TransfersTab, CountsTab, ReplenishTab, SuppliersCatalogTab, ProductStockSettings } from "./StockControlViews";
+import { AvailabilityTab, QualityTab, TransfersTab, CountsTab, ReplenishTab, SuppliersCatalogTab, ProductStockSettings } from "./StockControlViews";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -26,7 +26,7 @@ async function api(path, options) {
 }
 
 export default function InventoryView({ orgId }) {
-  const [tab, setTab] = useErpSection("products", ["products", "availability", "transfers", "counts", "replenish", "suppliers", "batches", "boms", "production", "movements", "warehouses"]);
+  const [tab, setTab] = useErpSection("products", ["products", "availability", "quality", "transfers", "counts", "replenish", "suppliers", "batches", "boms", "production", "movements", "warehouses"]);
   // "New production order" / "New bill of materials" from the ERP task panel open those tabs' forms.
   const [newProductionSignal, setNewProductionSignal] = useState(0);
   const [newBomSignal, setNewBomSignal] = useState(0);
@@ -44,7 +44,7 @@ export default function InventoryView({ orgId }) {
     <div className="space-y-5">
       {!tabsHidden && (
         <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-          {[["products", "Products"], ["availability", "Availability"], ["transfers", "Transfers"], ["counts", "Stock counts"], ["replenish", "Reorder planning"], ["suppliers", "Supplier catalogue"], ["batches", "Batches"], ["boms", "Bills of materials"], ["production", "Production"], ["movements", "Movements"], ["warehouses", "Warehouses"]].map(([key, label]) => (
+          {[["products", "Products"], ["availability", "Availability"], ["quality", "Quality"], ["transfers", "Transfers"], ["counts", "Stock counts"], ["replenish", "Reorder planning"], ["suppliers", "Supplier catalogue"], ["batches", "Batches"], ["boms", "Bills of materials"], ["production", "Production"], ["movements", "Movements"], ["warehouses", "Warehouses"]].map(([key, label]) => (
             <button key={key} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
           ))}
         </div>
@@ -52,6 +52,7 @@ export default function InventoryView({ orgId }) {
       {departmentsError && <p className="text-red-400 text-xs">{departmentsError}</p>}
       {tab === "products" && <ProductsTab orgId={orgId} departments={departments} />}
       {tab === "availability" && <AvailabilityTab orgId={orgId} />}
+      {tab === "quality" && <QualityTab orgId={orgId} />}
       {tab === "transfers" && <TransfersTab orgId={orgId} />}
       {tab === "counts" && <CountsTab orgId={orgId} />}
       {tab === "replenish" && <ReplenishTab orgId={orgId} />}

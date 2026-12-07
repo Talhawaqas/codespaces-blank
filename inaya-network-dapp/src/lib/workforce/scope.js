@@ -19,9 +19,11 @@ export const ROLE_TEMPLATES = {
   accountant: { label: "Accountant", role: "member", commerceRole: null, financeRole: "manager", hrRole: null },
   finance_controller: { label: "Finance Controller", role: "member", commerceRole: null, financeRole: "controller", hrRole: null },
   hr_officer: { label: "HR officer", role: "member", commerceRole: null, financeRole: null, hrRole: "manager" },
+  quality_inspector: { label: "Quality inspector", role: "member", commerceRole: null, financeRole: null, hrRole: null, qualityRole: "inspector" },
+  quality_manager: { label: "Quality manager", role: "member", commerceRole: null, financeRole: null, hrRole: null, qualityRole: "manager" },
   staff: { label: "Staff (no special access)", role: "member", commerceRole: null, financeRole: null, hrRole: null },
 };
-const FIELDS = { role: ["member", "admin"], commerceRole: ["cashier", "supervisor", "manager"], financeRole: ["staff", "manager", "controller"], hrRole: ["staff", "manager"], supportRole: ["agent", "manager"] };
+const FIELDS = { role: ["member", "admin"], commerceRole: ["cashier", "supervisor", "manager"], financeRole: ["staff", "manager", "controller"], hrRole: ["staff", "manager"], supportRole: ["agent", "manager"], qualityRole: ["inspector", "manager"] };
 export const BRANCH_LIMITS = { professional: { branches: 1, tills: 1 }, business: { branches: 2, tills: 3 }, enterprise: { branches: null, tills: null } }; // pricing approved 23 Nov 2026 (src/lib/commercePricing.js)
 
 /** null = every branch; otherwise the list of branch ids (strings) this member may work in. */
@@ -51,7 +53,7 @@ export async function myLocations({ orgId, membership }) {
 }
 
 // ---------------------------------------------------------------- consolidated user administration ("Manage users")
-const view = (m, names) => ({ email: m.email, name: m.name || null, role: m.role, status: m.status, commerceRole: m.commerceRole || null, financeRole: m.financeRole || null, hrRole: m.hrRole || null, supportRole: m.supportRole || null,
+const view = (m, names) => ({ email: m.email, name: m.name || null, role: m.role, status: m.status, commerceRole: m.commerceRole || null, financeRole: m.financeRole || null, hrRole: m.hrRole || null, supportRole: m.supportRole || null, qualityRole: m.qualityRole || null,
   departmentIds: (m.departmentIds || []).map(String), locationIds: (m.locationIds || []).map(String), defaultLocationId: m.defaultLocationId ? String(m.defaultLocationId) : null, template: m.roleTemplate || null,
   locations: (m.locationIds || []).map((id) => names.get(String(id))).filter(Boolean), lastChangedAt: m.accessChangedAt || null });
 export async function listUsers({ orgId, membership }) {

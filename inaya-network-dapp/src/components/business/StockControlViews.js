@@ -41,22 +41,192 @@ function Modal({ title, onClose, children }) {
 const Msg = ({ ok, err }) => <>{ok && <p className="text-emerald-400 text-xs">{ok}</p>}{err && <p className="text-red-400 text-xs" role="alert">{err}</p>}</>;
 const STATUS_TONE = { OUT: "text-red-400", BELOW_SAFETY: "text-red-400", REORDER: "text-amber-400", OVER_MAX: "text-amber-400", QUARANTINE: "text-[#a78bfa]", OK: "text-emerald-400" };
 
-// ================================================================ Availability
+// ================================================================ Availability (ATP SOW 4.8: explainable, per location)
+const HOLD_LABEL = { INSPECTION: "Awaiting inspection", RETURN_INSPECTION: "Return inspection", QUALITY_HOLD: "Quality hold", QUARANTINED: "Quarantined", DAMAGED: "Damaged", REJECTED: "Rejected", EXPIRED: "Expired" };
+const holdText = (r) => [...Object.entries(r.holds || {}).filter(([, v]) => v > 0).map(([k, v]) => `${HOLD_LABEL[k] || k}: ${n(v)}`), ...(r.expiredUnheld > 0 ? [`Expired batches: ${n(r.expiredUnheld)}`] : [])].join(" · ");
 export function AvailabilityTab({ orgId }) {
-  const { warehouses } = useLists(orgId); const [wh, setWh] = useState(""); const [d, setD] = useState(null); const [q, setQ] = useState(""); const [err, setErr] = useState("");
-  useEffect(() => { setD(null); api(`availability${wh ? `?warehouseId=${wh}` : ""}`, { orgId }).then(setD).catch((e) => setErr(e.message)); }, [orgId, wh]);
+  const { warehouses } = useLists(orgId); const [wh, setWh] = useState(""); const [d, setD] = useState(null); const [q, setQ] = useState(""); const [err, setErr] = useState(""); const [open, setOpen] = useState(null);
+  useEffect(() => { setD(null); setErr(""); api(`availability${wh ? `?warehouseId=${wh}` : ""}`, { orgId }).then(setD).catch((e) => setErr(e.message)); }, [orgId, wh]);
   const rows = (d?.rows || []).filter((r) => !q || `${r.name} ${r.sku}`.toLowerCase().includes(q.toLowerCase()));
   return <div className="space-y-3">
-    <div className="flex flex-wrap gap-2"><select aria-label="Location" className={`${f} !w-auto`} value={wh} onChange={(e) => setWh(e.target.value)}><option value="">All locations</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+    <div className="flex flex-wrap gap-2"><select aria-label="Location" className={`${f} !w-auto`} value={wh} onChange={(e) => setWh(e.target.value)}><option value="">All my locations</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
       <input aria-label="Search products" className={`${f} !w-60`} placeholder="Search name or SKU" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-    <p className={`text-[11px] ${muted}`}>Available = on hand − reserved (what the till, orders and transfers can take). Available to promise = available + in transit + incoming − backordered. Kits show how many complete kits the components allow.</p>
+    <p className={`text-[11px] ${muted}`}>On hand is everything at the location. Restricted stock (awaiting inspection, on hold, quarantined, damaged, rejected or expired) is on hand but can't be sold. Usable = on hand − restricted. <b>Available to promise (ATP) = usable − reserved</b>: the only quantity the till, orders, the online store and channels may promise. In transit and incoming are expected supply (projected), never ATP. Each row is one location.</p>
     <Msg err={err} />
-    <div className={`${box} overflow-x-auto`}>{!d ? <p className={`${muted} text-sm`}>Loading…</p> : !rows.length ? <p className={`${muted} text-sm`}>No stock yet.</p> :
-      <table className="w-full text-xs"><thead><tr className={`text-left ${muted}`}><th className="py-1">Product</th><th>Location</th><th className="text-right">On hand</th><th className="text-right">Reserved</th><th className="text-right">Available</th><th className="text-right">In transit</th><th className="text-right">Incoming</th><th className="text-right">Backordered</th><th className="text-right">ATP</th><th>Status</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={`${r.productId}${r.warehouseId}`} className="border-t border-white/5 text-[var(--inaya-text-primary)]"><td className="py-1.5">{r.name} <span className={muted}>{r.sku}{r.bin ? ` · bin ${r.bin}` : ""}</span></td><td>{r.warehouse}</td>
-          <td className="text-right font-mono">{n(r.onHand)}</td><td className="text-right font-mono">{n(r.reserved)}</td><td className="text-right font-mono font-bold">{n(r.available)}</td><td className="text-right font-mono">{n(r.inTransit)}</td><td className="text-right font-mono">{n(r.incoming)}{r.nextExpected ? <span className={muted}> ({r.nextExpected})</span> : null}</td><td className="text-right font-mono">{n(r.backordered)}</td><td className="text-right font-mono">{n(r.atp)}</td>
-          <td className={STATUS_TONE[r.status] || muted}>{r.kit ? "kit" : (r.status || "").toLowerCase().replaceAll("_", " ")}</td></tr>)}</tbody></table>}</div>
+    <div className={`${box} overflow-x-auto`}>{!d ? <p className={`${muted} text-sm`}>{err ? "" : "Loading…"}</p> : !rows.length ? <p className={`${muted} text-sm`}>No stock yet.</p> :
+      <table className="w-full text-xs"><caption className="sr-only">Stock availability by product and location</caption><thead><tr className={`text-left ${muted}`}><th scope="col" className="py-1">Product</th><th scope="col">Location</th><th scope="col" className="text-right">On hand</th><th scope="col" className="text-right">Restricted</th><th scope="col" className="text-right">Usable</th><th scope="col" className="text-right">Reserved</th><th scope="col" className="text-right">ATP</th><th scope="col" className="text-right">At risk</th><th scope="col" className="text-right">In transit</th><th scope="col" className="text-right">Incoming</th><th scope="col" className="text-right">Backordered</th><th scope="col" className="text-right">Projected</th><th scope="col">Status</th></tr></thead>
+        <tbody>{rows.map((r) => { const key = `${r.productId}${r.warehouseId}`; const why = holdText(r); return <tr key={key} className="border-t border-white/5 text-[var(--inaya-text-primary)] align-top"><td className="py-1.5">{r.name} <span className={muted}>{r.sku}{r.bin ? ` · bin ${r.bin}` : ""}</span>{open === key && why && <div className={`text-[10px] ${muted} mt-0.5`}>{why}</div>}</td><td>{r.warehouse}</td>
+          <td className="text-right font-mono">{n(r.onHand)}</td>
+          <td className="text-right font-mono">{r.restricted > 0 ? <button className="underline decoration-dotted text-amber-400" aria-expanded={open === key} aria-label={`Restricted ${n(r.restricted)}: ${why}`} title={why} onClick={() => setOpen(open === key ? null : key)}>{n(r.restricted)}</button> : n(r.restricted || 0)}</td>
+          <td className="text-right font-mono">{n(r.usable)}</td><td className="text-right font-mono">{n(r.reserved)}</td><td className="text-right font-mono font-bold">{n(r.atp)}</td>
+          <td className={`text-right font-mono ${r.atRisk > 0 ? "text-red-400 font-bold" : ""}`}>{r.atRisk > 0 ? n(r.atRisk) : "–"}</td>
+          <td className="text-right font-mono">{n(r.inTransit)}</td><td className="text-right font-mono">{n(r.incoming)}{r.nextExpected ? <span className={muted}> ({r.nextExpected})</span> : null}</td><td className="text-right font-mono">{n(r.backordered)}</td><td className={`text-right font-mono ${muted}`}>{n(r.projected)}</td>
+          <td className={STATUS_TONE[r.status] || muted}>{r.kit ? "kit" : (r.status || "").toLowerCase().replaceAll("_", " ")}</td></tr>; })}</tbody></table>}</div>
+    {!wh && d?.companyWide?.rows?.length > 0 && <details className={box}><summary className="text-xs font-bold text-[var(--inaya-text-primary)] cursor-pointer">Company-wide totals (reporting only)</summary><p className={`text-[11px] ${muted} my-1`}>{d.companyWide.note}</p>
+      <table className="w-full text-xs"><caption className="sr-only">Company-wide totals</caption><thead><tr className={`text-left ${muted}`}><th scope="col">Product</th><th scope="col" className="text-right">Locations</th><th scope="col" className="text-right">On hand</th><th scope="col" className="text-right">Restricted</th><th scope="col" className="text-right">Reserved</th><th scope="col" className="text-right">ATP (sum)</th></tr></thead>
+        <tbody>{d.companyWide.rows.filter((r) => !q || `${r.name} ${r.sku}`.toLowerCase().includes(q.toLowerCase())).map((r) => <tr key={r.productId} className="border-t border-white/5 text-[var(--inaya-text-primary)]"><td className="py-1">{r.name}</td><td className="text-right font-mono">{r.locations}</td><td className="text-right font-mono">{n(r.onHand)}</td><td className="text-right font-mono">{n(r.restricted)}</td><td className="text-right font-mono">{n(r.reserved)}</td><td className="text-right font-mono">{n(r.atp)}</td></tr>)}</tbody></table></details>}
   </div>;
+}
+
+// ================================================================ Quality (ATP SOW 4.1-4.4, 4.10-4.11)
+const QS = ["INSPECTION", "RETURN_INSPECTION", "QUALITY_HOLD", "QUARANTINED", "DAMAGED", "REJECTED", "EXPIRED"];
+const REPORTS = [["summary", "Stock by status"], ["inspections", "Inspections & workload"], ["holds", "Holds by age"], ["restricted", "Rejected / damaged / expired"], ["suppliers", "Supplier quality"], ["blocked", "Blocked & at-risk orders"], ["incoming", "Incoming supply"], ["branches", "Branch comparison"], ["history", "Quality history"]];
+const lab = (s) => HOLD_LABEL[s] || String(s || "").toLowerCase().replaceAll("_", " ");
+export function QualityTab({ orgId }) {
+  const [me, setMe] = useState(null); const [sub, setSub] = useState("inspections");
+  useEffect(() => { api("quality/me", { orgId }).then(setMe).catch(() => setMe({ enabled: false })); }, [orgId]);
+  if (!me) return <p className={`${muted} text-sm`}>Loading…</p>;
+  return <div className="space-y-3">
+    {!me.enabled && <p className={`${box} text-xs ${muted}`}>Quality-controlled inventory isn't switched on for this company. You can see the reports; inspections and holds start once Inaya enables it.</p>}
+    <div role="tablist" aria-label="Quality sections" className="flex flex-wrap gap-1">{[["inspections", "Inspections"], ["holds", "Holds"], ["reports", "Reports"], ...(me.role === "manager" ? [["setup", "Policies & settings"], ["reconcile", "Reconciliation"]] : [])].map(([k, l]) => <button key={k} role="tab" aria-selected={sub === k} className={sub === k ? pbtn : gbtn} onClick={() => setSub(k)}>{l}</button>)}</div>
+    {sub === "inspections" && <Inspections orgId={orgId} me={me} />}
+    {sub === "holds" && <Holds orgId={orgId} me={me} />}
+    {sub === "reports" && <QualityReports orgId={orgId} />}
+    {sub === "setup" && <QualitySetup orgId={orgId} />}
+    {sub === "reconcile" && <Reconcile orgId={orgId} />}
+  </div>;
+}
+function Inspections({ orgId, me }) {
+  const { warehouses, products } = useLists(orgId); const [status, setStatus] = useState("OPEN,PARTIAL,AWAITING_APPROVAL"); const [wh, setWh] = useState(""); const [page, setPage] = useState(1); const [d, setD] = useState(null); const [err, setErr] = useState(""); const [sel, setSel] = useState(null);
+  const load = useCallback(() => { setErr(""); api(`quality/inspections?page=${page}${status ? `&status=${status}` : ""}${wh ? `&warehouseId=${wh}` : ""}`, { orgId }).then(setD).catch((e) => setErr(e.message)); }, [orgId, status, wh, page]);
+  useEffect(() => { load(); }, [load]);
+  const pname = (id, x) => x.product || products.find((p) => p.id === id)?.name || "Product";
+  return <div className="space-y-2">
+    <div className="flex flex-wrap gap-2"><select aria-label="Inspection status" className={`${f} !w-auto`} value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }}><option value="OPEN,PARTIAL,AWAITING_APPROVAL">Waiting</option><option value="AWAITING_APPROVAL">Awaiting approval</option><option value="COMPLETED">Completed</option><option value="">All</option></select>
+      <select aria-label="Location" className={`${f} !w-auto`} value={wh} onChange={(e) => { setPage(1); setWh(e.target.value); }}><option value="">All my locations</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+    <Msg err={err} />
+    <div className={`${box} overflow-x-auto`}>{!d ? <p className={`${muted} text-sm`}>Loading…</p> : !d.inspections.length ? <p className={`${muted} text-sm`}>No inspections here.</p> :
+      <table className="w-full text-xs"><caption className="sr-only">Inspections</caption><thead><tr className={`text-left ${muted}`}><th scope="col">No.</th><th scope="col">Source</th><th scope="col">Product</th><th scope="col">Location</th><th scope="col" className="text-right">Received</th><th scope="col" className="text-right">Waiting</th><th scope="col" className="text-right">Accepted</th><th scope="col" className="text-right">Rejected / held</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+        <tbody>{d.inspections.map((x) => <tr key={x.id} className="border-t border-white/5 text-[var(--inaya-text-primary)]"><td className="py-1.5 font-mono">{x.number}</td><td>{lab(x.source)}{x.poNumber ? ` · ${x.poNumber}` : ""}{x.returnRef ? ` · ${x.returnRef}` : ""}</td><td>{pname(x.productId, x)}</td><td>{x.warehouse}</td>
+          <td className="text-right font-mono">{n(x.quantity)}</td><td className="text-right font-mono">{n(x.pending + x.pendingApproval)}</td><td className="text-right font-mono">{n(x.accepted)}</td><td className="text-right font-mono">{n(x.rejected + x.held + x.damaged + x.quarantined)}</td><td>{lab(x.status)}</td>
+          <td><button className={gbtn} onClick={() => setSel(x)}>{x.pending > 0 || x.pendingApproval > 0 ? "Inspect" : "View"}</button></td></tr>)}</tbody></table>}
+      {d && d.pages > 1 && <div className="flex gap-2 mt-2 items-center"><button className={gbtn} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><span className={`text-xs ${muted}`}>Page {d.page} of {d.pages}</span><button className={gbtn} disabled={page >= d.pages} onClick={() => setPage(page + 1)}>Next</button></div>}</div>
+    {sel && <InspectionDetail orgId={orgId} me={me} x={sel} name={pname(sel.productId, sel)} onClose={() => setSel(null)} onChanged={() => { setSel(null); load(); }} />}
+  </div>;
+}
+function InspectionDetail({ orgId, me, x, name, onClose, onChanged }) {
+  const [v, setV] = useState({ accept: "", reject: "", hold: "", damaged: "", quarantine: "", reasonCode: "OK", notes: "", sampleSize: x.sampleRequired || "", evidence: "" }); const [chk, setChk] = useState(() => Object.fromEntries((x.policy?.checklist || []).map((i) => [i, null])));
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [declineWhy, setDeclineWhy] = useState(""); const idem = useRef(`ui-${x.id}-${Date.now()}`);
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  const can = me.enabled && (me.role === "manager" || (me.role === "inspector" && x.policy?.inspectorRole !== "manager"));
+  const decide = async () => { setBusy(true); setErr(""); try {
+    await api(`quality/inspections/${x.id}/decide`, { orgId, method: "POST", body: { ...Object.fromEntries(["accept", "reject", "hold", "damaged", "quarantine"].filter((k) => v[k] !== "").map((k) => [k, Number(v[k])])), reasonCode: v.reasonCode, notes: v.notes, sampleSize: v.sampleSize === "" ? null : Number(v.sampleSize), checklist: Object.entries(chk).filter(([, p]) => p !== null).map(([item, pass]) => ({ item, pass })), evidenceDocumentIds: v.evidence.split(/[\s,]+/).filter(Boolean), idempotencyKey: idem.current } });
+    onChanged(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const approve = async (decisionId, action) => { setBusy(true); setErr(""); try { await api(`quality/inspections/${x.id}/${action}`, { orgId, method: "POST", body: { decisionId, reason: declineWhy } }); onChanged(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  return <Modal title={`${x.number} · ${name}`} onClose={onClose}>
+    <div className="space-y-3 text-xs text-[var(--inaya-text-primary)]">
+      <p className={muted}>{lab(x.source)} at {x.warehouse} · received {n(x.quantity)} by {x.receivedBy} on {String(x.receivedAt).slice(0, 16).replace("T", " ")}{x.supplier ? ` · supplier ${x.supplier}` : ""}{x.blocking ? " · not sellable until released" : " · received usable (non-blocking policy)"}{x.policy ? ` · policy ${x.policy.name} (${x.policy.mode.toLowerCase()}${x.sampleRequired ? `, sample ${x.sampleRequired}` : ""})` : ""}</p>
+      {x.lots?.length ? <p className={muted}>Batches: {x.lots.map((l) => `${l.lotNumber}${l.expiryDate ? ` (exp ${l.expiryDate})` : ""} × ${n(l.quantity)}`).join(", ")}</p> : null}
+      <p>Waiting for a decision: <b>{n(x.pending)}</b>{x.pendingApproval ? <> · awaiting second approval: <b>{n(x.pendingApproval)}</b></> : null}</p>
+      {x.pending > 0 && can && <fieldset className="space-y-2"><legend className="font-bold">Decision (any mix; a passed sample never releases the rest automatically)</legend>
+        <div className="grid grid-cols-5 gap-2">{[["accept", "Accept"], ["reject", "Reject"], ["hold", "Hold"], ["damaged", "Damaged"], ["quarantine", "Quarantine"]].map(([k, l]) => <label key={k} className="space-y-1"><span className={muted}>{l}</span><input className={f} inputMode="decimal" value={v[k]} onChange={set(k)} /></label>)}</div>
+        <div className="grid grid-cols-2 gap-2"><label className="space-y-1"><span className={muted}>Reason / defect code</span><select className={f} value={v.reasonCode} onChange={set("reasonCode")}>{(me.reasonCodes || ["OK"]).map((c) => <option key={c} value={c}>{lab(c)}</option>)}</select></label>
+          <label className="space-y-1"><span className={muted}>Units sampled</span><input className={f} inputMode="numeric" value={v.sampleSize} onChange={set("sampleSize")} /></label></div>
+        {Object.keys(chk).length > 0 && <div className="space-y-1"><span className={muted}>Checklist</span>{Object.keys(chk).map((i) => <div key={i} className="flex items-center gap-2"><span className="flex-1">{i}</span>{[[true, "Pass"], [false, "Fail"]].map(([val, l]) => <label key={l} className="flex items-center gap-1"><input type="radio" name={`chk-${i}`} checked={chk[i] === val} onChange={() => setChk({ ...chk, [i]: val })} />{l}</label>)}</div>)}</div>}
+        <label className="block space-y-1"><span className={muted}>Notes</span><textarea className={f} rows={2} value={v.notes} onChange={set("notes")} /></label>
+        <label className="block space-y-1"><span className={muted}>Evidence document IDs (from Documents; photos or certificates)</span><input className={f} value={v.evidence} onChange={set("evidence")} /></label>
+        <button className={pbtn} disabled={busy} onClick={decide}>Record decision</button></fieldset>}
+      {!can && x.pending > 0 && <p className={muted}>{me.enabled ? "This needs a quality inspector or manager." : "Quality control isn't switched on."}</p>}
+      {(x.decisions || []).length > 0 && <div className="space-y-1"><p className="font-bold">History</p>{x.decisions.map((dd) => <div key={dd.id} className="border-t border-white/5 pt-1"><p>{String(dd.at).slice(0, 16).replace("T", " ")} · {dd.by} · {dd.reversal ? `reversed ${n(dd.quantity)} (${lab(dd.from)} → ${lab(dd.to)})` : ["accept", "reject", "hold", "damaged", "quarantine"].filter((k) => dd[k]).map((k) => `${k} ${n(dd[k])}`).join(", ")} {dd.reasonCode && dd.reasonCode !== "OK" ? `· ${lab(dd.reasonCode)}` : ""} · <span className={dd.status === "PENDING_APPROVAL" ? "text-amber-400" : muted}>{lab(dd.status)}</span>{dd.approvedBy ? ` by ${dd.approvedBy}` : ""}</p>{dd.notes && <p className={muted}>{dd.notes}</p>}
+        {dd.status === "PENDING_APPROVAL" && me.role === "manager" && <div className="flex flex-wrap gap-2 mt-1"><button className={pbtn} disabled={busy} onClick={() => approve(dd.id, "approve")}>Approve release</button><input aria-label="Reason for declining" className={`${f} !w-48`} placeholder="Reason to decline" value={declineWhy} onChange={(e) => setDeclineWhy(e.target.value)} /><button className={gbtn} disabled={busy} onClick={() => approve(dd.id, "decline")}>Decline</button></div>}</div>)}</div>}
+      <Msg err={err} />
+    </div></Modal>;
+}
+function Holds({ orgId, me }) {
+  const { warehouses, products, suppliers } = useLists(orgId); const [d, setD] = useState(null); const [err, setErr] = useState(""); const [ok, setOk] = useState(""); const [busy, setBusy] = useState(false); const [risk, setRisk] = useState(null);
+  const [v, setV] = useState({ productId: "", warehouseId: "", quantity: "", fromStatus: "AVAILABLE", toStatus: "QUALITY_HOLD", reason: "", lotNumber: "", method: "WRITE_OFF", supplierId: "" }); const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+  const load = useCallback(() => { api("quality/reports/holds", { orgId }).then(setD).catch((e) => setErr(e.message)); api("quality/at-risk", { orgId }).then(setRisk).catch(() => {}); }, [orgId]);
+  useEffect(() => { load(); }, [load]);
+  const run = async (path, body, msg) => { setBusy(true); setErr(""); setOk(""); try { const r = await api(path, { orgId, method: "POST", body }); setOk(`${msg}${r.atRisk > 0 ? ` ${n(r.atRisk)} reserved unit(s) are now at risk: see the orders below.` : ""}`); load(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const isMgr = me.enabled && me.role === "manager";
+  return <div className="space-y-3">
+    {(risk?.atRisk || []).length > 0 && <div className={`${box} border-red-500/30`} role="status"><p className="text-xs font-bold text-red-400">Orders at risk</p>{risk.atRisk.map((r) => <p key={`${r.productId}${r.warehouseId}`} className="text-xs text-[var(--inaya-text-primary)]">{products.find((p) => p.id === r.productId)?.name || r.productId} at {warehouses.find((w) => w.id === r.warehouseId)?.name || r.warehouseId}: {n(r.reserved)} reserved, {n(r.usable)} usable (short {n(r.shortBy)}) · {r.orders.map((o) => o.orderNumber).join(", ") || "transfers / jobs"}</p>)}<p className={`text-[11px] ${muted}`}>Nothing is cancelled automatically. Release the hold, transfer stock in, or change the orders.</p></div>}
+    <div className={`${box} overflow-x-auto`}>{!d ? <p className={`${muted} text-sm`}>Loading…</p> : !d.rows?.length ? <p className={`${muted} text-sm`}>No stock is on hold.</p> :
+      <table className="w-full text-xs"><caption className="sr-only">Stock on hold by age</caption><thead><tr className={`text-left ${muted}`}><th scope="col">Product</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col" className="text-right">Quantity</th><th scope="col" className="text-right">Days</th></tr></thead>
+        <tbody>{d.rows.map((r) => <tr key={`${r.productId}${r.warehouseId}${r.status}`} className="border-t border-white/5 text-[var(--inaya-text-primary)]"><td className="py-1.5">{r.name} <span className={muted}>{r.sku}</span></td><td>{r.warehouse}</td><td>{lab(r.status)}</td><td className="text-right font-mono">{n(r.quantity)}</td><td className="text-right font-mono">{r.ageDays ?? "–"}</td></tr>)}</tbody></table>}</div>
+    {isMgr && <div className={`${box} space-y-2`}><p className="text-xs font-bold text-[var(--inaya-text-primary)]">Place, release or reclassify a hold</p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <select aria-label="Product" className={f} value={v.productId} onChange={set("productId")}><option value="">Product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select aria-label="Location" className={f} value={v.warehouseId} onChange={set("warehouseId")}><option value="">Location…</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+        <input aria-label="Quantity" className={f} placeholder="Quantity" inputMode="decimal" value={v.quantity} onChange={set("quantity")} />
+        <select aria-label="From status" className={f} value={v.fromStatus} onChange={set("fromStatus")}><option value="AVAILABLE">Usable</option>{QS.map((s) => <option key={s} value={s}>{lab(s)}</option>)}</select>
+        <select aria-label="To status" className={f} value={v.toStatus} onChange={set("toStatus")}><option value="AVAILABLE">Usable (release)</option>{QS.filter((s) => s !== "EXPIRED" && s !== "INSPECTION" && s !== "RETURN_INSPECTION").map((s) => <option key={s} value={s}>{lab(s)}</option>)}</select>
+        <input aria-label="Batch (optional)" className={f} placeholder="Batch (optional)" value={v.lotNumber} onChange={set("lotNumber")} /></div>
+      <input aria-label="Reason" className={f} placeholder="Reason (required)" value={v.reason} onChange={set("reason")} />
+      <div className="flex flex-wrap gap-2"><button className={pbtn} disabled={busy} onClick={() => run("quality/status", { productId: v.productId, warehouseId: v.warehouseId, quantity: Number(v.quantity), fromStatus: v.fromStatus, toStatus: v.toStatus, reason: v.reason, lotNumber: v.lotNumber || null }, "Status changed.")}>Change status</button>
+        <select aria-label="Disposal method" className={`${f} !w-auto`} value={v.method} onChange={set("method")}><option value="WRITE_OFF">Write off</option><option value="SUPPLIER_RETURN">Return to supplier</option></select>
+        {v.method === "SUPPLIER_RETURN" && <select aria-label="Supplier" className={`${f} !w-auto`} value={v.supplierId} onChange={set("supplierId")}><option value="">Supplier…</option>{suppliers.map((s) => <option key={s.id || s._id} value={s.id || s._id}>{s.name}</option>)}</select>}
+        <button className={gbtn} disabled={busy || v.fromStatus === "AVAILABLE"} onClick={() => run("quality/dispose", { productId: v.productId, warehouseId: v.warehouseId, quantity: Number(v.quantity), fromStatus: v.fromStatus, method: v.method, supplierId: v.supplierId, reason: v.reason, lotNumber: v.lotNumber || null }, v.method === "WRITE_OFF" ? "Written off." : "Supplier return drafted: send it from Supplier catalogue → Returns.")}>Dispose of held stock</button></div>
+      <p className={`text-[11px] ${muted}`}>Disposal is never automatic. Every change is recorded with your name and reason and can be reversed from Reports → Quality history.</p></div>}
+    <Msg ok={ok} err={err} />
+  </div>;
+}
+function QualityReports({ orgId }) {
+  const { warehouses, suppliers } = useLists(orgId); const [type, setType] = useState("summary"); const [fl, setFl] = useState({ warehouseId: "", supplierId: "", status: "", from: "", to: "" }); const [page, setPage] = useState(1); const [d, setD] = useState(null); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
+  const load = useCallback(() => { setD(null); setErr(""); const q = Object.entries({ ...fl, page }).filter(([, x]) => x).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join("&"); api(`quality/reports/${type}${q ? `?${q}` : ""}`, { orgId }).then(setD).catch((e) => setErr(e.message)); }, [orgId, type, fl, page]);
+  useEffect(() => { load(); }, [load]);
+  const reverse = async (id) => { const reason = window.prompt("Why are you reversing this decision?"); if (!reason) return; try { await api(`quality/movements/${id}/reverse`, { orgId, method: "POST", body: { reason } }); setOk("Reversed with a compensating movement."); load(); } catch (e) { setErr(e.message); } };
+  const rows = d?.rows || []; const cols = rows.length ? Object.keys(rows[0]).filter((k) => !["productId", "warehouseId", "supplierId", "holds", "decisions", "lots", "policy", "orderId", "id", "inspectionId", "reversesMovementId", "idempotencyKey", "approvalRef", "short", "override", "transferId", "poId"].includes(k)) : [];
+  const cell = (v) => v === null || v === undefined ? "–" : typeof v === "number" ? n(v) : typeof v === "boolean" ? (v ? "yes" : "") : typeof v === "object" ? JSON.stringify(v) : String(v);
+  return <div className="space-y-2">
+    <div className="flex flex-wrap gap-2"><select aria-label="Report" className={`${f} !w-auto`} value={type} onChange={(e) => { setPage(1); setType(e.target.value); }}>{REPORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <select aria-label="Location" className={`${f} !w-auto`} value={fl.warehouseId} onChange={(e) => setFl({ ...fl, warehouseId: e.target.value })}><option value="">All my locations</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+      {["suppliers", "inspections"].includes(type) && <select aria-label="Supplier" className={`${f} !w-auto`} value={fl.supplierId} onChange={(e) => setFl({ ...fl, supplierId: e.target.value })}><option value="">All suppliers</option>{suppliers.map((s) => <option key={s.id || s._id} value={s.id || s._id}>{s.name}</option>)}</select>}
+      {type === "summary" && <select aria-label="Status" className={`${f} !w-auto`} value={fl.status} onChange={(e) => setFl({ ...fl, status: e.target.value })}><option value="">Any status</option><option value="RESTRICTED">Any restricted</option><option value="AT_RISK">At risk</option>{QS.map((s) => <option key={s} value={s}>{lab(s)}</option>)}</select>}
+      {["inspections", "suppliers", "history"].includes(type) && <><input aria-label="From date" type="date" className={`${f} !w-auto`} value={fl.from} onChange={(e) => setFl({ ...fl, from: e.target.value })} /><input aria-label="To date" type="date" className={`${f} !w-auto`} value={fl.to} onChange={(e) => setFl({ ...fl, to: e.target.value })} /></>}</div>
+    {d?.note && <p className={`text-[11px] ${muted}`}>{d.note}</p>}
+    {d?.workload && <p className="text-xs text-[var(--inaya-text-primary)]">Open inspections {d.workload.open} · units waiting {n(d.workload.unitsPending)} · awaiting approval {n(d.workload.unitsAwaitingApproval)} · value waiting {n(d.workload.valuePending)}</p>}
+    <Msg ok={ok} err={err} />
+    <div className={`${box} overflow-x-auto`}>{!d ? <p className={`${muted} text-sm`}>{err ? "" : "Loading…"}</p> : !rows.length ? <p className={`${muted} text-sm`}>Nothing to show for these filters.</p> :
+      <table className="w-full text-xs"><caption className="sr-only">{REPORTS.find(([k]) => k === type)?.[1]}</caption><thead><tr className={`text-left ${muted}`}>{cols.map((c) => <th scope="col" key={c} className="py-1 pr-2">{c.replace(/([A-Z])/g, " $1").toLowerCase()}</th>)}{type === "history" && <th scope="col"></th>}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-white/5 text-[var(--inaya-text-primary)]">{cols.map((c) => <td key={c} className="py-1 pr-2">{cell(r[c])}</td>)}{type === "history" && <td>{r.type === "STATUS_CHANGE" && !r.reversed && !r.reversesMovementId && <button className={gbtn} onClick={() => reverse(r.id)}>Reverse</button>}</td>}</tr>)}</tbody></table>}
+      {d?.pages > 1 && <div className="flex gap-2 mt-2 items-center"><button className={gbtn} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><span className={`text-xs ${muted}`}>Page {d.page} of {d.pages}</span><button className={gbtn} disabled={page >= d.pages} onClick={() => setPage(page + 1)}>Next</button></div>}</div>
+  </div>;
+}
+function QualitySetup({ orgId }) {
+  const { products, suppliers } = useLists(orgId); const [pol, setPol] = useState(null); const [st, setSt] = useState(null); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
+  const blank = { name: "", scope: "ALL", productId: "", supplierId: "", category: "", blocking: true, mode: "FULL", samplePercent: "", checklist: "", inspectorRole: "inspector", secondApproval: "NEVER", secondApprovalAboveValue: "", appliesTo: ["PURCHASE"] };
+  const [v, setV] = useState(blank); const [editing, setEditing] = useState(null);
+  const load = useCallback(() => { api("quality/policies", { orgId }).then((d) => setPol(d.policies)).catch((e) => setErr(e.message)); api("quality/settings", { orgId }).then((d) => setSt(d.settings)).catch(() => {}); }, [orgId]);
+  useEffect(() => { load(); }, [load]);
+  const save = async () => { setErr(""); setOk(""); try { const body = { ...v, samplePercent: v.samplePercent === "" ? null : Number(v.samplePercent), secondApprovalAboveValue: v.secondApprovalAboveValue === "" ? null : Number(v.secondApprovalAboveValue), checklist: v.checklist.split("\n").map((x) => x.trim()).filter(Boolean) };
+    await api(editing ? `quality/policies/${editing}` : "quality/policies", { orgId, method: editing ? "PUT" : "POST", body }); setOk("Policy saved."); setV(blank); setEditing(null); load(); } catch (e) { setErr(e.message); } };
+  const saveSettings = async () => { setErr(""); setOk(""); try { await api("quality/settings", { orgId, method: "PUT", body: st }); setOk("Settings saved."); } catch (e) { setErr(e.message); } };
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  return <div className="space-y-3">
+    <div className={`${box} space-y-2`}><p className="text-xs font-bold text-[var(--inaya-text-primary)]">Inspection policies</p><p className={`text-[11px] ${muted}`}>The most specific policy applies: product, then supplier, then category, then all products. Stock under a blocking policy is not sellable until released.</p>
+      {(pol || []).map((p) => <div key={p.id} className="flex flex-wrap items-center gap-2 text-xs text-[var(--inaya-text-primary)] border-t border-white/5 pt-1"><span className="flex-1">{p.name} · {lab(p.scope)} · {p.mode.toLowerCase()}{p.samplePercent ? ` ${p.samplePercent}%` : ""} · {p.blocking ? "blocking" : "non-blocking"} · second approval {lab(p.secondApproval)} · {p.appliesTo.map(lab).join(", ")}</span>
+        <button className={gbtn} onClick={() => { setEditing(p.id); setV({ ...blank, ...p, productId: p.productId || "", supplierId: p.supplierId || "", category: p.category || "", samplePercent: p.samplePercent ?? "", secondApprovalAboveValue: p.secondApprovalAboveValue ?? "", checklist: (p.checklist || []).join("\n") }); }}>Edit</button>
+        <button className={gbtn} onClick={() => api(`quality/policies/${p.id}/deactivate`, { orgId, method: "POST", body: {} }).then(load).catch((e) => setErr(e.message))}>Remove</button></div>)}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2">
+        <input aria-label="Policy name" className={f} placeholder="Policy name" value={v.name} onChange={set("name")} />
+        <select aria-label="Applies to" className={f} value={v.scope} onChange={set("scope")}><option value="ALL">All products</option><option value="CATEGORY">A category</option><option value="SUPPLIER">A supplier</option><option value="PRODUCT">A product</option></select>
+        {v.scope === "PRODUCT" && <select aria-label="Product" className={f} value={v.productId} onChange={set("productId")}><option value="">Product…</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+        {v.scope === "SUPPLIER" && <select aria-label="Supplier" className={f} value={v.supplierId} onChange={set("supplierId")}><option value="">Supplier…</option>{suppliers.map((s) => <option key={s.id || s._id} value={s.id || s._id}>{s.name}</option>)}</select>}
+        {v.scope === "CATEGORY" && <input aria-label="Category" className={f} placeholder="Category" value={v.category} onChange={set("category")} />}
+        <select aria-label="Inspection mode" className={f} value={v.mode} onChange={set("mode")}><option value="FULL">Inspect every unit</option><option value="SAMPLE">Sample</option></select>
+        {v.mode === "SAMPLE" && <input aria-label="Sample percent" className={f} placeholder="Sample %" inputMode="decimal" value={v.samplePercent} onChange={set("samplePercent")} />}
+        <select aria-label="Who inspects" className={f} value={v.inspectorRole} onChange={set("inspectorRole")}><option value="inspector">Inspector or manager</option><option value="manager">Quality manager only</option></select>
+        <select aria-label="Second approval" className={f} value={v.secondApproval} onChange={set("secondApproval")}><option value="NEVER">No second approval</option><option value="ALWAYS">Second approval always</option><option value="ABOVE_VALUE">Second approval above a value</option></select>
+        {v.secondApproval === "ABOVE_VALUE" && <input aria-label="Value threshold" className={f} placeholder="Stock value" inputMode="decimal" value={v.secondApprovalAboveValue} onChange={set("secondApprovalAboveValue")} />}
+        <label className="flex items-center gap-1 text-xs text-[var(--inaya-text-primary)]"><input type="checkbox" checked={v.blocking} onChange={set("blocking")} />Blocking (not sellable until released)</label>
+        <fieldset className="flex flex-wrap gap-2 text-xs text-[var(--inaya-text-primary)]"><legend className="sr-only">Receipts covered</legend>{["PURCHASE", "RETURN", "TRANSFER"].map((k) => <label key={k} className="flex items-center gap-1"><input type="checkbox" checked={v.appliesTo.includes(k)} onChange={(e) => setV({ ...v, appliesTo: e.target.checked ? [...v.appliesTo, k] : v.appliesTo.filter((x) => x !== k) })} />{lab(k)}</label>)}</fieldset></div>
+      <label className="block space-y-1"><span className={`text-xs ${muted}`}>Checklist (one item per line)</span><textarea className={f} rows={3} value={v.checklist} onChange={set("checklist")} /></label>
+      <div className="flex gap-2"><button className={pbtn} onClick={save}>{editing ? "Save policy" : "Add policy"}</button>{editing && <button className={gbtn} onClick={() => { setEditing(null); setV(blank); }}>Cancel</button>}</div></div>
+    {st && <div className={`${box} space-y-2`}><p className="text-xs font-bold text-[var(--inaya-text-primary)]">Settings and alerts</p>
+      {[["returnsRequireInspection", "Customer returns go to inspection instead of straight back on the shelf"], ["inspectTransfers", "Inspect stock arriving by transfer"]].map(([k, l]) => <label key={k} className="flex items-center gap-2 text-xs text-[var(--inaya-text-primary)]"><input type="checkbox" checked={!!st[k]} onChange={(e) => setSt({ ...st, [k]: e.target.checked })} />{l}</label>)}
+      <div className="grid grid-cols-2 gap-2">{[["inspectionAlertHours", "Alert when an inspection waits longer than (hours)"], ["highValueHoldThreshold", "Alert when stock on hold is worth at least"], ["supplierRejectAlertPercent", "Alert when a supplier's rejection rate reaches (%)"], ["reservationAlertDays", "Alert when an order holds stock longer than (days)"]].map(([k, l]) => <label key={k} className="space-y-1"><span className={`text-[11px] ${muted}`}>{l}</span><input className={f} inputMode="decimal" value={st[k]} onChange={(e) => setSt({ ...st, [k]: e.target.value })} /></label>)}</div>
+      <button className={pbtn} onClick={saveSettings}>Save settings</button></div>}
+    <Msg ok={ok} err={err} />
+  </div>;
+}
+function Reconcile({ orgId }) {
+  const [d, setD] = useState(null); const [err, setErr] = useState("");
+  const run = () => { setErr(""); setD(null); api("quality/reconcile", { orgId }).then(setD).catch((e) => setErr(e.message)); };
+  const list = (title, arr) => <div><p className="text-xs font-bold text-[var(--inaya-text-primary)]">{title}: {arr?.length ? arr.length : "none"}</p>{(arr || []).slice(0, 50).map((x, i) => <p key={i} className={`text-[11px] ${muted} font-mono`}>{JSON.stringify(x)}</p>)}</div>;
+  return <div className={`${box} space-y-2`}><p className={`text-[11px] ${muted}`}>Read-only check: ledger against balances, quality holds against the ledger, inspections against their stock movements, and what Inaya would send to each connected channel against what was last sent.</p>
+    <button className={pbtn} onClick={run}>Run reconciliation</button><Msg err={err} />
+    {d && <>{list("Balance differences", d.mismatches)}{list("Batch differences", d.lotIssues)}{list("Reservation differences", d.reservationIssues)}{list("Hold differences", d.holdIssues)}{list("Inspection differences", d.inspectionIssues)}{list("Channel differences", d.channelIssues)}<p className={`text-[11px] ${muted}`}>{d.repairNote}</p></>}</div>;
 }
 
 // ================================================================ Transfers

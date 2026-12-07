@@ -100,6 +100,12 @@ export async function transitionTransfer({ orgId, membership, actorEmail, transf
     if (!atTo) return fail("Only staff at the receiving location can receive.", 403);
     if (!Array.isArray(input.lines) || !input.lines.length) return fail("Enter what arrived.");
     const { getSettings } = await import("../commerce/store.js"); const quarantine = (await getSettings(orgId).catch(() => ({}))).quarantineWarehouseId || null;
+    // ATP SOW 4.3/4.7: with quality control on, damaged-in-transit units arrive DAMAGED (held for a manager's disposal, not
+    // written off silently), and when the company inspects transfers (or a TRANSFER policy applies) good units arrive
+    // INSPECTION with an inspection opened, so nothing is sellable at the destination until it is released.
+    const Q = await import("./quality.js"); const qualityOn = await Q.qualityEnabled(orgId); const qset = qualityOn ? await Q.getQualitySettings(orgId) : null;
+    const policyFor = new Map(); if (qualityOn) for (const l of t0.lines) policyFor.set(String(l.productId), await Q.resolvePolicy({ orgId, productId: l.productId, source: "TRANSFER" }));
+    const opened = [];
     res = await step(async (session) => {
       const t = await load(orgId, transferId, session); if (!["DISPATCHED", "PARTIALLY_RECEIVED"].includes(t.status)) throw boom("This transfer changed; reload.");
       const lines = t.lines.map((l) => ({ ...l })); const n = (t.history || []).length;
@@ -113,11 +119,13 @@ export async function transitionTransfer({ orgId, membership, actorEmail, transf
         // the same batches arrive: take the dispatched batches in order, minus what earlier receipts used
         const lotsFor = (qty, skip) => { if (!l.dispatchedLots?.length) return undefined; const out = []; let need = qty, s = skip; for (const d of l.dispatchedLots) { let avail = d.quantity; if (s > 0) { const u = Math.min(s, avail); avail -= u; s -= u; } if (avail <= 0 || need <= 0) continue; const take = Math.min(avail, need); out.push({ lotNumber: d.lotNumber, expiryDate: d.expiryDate || null, quantity: take }); need -= take; } return out; };
         const used = (l.receivedQty || 0) + (l.damagedQty || 0) + (l.shortQty || 0);
-        if (got > 0) { const mv = await recordStockMovement({ orgId, productId: l.productId, warehouseId: t.toWarehouseId, delta: got, type: "TRANSFER_IN", relatedTransferId: t._id, lots: lotsFor(got, used), note: `Transfer ${t.number} from ${from.name}`, actorEmail, session, idempotencyKey: `tr:${t._id}:in:${i}:${n}` }); if (mv.error) throw boom(mv.error); }
+        const pol = policyFor.get(String(l.productId)) || null; const inspect = qualityOn && (qset.inspectTransfers || !!pol);
+        if (got > 0) { const mv = await recordStockMovement({ orgId, productId: l.productId, warehouseId: t.toWarehouseId, delta: got, type: "TRANSFER_IN", relatedTransferId: t._id, lots: lotsFor(got, used), note: `Transfer ${t.number} from ${from.name}`, actorEmail, session, idempotencyKey: `tr:${t._id}:in:${i}:${n}`, ...(inspect ? { intoStatus: "INSPECTION" } : {}) }); if (mv.error) throw boom(mv.error);
+          if (inspect && !mv.duplicate) opened.push(await Q.openInspection({ orgId, source: "TRANSFER", productId: l.productId, warehouseId: t.toWarehouseId, quantity: got, lots: mv.lots || null, holdStatus: "INSPECTION", policy: pol, transferId: t._id, returnRef: t.number, actorEmail, session })); }
         if (damaged > 0) {
           const into = quarantine || String(t.toWarehouseId);
-          const mv = await recordStockMovement({ orgId, productId: l.productId, warehouseId: into, delta: damaged, type: "TRANSFER_IN", relatedTransferId: t._id, lots: lotsFor(damaged, used + got), note: `Transfer ${t.number}: damaged in transit`, reason: x.reason, actorEmail, session, idempotencyKey: `tr:${t._id}:dmg:${i}:${n}` }); if (mv.error) throw boom(mv.error);
-          if (!quarantine) { const off = await recordStockMovement({ orgId, productId: l.productId, warehouseId: into, delta: -damaged, type: "WRITE_OFF", relatedTransferId: t._id, reason: x.reason, note: `Transfer ${t.number}: damaged in transit`, actorEmail, session, idempotencyKey: `tr:${t._id}:dmgw:${i}:${n}` }); if (off.error) throw boom(off.error); }
+          const mv = await recordStockMovement({ orgId, productId: l.productId, warehouseId: into, delta: damaged, type: "TRANSFER_IN", relatedTransferId: t._id, lots: lotsFor(damaged, used + got), note: `Transfer ${t.number}: damaged in transit`, reason: x.reason, actorEmail, session, idempotencyKey: `tr:${t._id}:dmg:${i}:${n}`, ...(qualityOn ? { intoStatus: "DAMAGED" } : {}) }); if (mv.error) throw boom(mv.error);
+          if (!quarantine && !qualityOn) { const off = await recordStockMovement({ orgId, productId: l.productId, warehouseId: into, delta: -damaged, type: "WRITE_OFF", relatedTransferId: t._id, reason: x.reason, note: `Transfer ${t.number}: damaged in transit`, actorEmail, session, idempotencyKey: `tr:${t._id}:dmgw:${i}:${n}` }); if (off.error) throw boom(off.error); }
         }
         l.receivedQty = r6((l.receivedQty || 0) + got); l.damagedQty = r6((l.damagedQty || 0) + damaged); l.shortQty = r6((l.shortQty || 0) + short);
         if (short > 0 || damaged > 0) l.discrepancies = [...(l.discrepancies || []), { short, damaged, reason: String(x.reason).trim().slice(0, 300), by: actorEmail, at: now }];

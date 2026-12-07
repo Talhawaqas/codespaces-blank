@@ -5,6 +5,7 @@
 import { getOrgCollections } from "../orgs.js";
 import { ccol, oid, sid, fromMinor, getSettings } from "../commerce/store.js";
 import { OK, ensureOnlineIndexes } from "./stores.js";
+import { levelsBatch } from "../stock-control/atp.js";
 
 export async function resolveStore({ slug = null, host = null, preview = false }) {
   await ensureOnlineIndexes(); const c = await ccol();
@@ -27,7 +28,9 @@ export function publicStore(s, { preview = false } = {}) {
 
 async function freeStock(orgId, warehouseId, products) {
   const { stockLevels } = await getOrgCollections(); const ids = []; for (const p of products) { if (p.productType === "KIT") for (const k of p.kitComponents || []) ids.push(oid(k.productId)); else ids.push(p._id); }
-  const lv = new Map((await stockLevels.find({ orgId, warehouseId, productId: { $in: ids } }).toArray()).map((l) => [sid(l.productId), Math.max(0, (l.quantity || 0) - (l.reserved || 0))]));
+  // the single ATP calculation (stock-control/atp.js): quality-held, expired and reserved stock is never shown as in stock
+  const lb = await levelsBatch({ orgId, warehouseIds: [warehouseId], productIds: ids }); void stockLevels;
+  const lv = new Map(ids.map((id) => [sid(id), lb.get(id, warehouseId).atp]));
   const out = new Map();
   for (const p of products) {
     const t = p.productType || "STOCK";

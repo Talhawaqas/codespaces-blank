@@ -59,6 +59,9 @@ export const EVENTS = {
   "procurement.decided": { label: "My purchase request or order was decided", defaults: { inApp: true }, severity: "info", generic: "A purchase request or purchase order you submitted was decided." },
   "leave.approval": { category: "approval", label: "A leave request needs my approval", defaults: { inApp: true, email: true }, severity: "info", generic: "A leave request is waiting for your approval." },
   "leave.decided": { label: "My leave request was decided", defaults: { inApp: true }, severity: "info", generic: "Your leave request was decided." },
+  // Quality-Controlled Inventory & ATP SOW 4.10: inspection queue and quality / availability alerts (deduplicated).
+  "quality.inspection": { category: "approval", label: "Quality: an inspection is waiting or needs my approval", defaults: { inApp: true, email: true }, severity: "info", generic: "A quality inspection needs attention." },
+  "quality.alerts": { label: "Quality: holds, expiry, orders at risk, supplier failures, low ATP", defaults: { inApp: true, email: true }, severity: "warning", generic: "There is a stock quality or availability alert." },
   "inventory.reorder_drafted": { label: "A reorder request was drafted for low stock", defaults: { inApp: true }, severity: "info", generic: "A reorder purchase request was drafted for a low-stock product." },
   // Manage Orders SOW 10.5 / 16: technicians and managers choose where job updates reach them (lock-screen push included).
   "ops.jobs": { label: "Manage Orders: my jobs (new, changed, rework, instructions)", defaults: { inApp: true, push: true }, severity: "info", generic: "There is an update on one of your jobs." },

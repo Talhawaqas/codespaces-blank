@@ -255,17 +255,26 @@ export async function receivePurchaseOrder({ orgId, poId, receipts, membership, 
   };
   const { getSettings: commerceSettings } = await import("./commerce/store.js");
   const quarantine = (await commerceSettings(orgId).catch(() => ({}))).quarantineWarehouseId || null;
+  const { qualityEnabled, resolvePolicy, openInspection } = await import("./stock-control/quality.js");
+  const qualityOn = await qualityEnabled(orgId);
   for (const { itemIndex, quantity, damaged, toQuarantine, lotNumber, expiryDate } of receipts) {
     const item = items[itemIndex];
-    if (Number(damaged) > 0 && toQuarantine && item.productId && quarantine) {
-      await recordStockMovement({ unitCost: unitCostOf(item, itemIndex) ?? undefined, orgId, productId: item.productId, warehouseId: quarantine, delta: stockUnitsFor(item, Number(damaged)), type: "RECEIPT", relatedPurchaseOrderId: poId, lotNumber, expiryDate, defaultLotNumber: `PO-${String(poId).slice(-6).toUpperCase()}`, reason: "Damaged on arrival: held for supplier return", note: `PO receipt (damaged, quarantined): ${item.description}`, actorEmail, idempotencyKey: `po:${poId}:r${receiptRecord.no}:${itemIndex}:q` });
+    if (Number(damaged) > 0 && toQuarantine && item.productId && (quarantine || (qualityOn && item.warehouseId))) {
+      // ATP SOW 4.1: with quality control on, damaged-on-arrival units are on hand but DAMAGED (never sellable), at the
+      // quarantine location when there is one, otherwise at the receiving location.
+      await recordStockMovement({ unitCost: unitCostOf(item, itemIndex) ?? undefined, orgId, productId: item.productId, warehouseId: quarantine || item.warehouseId, ...(qualityOn ? { intoStatus: "DAMAGED" } : {}), delta: stockUnitsFor(item, Number(damaged)), type: "RECEIPT", relatedPurchaseOrderId: poId, lotNumber, expiryDate, defaultLotNumber: `PO-${String(poId).slice(-6).toUpperCase()}`, reason: "Damaged on arrival: held for supplier return", note: `PO receipt (damaged, quarantined): ${item.description}`, actorEmail, idempotencyKey: `po:${poId}:r${receiptRecord.no}:${itemIndex}:q` });
     }
     if (!quantity) continue;
     if (item.productId && item.warehouseId) {
-      await recordStockMovement({ unitCost: unitCostOf(item, itemIndex) ?? undefined, idempotencyKey: `po:${poId}:r${receiptRecord.no}:${itemIndex}`,
-        orgId, productId: item.productId, warehouseId: item.warehouseId, delta: stockUnitsFor(item, quantity),
+      // ATP SOW 4.1/4.2: a product under a required inspection policy arrives on hand but INSPECTION (blocking) and is not
+      // sellable until an inspector releases it; a non-blocking policy receives it usable and still opens an inspection.
+      const policy = qualityOn ? await resolvePolicy({ orgId, productId: item.productId, supplierId: po.supplierId, source: "PURCHASE" }) : null;
+      const units = stockUnitsFor(item, quantity);
+      const mv = await recordStockMovement({ unitCost: unitCostOf(item, itemIndex) ?? undefined, idempotencyKey: `po:${poId}:r${receiptRecord.no}:${itemIndex}`, ...(policy && policy.blocking !== false ? { intoStatus: "INSPECTION" } : {}),
+        orgId, productId: item.productId, warehouseId: item.warehouseId, delta: units,
         type: "RECEIPT", relatedPurchaseOrderId: poId, lotNumber, expiryDate, defaultLotNumber: `PO-${String(poId).slice(-6).toUpperCase()}`, note: item.unitsPerPurchaseUnit > 1 ? `PO receipt: ${item.description} (${quantity} ${item.unit} × ${item.unitsPerPurchaseUnit})` : `PO receipt: ${item.description}`, actorEmail,
       });
+      if (policy && !mv?.error && !mv?.duplicate) await openInspection({ orgId, source: "PURCHASE", productId: item.productId, warehouseId: item.warehouseId, quantity: units, lots: mv.movement?.lots || null, holdStatus: policy.blocking !== false ? "INSPECTION" : "AVAILABLE", policy, poId, poNumber: po.poNumber || null, supplierId: po.supplierId || null, receiptNo: receiptRecord.no, actorEmail, packingSlipDocumentId, unitCost: unitCostOf(item, itemIndex) });
     }
   }
 

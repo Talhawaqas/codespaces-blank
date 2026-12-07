@@ -7,7 +7,9 @@
 //   - computes refund and tax reversal proportionally from the stored line amounts (the last unit takes the exact
 //     remainder, so a fully returned line refunds exactly what was paid -- no rounding drift)
 //   - moves stock by disposition: RESTOCK (back on the shelf), QUARANTINE (into the company's quarantine location),
-//     DAMAGED (returned then written off, so the history shows both), NON_RESTOCKABLE (no stock movement)
+//     DAMAGED (returned then written off, so the history shows both), NON_RESTOCKABLE (no stock movement),
+//     INSPECT (ATP SOW 4.3, quality control on: on hand but RETURN_INSPECTION, not sellable until an inspector decides; RESTOCK
+//     becomes INSPECT when the company requires returns to be inspected). With quality control on, QUARANTINE is a QUARANTINED hold.
 //   - refunds to the original payment methods (amounts per method are bounded by what that method paid)
 //   - for an EXCHANGE, completes the replacement sale in the same transaction, paid first by the return's credit
 //   - updates the customer's history and gets a refund number (R-000001); the ledger posts POS_REFUND from the record
@@ -27,7 +29,7 @@ import { isStocked, isKit, stockLegs } from "./catalogue.js";
 import { getOrgCollections } from "../orgs.js";
 import { APPROVAL_KIND, saleView, saleContext, registerShift, buildSale, afterSale } from "./sale.js";
 
-export const DISPOSITIONS = ["RESTOCK", "QUARANTINE", "DAMAGED", "NON_RESTOCKABLE"];
+export const DISPOSITIONS = ["RESTOCK", "QUARANTINE", "DAMAGED", "NON_RESTOCKABLE", "INSPECT"];
 export const REFUND_METHODS = ["CASH", "BANK_TRANSFER", "MANUAL_REFERENCE", "STORE_CREDIT", "GIFT_CARD"]; // STORE_CREDIT / GIFT_CARD: liability (Phase 4)
 const RETURNABLE = ["COMPLETED", "PARTIALLY_REFUNDED"];
 const APPROVAL_TTL_MS = 10 * 60 * 1000;
@@ -192,6 +194,9 @@ export async function processReturn({ orgId, membership, actorEmail, input }) {
   if (!returnWh) return fail("Return location not found.", 404);
   const rs = await registerShift({ orgId, registerId: input.registerId, warehouseId: returnWh._id }); if (rs.error) return rs;
   if ((input.lines || []).some((l) => l.disposition === "QUARANTINE") && !settings.quarantineWarehouseId) return fail("Set a quarantine location in Point of Sale → Setup first.", 409, "NO_QUARANTINE");
+  const { qualityEnabled, getQualitySettings, openInspection } = await import("../stock-control/quality.js");
+  const qualityOn = await qualityEnabled(orgId); const qset = qualityOn ? await getQualitySettings(orgId) : null;
+  if (!qualityOn && (input.lines || []).some((l) => l.disposition === "INSPECT")) return fail("Return inspection needs quality-controlled inventory, which isn't switched on for this company.", 409, "QUALITY_NOT_ENABLED");
   let ctx = null;
   if (input.exchange) { ctx = await saleContext({ orgId, input: { warehouseId: sid(returnWh._id), customerId: sid(s.sale.contactId), registerId: input.registerId } }); if (ctx.error) return ctx; }
   const cid = newCorrelation(); let result;
@@ -207,13 +212,16 @@ export async function processReturn({ orgId, membership, actorEmail, input }) {
       for (const l of e.plan.lines) {
         l.movementIds = [];
         if (l.disposition === "NON_RESTOCKABLE") continue;
+        if (l.disposition === "RESTOCK" && qset?.returnsRequireInspection) l.disposition = "INSPECT";
         const into = l.disposition === "QUARANTINE" ? settings.quarantineWarehouseId : sid(returnWh._id);
+        const intoStatus = l.disposition === "INSPECT" ? "RETURN_INSPECTION" : l.disposition === "QUARANTINE" && qualityOn ? "QUARANTINED" : null;
         const legs = await stockLegs({ orgId, productId: l.productId, productType: l.productType, quantity: l.quantity, session });
         for (const [k, leg] of legs.entries()) {
           const own = leg.productId === sid(l.productId); const tag = own ? "" : `k${k}`;
-          const back = await recordStockMovement({ orgId, productId: leg.productId, warehouseId: into, delta: leg.quantity, type: "RETURN", relatedSaleId: sale._id, actorEmail, session, idempotencyKey: `${idem}:r${l.lineIndex}${tag}`, note: `Return ${refundNumber} (${sale.saleNumber}) ${l.disposition.toLowerCase()}${own ? "" : ` (kit ${l.sku})`}`, ...(own && l.unitCost !== null ? { unitCost: l.unitCost } : {}) });
+          const back = await recordStockMovement({ orgId, productId: leg.productId, warehouseId: into, delta: leg.quantity, type: "RETURN", relatedSaleId: sale._id, actorEmail, session, idempotencyKey: `${idem}:r${l.lineIndex}${tag}`, note: `Return ${refundNumber} (${sale.saleNumber}) ${l.disposition.toLowerCase()}${own ? "" : ` (kit ${l.sku})`}`, ...(intoStatus ? { intoStatus } : {}), ...(own && l.unitCost !== null ? { unitCost: l.unitCost } : {}) });
           if (back.error) throw new StockError(back.error, back.status || 409, back.code || "STOCK");
           l.movementIds.push(back.movement?._id || null);
+          if (intoStatus === "RETURN_INSPECTION" && !back.duplicate) await openInspection({ orgId, source: "RETURN", productId: leg.productId, warehouseId: into, quantity: leg.quantity, lots: back.lots || null, holdStatus: "RETURN_INSPECTION", returnRef: `${refundNumber} (${sale.saleNumber})`, actorEmail, unitCost: own ? l.unitCost : null, session });
           if (l.disposition === "DAMAGED") {
             const off = await recordStockMovement({ orgId, productId: leg.productId, warehouseId: into, delta: -leg.quantity, type: "WRITE_OFF", relatedSaleId: sale._id, actorEmail, session, idempotencyKey: `${idem}:w${l.lineIndex}${tag}`, note: `Damaged return ${refundNumber}` });
             if (off.error) throw new StockError(off.error, off.status || 409, off.code || "STOCK");

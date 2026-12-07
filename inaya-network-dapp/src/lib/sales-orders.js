@@ -21,8 +21,9 @@
 // invoice is paid, when the deposit is applied to the invoice (ledger.js). A payment that completes an order whose
 // invoice is already sent marks that invoice PAID. Deposits can be refunded while the invoice is unpaid.
 
-import { getOrgCollections, toObjectId, canAccessDepartment, canAccessFinance } from "./orgs.js";
-import { recordStockMovement, reserveStock, releaseStock, withStockTransaction, StockError } from "./inventory.js";
+import { getOrgCollections, toObjectId, canAccessDepartment, canAccessFinance, canManageOrg } from "./orgs.js";
+import { recordStockMovement, reserveStock, releaseStock, withStockTransaction, StockError, freeOf, expiredUnheld } from "./inventory.js";
+import { levelsBatch } from "./stock-control/atp.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { isSupportedCurrency } from "./currency.js";
 import { normalizeLotNumber, normalizeExpiryDate } from "./inventory-lots.js";
@@ -139,9 +140,9 @@ async function stockShortfalls(orgId, order) {
   const short = [];
   const { stockLevels } = await getOrgCollections();
   for (const [productId, qty] of need) {
-    const lvl = await stockLevels.findOne({ orgId: toObjectId(orgId), productId: toObjectId(productId), warehouseId: order.warehouseId });
-    const free = Math.max(0, (lvl?.quantity || 0) - (lvl?.reserved || 0));
-    if (free < qty) short.push(`${order.lines.find((l) => legsOf(l).some((g) => g.productId.toString() === productId))?.description || "An item"} (have ${free}, need ${qty}${lvl?.reserved ? `; ${lvl.reserved} more are reserved for other orders` : ""})`);
+    const x = (await levelsBatch({ orgId, productIds: [productId], warehouseIds: [order.warehouseId] })).get(productId, order.warehouseId); void stockLevels;
+    const free = x.atp;
+    if (free < qty) short.push(`${order.lines.find((l) => legsOf(l).some((g) => g.productId.toString() === productId))?.description || "An item"} (have ${free}, need ${qty}: available to promise${x.reserved ? `; ${x.reserved} reserved for other orders` : ""}${x.restricted ? `; ${x.restricted} on quality hold or expired` : ""})`);
   }
   return short;
 }
@@ -170,7 +171,20 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
     const from = action === "confirm" ? ["DRAFT"] : ["BACKORDERED"];
     if (!from.includes(order.status)) return { error: action === "confirm" ? `Only a draft order can be confirmed (this one is ${order.status}).` : "Only a backordered order can be re-reserved.", status: 409 };
     const allowBackorder = action === "reserve" || input.allowBackorder === true;
-    if (!allowBackorder) { const short = await stockShortfalls(orgId, order); if (short.length) return { error: `Not enough stock at the dispatching warehouse: ${short.join("; ")}. Confirm it as a backorder to reserve what is there.`, status: 409 }; }
+    // ATP SOW 4.6: with quality control on, an order that can't be promised raises a (deduplicated) alert, and confirming it
+    // as a backorder above ATP is an override: a supervisor, manager or the owner, with a reason, recorded. Restricted stock
+    // is never reserved either way (reserveStock only takes ATP).
+    const Q = await import("./stock-control/quality.js"); const qualityOn = action === "confirm" && await Q.qualityEnabled(orgId);
+    const short = action === "confirm" ? await stockShortfalls(orgId, order) : [];
+    if (short.length && qualityOn) await Q.alertCannotPromise({ orgId, order, shortfalls: short });
+    if (!allowBackorder && short.length) return { error: `Not enough stock at the dispatching warehouse: ${short.join("; ")}. Confirm it as a backorder to reserve what is there.`, status: 409 };
+    let overrideReason = null;
+    if (allowBackorder && short.length && qualityOn) {
+      const m = membership; const may = canManageOrg(m) || ["supervisor", "manager"].includes(m?.commerceRole) || m?.qualityRole === "manager";
+      if (!may) return { error: "Confirming above what is available to promise is an override: a supervisor, manager or the owner must do it.", status: 403, code: "PROMISE_OVERRIDE" };
+      overrideReason = String(input.overrideReason || "").trim().slice(0, 300);
+      if (overrideReason.length < 3) return { error: "Give a reason for confirming above what is available to promise.", status: 400, code: "PROMISE_OVERRIDE_REASON" };
+    }
     const res = await run(async (session) => {
       const fresh = await salesOrders.findOne({ _id: order._id, status: { $in: from } }, { session }); if (!fresh) throw boom(changed.error, 409);
       const lines = []; let complete = true;
@@ -181,7 +195,7 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
         if (want > 0 && l.productType === "KIT") {
           // a kit is reserved whole: as many complete kits as every component allows
           const { stockLevels } = await getOrgCollections(); let kits = want;
-          for (const g of legsOf(l)) { const lvl = await stockLevels.findOne({ orgId: org, productId: g.productId, warehouseId: fresh.warehouseId }, { session }); kits = Math.min(kits, Math.floor((Math.max(0, (lvl?.quantity || 0) - (lvl?.reserved || 0)) / g.per) + 1e-9)); }
+          for (const g of legsOf(l)) { const lvl = await stockLevels.findOne({ orgId: org, productId: g.productId, warehouseId: fresh.warehouseId }, { session }); kits = Math.min(kits, Math.floor((Math.max(0, freeOf(lvl) - await expiredUnheld({ orgId: org, productId: g.productId, warehouseId: fresh.warehouseId }, session)) / g.per) + 1e-9)); }
           if (!allowBackorder && kits < want) kits = 0;
           if (kits > 0) for (const g of legsOf(l)) { const r = await reserveStock({ orgId, productId: g.productId, warehouseId: fresh.warehouseId, quantity: r2(kits * g.per), session, relatedSalesOrderId: fresh._id, actorEmail }); if (r.reserved < r2(kits * g.per)) throw boom(`Stock for ${l.description} changed while reserving; try again.`, 409); }
           got = { reserved: kits };
@@ -195,6 +209,7 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
       return { status };
     });
     if (res.error) return res;
+    if (overrideReason && res.status === "BACKORDERED") await Q.recordOverride({ orgId, actorEmail, order, reason: overrideReason, shortfalls: short });
     await log(order.status, res.status);
   } else if (["pick", "pack", "ready"].includes(action)) {
     const step = { pick: [["RESERVED"], "PICKING"], pack: [["PICKING"], "PACKED"], ready: [["PACKED"], "READY_FOR_PICKUP"] }[action];
@@ -323,6 +338,8 @@ async function returnOrderItems({ orgId, order, actorEmail, input, now }) {
   if (!["FULFILLED", "INVOICED", "RETURNED"].includes(order.status)) return { error: "Only dispatched orders can have returns.", status: 409 };
   const reason = String(input.reason || "").trim().slice(0, 300); if (reason.length < 3) return { error: "Give a reason for the return.", status: 400 };
   if (!Array.isArray(input.lines) || !input.lines.length) return { error: "Choose the items coming back.", status: 400 };
+  const { qualityEnabled, getQualitySettings, openInspection } = await import("./stock-control/quality.js");
+  const qualityOn = await qualityEnabled(orgId); const qset = qualityOn ? await getQualitySettings(orgId) : null;
   try {
     await withStockTransaction(async (session) => {
       const fresh = await salesOrders.findOne({ _id: order._id }, { session });
@@ -331,12 +348,15 @@ async function returnOrderItems({ orgId, order, actorEmail, input, now }) {
         const i = Number(x.lineIndex); const l = lines[i]; const q = Number(x.quantity);
         if (!l) throw boom("Unknown order line.");
         if (!(q > 0) || q > l.quantity - (l.returnedQty || 0) + 1e-9) throw boom(`Only ${l.quantity - (l.returnedQty || 0)} of ${l.description} can come back.`, 409);
-        const disposition = hasStock(l) ? (x.disposition || "RESTOCK") : "NON_RESTOCKABLE";
-        if (!["RESTOCK", "DAMAGED", "NON_RESTOCKABLE"].includes(disposition)) throw boom("Disposition must be RESTOCK, DAMAGED or NON_RESTOCKABLE.");
+        let disposition = hasStock(l) ? (x.disposition || "RESTOCK") : "NON_RESTOCKABLE";
+        if (!["RESTOCK", "DAMAGED", "NON_RESTOCKABLE", "INSPECT"].includes(disposition)) throw boom("Disposition must be RESTOCK, INSPECT, DAMAGED or NON_RESTOCKABLE.");
+        if (disposition === "INSPECT" && !qualityOn) throw boom("Return inspection needs quality-controlled inventory, which isn't switched on for this company.", 409);
+        if (disposition === "RESTOCK" && qset?.returnsRequireInspection) disposition = "INSPECT";   // ATP SOW 4.3
         if (disposition !== "NON_RESTOCKABLE") for (const [k, g] of legsOf(l).entries()) {
           const kit = l.productType === "KIT"; const tag = kit ? `:k${k}` : "";
-          const back = await recordStockMovement({ orgId, productId: g.productId, warehouseId: fresh.warehouseId, delta: r2(q * g.per), type: "RETURN", relatedSalesOrderId: fresh._id, actorEmail, session, note: `Return ${no} of ${fresh.orderNumber}`, idempotencyKey: `so:${fresh._id}:${no}:${i}${tag}`, ...(kit ? {} : { lotNumber: l.dispatchedLots?.[0]?.lotNumber || l.lotNumber, expiryDate: l.dispatchedLots?.[0]?.expiryDate }) });
+          const back = await recordStockMovement({ orgId, productId: g.productId, warehouseId: fresh.warehouseId, delta: r2(q * g.per), type: "RETURN", relatedSalesOrderId: fresh._id, actorEmail, session, note: `Return ${no} of ${fresh.orderNumber}`, idempotencyKey: `so:${fresh._id}:${no}:${i}${tag}`, ...(kit ? {} : { lotNumber: l.dispatchedLots?.[0]?.lotNumber || l.lotNumber, expiryDate: l.dispatchedLots?.[0]?.expiryDate }), ...(disposition === "INSPECT" ? { intoStatus: "RETURN_INSPECTION" } : {}) });
           if (back.error) throw boom(back.error, back.status || 409);
+          if (disposition === "INSPECT" && !back.duplicate) await openInspection({ orgId, source: "RETURN", productId: g.productId, warehouseId: fresh.warehouseId, quantity: r2(q * g.per), lots: back.lots || null, holdStatus: "RETURN_INSPECTION", returnRef: `${no} of ${fresh.orderNumber}`, actorEmail, session });
           if (disposition === "DAMAGED") { const off = await recordStockMovement({ orgId, productId: g.productId, warehouseId: fresh.warehouseId, delta: -r2(q * g.per), type: "WRITE_OFF", relatedSalesOrderId: fresh._id, actorEmail, session, note: `Damaged return ${no}`, idempotencyKey: `so:${fresh._id}:${no}:${i}${tag}:w` }); if (off.error) throw boom(off.error, off.status || 409); }
         }
         l.returnedQty = r2((l.returnedQty || 0) + q); rec.push({ lineIndex: i, sku: l.sku, description: l.description, quantity: q, disposition });

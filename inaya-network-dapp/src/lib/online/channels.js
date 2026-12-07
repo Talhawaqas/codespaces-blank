@@ -18,6 +18,7 @@ import { OK, ensureOnlineIndexes, planLimits } from "./stores.js";
 import { seal, openSafe, last4, safeEqual } from "./crypto.js";
 import { ensureCustomer, placeOrder, recordProviderPayment, systemMembership, SYSTEM_ACTOR } from "./orders.js";
 import { recordStockMovement } from "../inventory.js";
+import { levelsBatch } from "../stock-control/atp.js";
 
 export const PLATFORMS = ["SHOPIFY", "WOOCOMMERCE"];
 const SHOPIFY_API = "2026-10"; // newest stable version (Dev Dashboard offered 2026-01..2026-10 on 22 Nov 2026); re-verify live on each bump
@@ -310,7 +311,9 @@ export async function retryFailed({ orgId = null, logId = null, fetchImpl = fetc
 
 // ---------------------------------------------------------------- products & prices
 async function priceFor(ch, p) { if (ch.priceListId) { const c = await ccol(); const x = await c.findOne({ orgId: ch.orgId, kind: CK.price, priceListId: ch.priceListId, productId: p._id }); if (x) return x.priceMinor; } return Number.isFinite(p.unitPrice) ? toMinor(p.unitPrice) : null; }
-async function freeQty(ch, productIds) { const { stockLevels } = await getOrgCollections(); return new Map((await stockLevels.find({ orgId: ch.orgId, warehouseId: ch.warehouseId, productId: { $in: productIds } }).toArray()).map((l) => [sid(l.productId), Math.max(0, (l.quantity || 0) - (l.reserved || 0))])); }
+// The channel publishes the single ATP figure (stock-control/atp.js; ATP SOW 4.9): on hand minus quality holds, expired batches and
+// reservations at the channel's location -- never the physical total. The channel's safety buffer is applied by the caller.
+async function freeQty(ch, productIds) { const lb = await levelsBatch({ orgId: ch.orgId, warehouseIds: [ch.warehouseId], productIds }); return new Map(productIds.map((id) => [sid(id), lb.get(id, ch.warehouseId).atp])); }
 
 /** Reads the channel's catalogue and matches it to Inaya products by SKU (case-insensitive). Unmatched items are returned so a
  *  person can create them in Inaya; prices that changed on the channel while Inaya is the master become conflicts. */

@@ -69,7 +69,7 @@ export async function runOpsTool(name, args, ctx) {
     if (!prods.length) return { found: false };
     const lv = await col.stockLevels.find({ orgId: oid(orgId), productId: { $in: prods.map((p) => p._id) }, ...(ids ? { warehouseId: { $in: ids.map(oid) } } : {}) }).toArray();
     const wh = new Map((await col.warehouses.find({ orgId: oid(orgId) }, { projection: { name: 1 } }).toArray()).map((w) => [sid(w._id), w.name]));
-    return { products: prods.map((p) => ({ name: p.name, sku: p.sku, branches: lv.filter((l) => sid(l.productId) === sid(p._id)).map((l) => ({ branch: wh.get(sid(l.warehouseId)) || "?", onHand: l.quantity, reserved: l.reserved || 0, free: (l.quantity || 0) - (l.reserved || 0) })) })) };
+    return { products: prods.map((p) => ({ name: p.name, sku: p.sku, branches: lv.filter((l) => sid(l.productId) === sid(p._id)).map((l) => ({ branch: wh.get(sid(l.warehouseId)) || "?", onHand: l.quantity, reserved: l.reserved || 0, onQualityHold: l.held || 0, free: Math.max(0, (l.quantity || 0) - (l.reserved || 0) - (l.held || 0)) })) })) };
   }
   if (name === "job_status") {
     const { listJobs } = await import("../ops/jobs.js");

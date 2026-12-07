@@ -85,7 +85,7 @@ test("transfer lifecycle: approve reserves, dispatch puts stock in transit, part
   const before = await lvl(pTea); assert.equal(before.reserved, 20);
   const d = (await TR.transitionTransfer({ orgId: ORG, membership: owner, actorEmail: owner.email, transferId: t.id, action: "dispatch", input: { lines: [{ lineIndex: 0, quantity: 18 }] } })).transfer;
   assert.equal(d.status, "DISPATCHED"); assert.equal((await lvl(pTea)).reserved, 0, "the 2 not sent were released"); assert.equal((await lvl(pTea)).onHand, before.onHand - 18);
-  const inB = (await availability({ orgId: ORG, warehouseId: String(B), productIds: [String(pTea)] })).rows[0]; assert.equal(inB.inTransit, 18); assert.equal(inB.atp, 18);
+  const inB = (await availability({ orgId: ORG, warehouseId: String(B), productIds: [String(pTea)] })).rows[0]; assert.equal(inB.inTransit, 18); assert.equal(inB.atp, 0, "ATP SOW 4.9: in-transit stock is projected supply, never ATP"); assert.equal(inB.projected, 18);
   const r1 = await TR.transitionTransfer({ orgId: ORG, membership: owner, actorEmail: owner.email, transferId: t.id, action: "receive", input: { lines: [{ lineIndex: 0, received: 10 }] } });
   assert.equal(r1.transfer.status, "PARTIALLY_RECEIVED"); assert.equal((await lvl(pTea, B)).onHand, 10);
   const noReason = await TR.transitionTransfer({ orgId: ORG, membership: owner, actorEmail: owner.email, transferId: t.id, action: "receive", input: { lines: [{ lineIndex: 0, received: 5, short: 2, damaged: 1 }] } });

@@ -44,6 +44,8 @@ export const FEATURES = [
   "FEATURE_POWER_BI",
   "FEATURE_AI_GATEWAY",
   "FEATURE_PAYROLL_TAX_PROVIDERS",
+  // Quality-Controlled Inventory & ATP (inspection, quality holds, explainable ATP): pilot-first, switched on by Inaya per company.
+  "FEATURE_QUALITY_ATP",
 ];
 
 const ON = new Set(["1", "on", "true", "yes"]);

@@ -18,14 +18,42 @@
 import { randomUUID } from "node:crypto";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
-import { planLots, applyLots } from "./inventory-lots.js";
+import { planLots, applyLots, applyLotStatus, lotTakeable, allocateFefo } from "./inventory-lots.js";
 
 // CONSUME / PRODUCE: components used and finished goods made by a production order (production.js).
 // SALE / RETURN: POS sales and returns (Inaya Commerce); WRITE_OFF: damaged/expired stock; COUNT: stock-count correction.
 export const MOVEMENT_TYPES = ["RECEIPT", "ISSUE", "ADJUSTMENT", "TRANSFER_IN", "TRANSFER_OUT", "CONSUME", "PRODUCE", "SALE", "RETURN", "WRITE_OFF", "COUNT", "OPENING", "SUPPLIER_RETURN", "EXPIRY_WRITE_OFF"];
 // Reservation events (Master SOW 7.3): recorded in the movement history with delta 0 (quantity on hand is unchanged) and
 // reservedDelta set, so the history shows when stock was held for and released from an order.
-export const EVENT_TYPES = ["RESERVATION", "RESERVATION_RELEASE"];
+export const EVENT_TYPES = ["RESERVATION", "RESERVATION_RELEASE", "STATUS_CHANGE"];
+
+// Quality-controlled inventory (ATP SOW 4.1, 7 Dec 2026). Stock at a location is either AVAILABLE (usable) or in one of
+// these restricted buckets: stock_levels.holds.<STATUS> (and stock_lots.holds.<STATUS> per batch), with `held` = their sum.
+// A bucket changes only through the ledger: a receipt/return posted INTO a status, a disposal (write-off, supplier return)
+// FROM a status, or a STATUS_CHANGE event (delta 0) between buckets. Existing stock has no holds, so it stays available.
+// Reserved and in-transit stock are not buckets: reserved is stock_levels.reserved, in transit lives on the transfer.
+export const QUALITY_STATUSES = ["INSPECTION", "QUALITY_HOLD", "REJECTED", "DAMAGED", "QUARANTINED", "RETURN_INSPECTION", "EXPIRED"];
+// Allowed transitions (server-side; ATP SOW 4.1 "status transitions must be validated server-side"). AVAILABLE is usable stock.
+export const STATUS_TRANSITIONS = {
+  AVAILABLE: ["QUALITY_HOLD", "QUARANTINED", "DAMAGED", "EXPIRED"],
+  INSPECTION: ["AVAILABLE", "REJECTED", "QUALITY_HOLD", "DAMAGED", "QUARANTINED"],
+  RETURN_INSPECTION: ["AVAILABLE", "REJECTED", "QUALITY_HOLD", "DAMAGED", "QUARANTINED"],
+  QUALITY_HOLD: ["AVAILABLE", "REJECTED", "DAMAGED", "QUARANTINED"],
+  QUARANTINED: ["AVAILABLE", "REJECTED", "DAMAGED"],
+  DAMAGED: ["AVAILABLE", "REJECTED"],
+  REJECTED: [],
+  EXPIRED: [],
+};
+// Movements that may carry stock INTO a hold, and those that may take it OUT of one (a disposal or a move of held stock).
+const INTO_STATUS_TYPES = ["RECEIPT", "RETURN", "TRANSFER_IN", "OPENING", "ADJUSTMENT", "COUNT"];
+const FROM_STATUS_TYPES = ["WRITE_OFF", "SUPPLIER_RETURN", "EXPIRY_WRITE_OFF", "TRANSFER_OUT", "ADJUSTMENT", "COUNT"];
+// Stock-outs that sell or use stock: they take only usable, unexpired, unreserved stock.
+const SELL_TYPES = ["SALE", "ISSUE", "CONSUME", "TRANSFER_OUT"];
+/** The ONE free-stock expression (ATP SOW 4.5): on hand - reserved - held. Used by every guarded write. */
+export const FREE_EXPR = { $subtract: [{ $subtract: ["$quantity", { $ifNull: ["$reserved", 0] }] }, { $ifNull: ["$held", 0] }] };
+const UNHELD_EXPR = { $subtract: ["$quantity", { $ifNull: ["$held", 0] }] };
+/** Free (promisable) quantity of a stock_levels document. */
+export const freeOf = (l) => Math.max(0, (l?.quantity || 0) - (l?.reserved || 0) - (l?.held || 0));
 
 /** A stock problem inside a transaction: thrown to abort it, returned to the caller as { error, status }. */
 export class StockError extends Error { constructor(message, status = 409, code = "STOCK") { super(message); this.status = status; this.code = code; } }
@@ -60,12 +88,14 @@ export async function withStockTransaction(fn, session = null) {
 // IN leg reuses the OUT leg's lots). For a trackLots product a stock-out
 // without a lot is allocated earliest-expiry-first, and defaultLotNumber is
 // used for a stock-in that names none (PO receipts pass the PO's number).
-export async function recordStockMovement({ orgId, productId, warehouseId, delta, type, relatedPurchaseOrderId, relatedSalesOrderId, relatedProductionOrderId, relatedSaleId, note, actorEmail, lotNumber, expiryDate, lots, defaultLotNumber, session = null, idempotencyKey = null, allowNegative = null, unitCost = null, consumeReserved = 0, reason = null, reversesMovementId = null, approvalRef = null, relatedTransferId = null, relatedCountId = null, serials = null }) {
+export async function recordStockMovement({ orgId, productId, warehouseId, delta, type, relatedPurchaseOrderId, relatedSalesOrderId, relatedProductionOrderId, relatedSaleId, note, actorEmail, lotNumber, expiryDate, lots, defaultLotNumber, session = null, idempotencyKey = null, allowNegative = null, unitCost = null, consumeReserved = 0, reason = null, reversesMovementId = null, approvalRef = null, relatedTransferId = null, relatedCountId = null, serials = null, intoStatus = null, fromStatus = null, inspectionId = null }) {
   if (!MOVEMENT_TYPES.includes(type)) return { error: `Unknown movement type "${type}".`, status: 400 };
+  if (intoStatus && (!QUALITY_STATUSES.includes(intoStatus) || !(delta > 0) || !INTO_STATUS_TYPES.includes(type))) return { error: "Stock can only be received into a quality status by a receipt, return or transfer.", status: 400 };
+  if (fromStatus && (!QUALITY_STATUSES.includes(fromStatus) || !(delta < 0) || !FROM_STATUS_TYPES.includes(type))) return { error: "Held stock can only leave by a write-off, supplier return or transfer.", status: 400 };
   if (!Number.isFinite(delta) || delta === 0) return { error: "delta must be a non-zero number.", status: 400 };
   if (allowNegative && String(allowNegative.reason || "").trim().length < 3) return { error: "A reason is required to allow negative stock.", status: 400 };
   try {
-    return await withStockTransaction((s) => applyMovement({ orgId, productId, warehouseId, delta, type, relatedPurchaseOrderId, relatedSalesOrderId, relatedProductionOrderId, relatedSaleId, note, actorEmail, lotNumber, expiryDate, lots: Array.isArray(serials) && serials.length ? serials.map((n) => ({ lotNumber: n, quantity: 1 })) : lots, defaultLotNumber, idempotencyKey, allowNegative, unitCost, consumeReserved, reason, reversesMovementId, approvalRef, relatedTransferId, relatedCountId }, s), session);
+    return await withStockTransaction((s) => applyMovement({ orgId, productId, warehouseId, delta, type, relatedPurchaseOrderId, relatedSalesOrderId, relatedProductionOrderId, relatedSaleId, note, actorEmail, lotNumber, expiryDate, lots: Array.isArray(serials) && serials.length ? serials.map((n) => ({ lotNumber: n, quantity: 1 })) : lots, defaultLotNumber, idempotencyKey, allowNegative, unitCost, consumeReserved, reason, reversesMovementId, approvalRef, relatedTransferId, relatedCountId, intoStatus, fromStatus, inspectionId }, s), session);
   } catch (e) {
     if (e instanceof StockError && !session) return { error: e.message, status: e.status, code: e.code };
     throw e; // inside a caller's transaction the caller decides (and the whole transaction aborts)
@@ -95,6 +125,7 @@ async function applyMovement(a, session) {
   const plan = await planLots({
     stockLots, orgId: orgObjectId, productId: productObjectId, warehouseId: warehouseObjectId, delta: a.delta,
     trackLots: !!product.trackLots, lotNumber: a.lotNumber, expiryDate: a.expiryDate, lots: a.lots, defaultLotNumber: a.defaultLotNumber, session,
+    mode: a.fromStatus ? { status: a.fromStatus } : SELL_TYPES.includes(a.type) ? "sell" : "unheld",
   });
   if (plan.error) throw new StockError(plan.error, plan.status || 400, "LOTS");
   // Serial numbers (Master SOW 7.2): a serial-tracked product holds each serial once, in quantity 1.
@@ -110,21 +141,29 @@ async function applyMovement(a, session) {
     // Reservations (Master SOW 6.9): stock held for confirmed orders can only leave through those orders (consumeReserved);
     // everything else -- POS sales, transfers, production -- may take only what is free. Counts, write-offs and
     // adjustments record physical reality, so they are limited by the quantity on hand, not by reservations.
+    // Quality holds (ATP SOW 4.1): units on hold never leave as usable stock -- not through a sale, an order, a transfer, a
+    // count or a write-off. Held units leave only from their own bucket (fromStatus), e.g. a supplier return of REJECTED stock.
     const physical = ["COUNT", "WRITE_OFF", "ADJUSTMENT", "EXPIRY_WRITE_OFF"].includes(a.type);
-    const filter = consume ? { ...key, quantity: { $gte: -a.delta }, reserved: { $gte: consume } }
-      : physical ? { ...key, quantity: { $gte: -a.delta } }
-      : { ...key, $expr: { $gte: [{ $subtract: ["$quantity", { $ifNull: ["$reserved", 0] }] }, -a.delta] } };
-    updatedLevel = await stockLevels.findOneAndUpdate(filter, { $inc: { quantity: a.delta, ...(consume ? { reserved: -consume } : {}) } }, { returnDocument: "after", session });
+    const q = -a.delta;
+    const filter = a.fromStatus ? { ...key, quantity: { $gte: q }, [`holds.${a.fromStatus}`]: { $gte: q } }
+      : consume ? { ...key, reserved: { $gte: consume }, $expr: { $gte: [UNHELD_EXPR, q] } }
+      : physical ? { ...key, $expr: { $gte: [UNHELD_EXPR, q] } }
+      : { ...key, $expr: { $gte: [FREE_EXPR, q] } };
+    const inc = { quantity: a.delta, ...(consume ? { reserved: -consume } : {}), ...(a.fromStatus ? { [`holds.${a.fromStatus}`]: a.delta, held: a.delta } : {}) };
+    updatedLevel = await stockLevels.findOneAndUpdate(filter, { $inc: inc }, { returnDocument: "after", session });
     if (!updatedLevel) {
       const current = await stockLevels.findOne(key, o);
-      const have = current?.quantity || 0; const held = current?.reserved || 0;
-      throw new StockError(held > 0 && !consume && !physical ? `Not enough free stock at this warehouse (${have} on hand, ${held} reserved for orders, tried to remove ${-a.delta}).` : `Not enough stock at this warehouse (have ${have}, tried to remove ${-a.delta}).`, 409, "INSUFFICIENT_STOCK");
+      const have = current?.quantity || 0; const res = current?.reserved || 0; const hold = current?.held || 0;
+      if (a.fromStatus) throw new StockError(`Only ${current?.holds?.[a.fromStatus] || 0} unit(s) are ${a.fromStatus.toLowerCase().replace(/_/g, " ")} at this warehouse (tried to remove ${q}).`, 409, "INSUFFICIENT_HELD");
+      const parts = [`${have} on hand`]; if (hold > 0) parts.push(`${hold} on quality hold`); if (res > 0 && !consume && !physical) parts.push(`${res} reserved for orders`);
+      throw new StockError(parts.length > 1 ? `Not enough usable stock at this warehouse (${parts.join(", ")}; tried to remove ${q}).` : `Not enough stock at this warehouse (have ${have}, tried to remove ${q}).`, 409, "INSUFFICIENT_STOCK");
     }
   } else {
-    updatedLevel = await stockLevels.findOneAndUpdate(key, { $inc: { quantity: a.delta }, $setOnInsert: key }, { upsert: true, returnDocument: "after", session });
+    const inc = { quantity: a.delta, ...(a.intoStatus ? { [`holds.${a.intoStatus}`]: a.delta, held: a.delta } : {}), ...(a.fromStatus ? { [`holds.${a.fromStatus}`]: a.delta, held: a.delta } : {}) };
+    updatedLevel = await stockLevels.findOneAndUpdate(key, { $inc: inc, $setOnInsert: key }, { upsert: true, returnDocument: "after", session });
   }
   if (plan.lots) {
-    try { await applyLots({ stockLots, orgId: orgObjectId, productId: productObjectId, warehouseId: warehouseObjectId, sign: Math.sign(a.delta), lots: plan.lots, session, allowNegative: !!a.allowNegative }); }
+    try { await applyLots({ stockLots, orgId: orgObjectId, productId: productObjectId, warehouseId: warehouseObjectId, sign: Math.sign(a.delta), lots: plan.lots, session, allowNegative: !!a.allowNegative, status: a.intoStatus || a.fromStatus || null }); }
     catch (e) { if (e?.isStockError) throw new StockError(e.message, e.status || 409, e.code || "INSUFFICIENT_LOT"); throw e; }
   }
 
@@ -156,6 +195,8 @@ async function applyMovement(a, session) {
     ...(a.approvalRef ? { approvalRef: String(a.approvalRef).slice(0, 120) } : {}),
     ...(a.relatedTransferId ? { relatedTransferId: toObjectId(a.relatedTransferId) } : {}),
     ...(a.relatedCountId ? { relatedCountId: toObjectId(a.relatedCountId) } : {}),
+    ...(a.intoStatus ? { intoStatus: a.intoStatus } : {}), ...(a.fromStatus ? { fromStatus: a.fromStatus } : {}),
+    ...(a.inspectionId ? { inspectionId: toObjectId(a.inspectionId) } : {}),
     balanceAfter: updatedLevel.quantity,
     note: a.note || null, lots: plan.lots, actorEmail: a.actorEmail, createdAt: now,
   };
@@ -200,6 +241,20 @@ export async function reconcileStockLevels({ orgId, repair = false, actorEmail =
   const { db } = await getOrgCollections();
   for (const t of await db.collection("calendar_records").find({ orgId: orgObjectId, kind: "i_transfer", status: "APPROVED" }, { projection: { fromWarehouseId: 1, lines: 1 } }).toArray())
     for (const l of t.lines || []) if (l.reservedQty > 0) { const k = `${l.productId}:${t.fromWarehouseId}`; held.set(k, (held.get(k) || 0) + l.reservedQty); }
+  // quality holds: each level's buckets must equal what the ledger moved into and out of them
+  const holdLedger = new Map();
+  const addH = (p, w, st, n) => { if (!st || st === "AVAILABLE") return; const k = `${p}:${w}`; const m = holdLedger.get(k) || {}; m[st] = (m[st] || 0) + n; holdLedger.set(k, m); };
+  for (const mv of await stockMovements.find({ orgId: orgObjectId, $or: [{ type: "STATUS_CHANGE" }, { intoStatus: { $exists: true } }, { fromStatus: { $exists: true } }] }, { projection: { productId: 1, warehouseId: 1, type: 1, delta: 1, quantity: 1, intoStatus: 1, fromStatus: 1, toStatus: 1 } }).toArray()) {
+    if (mv.type === "STATUS_CHANGE") { addH(mv.productId, mv.warehouseId, mv.fromStatus, -mv.quantity); addH(mv.productId, mv.warehouseId, mv.toStatus, mv.quantity); }
+    else { addH(mv.productId, mv.warehouseId, mv.intoStatus, mv.delta); addH(mv.productId, mv.warehouseId, mv.fromStatus, mv.delta); }
+  }
+  const holdIssues = [];
+  for (const l of levels) {
+    const want = holdLedger.get(`${l.productId}:${l.warehouseId}`) || {};
+    for (const st of QUALITY_STATUSES) { const a = Math.round((l.holds?.[st] || 0) * 1e6) / 1e6, b = Math.round((want[st] || 0) * 1e6) / 1e6; if (Math.abs(a - b) > 1e-6) holdIssues.push({ productId: String(l.productId), warehouseId: String(l.warehouseId), status: st, level: a, ledger: b }); }
+    const sum = QUALITY_STATUSES.reduce((n, st) => n + (l.holds?.[st] || 0), 0);
+    if (Math.abs(sum - (l.held || 0)) > 1e-6) holdIssues.push({ productId: String(l.productId), warehouseId: String(l.warehouseId), status: "TOTAL", level: l.held || 0, ledger: sum });
+  }
   const reservationIssues = [];
   for (const l of levels) { const k = `${l.productId}:${l.warehouseId}`; const want = Math.round((held.get(k) || 0) * 1e6) / 1e6; if (Math.abs((l.reserved || 0) - want) > 1e-6) reservationIssues.push({ productId: String(l.productId), warehouseId: String(l.warehouseId), level: l.reserved || 0, orders: want }); }
   let repaired = 0;
@@ -217,7 +272,17 @@ export async function reconcileStockLevels({ orgId, repair = false, actorEmail =
     });
     await logOrgActivity({ orgId: orgObjectId, recordType: "STOCK_RECONCILIATION", recordId: orgObjectId, actorEmail, action: "STOCK_LEVELS_REPAIRED", previousState: null, newState: null, metadata: { repaired, mismatches: mismatches.slice(0, 50) } }).catch(() => {});
   }
-  return { checked: levels.length, mismatches, lotIssues, reservationIssues, repaired };
+  if (repair && holdIssues.length) {
+    // rebuild the hold buckets from the ledger (the ledger is the truth); audited like every repair
+    const keys = new Set(holdIssues.map((h) => `${h.productId}:${h.warehouseId}`));
+    for (const k of keys) {
+      const [p, w] = k.split(":"); const want = holdLedger.get(k) || {}; const holds = Object.fromEntries(QUALITY_STATUSES.map((st) => [st, Math.round((want[st] || 0) * 1e6) / 1e6]));
+      await stockLevels.updateOne({ orgId: orgObjectId, productId: toObjectId(p), warehouseId: toObjectId(w) }, { $set: { holds, held: Object.values(holds).reduce((n, x) => n + x, 0) } });
+      repaired++;
+    }
+    await logOrgActivity({ orgId: orgObjectId, recordType: "STOCK_RECONCILIATION", recordId: orgObjectId, actorEmail, action: "STOCK_HOLDS_REPAIRED", previousState: null, newState: null, metadata: { holdIssues: holdIssues.slice(0, 50) } }).catch(() => {});
+  }
+  return { checked: levels.length, mismatches, lotIssues, reservationIssues, holdIssues, repaired };
 }
 
 /** Reserve free stock for an order line (inside the caller's transaction when a session is given). Reserves up to
@@ -230,10 +295,12 @@ export async function reserveStock({ orgId, productId, warehouseId, quantity, pa
   const { stockLevels } = await getOrgCollections();
   const key = { orgId: toObjectId(orgId), productId: toObjectId(productId), warehouseId: toObjectId(warehouseId) };
   const level = await stockLevels.findOne(key, { session });
-  const free = Math.max(0, (level?.quantity || 0) - (level?.reserved || 0));
+  // Usable stock only (ATP SOW 4.6): units on quality hold and expired batches not yet swept are never promised.
+  const expired = await expiredUnheld(key, session);
+  const free = Math.max(0, freeOf(level) - expired);
   const take = partial ? Math.min(free, quantity) : (free >= quantity ? quantity : 0);
   if (!(take > 0)) return { reserved: 0, free };
-  const r = await stockLevels.findOneAndUpdate({ ...key, $expr: { $gte: [{ $subtract: ["$quantity", { $ifNull: ["$reserved", 0] }] }, take] } }, { $inc: { reserved: take } }, { returnDocument: "after", session });
+  const r = await stockLevels.findOneAndUpdate({ ...key, $expr: { $gte: [{ $subtract: [FREE_EXPR, expired] }, take] } }, { $inc: { reserved: take } }, { returnDocument: "after", session });
   if (!r) return { reserved: 0, free, error: "Stock changed while reserving; try again." };
   await reservationEvent({ orgId, productId, warehouseId, reservedDelta: take, type: "RESERVATION", relatedSalesOrderId, actorEmail, session });
   return { reserved: take, free: free - take };
@@ -249,8 +316,77 @@ export async function releaseStock({ orgId, productId, warehouseId, quantity, se
 }
 export async function getFreeStock(orgId, productId, warehouseId) {
   const { stockLevels } = await getOrgCollections();
-  const level = await stockLevels.findOne({ orgId: toObjectId(orgId), productId: toObjectId(productId), warehouseId: toObjectId(warehouseId) });
-  return { onHand: level?.quantity || 0, reserved: level?.reserved || 0, free: Math.max(0, (level?.quantity || 0) - (level?.reserved || 0)) };
+  const key = { orgId: toObjectId(orgId), productId: toObjectId(productId), warehouseId: toObjectId(warehouseId) };
+  const level = await stockLevels.findOne(key);
+  const expired = await expiredUnheld(key);
+  // held / holds / expired appear only when there is restricted stock, so the shape is unchanged for ordinary stock.
+  return { onHand: level?.quantity || 0, reserved: level?.reserved || 0, ...((level?.held || 0) > 0 ? { held: level.held, holds: level.holds } : {}), ...(expired > 0 ? { expired } : {}), free: Math.max(0, freeOf(level) - expired) };
+}
+
+/** Units in batches past their expiry date that the expiry sweep hasn't put on EXPIRED hold yet (0 for products without lots). */
+export async function expiredUnheld(key, session = null) {
+  const { stockLots } = await getOrgCollections();
+  const today = new Date().toISOString().slice(0, 10);
+  const lots = await stockLots.find({ ...key, quantity: { $gt: 0 }, expiryDate: { $ne: null, $lt: today } }, { projection: { quantity: 1, held: 1 }, session }).toArray();
+  return lots.reduce((n, l) => n + Math.max(0, (l.quantity || 0) - (l.held || 0)), 0);
+}
+
+/** Moves `quantity` units at one location between quality buckets (ATP SOW 4.1/4.4): AVAILABLE -> a hold, a hold -> AVAILABLE
+ *  (release), or a hold -> another hold. The stock level, its batches and a STATUS_CHANGE movement change in ONE transaction;
+ *  guarded so nothing moves more than the bucket holds; idempotent by key. Putting usable stock on hold may leave confirmed
+ *  orders holding more than is usable: that is reported as atRisk (never silently cancelled). Returns { movement, level, atRisk }. */
+export async function changeStockStatus({ orgId, productId, warehouseId, quantity, fromStatus, toStatus, lots = null, lotNumber = null, reason, actorEmail, inspectionId = null, idempotencyKey = null, reversesMovementId = null, approvalRef = null, relatedSalesOrderId = null, session = null }) {
+  const q = Number(quantity);
+  if (!(q > 0) || !Number.isFinite(q)) return { error: "Quantity must be a positive number.", status: 400 };
+  const from = fromStatus || "AVAILABLE"; const to = toStatus || "AVAILABLE";
+  if (from !== "AVAILABLE" && !QUALITY_STATUSES.includes(from)) return { error: `Unknown status ${from}.`, status: 400 };
+  if (to !== "AVAILABLE" && !QUALITY_STATUSES.includes(to)) return { error: `Unknown status ${to}.`, status: 400 };
+  if (!reversesMovementId && !(STATUS_TRANSITIONS[from] || []).includes(to)) return { error: `Stock can't move from ${from} to ${to}.`, status: 409, code: "BAD_TRANSITION" };
+  if (String(reason || "").trim().length < 3) return { error: "A reason is required.", status: 400 };
+  try {
+    return await withStockTransaction(async (s) => {
+      const { stockLevels, stockMovements, stockLots, products } = await getOrgCollections();
+      const org = toObjectId(orgId); const key = { orgId: org, productId: toObjectId(productId), warehouseId: toObjectId(warehouseId) };
+      const idem = idempotencyKey ? String(idempotencyKey).slice(0, 200) : null;
+      if (idem) { const prior = await stockMovements.findOne({ orgId: org, idempotencyKey: idem }, { session: s }); if (prior) return { movement: prior, level: await stockLevels.findOne(key, { session: s }), duplicate: true, atRisk: 0 }; }
+      const product = await products.findOne({ _id: key.productId, orgId: org }, { projection: { trackLots: 1, trackSerials: 1, productType: 1 }, session: s });
+      if (!product) throw new StockError("Product not found.", 404, "NOT_FOUND");
+      // batches: named, or allocated earliest-expiry-first from the units in the source bucket
+      let plan = null;
+      if (product.trackLots || product.trackSerials || lotNumber || (Array.isArray(lots) && lots.length)) {
+        const mode = from === "AVAILABLE" ? "unheld" : { status: from };
+        if (Array.isArray(lots) && lots.length) plan = lots.map((l) => ({ lotNumber: String(l.lotNumber), quantity: Number(l.quantity) }));
+        else if (lotNumber) plan = [{ lotNumber: String(lotNumber), quantity: q }];
+        else {
+          const avail = (await stockLots.find({ ...key, quantity: { $gt: 0 } }, { session: s }).toArray()).map((l) => ({ ...l, quantity: lotTakeable(l, mode) }));
+          const f = allocateFefo(avail, q); if (f.error) throw new StockError(`Only ${f.available} unit(s) in batches can move from ${from.toLowerCase().replace(/_/g, " ")}.`, 409, "INSUFFICIENT_LOT");
+          plan = f.lots;
+        }
+        if (Math.abs(plan.reduce((n, l) => n + l.quantity, 0) - q) > 1e-9 || plan.some((l) => !(l.quantity > 0))) throw new StockError("Batch quantities must add up to the quantity.", 400, "LOTS");
+      }
+      const guard = from === "AVAILABLE" ? { $expr: { $gte: [UNHELD_EXPR, q] } } : { [`holds.${from}`]: { $gte: q } };
+      const inc = {}; if (from !== "AVAILABLE") inc[`holds.${from}`] = -q; if (to !== "AVAILABLE") inc[`holds.${to}`] = (inc[`holds.${to}`] || 0) + q;
+      const heldDelta = (to !== "AVAILABLE" ? q : 0) - (from !== "AVAILABLE" ? q : 0); if (heldDelta) inc.held = heldDelta;
+      // Releasing to AVAILABLE also needs nothing more; holding never needs free stock (reserved units may go on hold: at risk).
+      const level = await stockLevels.findOneAndUpdate({ ...key, ...guard }, { $inc: inc }, { returnDocument: "after", session: s });
+      if (!level) {
+        const cur = await stockLevels.findOne(key, { session: s });
+        const have = from === "AVAILABLE" ? Math.max(0, (cur?.quantity || 0) - (cur?.held || 0)) : cur?.holds?.[from] || 0;
+        throw new StockError(`Only ${have} unit(s) are ${from === "AVAILABLE" ? "usable" : from.toLowerCase().replace(/_/g, " ")} at this location (tried to move ${q}).`, 409, "INSUFFICIENT_HELD");
+      }
+      if (plan) { try { await applyLotStatus({ stockLots, ...key, lots: plan, from, to, session: s }); } catch (e) { if (e?.isStockError) throw new StockError(e.message, e.status || 409, e.code); throw e; } }
+      const doc = { ...key, type: "STATUS_CHANGE", delta: 0, quantity: q, fromStatus: from, toStatus: to, heldDelta, lots: plan, reason: String(reason).trim().slice(0, 300),
+        ...(inspectionId ? { inspectionId: toObjectId(inspectionId) } : {}), ...(idem ? { idempotencyKey: idem } : {}), ...(reversesMovementId ? { reversesMovementId: toObjectId(reversesMovementId) } : {}),
+        ...(approvalRef ? { approvalRef: String(approvalRef).slice(0, 120) } : {}), ...(relatedSalesOrderId ? { relatedSalesOrderId: toObjectId(relatedSalesOrderId) } : {}),
+        relatedPurchaseOrderId: null, heldAfter: level.held || 0, balanceAfter: level.quantity, note: null, actorEmail: actorEmail || "system", createdAt: new Date().toISOString() };
+      const r = await stockMovements.insertOne(doc, { session: s });
+      const usable = (level.quantity || 0) - (level.held || 0);
+      return { movement: { ...doc, _id: r.insertedId }, level, atRisk: Math.max(0, Math.round(((level.reserved || 0) - usable) * 1e6) / 1e6) };
+    }, session);
+  } catch (e) {
+    if (e instanceof StockError && !session) return { error: e.message, status: e.status, code: e.code };
+    throw e;
+  }
 }
 
 export async function getStockLevel(orgId, productId, warehouseId) {
