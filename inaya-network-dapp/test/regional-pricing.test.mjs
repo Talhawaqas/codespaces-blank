@@ -76,3 +76,15 @@ test("the Why Inaya calculator quotes Europe in EUR and the UK in GBP", () => {
   assert.equal(prices.gbp.professional, INTL_PRICES.GBP.plans.professional.monthly);
   assert.equal(normaliseAnswers({ region: "XX" }).region, null);
 });
+
+test("Payoneer replaces the local bank on invoices and the billing page; only Payoneer links are accepted", async () => {
+  const { payoneerAccount, cleanPayLink } = await import("../src/lib/invoicing.js");
+  const po = { bankName: "Citibank", accountNumber: "1" };
+  const ch = { bankUsd: po, bankEur: {}, bankGbp: {}, bank: { bankName: "Local", accountNumber: "9" } };
+  for (const cur of ["USD", "EUR", "GBP", "PKR"]) assert.equal(payoneerAccount(ch, cur), po, cur);
+  assert.equal(payoneerAccount({ bankUsd: {}, bankEur: {}, bankGbp: {} }, "EUR"), null);
+  assert.equal(cleanPayLink(""), "");
+  assert.match(cleanPayLink("https://link.payoneer.com/Token?t=ABC"), /^https:\/\/link\.payoneer\.com\//);
+  assert.equal(cleanPayLink("https://evil.test/payoneer.com"), null);
+  assert.equal(cleanPayLink("http://payoneer.com/x"), null);
+});

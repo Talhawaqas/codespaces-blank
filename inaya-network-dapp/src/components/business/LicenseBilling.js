@@ -104,8 +104,9 @@ function PaymentInstructions({ p }) {
       <p className="text-[13px] text-[var(--inaya-text-muted)]">{p.text}</p>
       <div className="grid sm:grid-cols-2 gap-3">
         <Lines title="NayaPay" o={p.nayapay} names={{ accountName: "Account name", nayapayId: "NayaPay ID", iban: "IBAN" }} />
-        <Lines title="Bank transfer" o={p.bank} names={{ bankName: "Bank", accountTitle: "Account title", accountNumber: "Account number", iban: "IBAN", swift: "SWIFT / BIC", branch: "Branch" }} />
+        <Lines title={p.bankTitle || "Bank transfer"} o={p.bank} names={{ bankName: "Bank", accountTitle: "Account title", accountNumber: "Account number", iban: "IBAN", swift: "SWIFT / BIC", branch: "Branch", routingNumber: "Routing (ABA)", sortCode: "Sort code", bankAddress: "Bank address" }} />
       </div>
+      {p.payLink && <p className="text-[13px]"><a className="underline font-bold text-[var(--inaya-accent)]" href={p.payLink} target="_blank" rel="noopener noreferrer">Pay online by card (Payoneer)</a></p>}
       <p className="text-[13px] text-[var(--inaya-text-muted)]">After paying, email <a className="underline" href={`mailto:${p.contact}`}>{p.contact}</a> with your company name and the payment reference, or use Help &amp; Support.</p>
     </div>
   );

@@ -42,7 +42,8 @@ export const PLAN_FEATURES = {
   enterpriseSecurity: { min: "enterprise", label: "Enterprise security configuration" },
   payroll: { min: "business", label: "Payroll", isNew: true },
   aiGateway: { min: "enterprise", label: "AI Gateway (connect ChatGPT, Claude and other assistants)", isNew: true }, // owner decision 28 Nov 2026: Enterprise; Business add-on $99 / PKR 12,000 // owner decision 27 Nov 2026: Business + Enterprise; Professional add-on $35 / PKR 7,500
-  powerBi: { min: "enterprise", label: "Microsoft Power BI integration", isNew: true }, // owner decisions 27 Nov 2026: Enterprise, or Business with the $79 / PKR 10,000 add-on (addOns.js)
+  powerBi: { min: "enterprise", label: "Microsoft Power BI integration", isNew: true },
+  qualityAtp: { min: "enterprise", label: "Quality control & available-to-promise", isNew: true }, // owner decision 7 Dec 2026: Enterprise, or Professional / Business with the $29 add-on // owner decisions 27 Nov 2026: Enterprise, or Business with the $79 / PKR 10,000 add-on (addOns.js)
 };
 
 /** Beta switches that are also package features: the switch only works on the right package. */
@@ -53,6 +54,7 @@ export const FLAG_PLAN_FEATURE = {
   FEATURE_GOVERNMENT_SECURITY_PROFILE: "enterpriseSecurity",
   FEATURE_CUSTOMER_MANAGED_KEYS: "enterpriseSecurity",
   FEATURE_POWER_BI: "powerBi",
+  FEATURE_QUALITY_ATP: "qualityAtp",
   FEATURE_AI_GATEWAY: "aiGateway",
   FEATURE_PAYROLL_TAX_PROVIDERS: "aiGateway",
 };

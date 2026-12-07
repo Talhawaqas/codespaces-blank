@@ -33,6 +33,7 @@ export const ADD_ONS = {
   storageTB: { name: "Extra storage (per TB)", usd: 30, pkr: 7500, eur: 30, gbp: 26, perUnit: true, max: MAX_STORAGE_TB },
   payroll: { name: "Payroll (payslips, tax, bank files)", usd: 35, pkr: 7500, eur: 35, gbp: 30, planFeature: "payroll" },
   aiGateway: { name: "AI Gateway: ChatGPT, Claude and payroll/tax connections", usd: 99, pkr: 12000, eur: 99, gbp: 85, planFeature: "aiGateway", plans: ["business"] },
+  qualityAtp: { name: "Quality control & available-to-promise", usd: 29, pkr: 5000, eur: 29, gbp: 25, planFeature: "qualityAtp", plans: ["professional", "business"] }, // owner decision 7 Dec 2026
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
 };
 for (const a of Object.values(ADD_ONS)) a.plans ||= [ADD_ON_PLAN];

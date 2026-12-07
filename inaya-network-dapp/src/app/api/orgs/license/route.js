@@ -11,7 +11,9 @@ import { formatBillingDateLong, formatDeadline, remaining } from "../../../../li
 import { GRACE_DAYS, BILLING_TZ_LABEL } from "../../../../lib/licensing/config.js";
 import { ACTIVATION_INBOX } from "../../../../lib/billingRequests.js";
 import { listExports } from "../../../../lib/licensing/exports.js";
-import { getPaymentChannels } from "../../../../lib/invoicing.js";
+import { getPaymentChannels, payoneerAccount } from "../../../../lib/invoicing.js";
+
+const v0Currency = (lic) => lic?.currency || "USD";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +30,10 @@ export async function GET(req) {
     // Inaya's own receiving accounts (set on /admin/billing, the same details printed on invoices) -- payment
     // destinations meant for customers, never Inaya's credentials.
     const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o?.[k] || ""]).filter(([, v]) => v));
-    const bank = pick(channels?.bank, ["bankName", "accountTitle", "accountNumber", "iban", "swift", "branch"]);
+    // Payoneer replaces the local bank for every customer once its account is saved (owner, 7 Dec 2026).
+    const po = channels ? payoneerAccount(channels, v0Currency(lic)) : null;
+    const bank = po ? pick(po, ["bankName", "accountTitle", "accountNumber", "iban", "swift", "routingNumber", "sortCode", "bankAddress"]) : pick(channels?.bank, ["bankName", "accountTitle", "accountNumber", "iban", "swift", "branch"]);
+    const payLink = channels?.payoneer?.link || null;
     const nayapay = pick(channels?.nayapay, ["accountName", "nayapayId", "iban"]);
     const v = publicLicenseView(lic, now);
     const fmt = (d) => (d ? formatBillingDateLong(d) : null);
@@ -43,7 +48,7 @@ export async function GET(req) {
       },
       payments, exports,
       policy: { graceDays: GRACE_DAYS, timezone: BILLING_TZ_LABEL },
-      paymentInstructions: { methods: ["NayaPay", "Bank transfer"], contact: ACTIVATION_INBOX, bank: Object.keys(bank).length ? bank : null, nayapay: Object.keys(nayapay).length ? nayapay : null, text: `Pay by NayaPay or bank transfer. If you do not have Inaya's payment details, write to ${ACTIVATION_INBOX} with your company name. Your payment is confirmed by the Inaya team, usually within one working day.` },
+      paymentInstructions: { methods: ["NayaPay", po ? "Payoneer" : "Bank transfer"], contact: ACTIVATION_INBOX, bankTitle: po ? "Payoneer (bank transfer)" : "Bank transfer", payLink, bank: Object.keys(bank).length ? bank : null, nayapay: Object.keys(nayapay).length ? nayapay : null, text: `Pay by NayaPay or ${po ? "bank transfer to our Payoneer account" : "bank transfer"}${payLink ? ", or online by card" : ""}. If you do not have Inaya's payment details, write to ${ACTIVATION_INBOX} with your company name. Your payment is confirmed by the Inaya team, usually within one working day.` },
     });
   } catch (err) {
     console.error("orgs/license failed:", err?.message);

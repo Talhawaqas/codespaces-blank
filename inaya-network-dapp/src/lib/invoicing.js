@@ -23,6 +23,7 @@ const FIELDS = {
   bank: ["bankName", "accountTitle", "accountNumber", "iban", "swift", "branch"],
   bankUsd: INTL_BANK, bankEur: INTL_BANK, bankGbp: INTL_BANK,
   nayapay: ["accountName", "nayapayId", "iban"],
+  payoneer: ["link"],
   issuer: ["name", "address", "email", "phone"],
 };
 
@@ -47,16 +48,26 @@ export async function savePaymentChannels(input = {}) {
   const clean = (v, max = 120) => String(v ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, max);
   const set = { updatedAt: new Date().toISOString(), note: String(input.note ?? "").trim().slice(0, 500) };
   for (const [group, keys] of Object.entries(FIELDS)) set[group] = Object.fromEntries(keys.map((k) => [k, clean(input[group]?.[k], group === "issuer" && k === "address" ? 300 : 120)]));
+  const link = cleanPayLink(input.payoneer?.link);
+  if (link === null) return { error: "The payment link must be a Payoneer link (https://…payoneer.com/…)." };
+  set.payoneer = { link };
   await (await meta()).updateOne({ _id: CHANNELS_ID }, { $set: set }, { upsert: true });
   return getPaymentChannels();
 }
 
-// The Payoneer account an invoice shows: the currency's own receiving account if saved, else the Payoneer USD account
-// (owner, 7 Dec 2026: one Payoneer account for USD, EUR and GBP clients). Null for PKR or when nothing is saved.
-function payoneerAccount(channels, currency) {
-  if (!["USD", "EUR", "GBP"].includes(currency)) return null;
+/** A Payoneer payment link (https on payoneer.com only, since it is printed on invoices); "" when empty, null when invalid. */
+export function cleanPayLink(v) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  let u; try { u = new URL(s); } catch { return null; }
+  return u.protocol === "https:" && /(^|\.)payoneer\.com$/i.test(u.hostname) && s.length <= 500 ? u.toString() : null;
+}
+
+// The Payoneer account invoices and the billing page show: the currency's own receiving account if saved, else the
+// Payoneer account (owner, 7 Dec 2026: Payoneer replaces the local bank for every customer). Null when none is saved.
+export function payoneerAccount(channels, currency) {
   const ok = (b) => b && b.bankName && (b.accountNumber || b.iban);
-  const own = channels[{ USD: "bankUsd", EUR: "bankEur", GBP: "bankGbp" }[currency]];
+  const own = channels[{ USD: "bankUsd", EUR: "bankEur", GBP: "bankGbp" }[currency]] || null;
   return ok(own) ? own : ok(channels.bankUsd) ? channels.bankUsd : null;
 }
 
@@ -145,6 +156,8 @@ export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months 
       : [["Bank", channels.bank.bankName], ["Account title", channels.bank.accountTitle], ["Account number", channels.bank.accountNumber], ["IBAN", channels.bank.iban], ["SWIFT / BIC", channels.bank.swift], ["Branch", channels.bank.branch]];
     y += 20;
     for (const [k, v] of rows.filter(([, v]) => v)) { doc.fillColor(grey).text(k, 50, y, { width: 140 }); doc.fillColor("#0f172a").text(ascii(v), 190, y, { width: 355 }); y += 16; }
+    const payLink = channels.payoneer?.link;
+    if (payLink && method !== "nayapay") { doc.fillColor(grey).text("Or pay online (card)", 50, y, { width: 140 }); doc.fillColor("#0b63ce").text(ascii(payLink), 190, y, { width: 355, link: payLink, underline: true }); doc.fillColor("#0f172a"); y += 30; }
     doc.fillColor(grey).text("Payment reference", 50, y, { width: 140 }); doc.fillColor("#0f172a").font("Helvetica-Bold").text(number, 190, y); y += 24;
     doc.font("Helvetica").fillColor(grey).fontSize(9).text(ascii(`Please include the invoice number as the payment reference and pay by ${dueAt.slice(0, 10)}. Your package is activated as soon as the payment arrives.${channels.note ? ` ${channels.note}` : ""}`), 50, y, { width: 495 });
     doc.fontSize(8).text(ascii(`Questions about this invoice: ${channels.issuer.email || ACTIVATION_INBOX}`), 50, 770, { width: 495, align: "center" });
@@ -178,7 +191,7 @@ export async function emailInvoice({ requestId, months }) {
   const channels = await getPaymentChannels();
   if (!(method === "bank_transfer" && payoneerAccount(channels, r.currency)) && !channelReady(channels, method)) return { error: `Add your ${PAYMENT_METHODS[method]} details under "Payment details" first.`, status: 400 };
   const cur = r.currency || "PKR";
-  if (["EUR", "GBP"].includes(cur) && !payoneerAccount(channels, cur)) return { error: `Add your Payoneer receiving account under "Payment details" first.`, status: 400 };
+  if (["EUR", "GBP"].includes(cur) && !payoneerAccount(channels, cur) && !channels.payoneer?.link) return { error: `Add your Payoneer account or payment link under "Payment details" first.`, status: 400 };
 
   const number = await nextInvoiceNumber();
   const now = new Date();
@@ -197,7 +210,8 @@ export async function emailInvoice({ requestId, months }) {
       "",
       `Please find attached invoice ${number} for your Inaya Business OS ${plan?.name || r.planId} package: ${money(currency, total)}, due by ${dueAt.slice(0, 10)}.`,
       "",
-      `Payment method: ${PAYMENT_METHODS[method]}. The payment details are on the invoice. Please use ${number} as the payment reference.`,
+      `Payment method: ${method === "nayapay" ? "NayaPay" : payoneerAccount(channels, currency) ? "Payoneer" : PAYMENT_METHODS[method]}. The payment details are on the invoice. Please use ${number} as the payment reference.`,
+      ...(channels.payoneer?.link && method !== "nayapay" ? ["", `Or pay online by card: ${channels.payoneer.link}`] : []),
       "",
       "Your package is activated as soon as the payment arrives, and we will email you when it is active.",
       "",

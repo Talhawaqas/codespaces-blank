@@ -35,7 +35,7 @@ export async function POST(req) {
   let body = {};
   try { body = await req.json(); } catch { body = {}; }
   try {
-    if (body.action === "saveChannels") return NextResponse.json({ channels: await savePaymentChannels(body.channels) });
+    if (body.action === "saveChannels") { const c = await savePaymentChannels(body.channels); return c.error ? NextResponse.json(c, { status: 400 }) : NextResponse.json({ channels: c }); }
     if (body.action === "email") {
       const r = await emailInvoice({ requestId: body.requestId, months: body.months });
       if (r.error) return NextResponse.json({ error: r.error }, { status: r.status });
