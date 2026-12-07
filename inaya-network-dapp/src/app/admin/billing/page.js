@@ -16,6 +16,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
 function RequestRow({ r, onDone }) {
   const [months, setMonths] = useState(r.interval === "year" ? 12 : 1);
   const [reference, setReference] = useState("");
+  const [payLink, setPayLink] = useState(r.paymentLink || "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [info, setInfo] = useState("");
@@ -26,7 +27,7 @@ function RequestRow({ r, onDone }) {
     setErr("");
     setInfo("");
     try {
-      const res = await fetch("/api/admin/billing-invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "email", requestId: r.id, months: Number(months) || 1 }) });
+      const res = await fetch("/api/admin/billing-invoices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "email", requestId: r.id, months: Number(months) || 1, paymentLink: payLink }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Failed.");
       setInfo(`Invoice ${data.invoice.number} emailed to ${data.invoice.emailedTo}.`);
@@ -82,8 +83,11 @@ function RequestRow({ r, onDone }) {
               </label>
               <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Bank reference (optional)" className="w-44 bg-black/30 border border-white/10 rounded px-2 py-1 text-white text-[12px]" />
             </div>
+            {r.currency !== "PKR" && <label className="block text-[11px] text-[#94a3b8]">Payoneer card link for this invoice (optional; Payoneer app: Create a payment link, "Me", the invoice total{(r.amount ?? r.amountUsd ?? 0) < 20 && r.interval !== "year" ? "; under 20 card is not possible" : ""})
+              <input value={payLink} onChange={(e) => setPayLink(e.target.value)} placeholder="https://link.payoneer.com/…" className="mt-1 w-full bg-black/30 border border-white/10 rounded px-2 py-1 text-white text-[12px]" />
+            </label>}
             <div className="flex flex-wrap gap-2">
-              <a href={`/api/admin/billing-invoices?preview=${r.id}&months=${Number(months) || 1}`} target="_blank" rel="noreferrer" className="text-[11px] font-bold uppercase bg-white/5 border border-white/10 text-[#e2e8f0] px-3 py-1.5 rounded">Preview invoice</a>
+              <a href={`/api/admin/billing-invoices?preview=${r.id}&months=${Number(months) || 1}${payLink ? `&link=${encodeURIComponent(payLink)}` : ""}`} target="_blank" rel="noreferrer" className="text-[11px] font-bold uppercase bg-white/5 border border-white/10 text-[#e2e8f0] px-3 py-1.5 rounded">Preview invoice</a>
               <button onClick={emailInvoiceNow} disabled={busy} className="text-[11px] font-bold uppercase bg-[#00f2fe] text-black px-3 py-1.5 rounded disabled:opacity-50">{busy ? "Working…" : r.invoices?.length ? "Email invoice again" : "Email invoice"}</button>
             </div>
             {r.invoices?.length > 0 && (
@@ -157,7 +161,7 @@ function PaymentDetails() {
       </button>
       {open && (
         <form onSubmit={save} className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[["issuer", "On every invoice"], ["bankUsd", "Payoneer account (shown to every customer and on every invoice)"], ["payoneer", "Payoneer payment links (payer enters the amount)"], ["nayapay", "NayaPay"], ["bank", "Local bank (only used while no Payoneer account is saved)"], ["bankEur", "Separate EUR account (optional)"], ["bankGbp", "Separate GBP account (optional)"]].map(([group, title]) => (
+          {[["issuer", "On every invoice"], ["bankUsd", "Payoneer account (shown to every customer and on every invoice)"], ["nayapay", "NayaPay"], ["bank", "Local bank (only used while no Payoneer account is saved)"], ["bankEur", "Separate EUR account (optional)"], ["bankGbp", "Separate GBP account (optional)"]].map(([group, title]) => (
             <div key={group} className="space-y-2">
               <p className="text-[#00f2fe] text-[11px] font-bold uppercase tracking-wide">{title}</p>
               {CHANNEL_FIELDS[group].map(([key, label]) => (

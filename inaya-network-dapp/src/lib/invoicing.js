@@ -67,7 +67,9 @@ export function cleanPayLink(v) {
 // The Payoneer account invoices and the billing page show: the currency's own receiving account if saved, else the
 // Payoneer account (owner, 7 Dec 2026: Payoneer replaces the local bank for every customer). Null when none is saved.
 /** The card-payment link for an invoice currency: the EUR / GBP link, else the USD one. */
-export const payLinkFor = (channels, currency) => (currency === "EUR" && channels.payoneer?.linkEur) || (currency === "GBP" && channels.payoneer?.linkGbp) || channels.payoneer?.link || "";
+// Payoneer payment links are single-use (owner, 8 Dec 2026), so each invoice carries its own link, pasted on
+// /admin/billing for that request (request.paymentLink). No shared link is shown anywhere.
+export const payLinkFor = (r) => r?.paymentLink || "";
 
 export function payoneerAccount(channels, currency) {
   const ok = (b) => b && b.bankName && (b.accountNumber || b.iban);
@@ -107,7 +109,7 @@ export function invoiceLines(r, months = 1) {
 
 /** Payoneer's card minimum per payment (seen on the payment page, 7 Dec 2026): below it the card link is left off. */
 export const CARD_MIN = { USD: 20, EUR: 20, GBP: 20, PKR: Infinity };
-const cardLinkFor = (channels, currency, total) => (total >= (CARD_MIN[currency] ?? Infinity) ? payLinkFor(channels, currency) : "");
+const cardLinkFor = (r, currency, total) => (total >= (CARD_MIN[currency] ?? Infinity) ? payLinkFor(r) : "");
 const niceDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** Renders the invoice PDF and resolves to a Buffer. Brand layout (8 Dec 2026): dark header band with the logo, gold accents. */
@@ -115,7 +117,7 @@ export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months 
   const { currency, lines, total } = invoiceLines(r, months);
   const method = r.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const intlBank = payoneerAccount(channels, currency);
-  const cardLink = method === "nayapay" ? "" : cardLinkFor(channels, currency, total);
+  const cardLink = method === "nayapay" ? "" : cardLinkFor(r, currency, total);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 0 });
     const chunks = [];
@@ -224,9 +226,10 @@ export async function previewSample({ currency = "USD" }) {
 }
 
 /** A draft PDF (number "DRAFT") for checking before sending. */
-export async function previewInvoice({ requestId, months }) {
+export async function previewInvoice({ requestId, months, paymentLink }) {
   const { r } = await loadRequest(requestId);
   if (!r) return { error: "Request not found.", status: 404 };
+  const pl = cleanPayLink(paymentLink); if (pl) r.paymentLink = pl;
   const channels = await getPaymentChannels();
   const now = new Date();
   const pdf = await renderInvoicePdf({ number: "DRAFT", issuedAt: now.toISOString(), dueAt: new Date(now.getTime() + DUE_DAYS * 86400000).toISOString(), r, channels, months });
@@ -234,16 +237,21 @@ export async function previewInvoice({ requestId, months }) {
 }
 
 /** Assigns a number, renders the PDF and emails it to the customer; records it on the request. */
-export async function emailInvoice({ requestId, months }) {
+export async function emailInvoice({ requestId, months, paymentLink }) {
   const { col, r } = await loadRequest(requestId);
   if (!r) return { error: "Request not found.", status: 404 };
+  if (paymentLink !== undefined) {
+    const pl = cleanPayLink(paymentLink);
+    if (pl === null) return { error: "The card payment link must be a Payoneer link (https://…payoneer.com/…).", status: 400 };
+    r.paymentLink = pl; await col.updateOne({ _id: r._id }, { $set: { paymentLink: pl } });
+  }
   if (r.status !== "pending") return { error: `This request is ${r.status}; invoices are for pending requests.`, status: 409 };
   if (!r.requestedByEmail) return { error: "The request has no email address.", status: 400 };
   const method = r.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const channels = await getPaymentChannels();
   if (!(method === "bank_transfer" && payoneerAccount(channels, r.currency)) && !channelReady(channels, method)) return { error: `Add your ${PAYMENT_METHODS[method]} details under "Payment details" first.`, status: 400 };
   const cur = r.currency || "PKR";
-  if (["EUR", "GBP"].includes(cur) && !payoneerAccount(channels, cur) && !payLinkFor(channels, cur)) return { error: `Add your Payoneer account or payment link under "Payment details" first.`, status: 400 };
+  if (["EUR", "GBP"].includes(cur) && !payoneerAccount(channels, cur) && !payLinkFor(r)) return { error: `Add your Payoneer account or payment link under "Payment details" first.`, status: 400 };
 
   const number = await nextInvoiceNumber();
   const now = new Date();
@@ -263,7 +271,7 @@ export async function emailInvoice({ requestId, months }) {
       `Please find attached invoice ${number} for your Inaya Business OS ${plan?.name || r.planId} package: ${money(currency, total)}, due by ${dueAt.slice(0, 10)}.`,
       "",
       `Payment method: ${method === "nayapay" ? "NayaPay" : payoneerAccount(channels, currency) ? "Payoneer" : PAYMENT_METHODS[method]}. The payment details are on the invoice. Please use ${number} as the payment reference.`,
-      ...(cardLinkFor(channels, currency, total) && method !== "nayapay" ? ["", `Or pay online by card: ${cardLinkFor(channels, currency, total)}`] : []),
+      ...(cardLinkFor(r, currency, total) && method !== "nayapay" ? ["", `Or pay online by card: ${cardLinkFor(r, currency, total)}`] : []),
       "",
       "Your package is activated as soon as the payment arrives, and we will email you when it is active.",
       "",

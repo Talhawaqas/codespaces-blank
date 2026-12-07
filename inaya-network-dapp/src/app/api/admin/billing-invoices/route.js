@@ -25,7 +25,7 @@ export async function GET(req) {
     }
     const preview = url.searchParams.get("preview");
     if (preview) {
-      const r = await previewInvoice({ requestId: preview, months: url.searchParams.get("months") });
+      const r = await previewInvoice({ requestId: preview, months: url.searchParams.get("months"), paymentLink: url.searchParams.get("link") });
       if (r.error) return NextResponse.json({ error: r.error }, { status: r.status });
       return new Response(r.pdf, { headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline; filename=\"invoice-draft.pdf\"", "Cache-Control": "no-store" } });
     }
@@ -43,7 +43,7 @@ export async function POST(req) {
   try {
     if (body.action === "saveChannels") { const c = await savePaymentChannels(body.channels); return c.error ? NextResponse.json(c, { status: 400 }) : NextResponse.json({ channels: c }); }
     if (body.action === "email") {
-      const r = await emailInvoice({ requestId: body.requestId, months: body.months });
+      const r = await emailInvoice({ requestId: body.requestId, months: body.months, paymentLink: body.paymentLink });
       if (r.error) return NextResponse.json({ error: r.error }, { status: r.status });
       return NextResponse.json(r);
     }

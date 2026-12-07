@@ -85,8 +85,7 @@ test("Payoneer replaces the local bank on invoices and the billing page; only Pa
   assert.equal(payoneerAccount({ bankUsd: {}, bankEur: {}, bankGbp: {} }, "EUR"), null);
   assert.equal(cleanPayLink(""), "");
   const { payLinkFor } = await import("../src/lib/invoicing.js");
-  const L = { payoneer: { link: "u", linkEur: "e", linkGbp: "" } };
-  assert.deepEqual(["USD", "PKR", "EUR", "GBP"].map((c) => payLinkFor(L, c)), ["u", "u", "e", "u"]);
+  assert.equal(payLinkFor({ paymentLink: "x" }), "x"); assert.equal(payLinkFor({}), "");
   assert.match(cleanPayLink("https://link.payoneer.com/Token?t=ABC"), /^https:\/\/link\.payoneer\.com\//);
   assert.equal(cleanPayLink("https://evil.test/payoneer.com"), null);
   assert.equal(cleanPayLink("http://payoneer.com/x"), null);

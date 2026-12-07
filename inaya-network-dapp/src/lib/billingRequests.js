@@ -262,7 +262,7 @@ export async function listBillingRequests({ limit = 100 } = {}) {
     id: String(r._id), orgId: String(r.orgId), orgName: r.orgName, planId: r.planId, interval: r.interval, pilot: !!r.pilot,
     extraUsers: r.extraUsers || 0, addOns: r.addOns || {}, amountPkr: r.amountPkr, setupFeePkr: r.setupFeePkr || 0, setupFeeUsd: r.setupFeeUsd || 0, setupFeeReason: r.setupFeeReason || null, status: r.status, requestedByEmail: r.requestedByEmail, requestedAt: r.requestedAt,
     activatedAt: r.activatedAt || null, paidUntil: r.paidUntil || null, paymentReference: r.paymentReference || null,
-    currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, amount: r.amount ?? (r.currency === "USD" ? r.amountUsd : r.amountPkr) ?? null, setupFee: r.setupFee ?? null, paymentMethod: r.paymentMethod || "bank_transfer", contact: r.contact || null,
+    currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, amount: r.amount ?? (r.currency === "USD" ? r.amountUsd : r.amountPkr) ?? null, setupFee: r.setupFee ?? null, paymentMethod: r.paymentMethod || "bank_transfer", paymentLink: r.paymentLink || "", contact: r.contact || null,
     invoices: (r.invoices || []).map((i) => ({ number: i.number, issuedAt: i.issuedAt, total: i.total, currency: i.currency, months: i.months })),
   }));
 }
