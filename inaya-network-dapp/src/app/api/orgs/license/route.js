@@ -11,7 +11,7 @@ import { formatBillingDateLong, formatDeadline, remaining } from "../../../../li
 import { GRACE_DAYS, BILLING_TZ_LABEL } from "../../../../lib/licensing/config.js";
 import { ACTIVATION_INBOX } from "../../../../lib/billingRequests.js";
 import { listExports } from "../../../../lib/licensing/exports.js";
-import { getPaymentChannels, payoneerAccount } from "../../../../lib/invoicing.js";
+import { getPaymentChannels, payoneerAccount, payLinkFor } from "../../../../lib/invoicing.js";
 
 const v0Currency = (lic) => lic?.currency || "USD";
 
@@ -33,7 +33,7 @@ export async function GET(req) {
     // Payoneer replaces the local bank for every customer once its account is saved (owner, 7 Dec 2026).
     const po = channels ? payoneerAccount(channels, v0Currency(lic)) : null;
     const bank = po ? pick(po, ["bankName", "accountTitle", "accountNumber", "iban", "swift", "routingNumber", "sortCode", "bankAddress"]) : pick(channels?.bank, ["bankName", "accountTitle", "accountNumber", "iban", "swift", "branch"]);
-    const payLink = channels?.payoneer?.link || null;
+    const payLink = (channels && payLinkFor(channels, v0Currency(lic))) || null;
     const nayapay = pick(channels?.nayapay, ["accountName", "nayapayId", "iban"]);
     const v = publicLicenseView(lic, now);
     const fmt = (d) => (d ? formatBillingDateLong(d) : null);
