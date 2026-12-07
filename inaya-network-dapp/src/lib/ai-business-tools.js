@@ -296,7 +296,7 @@ async function listProducts(args, ctx) {
     const levels = await stockLevels.find({ productId: { $in: productIds } }).toArray();
     for (const l of levels) {
       const key = l.productId.toString();
-      totalByProduct.set(key, (totalByProduct.get(key) || 0) + l.quantity);
+      totalByProduct.set(key, (totalByProduct.get(key) || 0) + l.quantity - (l.held || 0)); // usable: quality holds excluded
     }
   }
 

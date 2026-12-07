@@ -68,8 +68,8 @@ export async function hospitalityOverview({ orgId, membership, actorEmail, locat
     const whs = sc.locations.map((l) => l.warehouseId).filter(Boolean);
     if (whs.length) {
       const { products, stockLevels, purchaseRequests } = await getOrgCollections();
-      const [ps, lv, pending] = await Promise.all([products.find({ orgId: org, deletedAt: null, reorderThreshold: { $gt: 0 } }).project({ reorderThreshold: 1 }).limit(5000).toArray(), stockLevels.find({ orgId: org, warehouseId: { $in: whs } }).project({ productId: 1, quantity: 1 }).toArray(), purchaseRequests.countDocuments({ orgId: org, deletedAt: null, status: { $in: ["DRAFT", "SUBMITTED"] } })]);
-      const q = new Map(); for (const l of lv) q.set(String(l.productId), (q.get(String(l.productId)) || 0) + l.quantity);
+      const [ps, lv, pending] = await Promise.all([products.find({ orgId: org, deletedAt: null, reorderThreshold: { $gt: 0 } }).project({ reorderThreshold: 1 }).limit(5000).toArray(), stockLevels.find({ orgId: org, warehouseId: { $in: whs } }).project({ productId: 1, quantity: 1, held: 1 }).toArray(), purchaseRequests.countDocuments({ orgId: org, deletedAt: null, status: { $in: ["DRAFT", "SUBMITTED"] } })]);
+      const q = new Map(); for (const l of lv) q.set(String(l.productId), (q.get(String(l.productId)) || 0) + l.quantity - (l.held || 0));
       const [wastePending, openDeliveries] = await Promise.all([c.countDocuments({ orgId: org, kind: KINDS.wastage, locationId: { $in: locIds }, status: "PENDING_APPROVAL" }), c.countDocuments({ orgId: org, kind: KINDS.receiving, locationId: { $in: locIds }, status: "OPEN" })]);
       cards.stock = { lowStock: ps.filter((p) => isLowStock(p, q.get(String(p._id)) || 0)).length, pendingPurchaseRequests: pending, wastageAwaitingApproval: wastePending, openDeliveryIssues: openDeliveries };
     } else cards.stock = { status: "not_linked", message: "Link a stock location in Settings to see stock here." };

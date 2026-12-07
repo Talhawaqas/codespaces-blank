@@ -287,7 +287,7 @@ export async function recipeDetail({ orgId, membership, itemId }) {
 
 async function stockTotals(orgId, productIds) {
   const { stockLevels } = await getOrgCollections();
-  const rows = productIds.length ? await stockLevels.aggregate([{ $match: { orgId: toObjectId(orgId), productId: { $in: productIds } } }, { $group: { _id: "$productId", q: { $sum: "$quantity" } } }]).toArray() : [];
+  const rows = productIds.length ? await stockLevels.aggregate([{ $match: { orgId: toObjectId(orgId), productId: { $in: productIds } } }, { $group: { _id: "$productId", q: { $sum: { $subtract: ["$quantity", { $ifNull: ["$held", 0] }] } } } }]).toArray() : [];
   return new Map(rows.map((r) => [String(r._id), r.q]));
 }
 

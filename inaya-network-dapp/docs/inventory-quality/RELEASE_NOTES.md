@@ -215,6 +215,22 @@ Branch: `main-8783hm`. **Not deployed.** Production rollout needs the owner's ex
 - **`next build`: compiles successfully.**
   - Page-data collection stops at routes that need production secrets (Stripe key, MongoDB URI). Those exist only on Vercel.
 
+## Discovery gaps: closing check
+
+Gap numbers refer to "Gaps against the SOW" in `DISCOVERY_AND_PLAN.md`.
+
+| Gap | Covered by |
+|---|---|
+| 1. There is no status inside a location | `holds` buckets on levels and batches, plus STATUS_CHANGE |
+| 2. There is no inspection workflow, policy, inspector, evidence, partial decision or reversal | `quality.js` and the Quality tab |
+| 3. Free stock is computed in 6 places | Everything selling or reserving goes through `atp.js` and the guarded writes. That covers the till, orders, kits, the online store, channels, availability and Inaya Connect. Low-stock flags (insights, AI tools, hospitality stock, reports, menu availability) now use usable stock. Valuation and counts stay physical by design. |
+| 4. Current ATP wrongly includes incoming POs and in-transit stock | ATP no longer includes them; they are reported as *projected* |
+| 5. Expired lots are sellable | FEFO skips expired batches, ATP excludes them, and the sweep holds them |
+| 6. Returns can go straight back to the shelf | The INSPECT disposition and the *returns require inspection* setting |
+| 7. A hold doesn't surface the orders it affects | At-risk orders are listed and alerted, and nothing is cancelled |
+| 8. Reconciliation has no hold or inspection totals | `holdIssues`, `inspectionIssues` and `channelIssues` |
+| Missing quality role | `qualityRole` in Manage users (WorkforceView), with templates |
+
 ## Known limitations
 
 - **The promise check is per location.** Stock at another branch is offered only as an alternative that must be transferred first. It is never pooled.
