@@ -156,7 +156,7 @@ function PaymentDetails() {
       </button>
       {open && (
         <form onSubmit={save} className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[["issuer", "On every invoice"], ["bank", "Bank transfer"], ["nayapay", "NayaPay"], ["bankUsd", "USD receiving account (USD invoices)"], ["bankEur", "EUR receiving account (EUR invoices)"], ["bankGbp", "GBP receiving account (GBP invoices)"]].map(([group, title]) => (
+          {[["issuer", "On every invoice"], ["bank", "Bank transfer"], ["nayapay", "NayaPay"], ["bankUsd", "Payoneer receiving account (USD, EUR and GBP invoices)"], ["bankEur", "EUR receiving account (EUR invoices)"], ["bankGbp", "GBP receiving account (GBP invoices)"]].map(([group, title]) => (
             <div key={group} className="space-y-2">
               <p className="text-[#00f2fe] text-[11px] font-bold uppercase tracking-wide">{title}</p>
               {CHANNEL_FIELDS[group].map(([key, label]) => (

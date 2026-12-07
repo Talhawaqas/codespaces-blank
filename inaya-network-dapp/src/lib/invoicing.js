@@ -51,6 +51,15 @@ export async function savePaymentChannels(input = {}) {
   return getPaymentChannels();
 }
 
+// The Payoneer account an invoice shows: the currency's own receiving account if saved, else the Payoneer USD account
+// (owner, 7 Dec 2026: one Payoneer account for USD, EUR and GBP clients). Null for PKR or when nothing is saved.
+function payoneerAccount(channels, currency) {
+  if (!["USD", "EUR", "GBP"].includes(currency)) return null;
+  const ok = (b) => b && b.bankName && (b.accountNumber || b.iban);
+  const own = channels[{ USD: "bankUsd", EUR: "bankEur", GBP: "bankGbp" }[currency]];
+  return ok(own) ? own : ok(channels.bankUsd) ? channels.bankUsd : null;
+}
+
 function channelReady(channels, method) {
   if (method === "nayapay") return !!(channels.nayapay.accountName && (channels.nayapay.nayapayId || channels.nayapay.iban));
   return !!(channels.bank.bankName && channels.bank.accountTitle && (channels.bank.accountNumber || channels.bank.iban));
@@ -85,7 +94,7 @@ export function invoiceLines(r, months = 1) {
 export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months }) {
   const { currency, lines, total } = invoiceLines(r, months);
   const method = r.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
-  const ib = channels[{ USD: "bankUsd", EUR: "bankEur", GBP: "bankGbp" }[currency]]; const intlBank = ib && ib.bankName && (ib.accountNumber || ib.iban) ? ib : null;
+  const intlBank = payoneerAccount(channels, currency);
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 50 });
     const chunks = [];
@@ -128,7 +137,7 @@ export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months 
     doc.font("Helvetica-Bold").fontSize(12).text("Total due", 330, y + 10, { width: 120 }).text(money(currency, total), 440, y + 10, { width: 98, align: "right" });
 
     y += 60;
-    doc.fillColor(teal).font("Helvetica-Bold").fontSize(11).text(`How to pay: ${PAYMENT_METHODS[method]}`, 50, y);
+    doc.fillColor(teal).font("Helvetica-Bold").fontSize(11).text(`How to pay: ${intlBank && method !== "nayapay" ? "Payoneer (bank transfer)" : PAYMENT_METHODS[method]}`, 50, y);
     doc.fillColor("#0f172a").font("Helvetica").fontSize(10);
     const rows = method === "nayapay"
       ? [["Account name", channels.nayapay.accountName], ["NayaPay ID / number", channels.nayapay.nayapayId], ["IBAN", channels.nayapay.iban]]
@@ -167,9 +176,9 @@ export async function emailInvoice({ requestId, months }) {
   if (!r.requestedByEmail) return { error: "The request has no email address.", status: 400 };
   const method = r.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const channels = await getPaymentChannels();
-  if (!channelReady(channels, method)) return { error: `Add your ${PAYMENT_METHODS[method]} details under "Payment details" first.`, status: 400 };
-  const cur = r.currency || "PKR"; const ib = channels[{ EUR: "bankEur", GBP: "bankGbp" }[cur]];
-  if (ib && !(ib.bankName && (ib.accountNumber || ib.iban))) return { error: `Add your ${cur} receiving account (for example your Payoneer ${cur} account) under "Payment details" first.`, status: 400 };
+  if (!(method === "bank_transfer" && payoneerAccount(channels, r.currency)) && !channelReady(channels, method)) return { error: `Add your ${PAYMENT_METHODS[method]} details under "Payment details" first.`, status: 400 };
+  const cur = r.currency || "PKR";
+  if (["EUR", "GBP"].includes(cur) && !payoneerAccount(channels, cur)) return { error: `Add your Payoneer receiving account under "Payment details" first.`, status: 400 };
 
   const number = await nextInvoiceNumber();
   const now = new Date();
