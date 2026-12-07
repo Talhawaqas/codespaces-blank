@@ -80,3 +80,13 @@ test("kitchen display: a till sale of a linked dish and a table QR order each ma
   await K.tableOrderLink({ orgId: ORG, membership: owner, actorEmail: owner.email, locationId: String(locId), tableId: String(tableId), action: "off" });
   assert.equal((await K.publicTableMenu(token)).status, 404, "turned-off links stop working");
 });
+
+test("waitlist estimate: from this location's own history, as a range, and none without enough history", async () => {
+  const { estimateWait } = await import("../src/lib/hospitality/reservations.js");
+  const at = (h, m) => new Date(2026, 11, 5, h, m).toISOString();
+  const hist = [10, 15, 20, 25, 30].map((w) => ({ partySize: 2, createdAt: at(19, 0), seatedAt: at(19, w) }));
+  assert.equal(estimateWait({ partySize: 2, createdAt: at(19, 0) }, hist.slice(0, 4), { now: Date.parse(at(19, 0)) }), null, "fewer than 5: no estimate");
+  const e = estimateWait({ partySize: 2, createdAt: at(19, 0) }, hist, { now: Date.parse(at(19, 5)) });
+  assert.deepEqual([e.minutes, e.low, e.high, e.samples], [15, 10, 20, 5], "median 20 less 5 already waited");
+  assert.equal(estimateWait({ partySize: 6, createdAt: at(19, 0) }, hist), null, "a different party size isn't comparable");
+});

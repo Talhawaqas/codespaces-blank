@@ -345,7 +345,7 @@ function WaitlistTab({ orgId, locationId, can }) {
           <Field label="Guests"><input name="partySize" className={`${input} w-20`} type="number" min="1" required defaultValue="2" /></Field>
           <Field label="Phone"><input name="phone" className={input} /></Field>
           <Field label="Email"><input name="email" type="email" className={input} /></Field>
-          <Field label="Wait you quoted (minutes)" hint="Optional. The system doesn't estimate waits."><input name="quoted" className={`${input} w-28`} type="number" min="0" /></Field>
+          <Field label="Wait you quoted (minutes)" hint="Optional. The list shows an estimate from your own history once there is enough."><input name="quoted" className={`${input} w-28`} type="number" min="0" /></Field>
           <Field label="Note"><input name="note" className={input} /></Field>
           <button className={primary} disabled={busy}>Add</button>
         </form>
@@ -357,7 +357,7 @@ function WaitlistTab({ orgId, locationId, can }) {
         <State loading={loading} error={error} empty={!data?.waitlist?.length} emptyText="Nobody is waiting.">
           <div className="space-y-2">{(data?.waitlist || []).map((w) => (
             <div key={w.id} className={row}>
-              <span className="text-sm text-[var(--inaya-text-primary)]">{w.guest.name} · party of {w.partySize} · waiting since {new Date(w.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{w.quotedMinutes !== null ? ` · quoted ${w.quotedMinutes} min` : ""}{w.status === "INVITED" ? " · invited" : ""}{w.note ? ` · ${w.note}` : ""}</span>
+              <span className="text-sm text-[var(--inaya-text-primary)]">{w.guest.name} · party of {w.partySize} · waiting since {new Date(w.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}{w.quotedMinutes !== null ? ` · quoted ${w.quotedMinutes} min` : ""}{w.estimate ? ` · likely ${w.estimate.low === w.estimate.high ? w.estimate.minutes : `${w.estimate.low}–${w.estimate.high}`} more min` : ""}{w.status === "INVITED" ? " · invited" : ""}{w.note ? ` · ${w.note}` : ""}</span>
               {can.reservationsWrite && <span className="flex gap-2">
                 <button className={ghost} disabled={busy} onClick={() => act(w.id, "invite", (r) => (r?.emailed ? "Marked as invited and emailed." : "Marked as invited. No email was sent (no address, or the send failed): tell the guest in person."))}>Invite</button>
                 <button className={primary} disabled={busy} onClick={() => act(w.id, "seat", "Seated.")}>Seat now</button>

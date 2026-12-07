@@ -713,6 +713,32 @@ async function saveFeedback(orgId, r, { rating, comment, by }) {
 // ---------- waitlist ----------
 const waitView = (w, m) => ({ id: sid(w._id), locationId: sid(w.locationId), status: w.status, partySize: w.partySize, preferredTime: w.preferredTime || null, quotedMinutes: w.quotedMinutes ?? null, note: w.note || null, guest: { name: w.guest.name, ...(CAN.guestNotes(m) ? { email: w.guest.email, phone: w.guest.phone } : {}) }, contactId: sid(w.contactId), reservationId: sid(w.reservationId), invitedAt: w.invitedAt || null, createdAt: w.createdAt });
 
+// ---- wait-time estimate (Dec 2026) ----
+// Worked out from this location's own history: how long parties of a similar size actually waited (added -> seated) in the
+// last 30 days, at a similar time of day where there is enough history. Shown as a typical range, never as a promise; with
+// fewer than MIN_SAMPLES seated parties there is no estimate.
+const MIN_SAMPLES = 5;
+export const sizeBand = (n) => (n <= 2 ? "1-2" : n <= 4 ? "3-4" : n <= 6 ? "5-6" : "7+");
+const pct = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)))];
+/** Pure: history = [{ partySize, createdAt, seatedAt }]. Returns { minutes, low, high, samples, basis } or null. */
+export function estimateWait(entry, history, { now = Date.now(), aheadCount = 0 } = {}) {
+  const hourOf = (iso) => new Date(iso).getHours();
+  const waits = (rows) => rows.map((h) => (Date.parse(h.seatedAt) - Date.parse(h.createdAt)) / 60000).filter((m) => Number.isFinite(m) && m >= 0 && m < 600).sort((a, b) => a - b);
+  const band = history.filter((h) => sizeBand(h.partySize) === sizeBand(entry.partySize));
+  const h0 = hourOf(entry.createdAt || new Date(now).toISOString());
+  const sameTime = band.filter((h) => Math.abs(hourOf(h.createdAt) - h0) <= 1);
+  let sample = waits(sameTime); let basis = "similar parties at this time of day";
+  if (sample.length < MIN_SAMPLES) { sample = waits(band); basis = "similar parties"; }
+  if (sample.length < MIN_SAMPLES) return null;
+  const waited = entry.createdAt ? Math.max(0, (now - Date.parse(entry.createdAt)) / 60000) : 0;
+  const left = (m) => Math.max(0, Math.round(m - waited));
+  return { minutes: left(pct(sample, 0.5)), low: left(pct(sample, 0.25)), high: left(pct(sample, 0.75)), samples: sample.length, basis, aheadCount };
+}
+async function waitHistory(orgId, locationId) {
+  const c = await hcol();
+  return c.find({ orgId: toObjectId(orgId), kind: KINDS.waitlist, locationId, status: "SEATED", seatedAt: { $gte: new Date(Date.now() - 30 * 86400000).toISOString() } }, { projection: { partySize: 1, createdAt: 1, seatedAt: 1 } }).limit(3000).toArray();
+}
+
 export async function listWaitlist({ orgId, membership, locationId, includeClosed }) {
   if (!CAN.reservationsRead(membership)) return fail("You don't have access to the waitlist.", 403);
   const got = await requireLocation(orgId, membership, locationId);
@@ -720,7 +746,9 @@ export async function listWaitlist({ orgId, membership, locationId, includeClose
   const c = await hcol();
   const since = new Date(Date.now() - 24 * 3600000).toISOString();
   const rows = await c.find({ orgId: toObjectId(orgId), kind: KINDS.waitlist, locationId: got.location._id, ...(includeClosed ? { createdAt: { $gte: since } } : { status: { $in: ["WAITING", "INVITED"] } }) }).sort({ createdAt: 1 }).limit(300).toArray();
-  return { waitlist: rows.map((w) => waitView(w, membership)) };
+  const history = await waitHistory(orgId, got.location._id);
+  const waiting = rows.filter((w) => w.status === "WAITING");
+  return { waitlist: rows.map((w) => ({ ...waitView(w, membership), estimate: w.status === "WAITING" ? estimateWait(w, history, { aheadCount: waiting.indexOf(w) }) : null })), estimateNote: "Estimates come from how long similar parties actually waited here in the last 30 days. They are a guide, not a promise." };
 }
 
 export async function addToWaitlist({ orgId, membership, actorEmail, locationId, ...body }) {
@@ -734,11 +762,12 @@ export async function addToWaitlist({ orgId, membership, actorEmail, locationId,
   // A wait time is only stored when staff quote one; the system doesn't promise one it can't calculate (SOW 8.6).
   const quoted = body.quotedMinutes === undefined || body.quotedMinutes === null || body.quotedMinutes === "" ? null : intIn(body.quotedMinutes, 0, 600);
   const link = await linkGuest(orgId, g.guest);
+  const estimate = estimateWait({ partySize, createdAt: new Date().toISOString() }, await waitHistory(orgId, got.location._id));
   const doc = { orgId: toObjectId(orgId), kind: KINDS.waitlist, locationId: got.location._id, status: "WAITING", guest: g.guest, contactId: link.contactId, partySize, preferredTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(body.preferredTime || "") ? body.preferredTime : null, quotedMinutes: quoted, note: clean(body.note, 300) || null, createdByEmail: actorEmail, createdAt: nowIso(), updatedAt: nowIso() };
   const r = await (await hcol()).insertOne(doc);
   await logH({ orgId, recordType: "WAITLIST", recordId: r.insertedId, actorEmail, action: "WAITLIST_ADDED", metadata: { partySize, locationId: String(got.location._id) } });
   emitH(orgId, "waitlist.created", r.insertedId, { waitlist: { id: String(r.insertedId), partySize, locationId: String(got.location._id) } });
-  return { entry: waitView({ ...doc, _id: r.insertedId }, membership) };
+  return { entry: { ...waitView({ ...doc, _id: r.insertedId }, membership), estimate } };
 }
 
 /** Pure: the first waiting party (oldest first) that the given free tables can seat. */

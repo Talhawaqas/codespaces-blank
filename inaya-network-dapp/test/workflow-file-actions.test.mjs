@@ -3,6 +3,7 @@
 // Run: node --env-file=.env.local --import ./test/_next-loader.mjs --test --test-force-exit --test-timeout=300000 test/workflow-file-actions.test.mjs
 
 import { test, before, after } from "node:test";
+import { ObjectId } from "mongodb";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { setup, teardown, makeChatOrg, c as cols } from "./_chat-fixtures.mjs";
@@ -40,4 +41,22 @@ test("set_retention applies a valid retention class and refuses an invalid one; 
 test("node configuration is validated: a retention action needs a valid class", T, () => {
   const v = NODE_TYPES["action.file_governance"].validate; const bad = []; v({ operation: "set_retention", documentId: "x", retentionClass: "nope" }, bad); assert.equal(bad.length, 1);
   const ok = []; v({ operation: "lock", documentId: "x" }, ok); assert.equal(ok.length, 0); const unk = []; v({ operation: "delete", documentId: "x" }, unk); assert.ok(unk.length >= 1, "there is no delete operation");
+});
+
+test("tag adds and removes tags; move files the document (and its versions) in another project; people without access are refused", T, async () => {
+  const t1 = await run({ operation: "tag", addTags: ["Invoice", "Q4 2026", "invoice"] }); assert.deepEqual(t1.tags, ["invoice", "q4-2026"]);
+  const t2 = await run({ operation: "tag", addTags: "paid", removeTags: ["q4-2026"] }); assert.deepEqual(t2.tags, ["invoice", "paid"]);
+  assert.equal((await run({ operation: "tag", addTags: ["paid"] })).changed, false);
+  assert.equal((await code(run({ operation: "tag" }))).code, "BAD_INPUT");
+  assert.equal((await code(run({ operation: "tag", addTags: ["x"] }, member))).code, "FORBIDDEN");
+  const now = new Date().toISOString(); const src = await cols.orgDocuments.findOne({ _id: new ObjectId(doc) });
+  const v2 = (await cols.orgDocuments.insertOne({ ...src, _id: new ObjectId(), documentGroupId: src._id, version: 2, fileHash: `${src.fileHash}-2` })).insertedId;
+  await cols.orgDocuments.updateOne({ _id: src._id }, { $set: { documentGroupId: src._id } });
+  const archive = (await cols.projects.insertOne({ orgId: org.orgId, departmentId: src.departmentId, name: "Archive", createdAt: now })).insertedId;
+  assert.equal((await code(run({ operation: "move", projectId: String(archive) }, member))).code, "FORBIDDEN");
+  assert.equal((await code(run({ operation: "move", projectId: String(new ObjectId()) }))).code, "NOT_FOUND");
+  const m = await run({ operation: "move", projectId: String(archive) }); assert.equal(m.moved, 2, "both versions moved");
+  assert.equal(String((await cols.orgDocuments.findOne({ _id: v2 })).projectId), String(archive));
+  assert.equal((await run({ operation: "move", projectId: String(archive) })).moved, 0, "already there");
+  const v = NODE_TYPES["action.file_governance"].validate; const e1 = []; v({ operation: "move", documentId: "x" }, e1); assert.equal(e1.length, 1); const e2 = []; v({ operation: "tag", documentId: "x", addTags: ["a"] }, e2); assert.equal(e2.length, 0);
 });
