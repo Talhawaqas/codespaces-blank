@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { COMMERCE_PRICING } from "../../../lib/commercePricing.js";
+import { INTL_PRICES, formatMoney } from "../../../lib/regionalPricing.js";
 const OB = COMMERCE_PRICING.orderBlock;
 
 const input = "bg-black/30 border border-white/10 rounded px-2 py-1.5 text-white text-[12px] w-full";
@@ -16,7 +17,7 @@ const primary = `${btn} bg-[#00f2fe] text-black`;
 const ghost = `${btn} border border-white/15 text-[#cbd5e1] hover:bg-white/5`;
 const danger = `${btn} border border-red-400/40 text-red-300 hover:bg-red-500/10`;
 const STATUS_STYLE = { active: "text-emerald-300", admin_override: "text-emerald-300", grace_period: "text-amber-300", pending_activation: "text-sky-300", suspended: "text-red-300", cancelled: "text-[#94a3b8]", expired: "text-[#94a3b8]" };
-const money = (a, c) => (a == null ? "—" : c === "PKR" ? `PKR ${Number(a).toLocaleString("en-US")}` : `$${Number(a).toLocaleString("en-US", { minimumFractionDigits: 2 })}`);
+const money = (a, c) => (a == null ? "—" : formatMoney(c, a));
 const day = (v) => (v ? String(v).slice(0, 10) : "—");
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -83,7 +84,7 @@ export default function LicenseManagerPage() {
         <label>Status<select className={input} value={filters.status} onChange={set("status")}><option value="">All</option><option value="active">Active</option><option value="pending_activation">Awaiting payment</option><option value="grace_period">Overdue (grace)</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option><option value="expired">Expired</option><option value="admin_override">Override</option></select></label>
         <label>Cycle<select className={input} value={filters.cycle} onChange={set("cycle")}><option value="">All</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
         <label>Package<select className={input} value={filters.plan} onChange={set("plan")}><option value="">All</option>{(data?.plans || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-        <label>Currency<select className={input} value={filters.currency} onChange={set("currency")}><option value="">All</option><option>USD</option><option>PKR</option></select></label>
+        <label>Currency<select className={input} value={filters.currency} onChange={set("currency")}><option value="">All</option><option>USD</option><option>PKR</option><option>EUR</option><option>GBP</option></select></label>
         <label>Method<select className={input} value={filters.method} onChange={set("method")}><option value="">All</option><option value="nayapay">NayaPay</option><option value="bank_transfer">Bank transfer</option><option value="other_manual">Other</option></select></label>
         <label>Due from<input type="date" className={input} value={filters.dueFrom} onChange={set("dueFrom")} /></label>
         <label>Due to<input type="date" className={input} value={filters.dueTo} onChange={set("dueTo")} /></label>
@@ -137,7 +138,7 @@ function AssignPanel({ plans, pk, onClose, onDone }) {
   const [f, setF] = useState({ planId: "professional", billingCycle: "monthly", currency: "USD", amount: "", startDate: today(), first: "awaiting", method: "bank_transfer", reference: "", receivedAt: today(), note: "" });
   const [step, setStep] = useState("form"); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const plan = plans.find((p) => p.id === f.planId);
-  const suggested = f.currency === "USD" ? (f.billingCycle === "yearly" ? plan?.priceYearlyUsd : plan?.priceMonthlyUsd) : (f.billingCycle === "yearly" ? pk[f.planId]?.yearly : pk[f.planId]?.monthly);
+  const suggested = INTL_PRICES[f.currency] ? INTL_PRICES[f.currency].plans[f.planId]?.[f.billingCycle === "yearly" ? "yearly" : "monthly"] : f.currency === "USD" ? (f.billingCycle === "yearly" ? plan?.priceYearlyUsd : plan?.priceMonthlyUsd) : (f.billingCycle === "yearly" ? pk[f.planId]?.yearly : pk[f.planId]?.monthly);
   useEffect(() => { const t = setTimeout(() => { api(`/api/admin/licenses?companies=${encodeURIComponent(q)}`).then((d) => setCompanies(d.companies || [])).catch(() => {}); }, 250); return () => clearTimeout(t); }, [q]);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   async function submit() {
@@ -168,7 +169,7 @@ function AssignPanel({ plans, pk, onClose, onDone }) {
           <div className="grid grid-cols-2 gap-3">
             <label>Package<select className={input} value={f.planId} onChange={set("planId")}>{plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
             <label>Billing cycle<select className={input} value={f.billingCycle} onChange={set("billingCycle")}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
-            <label>Currency<select className={input} value={f.currency} onChange={set("currency")}><option>USD</option><option>PKR</option></select></label>
+            <label>Currency<select className={input} value={f.currency} onChange={set("currency")}><option>USD</option><option>PKR</option><option>EUR</option><option>GBP</option></select></label>
             <label>Agreed amount per {f.billingCycle === "yearly" ? "year" : "month"} (price book: {suggested ?? "—"}; pilot prices are honoured)<input type="number" min="0" step="0.01" className={input} value={f.amount} placeholder={String(suggested ?? "")} onChange={set("amount")} /></label>
             <label>Start date (PKT)<input type="date" className={input} value={f.startDate} onChange={set("startDate")} /></label>
             <label>First period<select className={input} value={f.first} onChange={set("first")}><option value="awaiting">Awaiting payment (company not active yet)</option><option value="confirmed">Already paid: record and confirm the payment</option></select></label>

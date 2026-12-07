@@ -6,6 +6,7 @@
 // invoice, and once the transfer arrives, activate the request here: the
 // company's plan switches on for the months paid and they get an email.
 
+import { formatMoney } from "../../../lib/regionalPricing.js";
 import { useCallback, useEffect, useState } from "react";
 
 const PLAN_NAMES = { starter: "Starter", professional: "Professional", business: "Business", enterprise: "Enterprise" };
@@ -69,7 +70,7 @@ function RequestRow({ r, onDone }) {
         {r.addOns && Object.keys(r.addOns).length > 0 && <p className="text-[#d4a537] text-[11px]">Add-ons: {Object.entries(r.addOns).map(([k, v]) => (k === "storageTB" ? `${v} TB storage` : k === "powerBi" ? "Power BI" : k === "payroll" ? "Payroll" : k)).join(", ")}</p>}
         {r.contact && <p className="text-[#8a96ab] text-[11px]">{r.contact.name} · {r.contact.phone} · prefers {r.contact.preferredContact}{r.contact.companySize ? ` · ${r.contact.companySize} people` : ""}</p>}
         <p className="text-[#8a96ab] text-[11px]">{r.paymentMethod === "nayapay" ? "NayaPay" : "Bank transfer"}</p>
-        <p className="text-[#8a96ab] text-[11px]">{r.currency === "USD" ? `$${Number(r.amountUsd || 0).toLocaleString("en-US")}` : pkr(r.amountPkr)} per {r.interval}{r.pilot ? " · pilot (30% off)" : ""}{r.setupFeePkr ? ` · setup ${pkr(r.setupFeePkr)} once` : r.setupFeeUsd ? ` · setup $${Number(r.setupFeeUsd).toLocaleString("en-US")} once${r.setupFeeReason === "earlier_terms" ? " (earlier terms from our emails)" : ""}` : r.setupFeeReason === "promised_in_outreach" ? " · setup free (promised in our first emails)" : r.setupFeeReason === "first_five" ? " · setup free (first 5 pilot companies)" : ""}</p>
+        <p className="text-[#8a96ab] text-[11px]">{r.currency === "PKR" ? pkr(r.amountPkr) : formatMoney(r.currency, r.amount ?? r.amountUsd ?? 0)} per {r.interval}{r.pilot ? " · pilot (30% off)" : ""}{r.setupFeePkr ? ` · setup ${pkr(r.setupFeePkr)} once` : (r.setupFee || r.setupFeeUsd) ? ` · setup ${formatMoney(r.currency, r.setupFee || r.setupFeeUsd)} once${r.setupFeeReason === "earlier_terms" ? " (earlier terms from our emails)" : ""}` : r.setupFeeReason === "promised_in_outreach" ? " · setup free (promised in our first emails)" : r.setupFeeReason === "first_five" ? " · setup free (first 5 pilot companies)" : ""}</p>
       </td>
       <td className="py-3 pr-3 text-[#94a3b8] text-[12px]">{when(r.requestedAt)}</td>
       <td className="py-3">
@@ -112,6 +113,9 @@ const CHANNEL_FIELDS = {
   bank: [["bankName", "Bank name"], ["accountTitle", "Account title"], ["accountNumber", "Account number"], ["iban", "IBAN"], ["swift", "SWIFT / BIC (for payments from abroad)"], ["branch", "Branch"]],
   nayapay: [["accountName", "NayaPay account name"], ["nayapayId", "NayaPay ID or number"], ["iban", "NayaPay IBAN"]],
 };
+// Receiving accounts (e.g. Payoneer) printed on USD / EUR / GBP invoices. Empty USD = the bank above.
+const INTL_BANK_FIELDS = [["bankName", "Bank name"], ["accountTitle", "Account holder"], ["accountNumber", "Account number"], ["iban", "IBAN"], ["swift", "SWIFT / BIC"], ["routingNumber", "Routing number (USD, ABA)"], ["sortCode", "Sort code (GBP)"], ["bankAddress", "Bank address"]];
+CHANNEL_FIELDS.bankUsd = INTL_BANK_FIELDS; CHANNEL_FIELDS.bankEur = INTL_BANK_FIELDS; CHANNEL_FIELDS.bankGbp = INTL_BANK_FIELDS;
 
 function PaymentDetails() {
   const [channels, setChannels] = useState(null);
@@ -152,12 +156,12 @@ function PaymentDetails() {
       </button>
       {open && (
         <form onSubmit={save} className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[["issuer", "On every invoice"], ["bank", "Bank transfer"], ["nayapay", "NayaPay"]].map(([group, title]) => (
+          {[["issuer", "On every invoice"], ["bank", "Bank transfer"], ["nayapay", "NayaPay"], ["bankUsd", "USD receiving account (USD invoices)"], ["bankEur", "EUR receiving account (EUR invoices)"], ["bankGbp", "GBP receiving account (GBP invoices)"]].map(([group, title]) => (
             <div key={group} className="space-y-2">
               <p className="text-[#00f2fe] text-[11px] font-bold uppercase tracking-wide">{title}</p>
               {CHANNEL_FIELDS[group].map(([key, label]) => (
                 <label key={key} className="block text-[11px] text-[#94a3b8]">{label}
-                  <input value={channels[group][key]} onChange={set(group, key)} className={input} />
+                  <input value={channels[group]?.[key] || ""} onChange={set(group, key)} className={input} />
                 </label>
               ))}
             </div>

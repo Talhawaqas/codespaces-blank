@@ -8,7 +8,7 @@ const NOV = new Date("2026-11-24T10:00:00Z");
 const DEC = new Date("2026-12-01T00:00:01Z");
 
 test("approved price, size, plans and cap", () => {
-  assert.deepEqual(COMMERCE_PRICING.orderBlock, { usd: 15, pkr: 2500, orders: 1000, maxBlocks: 3, plans: ["professional", "business"] });
+  assert.deepEqual(COMMERCE_PRICING.orderBlock, { usd: 15, pkr: 2500, eur: 15, gbp: 13, orders: 1000, maxBlocks: 3, plans: ["professional", "business"] });
 });
 
 test("no blocks: no extra orders; enterprise and unknown plans are never eligible", () => {

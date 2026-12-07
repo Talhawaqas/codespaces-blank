@@ -306,6 +306,20 @@ test("add-ons: requested with the package, charged, and applied on activation", 
       assert.equal(fresh.request.setupFeeUsd, 1499);
     } finally { await d0.collection("sales_leads").deleteMany({ planCapTest: RUN }); }
   }
+  { // Europe / UK (7 Dec 2026): requested and invoiced in EUR / GBP, by bank transfer only; the company keeps its region
+    const eu = await mkOrg(null, { plan: null });
+    const e = await requestUsdPlan({ orgId: eu, planId: "professional", addOns: { connect: true }, currency: "EUR", actorEmail: `eu-${RUN}@plancap.test`, membership: owner });
+    assert.equal(e.request.currency, "EUR"); assert.equal(e.request.amount, 39 + 35); assert.equal(e.request.setupFee, 299); assert.equal(e.request.amountUsd ?? null, null);
+    const gb = await mkOrg(null, { plan: null });
+    const g = await requestUsdPlan({ orgId: gb, planId: "starter", interval: "year", currency: "GBP", actorEmail: `gb-${RUN}@plancap.test`, membership: owner });
+    assert.equal(g.request.currency, "GBP"); assert.equal(g.request.amount, 69); assert.equal(g.request.setupFee, 89);
+    const np = await requestUsdPlan({ orgId: gb, planId: "starter", currency: "GBP", paymentMethod: "nayapay", actorEmail: `gb-${RUN}@plancap.test`, membership: owner });
+    assert.equal(np.request?.paymentMethod, "bank_transfer", "NayaPay is PKR / USD only: GBP goes by bank transfer");
+    const d1 = await db();
+    assert.equal((await d1.collection("orgs").findOne({ _id: new ObjectId(eu) })).billingRegion, "EU");
+    assert.equal((await d1.collection("orgs").findOne({ _id: new ObjectId(gb) })).billingRegion, "GB");
+    await d1.collection("billing_requests").deleteMany({ orgId: { $in: [new ObjectId(eu), new ObjectId(gb)] } });
+  }
   const bad = await requestUsdPlan({ orgId: usdOrg, planId: "business", addOns: { connect: true }, actorEmail: "a@x.test", membership: owner });
   assert.equal(bad.status, 400);
   const pkOrg = await mkOrg(null, { plan: null });

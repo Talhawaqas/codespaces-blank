@@ -8,6 +8,7 @@
 // emailed (filed into the contact@ mailbox's Customers folder) and contacts the company.
 
 import { useEffect, useState } from "react";
+import { formatMoney } from "../../lib/regionalPricing";
 
 const field = "w-full bg-[var(--inaya-input,transparent)] border border-[var(--inaya-overlay-15)] rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 
@@ -20,7 +21,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
   const isPkr = plan.currency === "PKR";
   const price = isPkr
     ? `PKR ${Math.round(pilot && plan.pilotMonthly ? plan.pilotMonthly : plan.priceMonthly).toLocaleString("en-US")} / month`
-    : `$${plan.priceMonthly} / month`;
+    : `${formatMoney(plan.currency || "USD", plan.priceMonthly)} / month`;
 
   // Add-ons sold on this package (src/lib/addOns.js: Professional, and Power BI on Business): catalogue in the company's currency, pre-filled with what it already has.
   const [catalogue, setCatalogue] = useState(null); const [businessMonthly, setBusinessMonthly] = useState(null); const [addOns, setAddOns] = useState({});
@@ -31,7 +32,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
     }).catch(() => setCatalogue([]));
     if (orgId) fetch(`/api/orgs/billing?orgId=${orgId}`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.plan?.id === plan.id && d.plan.addOns) setAddOns(d.plan.addOns); }).catch(() => {});
   }, [plan.id, orgId]);
-  const money = (n) => (isPkr ? `PKR ${Math.round(n).toLocaleString("en-US")}` : `$${n}`);
+  const money = (n) => formatMoney(plan.currency || "USD", n);
   const addOnTotal = (catalogue || []).reduce((sum, a) => sum + (a.perUnit ? Number(addOns[a.id] || 0) : addOns[a.id] ? 1 : 0) * a.priceMonthly, 0);
   const baseMonthly = pilot && isPkr && plan.pilotMonthly ? plan.pilotMonthly : plan.priceMonthly;
   const total = baseMonthly + addOnTotal;
@@ -114,7 +115,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
             <div>
               <p className="text-[var(--inaya-text-muted)] text-[11px] font-bold uppercase tracking-wide mb-1">Payment method</p>
               <div className="flex gap-2">
-                {[["bank_transfer", "Bank transfer"], ["nayapay", "NayaPay"]].map(([v, l]) => (
+                {[["bank_transfer", "Bank transfer"], ...(plan.currency === "EUR" || plan.currency === "GBP" ? [] : [["nayapay", "NayaPay"]])].map(([v, l]) => (
                   <label key={v} className={`flex-1 text-center cursor-pointer rounded-xl border px-3 py-2 text-sm ${form.paymentMethod === v ? "border-[var(--inaya-accent)] text-[var(--inaya-accent)] bg-[var(--inaya-accent-soft)]" : "border-[var(--inaya-overlay-15)] text-[var(--inaya-text-primary)]"}`}>
                     <input type="radio" name="paymentMethod" value={v} checked={form.paymentMethod === v} onChange={set("paymentMethod")} className="sr-only" />
                     {l}

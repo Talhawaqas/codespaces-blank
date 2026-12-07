@@ -10,6 +10,8 @@
 // asked for a PKR package keeps PKR pricing (org.billingRegion = "PK") even
 // when its owner signs in from abroad.
 
+import { REGIONS, regionOfCountry } from "./regionalPricing.js";
+
 // pilotSetupFee: pilot companies pay a reduced one-time setup fee (setup,
 // data import and two training sessions), set to cover the setup work.
 export const PK_PACKAGES = {
@@ -29,10 +31,11 @@ export function pkSetupFee(planId, { pilot, pilotsJoined = 0 } = {}) {
   return pilotsJoined < PK_PILOT.freeSetupCompanies ? 0 : pk.pilotSetupFee;
 }
 
-/** "PK" for a company in Pakistan, otherwise "INTL". An org's saved region wins over the visitor's IP country. */
+/** "PK" (PKR), "EU" (EUR), "GB" (GBP) or "INTL" (USD): src/lib/regionalPricing.js. An org's saved region wins over the
+ *  visitor's IP country. */
 export function pricingRegion({ country, orgRegion } = {}) {
-  if (orgRegion === "PK" || orgRegion === "INTL") return orgRegion;
-  return String(country || "").toUpperCase() === "PK" ? "PK" : "INTL";
+  if (REGIONS.includes(orgRegion)) return orgRegion;
+  return regionOfCountry(country);
 }
 
 /** A pilot price: the standard price less the pilot discount, rounded to the nearest 100 rupees. */

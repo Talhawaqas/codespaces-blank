@@ -135,7 +135,7 @@ export async function assignLicense({ orgId, planId, billingCycle, currency, amo
   if (!org) fail(404, "No company with that id.", "ORG_NOT_FOUND");
   const snapshot = planSnapshot(planId);
   if (!BILLING_CYCLES.includes(billingCycle)) fail(400, "Billing cycle must be monthly or yearly.", "BAD_CYCLE");
-  if (!CURRENCIES.includes(currency)) fail(400, "Currency must be USD or PKR.", "BAD_CURRENCY");
+  if (!CURRENCIES.includes(currency)) fail(400, "Currency must be USD, PKR, EUR or GBP.", "BAD_CURRENCY");
   const amt = money(amount);
   if (!(amt > 0) || amt > 10_000_000) fail(400, "Enter the agreed amount (more than 0).", "BAD_AMOUNT");
   try { parseBillingDate(startDate); } catch { fail(400, "Start date must be a real date (YYYY-MM-DD).", "BAD_DATE"); }
@@ -269,7 +269,7 @@ export async function confirmPayment({ orgId, paymentId, actor = adminActorName(
   if (out.replayed) return { replayed: true, license: out.license };
   // Outside the transaction: the plan in force for the existing entitlement checks, and the company's activity feed.
   const { orgs } = await getOrgCollections();
-  await orgs.updateOne({ _id: out.license.orgId }, { $set: { plan: out.license.planId, planUpdatedAt: nowIso(), billingRegion: out.license.currency === "PKR" ? "PK" : "INTL", requiresPlanSelection: false } });
+  await orgs.updateOne({ _id: out.license.orgId }, { $set: { plan: out.license.planId, planUpdatedAt: nowIso(), billingRegion: { PKR: "PK", EUR: "EU", GBP: "GB" }[out.license.currency] || "INTL", requiresPlanSelection: false } });
   await import("../help.js").then((h) => h.requestEnterpriseOnboarding({ orgId: String(out.license.orgId), planId: out.license.planId })).catch(() => {});
   activityLog(orgId, "LICENSE_PAYMENT_CONFIRMED", { paidThroughDate: out.license.paidThroughDate });
   const { notifyLicenseEvent } = await import("./notices.js");
@@ -521,11 +521,11 @@ export async function adoptLegacySubscription({ orgId, amount = null, actor = ad
   if (legacy.licenseId) return { adopted: false, reason: "already a license", license: legacy };
   if (!legacy.plan || !PLANS[legacy.plan]) fail(400, "The old record has no known package; assign a license instead.", "NO_PLAN");
   const cycle = legacy.billingInterval === "year" ? "yearly" : "monthly";
-  const currency = legacy.currency === "USD" ? "USD" : "PKR";
+  const currency = CURRENCIES.includes(legacy.currency) ? legacy.currency : "PKR";
   let amt = amount !== null && amount !== undefined && amount !== "" ? money(amount) : null;
   if (amt === null) {
     const req = await ledger.findOne({ orgId: oid, kind: { $exists: false }, status: "active" }, { sort: { activatedAt: -1 } });
-    amt = currency === "PKR" ? Number(req?.amountPkr) : Number(req?.amountUsd);
+    amt = currency === "PKR" ? Number(req?.amountPkr) : Number(req?.amount ?? req?.amountUsd);
   }
   if (!(amt > 0)) fail(400, "Enter the agreed amount per period for this company.", "AMOUNT_REQUIRED");
   const paidThroughDate = legacy.currentPeriodEnd ? billingDateOf(legacy.currentPeriodEnd) : billingDateOf(now);
@@ -568,7 +568,7 @@ export async function bulkAssign({ rows, preview = true, actor = adminActorName(
       out.companyName = org.name;
       planSnapshot(r.planId);
       if (!BILLING_CYCLES.includes(r.billingCycle)) fail(400, "Billing cycle must be monthly or yearly.", "BAD_CYCLE");
-      if (!CURRENCIES.includes(r.currency)) fail(400, "Currency must be USD or PKR.", "BAD_CURRENCY");
+      if (!CURRENCIES.includes(r.currency)) fail(400, "Currency must be USD, PKR, EUR or GBP.", "BAD_CURRENCY");
       if (!(money(r.amount) > 0)) fail(400, "Amount must be more than 0.", "BAD_AMOUNT");
       parseBillingDate(r.startDate);
       const existing = await subs.findOne({ orgId: toObjectId(r.orgId) }, { projection: { licenseId: 1, licenseStatus: 1 } });

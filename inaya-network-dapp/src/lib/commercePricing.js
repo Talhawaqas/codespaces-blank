@@ -1,4 +1,4 @@
-// src/lib/commercePricing.js -- Inaya Commerce prices (owner APPROVED 23 Nov 2026). One source for the pricing page,
+// src/lib/commercePricing.js -- Inaya Commerce prices (owner APPROVED 23 Nov 2026; EUR / GBP lists added 7 Dec 2026, see regionalPricing.js). One source for the pricing page,
 // the plan limits and the documents. Monthly prices; annual = 10x monthly (two months free), as for the base plans.
 //   Commerce Starter  -- add-on to Professional: 1 branch, 1 till, own web store, ONE connected store (Shopify OR WooCommerce), 300 online orders a month
 //   Commerce add-on   -- add-on to Business: 2 branches, 3 tills, own web store, 1 Shopify + 1 WooCommerce, 1,000 online orders a month
@@ -9,13 +9,13 @@
 //                        monthly recurring add-on AND as a one-month top-up; Commerce Starter and Commerce add-on only
 //                        (Enterprise is unlimited); at most 3 blocks a month per company (recurring + top-ups together)
 export const COMMERCE_PRICING = {
-  starter: { usd: 49, pkr: 8000, basePlan: "professional", branches: 1, tills: 1, connectedStores: 1, monthlyOrders: 300 },
-  addon: { usd: 79, pkr: 12000, basePlan: "business", branches: 2, tills: 3, connectedStores: 2, monthlyOrders: 1000 },
-  bundle: { usd: 269, pkr: 40000, basePlan: "business", businessUsd: 199 }, // USD 30 Nov 2026: Business $199 + Commerce $79, same $9 saving as before (businessUsd mirrors orgPlans.js, which client pages can't import)
+  starter: { usd: 49, pkr: 8000, eur: 49, gbp: 42, basePlan: "professional", branches: 1, tills: 1, connectedStores: 1, monthlyOrders: 300 },
+  addon: { usd: 79, pkr: 12000, eur: 79, gbp: 69, basePlan: "business", branches: 2, tills: 3, connectedStores: 2, monthlyOrders: 1000 },
+  bundle: { usd: 269, pkr: 40000, eur: 269, gbp: 229, basePlan: "business", businessUsd: 199, business: { usd: 199, pkr: 30000, eur: 199, gbp: 169 } }, // USD 30 Nov 2026: Business $199 + Commerce $79, same $9 saving as before (businessUsd mirrors orgPlans.js, which client pages can't import)
   enterprise: { included: true, branches: null, tills: null, connectedStores: 3, monthlyOrders: null },
-  extraBranch: { usd: 19, pkr: 5000 },
-  extraTill: { usd: 12, pkr: 3000 },
-  orderBlock: { usd: 15, pkr: 2500, orders: 1000, maxBlocks: 3, plans: ["professional", "business"] },
+  extraBranch: { usd: 19, pkr: 5000, eur: 19, gbp: 16 },
+  extraTill: { usd: 12, pkr: 3000, eur: 12, gbp: 10 },
+  orderBlock: { usd: 15, pkr: 2500, eur: 15, gbp: 13, orders: 1000, maxBlocks: 3, plans: ["professional", "business"] },
   annualMonthsCharged: 10,
 };
 

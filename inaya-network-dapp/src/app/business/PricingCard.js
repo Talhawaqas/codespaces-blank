@@ -9,6 +9,8 @@
 // Content itself (price/limits/features) comes from src/lib/orgPlans.js
 // via each caller's API response — this file only knows how to render it.
 
+import { formatMoney } from "../../lib/regionalPricing";
+
 const COLOR_STYLES = {
   green: {
     ring: "border-emerald-400/30",
@@ -65,6 +67,8 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
   const c = COLOR_STYLES[plan.color] || COLOR_STYLES.cyan;
   // PKR packages (src/lib/pkPricing.js) are paid by bank transfer, so they are requested, not bought.
   const isPkr = plan.currency === "PKR";
+  // EUR / GBP packages (src/lib/regionalPricing.js): requested and invoiced in that currency, paid by bank transfer.
+  const intl = plan.currency === "EUR" || plan.currency === "GBP"; const setup = intl ? plan.setupFee : plan.setupFeeUsd;
   // Every package is requested (NayaPay or bank transfer), never bought by card (15 Nov 2026).
   const ctaLabel = ctaLabelOverride || (current ? "Current plan" : "Request activation");
 
@@ -107,11 +111,11 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         ) : (
           <>
             <p className={`${compact ? "text-2xl" : "text-4xl"} font-extrabold text-white pricing-price`}>
-              ${plan.priceMonthly}
+              {formatMoney(plan.currency || "USD", plan.priceMonthly)}
               <span className="text-[#94a3b8] text-xs font-medium">/month</span>
             </p>
             <p className="text-[#94a3b8] text-[12px] font-mono mt-1">
-              ${plan.priceYearly}/year · save 17% with yearly billing
+              {formatMoney(plan.currency || "USD", plan.priceYearly)}/year · save 17% with yearly billing
             </p>
           </>
         )}
@@ -132,7 +136,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. One-time setup {pkr(plan.setupFee)} ({pkr(plan.pilotSetupFee)} for pilot companies).</p>
       )}
       {!isPkr && !compact && (
-        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. No card needed.{plan.setupFeeUsd ? ` One-time setup $${plan.setupFeeUsd.toLocaleString("en-US")}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
+        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">{intl ? `Paid by bank transfer in ${plan.currency}, invoiced in ${plan.currency}. No card needed. Prices exclude VAT.` : "Paid by NayaPay or bank transfer. No card needed."}{setup ? ` One-time setup ${formatMoney(plan.currency || "USD", setup)}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
       )}
       <button
         onClick={onSelect}

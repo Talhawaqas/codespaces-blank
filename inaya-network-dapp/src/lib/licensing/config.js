@@ -30,7 +30,7 @@ export const BILLING_CYCLES = ["monthly", "yearly"];
 /** Accepted payment methods (founder decision, 15 Nov 2026; "other" only when an admin chooses it explicitly). */
 export const LICENSE_PAYMENT_METHODS = { nayapay: "NayaPay", bank_transfer: "Bank transfer", other_manual: "Other (manual)" };
 
-export const CURRENCIES = ["USD", "PKR"];
+export const CURRENCIES = ["USD", "PKR", "EUR", "GBP"];
 
 /** How long a ready company-data ZIP can be downloaded before it is deleted. */
 export const EXPORT_ARTIFACT_TTL_DAYS = 7;

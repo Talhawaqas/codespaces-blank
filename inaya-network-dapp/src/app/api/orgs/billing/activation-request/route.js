@@ -11,6 +11,7 @@ import { NextResponse, after } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } from "../../../../../lib/orgs.js";
 import { requestPkPlan, requestUsdPlan, cleanActivationContact, PAYMENT_METHODS } from "../../../../../lib/billingRequests.js";
 import { pricingRegion } from "../../../../../lib/pkPricing.js";
+import { currencyOfRegion } from "../../../../../lib/regionalPricing.js";
 import { fileActivationRequestsSoon } from "../../../../../lib/mailboxFiling.js";
 
 export const maxDuration = 60;
@@ -33,7 +34,7 @@ export async function POST(req) {
     const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { billingRegion: 1 } });
     const region = pricingRegion({ country: req.headers.get("x-vercel-ip-country"), orgRegion: org?.billingRegion });
     const args = { orgId, planId, interval, extraUsers: Number(extraUsers) || 0, addOns, actorEmail: auth.session.email, membership: auth.membership, contact, paymentMethod };
-    const result = region === "PK" ? await requestPkPlan({ ...args, pilot: !!pilot }) : await requestUsdPlan(args);
+    const result = region === "PK" ? await requestPkPlan({ ...args, pilot: !!pilot }) : await requestUsdPlan({ ...args, currency: currencyOfRegion(region) });
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
 
     // File the email into the Customers folder once it has arrived, without delaying the response.

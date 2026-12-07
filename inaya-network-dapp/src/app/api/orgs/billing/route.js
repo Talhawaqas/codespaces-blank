@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canManageOrg, toObjectId } from "../../../../lib/orgs.js";
 import { getOrgPlan, getOrgUsage, PLANS, PLAN_ORDER } from "../../../../lib/orgPlans.js";
 import { pricingRegion, toPkPlan } from "../../../../lib/pkPricing.js";
+import { currencyOfRegion, toIntlPlan } from "../../../../lib/regionalPricing.js";
 import { ADD_ON_PLANS, addOnForPlan } from "../../../../lib/addOns.js";
 
 const BYTES_PER_GB = 1073741824;
@@ -35,7 +36,7 @@ export async function GET(req) {
     ]);
 
     // The company's price list: PKR packages for companies in Pakistan
-    // (src/lib/pkPricing.js), USD plans for everyone else.
+    // (src/lib/pkPricing.js), EUR in Europe and GBP in the UK (src/lib/regionalPricing.js), USD plans for everyone else.
     const region = pricingRegion({ country: req.headers.get("x-vercel-ip-country"), orgRegion: org.billingRegion });
 
     return NextResponse.json({
@@ -88,7 +89,7 @@ export async function GET(req) {
           maxFileSizeMB: p.maxFileSizeMB,
           features: p.features,
         };
-      }).map((p) => (region === "PK" ? toPkPlan(p) : { ...p, currency: "USD", paymentMethod: "card" })),
+      }).map((p) => (region === "PK" ? toPkPlan(p) : ["EU", "GB"].includes(region) ? toIntlPlan(p, currencyOfRegion(region)) : { ...p, currency: "USD", paymentMethod: "card" })).filter(Boolean),
     });
   } catch (err) {
     console.error("orgs/billing GET failed:", err);

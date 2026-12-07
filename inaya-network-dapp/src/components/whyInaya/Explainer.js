@@ -37,7 +37,7 @@ export default function Explainer({ prices, onClose, track }) {
   const [step, setStep] = useState("consent"); // consent | form | loading | result | error
   const [a, setA] = useState({ region: "", industry: "", staff: "", branches: "", sellsInPerson: false, sellsOnline: false, channels: [], orders: "", challenge: "", tools: [], time: { hoursPerWeek: "", people: "", hourlyCost: "", reductionPct: "" } });
   const [out, setOut] = useState(null); const [err, setErr] = useState("");
-  const cur = a.region === "PK" ? "PKR" : "USD";
+  const cur = { PK: "PKR", EU: "EUR", GB: "GBP" }[a.region] || "USD";
   const set = (k) => (e) => setA((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   const toggleCh = (c) => setA((x) => ({ ...x, channels: x.channels.includes(c) ? x.channels.filter((y) => y !== c) : [...x.channels, c] }));
   const clean = () => ({ ...a, region: a.region || null, tools: a.tools.filter((t) => t.category && t.monthlyCost !== ""), time: Object.fromEntries(Object.entries(a.time).map(([k, v]) => [k, v === "" ? null : Number(v)])) });
@@ -77,7 +77,7 @@ export default function Explainer({ prices, onClose, track }) {
       <p className="text-[13px] text-[#94a3b8] mt-1">Everything is optional. Choose "Not sure" or leave it blank.</p>
       <form className="mt-5 space-y-5" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <fieldset><legend className={label}>Where is your business? (sets the currency)</legend>
-          <div className="flex flex-wrap gap-2">{[["PK", "Pakistan (PKR)"], ["INTL", "Elsewhere (USD)"], ["", "Not sure (USD)"]].map(([v, l]) => <label key={l} className={`cursor-pointer rounded-lg px-3 py-2 border text-[13px] ${a.region === v ? "border-transparent text-[#0a0e14] font-bold" : "border-white/20"}`} style={a.region === v ? { background: GOLD } : undefined}><input type="radio" name="region" value={v} aria-label={l} checked={a.region === v} onChange={set("region")} className="sr-only" />{l}</label>)}</div>
+          <div className="flex flex-wrap gap-2">{[["PK", "Pakistan (PKR)"], ["EU", "Europe (EUR)"], ["GB", "UK (GBP)"], ["INTL", "Elsewhere (USD)"], ["", "Not sure (USD)"]].map(([v, l]) => <label key={l} className={`cursor-pointer rounded-lg px-3 py-2 border text-[13px] ${a.region === v ? "border-transparent text-[#0a0e14] font-bold" : "border-white/20"}`} style={a.region === v ? { background: GOLD } : undefined}><input type="radio" name="region" value={v} aria-label={l} checked={a.region === v} onChange={set("region")} className="sr-only" />{l}</label>)}</div>
         </fieldset>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div><label htmlFor="wi-ind" className={label}>Type of business</label><select id="wi-ind" value={a.industry} onChange={set("industry")} className={field}><option value="">Not sure</option>{Object.entries(INDUSTRIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>

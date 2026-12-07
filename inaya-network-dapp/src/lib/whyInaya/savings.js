@@ -17,7 +17,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 export function normaliseAnswers(a = {}) {
   const pick = (v, allowed) => (Object.prototype.hasOwnProperty.call(allowed, v) ? v : null);
   const num = (v, max) => { if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) return null; const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= max ? n : null; };
-  const region = a.region === "PK" ? "PK" : a.region === "INTL" ? "INTL" : null;
+  const region = ["PK", "EU", "GB", "INTL"].includes(a.region) ? a.region : null;
   const channels = Array.isArray(a.channels) ? [...new Set(a.channels.filter((c) => ["own_site", "shopify", "woocommerce", "marketplace", "none"].includes(c)))] : [];
   const tools = (Array.isArray(a.tools) ? a.tools : []).slice(0, 12).map((t) => ({ category: pick(t?.category, CATEGORIES), monthlyCost: num(t?.monthlyCost, MAX_COST) })).filter((t) => t.category && t.monthlyCost !== null);
   const t = a.time || {};
@@ -38,7 +38,7 @@ export function normaliseAnswers(a = {}) {
  * prices = pricingFacts(). Currency follows the visitor's chosen region (never inferred).
  */
 export function recommendConfig(ans, prices) {
-  const cur = ans.region === "PK" ? "PKR" : "USD"; const P = cur === "PKR" ? prices.pkr : prices.usd;
+  const cur = { PK: "PKR", EU: "EUR", GB: "GBP" }[ans.region] || "USD"; const P = prices[cur.toLowerCase()] || prices.usd;
   const users = STAFF_BANDS[ans.staff] ?? 5; const branches = BRANCH_BANDS[ans.branches] ?? 1; const orders = ORDER_BANDS[ans.orders] ?? 0;
   const shopify = ans.channels.includes("shopify"), woo = ans.channels.includes("woocommerce");
   const commerce = ans.sellsInPerson || ans.sellsOnline || shopify || woo || ans.channels.includes("own_site");
@@ -103,7 +103,7 @@ export function pickScenarios(ans) {
 export function formatMoney(amount, currency) {
   if (amount === null || amount === undefined) return "";
   const neg = amount < 0; const v = Math.abs(amount);
-  const txt = currency === "PKR" ? `PKR ${Math.round(v).toLocaleString("en-US")}` : `$${v.toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  const txt = currency === "PKR" ? `PKR ${Math.round(v).toLocaleString("en-US")}` : `${{ EUR: "€", GBP: "£" }[currency] || "$"}${v.toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
   return neg ? `-${txt}` : txt;
 }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

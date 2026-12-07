@@ -17,8 +17,11 @@ const CHANNELS_ID = "billingPaymentChannels";
 const COUNTER_ID = "invoiceCounter";
 const DUE_DAYS = 7;
 
+// bankUsd / bankEur / bankGbp: the receiving accounts (e.g. Payoneer) invoices in that currency show; empty = the main bank.
+const INTL_BANK = ["bankName", "accountTitle", "accountNumber", "iban", "swift", "routingNumber", "sortCode", "bankAddress"];
 const FIELDS = {
   bank: ["bankName", "accountTitle", "accountNumber", "iban", "swift", "branch"],
+  bankUsd: INTL_BANK, bankEur: INTL_BANK, bankGbp: INTL_BANK,
   nayapay: ["accountName", "nayapayId", "iban"],
   issuer: ["name", "address", "email", "phone"],
 };
@@ -60,19 +63,21 @@ async function nextInvoiceNumber() {
   return `INV-${year}-${String(n).padStart(4, "0")}`;
 }
 
-const money = (currency, n) => (currency === "PKR" ? `PKR ${Math.round(n).toLocaleString("en-US")}` : `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+// The PDF font (built-in Helvetica) is Latin-only, so EUR / GBP are written as codes: "EUR 1,990.00".
+const money = (currency, n) => (currency === "PKR" ? `PKR ${Math.round(n).toLocaleString("en-US")}` : `${currency === "EUR" || currency === "GBP" ? `${currency} ` : "$"}${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const ascii = (s) => String(s ?? "").replace(/[^\x20-\x7E]/g, "?"); // built-in Helvetica is Latin only
 
 /** Line items and total for a request paid for `months` months (or one year for yearly requests). */
 export function invoiceLines(r, months = 1) {
   const plan = PLANS[r.planId];
   const currency = r.currency || "PKR";
-  const per = currency === "USD" ? r.amountUsd : r.amountPkr;
+  const per = currency === "PKR" ? r.amountPkr : (r.amount ?? r.amountUsd);
   const periods = r.interval === "year" ? 1 : Math.max(1, Math.min(24, Number(months) || 1));
   const label = `${plan?.name || r.planId} package${r.extraUsers ? ` with ${r.extraUsers} extra users` : ""}${r.pilot ? " (pilot price, 30% off)" : ""}`;
   const lines = [{ description: `${label}, ${r.interval === "year" ? "1 year" : `${periods} month${periods > 1 ? "s" : ""}`}`, quantity: periods, unit: per, amount: per * periods }];
   if (r.setupFeePkr && currency === "PKR") lines.push({ description: "One-time setup", quantity: 1, unit: r.setupFeePkr, amount: r.setupFeePkr });
-  if (r.setupFeeUsd && currency === "USD") lines.push({ description: r.planId === "enterprise" ? "One-time setup: data migration and configuration" : "One-time setup: data import, configuration and training", quantity: 1, unit: r.setupFeeUsd, amount: r.setupFeeUsd });
+  const setupIntl = currency === "USD" ? r.setupFeeUsd : ["EUR", "GBP"].includes(currency) ? r.setupFee : 0;
+  if (setupIntl) lines.push({ description: r.planId === "enterprise" ? "One-time setup: data migration and configuration" : "One-time setup: data import, configuration and training", quantity: 1, unit: setupIntl, amount: setupIntl });
   return { currency, lines, total: lines.reduce((a, l) => a + l.amount, 0), periods };
 }
 
@@ -80,6 +85,7 @@ export function invoiceLines(r, months = 1) {
 export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months }) {
   const { currency, lines, total } = invoiceLines(r, months);
   const method = r.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
+  const ib = channels[{ USD: "bankUsd", EUR: "bankEur", GBP: "bankGbp" }[currency]]; const intlBank = ib && ib.bankName && (ib.accountNumber || ib.iban) ? ib : null;
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margin: 50 });
     const chunks = [];
@@ -126,6 +132,7 @@ export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months 
     doc.fillColor("#0f172a").font("Helvetica").fontSize(10);
     const rows = method === "nayapay"
       ? [["Account name", channels.nayapay.accountName], ["NayaPay ID / number", channels.nayapay.nayapayId], ["IBAN", channels.nayapay.iban]]
+      : intlBank ? [["Bank", intlBank.bankName], ["Account holder", intlBank.accountTitle], ["Account number", intlBank.accountNumber], ["IBAN", intlBank.iban], ["SWIFT / BIC", intlBank.swift], ["Routing (ABA)", intlBank.routingNumber], ["Sort code", intlBank.sortCode], ["Bank address", intlBank.bankAddress]]
       : [["Bank", channels.bank.bankName], ["Account title", channels.bank.accountTitle], ["Account number", channels.bank.accountNumber], ["IBAN", channels.bank.iban], ["SWIFT / BIC", channels.bank.swift], ["Branch", channels.bank.branch]];
     y += 20;
     for (const [k, v] of rows.filter(([, v]) => v)) { doc.fillColor(grey).text(k, 50, y, { width: 140 }); doc.fillColor("#0f172a").text(ascii(v), 190, y, { width: 355 }); y += 16; }
@@ -161,6 +168,8 @@ export async function emailInvoice({ requestId, months }) {
   const method = r.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const channels = await getPaymentChannels();
   if (!channelReady(channels, method)) return { error: `Add your ${PAYMENT_METHODS[method]} details under "Payment details" first.`, status: 400 };
+  const cur = r.currency || "PKR"; const ib = channels[{ EUR: "bankEur", GBP: "bankGbp" }[cur]];
+  if (ib && !(ib.bankName && (ib.accountNumber || ib.iban))) return { error: `Add your ${cur} receiving account (for example your Payoneer ${cur} account) under "Payment details" first.`, status: 400 };
 
   const number = await nextInvoiceNumber();
   const now = new Date();

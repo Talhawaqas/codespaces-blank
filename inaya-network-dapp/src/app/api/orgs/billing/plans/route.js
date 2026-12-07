@@ -13,11 +13,12 @@
 import { NextResponse } from "next/server";
 import { PLANS, PLAN_ORDER } from "../../../../../lib/orgPlans.js";
 import { pricingRegion, toPkPlan } from "../../../../../lib/pkPricing.js";
+import { currencyOfRegion, toIntlPlan, priceIn } from "../../../../../lib/regionalPricing.js";
 import { addOnCatalogue, ADD_ON_PLAN } from "../../../../../lib/addOns.js";
 import { getOrgCollections, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
 
-// Plans for the visitor's region (src/lib/pkPricing.js): PKR packages paid by
-// bank transfer for companies in Pakistan, USD plans with card checkout for
+// Plans for the visitor's region (src/lib/pkPricing.js, src/lib/regionalPricing.js): PKR packages paid by
+// bank transfer for companies in Pakistan, EUR in Europe, GBP in the UK, USD for
 // everyone else. Only the one price list is sent, so a visitor from Pakistan
 // never receives the USD prices. With ?orgId= from a signed-in member, that
 // company's saved region wins over the visitor's country.
@@ -41,7 +42,7 @@ export async function GET(req) {
       }
     } catch { /* fall back to the visitor's country */ }
   }
-  const override = { pk: "PK", intl: "INTL" }[url.searchParams.get("region")] || null;
+  const override = { pk: "PK", intl: "INTL", eu: "EU", gb: "GB", uk: "GB" }[url.searchParams.get("region")] || null;
   const region = override || pricingRegion({ country: req.headers.get("x-vercel-ip-country"), orgRegion });
 
   const base = PLAN_ORDER.map((id) => {
@@ -62,10 +63,12 @@ export async function GET(req) {
       features: p.features,
     };
   });
+  const currency = currencyOfRegion(region);
   const plans = region === "PK"
     ? base.map(toPkPlan).filter(Boolean)
+    : currency !== "USD" ? base.map((p) => toIntlPlan(p, currency)).filter(Boolean)
     : base.map((p) => ({ ...p, currency: "USD", paymentMethod: "request" }));
   // Add-ons (src/lib/addOns.js), each with the package(s) it is sold on, priced in the region's currency.
-  const addOns = { plan: ADD_ON_PLAN, items: addOnCatalogue().map((a) => ({ id: a.id, name: a.name, perUnit: a.perUnit, max: a.max, plans: a.plans, priceMonthly: region === "PK" ? a.pkr : a.usd })) };
-  return NextResponse.json({ region, currency: region === "PK" ? "PKR" : "USD", plans, addOns, pendingRequest }, { headers: { "Cache-Control": "private, no-store", Vary: "x-vercel-ip-country" } });
+  const addOns = { plan: ADD_ON_PLAN, items: addOnCatalogue().map((a) => ({ id: a.id, name: a.name, perUnit: a.perUnit, max: a.max, plans: a.plans, priceMonthly: priceIn(a, currency) })) };
+  return NextResponse.json({ region, currency, plans, addOns, pendingRequest }, { headers: { "Cache-Control": "private, no-store", Vary: "x-vercel-ip-country" } });
 }

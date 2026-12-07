@@ -7,6 +7,7 @@
 // failed send is retried by the next run (up to 5 times) and stays visible to the admin.
 // Notices never contain internal admin notes, payment references or credentials.
 
+import { formatMoney } from "../regionalPricing.js";
 import { getOrgCollections, toObjectId } from "../orgs.js";
 import { sendEmail } from "../email.js";
 import { ACTIVATION_INBOX } from "../billingRequests.js";
@@ -16,7 +17,7 @@ import { licenseCollections } from "./service.js";
 
 const APP = () => (process.env.NEXT_PUBLIC_APP_URL || "https://www.inayanetwork.com").replace(/\/$/, "");
 const MAX_ATTEMPTS = 5;
-const money = (amount, currency) => (currency === "PKR" ? `PKR ${Number(amount).toLocaleString("en-US")}` : `$${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const money = (amount, currency) => formatMoney(currency, amount);
 
 export const NOTICE_TYPES = ["payment_due", "grace_started", "grace_daily", "suspended", "payment_confirmed", "reactivated", "plan_changed"];
 

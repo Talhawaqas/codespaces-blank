@@ -24,13 +24,14 @@ import { PricingCard } from "../PricingCard";
 const PENDING_PLAN_KEY = "inaya_pending_plan";
 
 import { COMMERCE_PRICING as CP } from "../../../lib/commercePricing";
+import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES } from "../../../lib/regionalPricing";
 // Inaya Commerce pricing (owner approved 23 Nov 2026): back office + front office + online selling.
 function CommercePricing({ region, onPick }) {
-  const pk = region === "PK"; const m = (x) => (pk ? `PKR ${x.pkr.toLocaleString("en-US")}` : `$${x.usd}`);
+  const pk = region === "PK"; const cur = currencyOfRegion(region); const m = (x) => formatMoney(cur, priceIn(x, cur));
   const cards = [
     { id: "professional", name: "Commerce Starter", price: m(CP.starter), note: "add-on to Professional", points: ["1 branch and 1 till", "Your own web store", "1 connected store: Shopify or WooCommerce", "300 online orders a month"] },
     { id: "business", name: "Commerce add-on", price: m(CP.addon), note: "add-on to Business", points: ["2 branches and 3 tills", "Your own web store", "1 Shopify + 1 WooCommerce store", "1,000 online orders a month"] },
-    { id: "business", name: "Business + Commerce", price: m(CP.bundle), note: pk ? `a month, saves PKR ${(30000 + CP.addon.pkr - CP.bundle.pkr).toLocaleString("en-US")}` : `a month, saves $${CP.bundle.businessUsd + CP.addon.usd - CP.bundle.usd}`, featured: true, points: ["Everything in Business, plus full Commerce", "2 branches and 3 tills", "Web store + Shopify + WooCommerce", "Point of sale, stock, orders, loyalty, staff rota"] },
+    { id: "business", name: "Business + Commerce", price: m(CP.bundle), note: `a month, saves ${formatMoney(cur, priceIn(CP.bundle.business, cur) + priceIn(CP.addon, cur) - priceIn(CP.bundle, cur))}`, featured: true, points: ["Everything in Business, plus full Commerce", "2 branches and 3 tills", "Web store + Shopify + WooCommerce", "Point of sale, stock, orders, loyalty, staff rota"] },
     { id: "enterprise", name: "Enterprise", price: "Included", note: "in the Enterprise plan", points: ["Unlimited branches and tills", "3 connected stores", "Unlimited online orders", "Priority onboarding"] },
   ];
   return (
@@ -57,7 +58,7 @@ function CommercePricing({ region, onPick }) {
 export default function PricingPage() {
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState("");
-  // "PK" for visitors in Pakistan (PKR packages, bank transfer), otherwise "INTL" (USD).
+  // "PK" (PKR), "EU" (EUR), "GB" (GBP) or "INTL" (USD): src/lib/regionalPricing.js.
   const [region, setRegion] = useState(null);
   const [addOns, setAddOns] = useState(null); // add-ons per package (src/lib/addOns.js)
 
@@ -134,7 +135,7 @@ export default function PricingPage() {
               {items.map((a) => (
                 <div key={a.id} className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4">
                   <p className="text-white text-sm font-bold">{a.name}</p>
-                  <p className="text-[#00f2fe] text-lg font-extrabold mt-1">{region === "PK" ? `PKR ${a.priceMonthly.toLocaleString("en-US")}` : `$${a.priceMonthly}`}<span className="text-[#94a3b8] text-xs font-normal"> {a.perUnit ? "per TB / month (up to 4 TB)" : "/ month"}</span></p>
+                  <p className="text-[#00f2fe] text-lg font-extrabold mt-1">{formatMoney(currencyOfRegion(region), a.priceMonthly)}<span className="text-[#94a3b8] text-xs font-normal"> {a.perUnit ? "per TB / month (up to 4 TB)" : "/ month"}</span></p>
                 </div>
               ))}
             </div>
@@ -161,6 +162,25 @@ export default function PricingPage() {
           <div>
             <p className="text-white font-bold mb-1">Support</p>
             <p>WhatsApp and email, Mon to Sat, 10:00 to 19:00 PKT</p>
+          </div>
+        </div>
+        ) : region === "EU" || region === "GB" ? (
+        <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-[#090d16]/60 border border-white/5 rounded-2xl p-5 text-xs text-[#94a3b8]">
+          <div>
+            <p className="text-white font-bold mb-1">Additional Users</p>
+            <p>{formatMoney(currencyOfRegion(region), INTL_PRICES[currencyOfRegion(region)].extraUserMonthly)} / user / month, up to a limit per plan</p>
+          </div>
+          <div>
+            <p className="text-white font-bold mb-1">Prices in {currencyOfRegion(region)}</p>
+            <p>Fixed {currencyOfRegion(region)} prices, no exchange-rate surprises. Prices exclude VAT.</p>
+          </div>
+          <div>
+            <p className="text-white font-bold mb-1">Payment</p>
+            <p>Bank transfer to our {currencyOfRegion(region)} account, invoiced in {currencyOfRegion(region)}. No card needed.</p>
+          </div>
+          <div>
+            <p className="text-white font-bold mb-1">All Plans Include</p>
+            <p>End-to-end encryption, decentralized infrastructure, 99.9% uptime.</p>
           </div>
         </div>
         ) : (

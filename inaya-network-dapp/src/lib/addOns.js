@@ -16,6 +16,7 @@
 // storageTB: 0-4 }, set when Inaya activates a paid request (billingRequests.js), exactly like extra users. They only count while
 // the company is on Professional: a larger package already includes them, and a smaller one cannot use them.
 
+import { INTL_PRICES, formatMoney } from "./regionalPricing.js";
 import { PLANS } from "./orgPlans.js";
 import { PK_PACKAGES } from "./pkPricing.js";
 
@@ -23,16 +24,16 @@ export const ADD_ON_PLAN = "professional";
 export const MAX_STORAGE_TB = 4; // Professional 1 TB + 4 = 5 TB, Business's allowance; past that, Business is the answer
 
 export const ADD_ONS = {
-  appointments: { name: "Appointment booking & team calendars", usd: 15, pkr: 3000 },
-  campaigns: { name: "Email campaigns (10,000 emails/month)", usd: 15, pkr: 3000, monthlyEmails: 10000 },
-  connect: { name: "Inaya Connect (WhatsApp Business & AI)", usd: 35, pkr: 6000 },
-  clientPortal: { name: "Secure client portal", usd: 15, pkr: 3000, planFeature: "clientPortal" },
-  customDomain: { name: "Custom domain", usd: 10, pkr: 2000, planFeature: "customDomain" },
-  apiAccess: { name: "API access", usd: 15, pkr: 3000, planFeature: "apiAccess" },
-  storageTB: { name: "Extra storage (per TB)", usd: 30, pkr: 7500, perUnit: true, max: MAX_STORAGE_TB },
-  payroll: { name: "Payroll (payslips, tax, bank files)", usd: 35, pkr: 7500, planFeature: "payroll" },
-  aiGateway: { name: "AI Gateway: ChatGPT, Claude and payroll/tax connections", usd: 99, pkr: 12000, planFeature: "aiGateway", plans: ["business"] },
-  powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, planFeature: "powerBi", plans: ["business"] },
+  appointments: { name: "Appointment booking & team calendars", usd: 15, pkr: 3000, eur: 15, gbp: 13 },
+  campaigns: { name: "Email campaigns (10,000 emails/month)", usd: 15, pkr: 3000, eur: 15, gbp: 13, monthlyEmails: 10000 },
+  connect: { name: "Inaya Connect (WhatsApp Business & AI)", usd: 35, pkr: 6000, eur: 35, gbp: 30 },
+  clientPortal: { name: "Secure client portal", usd: 15, pkr: 3000, eur: 15, gbp: 13, planFeature: "clientPortal" },
+  customDomain: { name: "Custom domain", usd: 10, pkr: 2000, eur: 10, gbp: 9, planFeature: "customDomain" },
+  apiAccess: { name: "API access", usd: 15, pkr: 3000, eur: 15, gbp: 13, planFeature: "apiAccess" },
+  storageTB: { name: "Extra storage (per TB)", usd: 30, pkr: 7500, eur: 30, gbp: 26, perUnit: true, max: MAX_STORAGE_TB },
+  payroll: { name: "Payroll (payslips, tax, bank files)", usd: 35, pkr: 7500, eur: 35, gbp: 30, planFeature: "payroll" },
+  aiGateway: { name: "AI Gateway: ChatGPT, Claude and payroll/tax connections", usd: 99, pkr: 12000, eur: 99, gbp: 85, planFeature: "aiGateway", plans: ["business"] },
+  powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
 };
 for (const a of Object.values(ADD_ONS)) a.plans ||= [ADD_ON_PLAN];
 /** Pure: is this add-on sold on this package? */
@@ -64,9 +65,9 @@ export function cleanAddOns(input, planId) {
 
 const units = (addOns, k) => (k === "storageTB" ? Number(addOns?.storageTB || 0) : addOns?.[k] === true ? 1 : 0);
 
-/** Pure: the add-ons' price for one billing period, in USD or PKR. */
+/** Pure: the add-ons' price for one billing period, in USD, PKR, EUR or GBP. */
 export function addOnsPrice(addOns, { currency = "USD", interval = "month" } = {}) {
-  const monthly = ADD_ON_KEYS.reduce((sum, k) => sum + units(addOns, k) * (currency === "PKR" ? ADD_ONS[k].pkr : ADD_ONS[k].usd), 0);
+  const monthly = ADD_ON_KEYS.reduce((sum, k) => sum + units(addOns, k) * (ADD_ONS[k][String(currency).toLowerCase()] ?? ADD_ONS[k].usd), 0);
   return interval === "year" ? monthly * 10 : monthly;
 }
 
@@ -77,12 +78,13 @@ export function describeAddOns(addOns) {
 
 /** Pure: when Professional + these add-ons (Professional's own; others are ignored) comes within `marginPct` of Business (or above it), the upgrade message, else null. */
 export function upgradeHint(addOns, { currency = "USD" } = {}) {
-  const pro = currency === "PKR" ? PK_PACKAGES.professional.monthly : PLANS.professional.priceMonthly;
-  const biz = currency === "PKR" ? PK_PACKAGES.business.monthly : PLANS.business.priceMonthly;
+  const intl = INTL_PRICES[currency]?.plans;
+  const pro = currency === "PKR" ? PK_PACKAGES.professional.monthly : intl ? intl.professional.monthly : PLANS.professional.priceMonthly;
+  const biz = currency === "PKR" ? PK_PACKAGES.business.monthly : intl ? intl.business.monthly : PLANS.business.priceMonthly;
   const own = Object.fromEntries(Object.entries(addOns || {}).filter(([k]) => addOnForPlan(k, ADD_ON_PLAN)));
   const total = pro + addOnsPrice(own, { currency });
   if (total < biz * 0.85) return null;
-  const fmt = (n) => (currency === "PKR" ? `PKR ${n.toLocaleString("en-US")}` : `$${n}`);
+  const fmt = (n) => formatMoney(currency, n);
   return total >= biz
     ? `Professional with these add-ons is ${fmt(total)} a month. Business is ${fmt(biz)} and includes all of them, plus 5 TB, 10 users and the admin features.`
     : `Professional with these add-ons is ${fmt(total)} a month. For ${fmt(biz - total)} more, Business includes all of them, plus 5 TB, 10 users and the admin features.`;
@@ -95,5 +97,5 @@ export function addOnStorageGB(org) { return org?.plan === ADD_ON_PLAN ? Math.mi
 
 /** The catalogue for the pricing page and the request form. */
 export function addOnCatalogue() {
-  return ADD_ON_KEYS.map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, perUnit: !!ADD_ONS[k].perUnit, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
+  return ADD_ON_KEYS.map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
 }

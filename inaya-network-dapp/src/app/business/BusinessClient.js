@@ -156,6 +156,7 @@ const SupportView = dynamic(() => import("../../components/business/SupportView"
 const HelpSupportView = dynamic(() => import("../../components/business/HelpSupportView"), { ssr: false, loading: ScreenLoading });
 // Company license (License Manager SOW 7, 8.1): banner, Billing card and the restricted screen.
 import { LicenseBanner, LicenseCard, RestrictedWorkspace, useLicenseStatus } from "../../components/business/LicenseBilling";
+import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES } from "../../lib/regionalPricing";
 const DocIntelligenceView = dynamic(() => import("../../components/business/DocIntelligenceView"), { ssr: false, loading: ScreenLoading });
 const DatabasesView = dynamic(() => import("../../components/business/DatabasesView"), { ssr: false, loading: ScreenLoading });
 const MlStudioView = dynamic(() => import("../../components/business/MlStudioView"), { ssr: false, loading: ScreenLoading });
@@ -469,7 +470,7 @@ function PlanSelectionGate({ email, membership, onLogout }) {
               </p>
             ) : (
               <p className="text-[var(--inaya-text-muted)] text-sm mt-1 max-w-xl">
-                Choose the package for your company and send a short request. Our team contacts you within one working day to arrange payment by NayaPay or bank transfer, and your workspace opens as soon as the payment arrives.
+                Choose the package for your company and send a short request. Our team contacts you within one working day to arrange payment by {region === "EU" || region === "GB" ? `bank transfer in ${region === "EU" ? "EUR" : "GBP"}` : "NayaPay or bank transfer"}, and your workspace opens as soon as the payment arrives.
               </p>
             )}
           </div>
@@ -904,8 +905,8 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
-            { planId: "professional", name: "Commerce Starter", price: landingRegion === "PK" ? `PKR ${COMMERCE_PRICING.starter.pkr.toLocaleString("en-US")}` : `$${COMMERCE_PRICING.starter.usd}`, note: "a month, add-on to Professional", detail: "1 branch, 1 till, your own web store and one Shopify or WooCommerce store" },
-            { planId: "business", name: "Commerce add-on", price: landingRegion === "PK" ? `PKR ${COMMERCE_PRICING.addon.pkr.toLocaleString("en-US")}` : `$${COMMERCE_PRICING.addon.usd}`, note: "a month, add-on to Business", detail: "2 branches, 3 tills, your own web store, one Shopify and one WooCommerce store" },
+            { planId: "professional", name: "Commerce Starter", price: formatMoney(currencyOfRegion(landingRegion), priceIn(COMMERCE_PRICING.starter, currencyOfRegion(landingRegion))), note: "a month, add-on to Professional", detail: "1 branch, 1 till, your own web store and one Shopify or WooCommerce store" },
+            { planId: "business", name: "Commerce add-on", price: formatMoney(currencyOfRegion(landingRegion), priceIn(COMMERCE_PRICING.addon, currencyOfRegion(landingRegion))), note: "a month, add-on to Business", detail: "2 branches, 3 tills, your own web store, one Shopify and one WooCommerce store" },
             { planId: "enterprise", name: "Enterprise", price: "Included", note: "in the Enterprise plan", detail: "Unlimited branches and tills, 3 connected stores, unlimited online orders" },
           ].map((c) => (
             <div key={c.name} className="rounded-xl border border-[var(--inaya-border)] p-4">
@@ -3022,7 +3023,7 @@ function BillingView({ orgId, canManage }) {
 
   function handleExtraUsers(e) {
     e.preventDefault();
-    const current = data?.availablePlans?.find((p) => p.id === data.plan.id) || { ...data.plan, currency: data.region === "PK" ? "PKR" : "USD" };
+    const current = data?.availablePlans?.find((p) => p.id === data.plan.id) || { ...data.plan, currency: currencyOfRegion(data.region) };
     setError("");
     setRequestFor({ plan: current, extraUsers: Number(extraUsers), pilot: !!data.subscription?.pilot });
   }
@@ -3086,7 +3087,7 @@ function BillingView({ orgId, canManage }) {
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Extra users</p>
             <p className="text-[var(--inaya-text-secondary)] text-xs mt-1">
-              {plan.name} includes {plan.includedUsers || plan.maxUsers} users{plan.extraUsers ? ` and you have ${plan.extraUsers} extra` : ""}. Add up to {plan.maxExtraUsers} extra users at {data.region === "PK" ? "PKR 2,500" : "$3"} per user per month; for more, choose a larger package.
+              {plan.name} includes {plan.includedUsers || plan.maxUsers} users{plan.extraUsers ? ` and you have ${plan.extraUsers} extra` : ""}. Add up to {plan.maxExtraUsers} extra users at {data.region === "PK" ? "PKR 2,500" : formatMoney(currencyOfRegion(data.region), INTL_PRICES[currencyOfRegion(data.region)]?.extraUserMonthly ?? 3)} per user per month; for more, choose a larger package.
             </p>
           </div>
           <label className="text-xs text-[var(--inaya-text-secondary)]">

@@ -7,6 +7,7 @@
 // 2. Inaya sends the invoice; once the transfer arrives, an admin activates
 //    the request on /admin/billing -> activatePkRequest() sets the plan.
 
+import { INTL_PRICES, formatMoney } from "./regionalPricing.js";
 import { getOrgCollections, toObjectId, canManageOrg } from "./orgs.js";
 import { PK_PACKAGES, PK_EXTRA_USER_MONTHLY, PK_PILOT, formatPkr, pkPilotPrice, pkSetupFee } from "./pkPricing.js";
 import { PLANS, planChangeError, EXTRA_USER_MONTHLY_USD } from "./orgPlans.js";
@@ -93,8 +94,10 @@ async function notifyActivationRequest({ org, orgId, plan, what, actorEmail, con
   ]).catch(() => {});
 }
 
-/** Records a USD package request (paid by NayaPay or bank transfer). Same one-package rules as PKR. */
-export async function requestUsdPlan({ orgId, planId, interval = "month", extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer" }) {
+/** Records a USD, EUR or GBP package request (paid by bank transfer, or NayaPay for USD). Same one-package rules as PKR.
+ *  EUR / GBP use the fixed price lists in src/lib/regionalPricing.js and save the company's billing region. */
+export async function requestUsdPlan({ orgId, planId, interval = "month", extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer", currency = "USD" }) {
+  if (!["USD", "EUR", "GBP"].includes(currency)) return { error: "Unsupported currency.", status: 400 };
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
   const plan = PLANS[planId];
   if (!plan || plan.noBilling) return { error: `Unknown package "${planId}".`, status: 400 };
@@ -115,8 +118,12 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   });
   if (blocked) return { error: blocked, status: 409 };
 
-  const method = PAYMENT_METHODS[paymentMethod] ? paymentMethod : "bank_transfer";
-  const amountUsd = (interval === "year" ? plan.priceYearly + extra * EXTRA_USER_MONTHLY_USD * 10 : plan.priceMonthly + extra * EXTRA_USER_MONTHLY_USD) + addOnsPrice(ao.addOns, { currency: "USD", interval });
+  // NayaPay is a Pakistani wallet: EUR / GBP are paid by bank transfer to Inaya's EUR / GBP receiving account.
+  const method = currency !== "USD" ? "bank_transfer" : PAYMENT_METHODS[paymentMethod] ? paymentMethod : "bank_transfer";
+  const intl = currency === "USD" ? null : INTL_PRICES[currency];
+  const price = intl ? { monthly: intl.plans[planId].monthly, yearly: intl.plans[planId].yearly, setupFee: intl.plans[planId].setupFee, extraUser: intl.extraUserMonthly, earlier: intl.earlierSetupFee }
+    : { monthly: plan.priceMonthly, yearly: plan.priceYearly, setupFee: plan.setupFeeUsd || 0, extraUser: EXTRA_USER_MONTHLY_USD, earlier: { starter: 29, other: 49 } };
+  const amountUsd = (interval === "year" ? price.yearly + extra * price.extraUser * 10 : price.monthly + extra * price.extraUser) + addOnsPrice(ao.addOns, { currency, interval });
   // One-time USD setup fee with a company's first package only, never on upgrades or renewals (founder decision 1 Dec 2026:
   // Starter $99, Professional $299, Business $599, Enterprise $1,499). Companies our outreach emailed before 1 Dec 2026 keep
   // the lowest setup fee quoted then ($29 Starter, $49 other packages, the Asia pilot terms); companies promised free setup pay nothing.
@@ -125,27 +132,31 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
     const { wasEmailedPilotLead } = await import("./moduleGate.js");
     const promised = await setupPromisedTo([actorEmail, org.ownerEmail]);
     const earlier = !promised && (await wasEmailedPilotLead(db, org._id));
-    setupFeeUsd = promised ? 0 : earlier ? (planId === "starter" ? 29 : 49) : plan.setupFeeUsd || 0;
+    setupFeeUsd = promised ? 0 : earlier ? (planId === "starter" ? price.earlier.starter : price.earlier.other) : price.setupFee;
     setupFeeReason = promised ? "promised_in_outreach" : earlier ? "earlier_terms" : "standard";
   }
   const now = new Date().toISOString();
   const doc = {
     orgId: toObjectId(orgId), orgName: org.name || null, planId, interval, pilot: false, extraUsers: extra, addOns: ao.addOns,
-    currency: "USD", amountUsd: Math.round(amountUsd * 100) / 100, setupFeeUsd, setupFeeReason, paymentMethod: method, contact,
+    // `amount` / `setupFee` are in `currency`; amountUsd / setupFeeUsd stay for USD requests (existing readers).
+    currency, amount: Math.round(amountUsd * 100) / 100, setupFee: setupFeeUsd,
+    ...(currency === "USD" ? { amountUsd: Math.round(amountUsd * 100) / 100, setupFeeUsd } : { amountUsd: null, setupFeeUsd: 0 }), setupFeeReason, paymentMethod: method, contact,
     status: "pending", requestedByEmail: actorEmail, requestedAt: now,
   };
   const col = await requests();
   await col.updateOne({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true });
+  // A EUR / GBP customer keeps that price list from now on (as PKR companies keep theirs), wherever the owner signs in from.
+  if (currency !== "USD") await orgs.updateOne({ _id: doc.orgId }, { $set: { billingRegion: currency === "EUR" ? "EU" : "GB" } });
 
   // No access before payment (founder decision, 15 Nov 2026): a company without a plan stays at the
   // plan-selection screen until the package is activated on /admin/billing.
-  await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail, action: "PLAN_ACTIVATION_REQUESTED", previousState: org.plan || null, newState: planId, metadata: { interval, amountUsd: doc.amountUsd, paymentMethod: method } }).catch(() => {});
+  await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail, action: "PLAN_ACTIVATION_REQUESTED", previousState: org.plan || null, newState: planId, metadata: { interval, currency, amount: doc.amount, paymentMethod: method } }).catch(() => {});
 
   const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
   const extras = describeAddOns(ao.addOns);
-  const what = `${plan.name} (${users})${extras ? ` with add-ons: ${extras}` : ""}, $${doc.amountUsd.toLocaleString("en-US")} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of $${setupFeeUsd.toLocaleString("en-US")}` : ""}`;
-  await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: method, currency: "USD" });
-  return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, amountUsd: doc.amountUsd, setupFeeUsd, paymentMethod: method, status: "pending" } };
+  const what = `${plan.name} (${users})${extras ? ` with add-ons: ${extras}` : ""}, ${formatMoney(currency, doc.amount)} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of ${formatMoney(currency, setupFeeUsd)}` : ""}`;
+  await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: method, currency });
+  return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, currency, amount: doc.amount, setupFee: setupFeeUsd, ...(currency === "USD" ? { amountUsd: doc.amount, setupFeeUsd } : {}), paymentMethod: method, status: "pending" } };
 }
 
 const INTERVALS = ["month", "year"];
@@ -251,7 +262,7 @@ export async function listBillingRequests({ limit = 100 } = {}) {
     id: String(r._id), orgId: String(r.orgId), orgName: r.orgName, planId: r.planId, interval: r.interval, pilot: !!r.pilot,
     extraUsers: r.extraUsers || 0, addOns: r.addOns || {}, amountPkr: r.amountPkr, setupFeePkr: r.setupFeePkr || 0, setupFeeUsd: r.setupFeeUsd || 0, setupFeeReason: r.setupFeeReason || null, status: r.status, requestedByEmail: r.requestedByEmail, requestedAt: r.requestedAt,
     activatedAt: r.activatedAt || null, paidUntil: r.paidUntil || null, paymentReference: r.paymentReference || null,
-    currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, paymentMethod: r.paymentMethod || "bank_transfer", contact: r.contact || null,
+    currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, amount: r.amount ?? (r.currency === "USD" ? r.amountUsd : r.amountPkr) ?? null, setupFee: r.setupFee ?? null, paymentMethod: r.paymentMethod || "bank_transfer", contact: r.contact || null,
     invoices: (r.invoices || []).map((i) => ({ number: i.number, issuedAt: i.issuedAt, total: i.total, currency: i.currency, months: i.months })),
   }));
 }
@@ -273,7 +284,7 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
   const currency = reqDoc.currency || "PKR";
   const cycle = reqDoc.interval === "year" ? "yearly" : "monthly";
   const periods = cycle === "yearly" ? Math.max(1, Math.round(m / 12)) : m;
-  const perPeriod = currency === "PKR" ? Number(reqDoc.amountPkr) : Number(reqDoc.amountUsd);
+  const perPeriod = currency === "PKR" ? Number(reqDoc.amountPkr) : Number(reqDoc.amount ?? reqDoc.amountUsd);
   const method = reqDoc.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const reference = String(paymentReference || "").slice(0, 120) || `activation-request-${reqDoc._id}`;
   let license;
