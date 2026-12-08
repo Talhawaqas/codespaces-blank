@@ -2892,9 +2892,35 @@ export default function Home() {
   // wallet-signing call site in this file. New wallet-scoped OS code
   // (Phase 2+) calls useWallet().signMessage(...) instead of duplicating
   // that pattern again; none of the existing call sites are touched.
+  // A wallet can stop authorizing this site after it "connected" (locked, account switched, permission revoked, or
+  // another wallet extension answering window.ethereum). Signing then fails with EIP-1193 error 4100. Re-ask the wallet
+  // for its accounts first, and sign with the account it actually authorizes.
+  const authorizedSigner = async () => {
+    const raw = getActiveProvider();
+    if (!raw) { const e = new Error("No wallet found in this browser."); e.code = "NO_WALLET"; throw e; }
+    const want = (walletAddress || "").toLowerCase();
+    let accounts = [];
+    try { accounts = await raw.request({ method: 'eth_accounts' }); } catch { accounts = []; }
+    if (!accounts?.some((a) => a.toLowerCase() === want)) accounts = await raw.request({ method: 'eth_requestAccounts' });
+    const account = accounts?.find((a) => a.toLowerCase() === want) || accounts?.[0];
+    if (!account) { const e = new Error("The wallet returned no account."); e.code = 4100; throw e; }
+    if (account.toLowerCase() !== want) setWalletAddress(account);
+    const provider = new ethers.BrowserProvider(raw);
+    return { signer: await provider.getSigner(account), account };
+  };
+
+  // Plain-language text for wallet errors (ethers wraps the wallet's own code a few levels deep).
+  const walletErrorText = (err) => {
+    const code = err?.code === "ACTION_REJECTED" ? 4001 : (err?.info?.error?.code ?? err?.error?.code ?? err?.code);
+    if (code === 4001) return "You cancelled the request in your wallet.";
+    if (code === 4100) return "Your wallet hasn't allowed this site to use that account. Open your wallet, unlock it, and connect this site to the account you want (if you have more than one wallet extension, turn off the others), then try again.";
+    if (code === "NO_WALLET") return "No wallet was found in this browser. Install a wallet extension or use WalletConnect.";
+    if (code === -32002) return "Your wallet already has a request waiting. Open the wallet and answer it.";
+    return "Your wallet couldn't sign the message. Unlock it and try again.";
+  };
+
   const signMessage = async (message) => {
-    const provider = new ethers.BrowserProvider(getActiveProvider());
-    const signer = await provider.getSigner();
+    const { signer } = await authorizedSigner();
     return signer.signMessage(message);
   };
 
@@ -3808,16 +3834,24 @@ export default function Home() {
     setIsSigning(true);
     setStatusLog("🔐 Emitting unique cryptographic host registration message to your wallet provider...");
     try {
-      const provider = new ethers.BrowserProvider(getActiveProvider());
-      const signer = await provider.getSigner();
-      const verificationMessage = `[INAYA CUSTODY NETWORK - NODE REGISTRATION]\n\nAuthorize client-side encrypted data fragmentation access routines for this host station.\n\nNode Index: ${walletAddress.toLowerCase()}\nTimestamp Hash: ${Date.now()}`;
-      await signer.signMessage(verificationMessage);
+      const message = (account) => `[INAYA CUSTODY NETWORK - NODE REGISTRATION]\n\nAuthorize client-side encrypted data fragmentation access routines for this host station.\n\nNode Index: ${account.toLowerCase()}\nTimestamp Hash: ${Date.now()}`;
+      try {
+        const { signer, account } = await authorizedSigner();
+        await signer.signMessage(message(account));
+      } catch (first) {
+        const code = first?.info?.error?.code ?? first?.error?.code ?? first?.code;
+        if (code !== 4100) throw first;
+        // The wallet dropped this site's permission: ask for access again once, then sign.
+        await getActiveProvider().request({ method: 'eth_requestAccounts' });
+        const { signer, account } = await authorizedSigner();
+        await signer.signMessage(message(account));
+      }
       setIsSignedUp(true);
       setStatusLog("🎯 CRYPTOGRAPHIC REGISTRATION SUCCESSFUL: Node token logged in system arrays.");
     } catch (err) {
       console.error(err);
-      setStatusLog(`❌ Registration dropped: ${err.message}`);
-      alert(`❌ Sign-up failed: ${err.message}`);
+      setStatusLog(`❌ Sign-up didn't finish: ${walletErrorText(err)}`);
+      alert(`Sign-up didn't finish.\n\n${walletErrorText(err)}`);
     } finally {
       setIsSigning(false);
     }
