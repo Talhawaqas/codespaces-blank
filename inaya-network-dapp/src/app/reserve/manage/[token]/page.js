@@ -40,7 +40,8 @@ export default function ManageReservationPage() {
           <dt className="text-slate-500">Name</dt><dd>{r.name}</dd>
           <dt className="text-slate-500">When</dt><dd>{new Date(`${r.date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} at {r.time} ({r.timeZone})</dd>
           <dt className="text-slate-500">Guests</dt><dd>{r.partySize}</dd>
-          <dt className="text-slate-500">Status</dt><dd>{STATUS[r.status] || r.status}</dd>
+          <dt className="text-slate-500">Status</dt><dd>{r.deposit?.state === "DUE" && r.status === "REQUESTED" ? "Waiting for your deposit payment" : STATUS[r.status] || r.status}</dd>
+          {r.deposit && <><dt className="text-slate-500">Deposit</dt><dd>{r.deposit.currency} {Number(r.deposit.amount).toFixed(2)}: {{ DUE: "not paid yet", PAID: "paid by card", UNPAID: "not paid, so the table was released", REFUNDED: "refunded", DISPUTED: "disputed" }[r.deposit.state] || r.deposit.state}</dd></>}
         </dl>
         {msg && <p role="status" className="text-sm text-slate-700 bg-slate-100 rounded-lg px-3 py-2">{msg}</p>}
         {r.canCancel && <button className={`${btn} bg-red-700 text-white`} disabled={busy} onClick={() => { if (window.confirm("Cancel this reservation?")) act({ action: "cancel" }, "Your reservation is cancelled. We've sent you an email to confirm."); }}>Cancel reservation</button>}

@@ -18,6 +18,7 @@ import { recordConsent } from "../engagement/suppression.js";
 import { hcol, KINDS, CAN, fail, clean, nowIso, oid, sid, intIn, isEmail, normEmail, normPhone, logH, emitH, notifyRoles, nextNumber, requireLocation, allowedLocations, ensureHospitalityIndexes } from "./store.js";
 import { loadSeating, turnMinutes, publicTable } from "./locations.js";
 import { reservationEmail, waitlistInviteEmail } from "./messages.js";
+import { depositFor, depositProvider, startDeposit, checkDepositOnReturn, sweepDueDeposits, DEPOSIT_MINUTES } from "./deposits.js";
 
 export const STATUSES = ["REQUESTED", "PENDING_CONFIRMATION", "CONFIRMED", "ARRIVED", "SEATED", "COMPLETED", "CANCELLED", "NO_SHOW", "DECLINED"];
 export const ACTIVE = ["REQUESTED", "PENDING_CONFIRMATION", "CONFIRMED", "ARRIVED", "SEATED"];
@@ -126,6 +127,7 @@ export function reservationView(r, membership, { tables = null } = {}) {
     date: r.date, time: r.time, start: r.start, end: r.end, durationMinutes: r.durationMinutes, timeZone: r.timeZone,
     tableIds: (r.tableIds || []).map(String), tableLabels: tables ? (r.tableIds || []).map((t) => tables.get(String(t))?.label).filter(Boolean) : undefined, areaId: sid(r.areaId),
     guest: { name: r.guest?.name || "Guest", ...(notes ? { email: r.guest?.email || null, phone: r.guest?.phone || null } : {}) },
+    deposit: r.deposit ? { state: r.deposit.state, amount: r.deposit.amountMinor / 100, currency: r.deposit.currency, provider: r.deposit.provider || null, paidAt: r.deposit.paidAt || null } : null,
     contactId: sid(r.contactId), occasion: r.occasion || null, guestNote: r.guestNote || null, preferences: r.preferences || null, eventDetails: r.eventDetails || null,
     ...(notes ? { internalNote: r.internalNote || null, matchCandidates: (r.matchCandidates || []).map(String), cancelReason: r.cancelReason || null, marketingConsent: !!r.marketingConsent } : {}),
     servedByEmail: r.servedByEmail || null, confirmation: r.confirmation || null, reminder: r.reminder ? { dueAt: r.reminder.dueAt, sentAt: r.reminder.sentAt || null } : null,
@@ -369,7 +371,12 @@ async function book({ orgId, location, actorEmail, body, source, now = new Date(
 
   const policy = location.policy || {};
   const needsConfirm = source === "web" && (policy.autoConfirm === false || (policy.confirmAbovePartySize && partySize > policy.confirmAbovePartySize) || type !== "table");
-  const status = source === "walk_in" ? "SEATED" : needsConfirm ? "PENDING_CONFIRMATION" : "CONFIRMED";
+  // A card deposit (web bookings only, when the policy asks and the restaurant takes cards): the booking holds its table as
+  // REQUESTED until the provider confirms payment (deposits.js).
+  const depositMinor = source === "web" ? depositFor(policy, partySize) : 0;
+  const depositOn = depositMinor > 0 && !!(await depositProvider(orgId));
+  const afterPay = needsConfirm ? "PENDING_CONFIRMATION" : "CONFIRMED";
+  const status = source === "walk_in" ? "SEATED" : depositOn ? "REQUESTED" : afterPay;
   const link = await linkGuest(orgId, g.guest);
   const token = newToken();
   const seq = await nextNumber(orgId, "reservation");
@@ -382,6 +389,7 @@ async function book({ orgId, location, actorEmail, body, source, now = new Date(
     eventDetails: type !== "table" ? clean(body.eventDetails, 2000) || null : null, internalNote: source === "web" ? null : clean(body.internalNote, 1000) || null,
     marketingConsent: body.marketingConsent === true, manageTokenHash: hash(token), idempotencyKey: idem || undefined,
     reminder: reminderAt && reminderAt > now && source !== "walk_in" ? { dueAt: reminderAt, sentAt: null } : null, confirmation: {},
+    ...(depositOn ? { deposit: { state: "DUE", amountMinor: depositMinor, currency: location.currency, afterPay, dueBy: new Date(now.getTime() + DEPOSIT_MINUTES * 60000) }, depositToken: token } : {}),
     history: [{ at: nowIso(), by: actorEmail || "guest", to: status }], createdByEmail: actorEmail || null, createdAt: nowIso(), updatedAt: nowIso(),
   };
   try { await c.insertOne(doc); }
@@ -394,8 +402,8 @@ async function book({ orgId, location, actorEmail, body, source, now = new Date(
   if (doc.marketingConsent && doc.guest.email) await recordConsent({ orgId, email: doc.guest.email, source: `Reservation ${doc.ref} (${source})` }).catch(() => {});
   await logH({ orgId, recordType: "RESERVATION", recordId: rid, actorEmail: actorEmail || "guest", action: "RESERVATION_CREATED", metadata: { ref: doc.ref, source, status, partySize, date, time, tableIds: doc.tableIds.map(String), locationId: String(location._id) } });
   emitH(orgId, "reservation.created", rid, { reservation: { id: String(rid), ref: doc.ref, status, partySize, date, time, source, locationId: String(location._id) }, contactId: sid(link.contactId), contactCreated: link.created });
-  const mail = source !== "walk_in" ? await sendGuest(orgId, doc, location, status === "CONFIRMED" ? "confirmed" : "pending", { token }) : { skipped: "walk_in" };
-  if (status === "PENDING_CONFIRMATION") await notifyRoles({ orgId, locationId: location._id, roles: ["host"], type: "reservation_pending", sourceId: rid, title: "A reservation is waiting for confirmation", body: `${doc.ref}: party of ${partySize} on ${date} at ${time}.` });
+  const mail = source !== "walk_in" && !depositOn ? await sendGuest(orgId, doc, location, status === "CONFIRMED" ? "confirmed" : "pending", { token }) : { skipped: "walk_in" };
+  if (status === "PENDING_CONFIRMATION" && !depositOn) await notifyRoles({ orgId, locationId: location._id, roles: ["host"], type: "reservation_pending", sourceId: rid, title: "A reservation is waiting for confirmation", body: `${doc.ref}: party of ${partySize} on ${date} at ${time}.` });
   return { reservation: doc, token, unassigned: tables.length > 0 && !chosen.length, emailAccepted: !!mail.accepted };
 }
 
@@ -840,7 +848,7 @@ export async function publicInfo(slug) {
   if (!f) return fail("This booking page isn't available.", 404);
   const { loc, org } = f;
   const { areas } = await loadSeating(loc.orgId, loc._id);
-  return { business: loc.senderName || org.name, location: { name: loc.name, address: loc.address || null, phone: loc.phone || null, timeZone: loc.timeZone, hours: loc.hours, closures: (loc.closures || []).map((c) => c.date) }, policy: { maxPartyOnline: loc.policy.maxPartyOnline, horizonDays: loc.policy.horizonDays, cancelNoticeHours: loc.policy.cancelNoticeHours, policyText: loc.policy.policyText || "", needsConfirmation: loc.policy.autoConfirm === false }, areas: areas.filter((a) => !a.closed).map((a) => ({ id: String(a._id), name: a.name })) };
+  return { business: loc.senderName || org.name, location: { name: loc.name, address: loc.address || null, phone: loc.phone || null, timeZone: loc.timeZone, hours: loc.hours, closures: (loc.closures || []).map((c) => c.date) }, policy: { maxPartyOnline: loc.policy.maxPartyOnline, horizonDays: loc.policy.horizonDays, cancelNoticeHours: loc.policy.cancelNoticeHours, policyText: loc.policy.policyText || "", needsConfirmation: loc.policy.autoConfirm === false, deposit: loc.policy.depositPerGuest > 0 && (await depositProvider(String(loc.orgId))) ? { perGuest: loc.policy.depositPerGuest, fromParty: loc.policy.depositFromParty || 1, currency: loc.currency, payWithinMinutes: DEPOSIT_MINUTES } : null }, areas: areas.filter((a) => !a.closed).map((a) => ({ id: String(a._id), name: a.name })) };
 }
 
 export async function publicSlots(slug, date, partySize) {
@@ -861,6 +869,11 @@ export async function publicBook(slug, body = {}) {
   const r = await book({ orgId: String(f.loc.orgId), location: f.loc, actorEmail: null, source: "web", body: { name: body.name, email: body.email, phone: body.phone, partySize: body.partySize, date: body.date, time: body.time, occasion: body.occasion, guestNote: body.note, preferences: body.preferences, areaId: body.areaId, marketingConsent: body.marketingConsent === true, idempotencyKey: `web:${clean(body.idempotencyKey, 70)}` } });
   if (r.error) return r;
   const x = r.reservation;
+  if (x.deposit?.state === "DUE" && !r.repeated) {
+    const pay = await startDeposit({ reservation: x, token: r.token });
+    if (pay.error) { await (await import("./deposits.js")).applyDepositVerdict({ orderId: x._id, provider: null }, "FAILED"); return fail("Card deposits aren't available right now. Please try again later or call the restaurant.", 503); }
+    return { ok: true, ref: x.ref, status: x.status, date: x.date, time: x.time, partySize: x.partySize, manageToken: r.token || null, deposit: { amount: x.deposit.amountMinor / 100, currency: x.deposit.currency, payWithinMinutes: DEPOSIT_MINUTES }, paymentUrl: pay.paymentUrl };
+  }
   return { ok: true, ref: x.ref, status: x.status, date: x.date, time: x.time, partySize: x.partySize, manageToken: r.token || null, emailSent: r.repeated ? null : !!r.emailAccepted };
 }
 
@@ -874,11 +887,12 @@ async function byToken(token) {
   return loc ? { r, loc } : null;
 }
 
-const guestSafe = (r, loc, business) => ({ ref: r.ref, status: r.status, date: r.date, time: r.time, partySize: r.partySize, timeZone: r.timeZone, name: r.guest?.name, occasion: r.occasion || null, business, location: { name: loc.name, address: loc.address || null, phone: loc.phone || null }, canCancel: ["REQUESTED", "PENDING_CONFIRMATION", "CONFIRMED"].includes(r.status) && Date.now() < new Date(r.start).getTime() - (loc.policy?.cancelNoticeHours ?? 0) * 3600000, cancelNoticeHours: loc.policy?.cancelNoticeHours ?? 0, canGiveFeedback: r.status === "COMPLETED" && !r.feedback, feedbackGiven: !!r.feedback });
+const guestSafe = (r, loc, business) => ({ ref: r.ref, status: r.status, deposit: r.deposit ? { state: r.deposit.state, amount: r.deposit.amountMinor / 100, currency: r.deposit.currency } : null, date: r.date, time: r.time, partySize: r.partySize, timeZone: r.timeZone, name: r.guest?.name, occasion: r.occasion || null, business, location: { name: loc.name, address: loc.address || null, phone: loc.phone || null }, canCancel: ["REQUESTED", "PENDING_CONFIRMATION", "CONFIRMED"].includes(r.status) && Date.now() < new Date(r.start).getTime() - (loc.policy?.cancelNoticeHours ?? 0) * 3600000, cancelNoticeHours: loc.policy?.cancelNoticeHours ?? 0, canGiveFeedback: r.status === "COMPLETED" && !r.feedback, feedbackGiven: !!r.feedback });
 
 export async function publicManageView(token) {
-  const f = await byToken(token);
+  let f = await byToken(token);
   if (!f) return fail("This link has expired or isn't valid.", 404);
+  if (f.r.deposit?.state === "DUE") { await checkDepositOnReturn(f.r); f = await byToken(token); }
   return { reservation: guestSafe(f.r, f.loc, f.loc.senderName || (await businessName(String(f.r.orgId)))) };
 }
 
@@ -906,6 +920,7 @@ export async function publicManageAction(token, { action, reason, rating, commen
 // ---------- reminders (called from the existing engagement cron) ----------
 export async function processReservationReminders({ now = new Date(), limit = 100 } = {}) {
   const c = await hcol();
+  const deposits = await sweepDueDeposits({ now }).catch((e) => ({ error: e.message }));
   const due = await c.find({ kind: KINDS.reservation, status: "CONFIRMED", "reminder.dueAt": { $lte: now }, "reminder.sentAt": null, start: { $gt: now } }).limit(limit).toArray();
   let sent = 0, failed = 0;
   for (const r of due) {
@@ -916,7 +931,7 @@ export async function processReservationReminders({ now = new Date(), limit = 10
     const out = loc ? await sendGuest(String(r.orgId), r, loc, "reminder") : { failed: true };
     if (out.accepted) sent++; else if (out.failed) failed++;
   }
-  return { due: due.length, sent, failed };
+  return { due: due.length, sent, failed, deposits };
 }
 
 /** Guest directory: CRM contacts who have a reservation at a location the caller may see (SOW 9.1). */
@@ -936,3 +951,5 @@ export async function listGuests({ orgId, membership, q, limit = 100 }) {
   const lim = Math.min(Math.max(intIn(limit, 1, 500) ?? 100, 1), 500);
   return { guests: rows.filter((r) => contacts.has(String(r._id))).slice(0, lim).map((r) => { const x = contacts.get(String(r._id)); return { contactId: String(r._id), name: x.name, email: x.email || null, phone: x.phone || null, reservations: r.reservations, visits: r.visits, lastReservationAt: r.last }; }) };
 }
+
+export { releaseLocks, removeCovers, sendGuest };

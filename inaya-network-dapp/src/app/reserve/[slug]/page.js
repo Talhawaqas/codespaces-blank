@@ -44,7 +44,7 @@ export default function ReservePage() {
 
   const submit = async (e) => {
     e.preventDefault(); setBusy(true); setFormError("");
-    try { setDone(await api(`/api/reserve/${slug}`, { method: "POST", body: JSON.stringify({ ...f, partySize: party, date, time, idempotencyKey: key }) })); }
+    try { const r = await api(`/api/reserve/${slug}`, { method: "POST", body: JSON.stringify({ ...f, partySize: party, date, time, idempotencyKey: key }) }); if (r.paymentUrl) { window.location.assign(r.paymentUrl); return; } setDone(r); }
     catch (err) { setFormError(err.message + (err.data?.alternatives?.length ? ` Other times that day: ${err.data.alternatives.join(", ")}.` : "")); if (err.data?.alternatives) { setTime(""); } }
     finally { setBusy(false); }
   };
@@ -98,6 +98,7 @@ export default function ReservePage() {
                 <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}><label>Website<input tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} /></label></div>
                 <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={f.marketingConsent} onChange={(e) => setF({ ...f, marketingConsent: e.target.checked })} /><span>Email me news and offers from {info.business}. Optional, and separate from this booking: you can unsubscribe at any time.</span></label>
                 <p className="text-sm text-slate-500">We use your details to manage this reservation and to send your confirmation and reminder.{info.policy.needsConfirmation ? " The restaurant confirms each booking by email." : ""}{info.policy.cancelNoticeHours ? ` You can cancel online up to ${info.policy.cancelNoticeHours} hours before.` : ""}</p>
+                {info.policy.deposit && party >= info.policy.deposit.fromParty && <p className="text-sm text-slate-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">A deposit of {info.policy.deposit.currency} {info.policy.deposit.perGuest} per guest ({info.policy.deposit.currency} {(info.policy.deposit.perGuest * party).toFixed(2)} for {party}) is paid by card on the next page. Your table is held for {info.policy.deposit.payWithinMinutes} minutes while you pay.</p>}
                 {info.policy.policyText && <p className="text-sm text-slate-600 border-l-2 border-slate-300 pl-3">{info.policy.policyText}</p>}
               </>
             )}

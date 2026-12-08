@@ -27,16 +27,16 @@ async function stripeApi(secret, method, path, body = null, { fetchImpl = fetch,
   if (!r.ok) throw Object.assign(new Error(j?.error?.message ? `Stripe: ${j.error.message}` : `Stripe returned ${r.status}`), { status: 502 });
   return j;
 }
-export async function startStripe({ store, order, totalMinor, successUrl, cancelUrl, customerEmail, fetchImpl = fetch }) {
+export async function startStripe({ store, order, totalMinor, successUrl, cancelUrl, customerEmail, purpose = null, fetchImpl = fetch }) {
   const secret = openSafe(store.payments?.stripe?.secretSealed); if (!secret) return fail("Card payments aren't set up for this store.", 409);
   const s = await stripeApi(secret, "POST", "/checkout/sessions", {
     mode: "payment", client_reference_id: order.orderId, customer_email: customerEmail || undefined, success_url: successUrl, cancel_url: cancelUrl,
     expires_at: Math.floor(Date.now() / 1000) + 31 * 60, payment_method_types: { 0: "card" },
-    line_items: { 0: { quantity: 1, price_data: { currency: order.currency.toLowerCase(), unit_amount: totalMinor, product_data: { name: `Order ${order.orderNumber}` } } } },
+    line_items: { 0: { quantity: 1, price_data: { currency: order.currency.toLowerCase(), unit_amount: totalMinor, product_data: { name: purpose === "deposit" ? `Booking deposit ${order.orderNumber}` : `Order ${order.orderNumber}` } } } },
     metadata: { orderId: order.orderId, orgId: sid(store.orgId), storeId: sid(store._id), orderNumber: order.orderNumber },
     payment_intent_data: { metadata: { orderId: order.orderId, orderNumber: order.orderNumber } },
   }, { fetchImpl, idem: `inaya-${order.orderId}` });
-  await savePayment({ orgId: store.orgId, storeId: store._id, orderId: toObjectId(order.orderId), provider: "stripe", providerRef: s.id, amountMinor: totalMinor, currency: order.currency, state: "CREATED", mode: store.payments.stripe.mode });
+  await savePayment({ orgId: store.orgId, storeId: store._id, orderId: toObjectId(order.orderId), provider: "stripe", providerRef: s.id, amountMinor: totalMinor, currency: order.currency, state: "CREATED", mode: store.payments.stripe.mode, ...(purpose ? { purpose, label: order.orderNumber } : {}) });
   return { redirectUrl: s.url, providerRef: s.id };
 }
 /** Stripe-Signature: t=timestamp,v1=hex(HMAC-SHA256(secret, `${t}.${rawBody}`)); 5-minute tolerance. */
@@ -58,14 +58,14 @@ async function safepayApi(env, secret, method, path, body = null, fetchImpl = fe
   if (!r.ok) throw Object.assign(new Error(`Safepay returned ${r.status}${why ? `: ${why}` : j?.status?.message ? `: ${j.status.message}` : ""}`), { status: 502 });
   return j;
 }
-export async function startSafepay({ store, order, totalMinor, successUrl, cancelUrl, fetchImpl = fetch }) {
+export async function startSafepay({ store, order, totalMinor, successUrl, cancelUrl, purpose = null, fetchImpl = fetch }) {
   const sp = store.payments?.safepay || {}; const secret = openSafe(sp.secretSealed); const env = sp.environment;
   if (!secret || !sp.apiKey || !SAFEPAY[env]) return fail("Safepay isn't set up for this store.", 409);
   const init = await safepayApi(env, secret, "POST", "/order/payments/v3/", { merchant_api_key: sp.apiKey, intent: "CYBERSOURCE", mode: "payment", currency: order.currency, amount: totalMinor, metadata: { order_id: order.orderId } }, fetchImpl); // Safepay accepts only known meta keys (order_id); others are rejected (verified on sandbox)
   const tracker = init?.data?.tracker?.token; if (!tracker) throw Object.assign(new Error("Safepay didn't return a checkout session."), { status: 502 });
   const pass = await safepayApi(env, secret, "POST", "/client/passport/v1/token", null, fetchImpl);
   const tbt = typeof pass?.data === "string" ? pass.data : pass?.data?.token; if (!tbt) throw Object.assign(new Error("Safepay didn't return a checkout token."), { status: 502 });
-  await savePayment({ orgId: store.orgId, storeId: store._id, orderId: toObjectId(order.orderId), provider: "safepay", providerRef: tracker, amountMinor: totalMinor, currency: order.currency, state: "CREATED", mode: env });
+  await savePayment({ orgId: store.orgId, storeId: store._id, orderId: toObjectId(order.orderId), provider: "safepay", providerRef: tracker, amountMinor: totalMinor, currency: order.currency, state: "CREATED", mode: env, ...(purpose ? { purpose, label: order.orderNumber } : {}) });
   const q = new URLSearchParams({ environment: env, tracker, tbt, source: "hosted", redirect_url: successUrl, cancel_url: cancelUrl });
   return { redirectUrl: `${SAFEPAY[env].checkout}?${q.toString()}`, providerRef: tracker };
 }
@@ -113,6 +113,11 @@ export async function reconcilePayment({ paymentId = null, provider = null, prov
       await audit({ orgId: p.orgId, actorEmail: SYSTEM_ACTOR, recordType: "ONLINE_PAYMENT", recordId: p._id, action: "PAYMENT_MISMATCH", metadata: { provider: p.provider, expected: p.amountMinor, got: verdict.amountMinor, currency: verdict.currency } });
       return { state: "MISMATCH" };
     }
+    if (p.purpose === "deposit") { // a restaurant booking deposit: no sales order; the reservation is updated instead
+      if (p.state !== verdict.state) await setPaymentState(p, verdict.state, { paidAt: p.paidAt || nowIso(), providerPaymentRef: verdict.ref, fee: verdict.fee, net: verdict.net });
+      const { applyDepositVerdict } = await import("../hospitality/deposits.js"); await applyDepositVerdict(p, verdict.state);
+      return { state: verdict.state };
+    }
     if (!["PAID", "REFUNDED", "DISPUTED"].includes(p.state) || p.state !== verdict.state) {
       const rec = await recordProviderPayment({ orgId: sid(p.orgId), orderId, method: "CARD", amountMinor: p.amountMinor, reference: `${p.provider}:${verdict.ref}`, provider: p.provider });
       if (rec.error && /cancelled/i.test(rec.error)) {
@@ -129,6 +134,7 @@ export async function reconcilePayment({ paymentId = null, provider = null, prov
     if (verdict.state !== "PAID") await flagOrder(p, verdict);
     return { state: verdict.state };
   }
+  if (["FAILED", "EXPIRED"].includes(verdict.state) && p.purpose === "deposit") { if (p.state !== verdict.state) await setPaymentState(p, verdict.state); const { applyDepositVerdict } = await import("../hospitality/deposits.js"); await applyDepositVerdict(p, verdict.state); return { state: verdict.state }; }
   if (["FAILED", "EXPIRED"].includes(verdict.state)) { if (p.state !== verdict.state) { await setPaymentState(p, verdict.state); await expireOrder({ orgId: sid(p.orgId), orderId, reason: verdict.state === "FAILED" ? "Card payment failed" : "Card payment not completed" }); } return { state: verdict.state }; }
   return { state: "PENDING" };
 }
@@ -179,7 +185,7 @@ export async function listPayments({ orgId, membership, days = 60 }) {
   const c = await ccol(); const since = new Date(Date.now() - Math.min(366, Math.max(1, days)) * 86400000).toISOString();
   const rows = await c.find({ orgId: oid(orgId), kind: OK.payment, createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(500).toArray();
   const { salesOrders } = await getOrgCollections(); const ords = new Map((await salesOrders.find({ _id: { $in: rows.map((r) => r.orderId) } }, { projection: { orderNumber: 1 } }).toArray()).map((o) => [sid(o._id), o.orderNumber]));
-  const view = rows.map((p) => ({ id: sid(p._id), orderId: sid(p.orderId), orderNumber: ords.get(sid(p.orderId)) || null, provider: p.provider, mode: p.mode, reference: p.providerPaymentRef || p.providerRef, amount: fromMinor(p.amountMinor), currency: p.currency, state: p.state, fee: p.fee === null || p.fee === undefined ? null : fromMinor(p.fee), net: p.net === null || p.net === undefined ? null : fromMinor(p.net), createdAt: p.createdAt, paidAt: p.paidAt || null }));
+  const view = rows.map((p) => ({ id: sid(p._id), orderId: sid(p.orderId), orderNumber: ords.get(sid(p.orderId)) || p.label || null, purpose: p.purpose || "order", provider: p.provider, mode: p.mode, reference: p.providerPaymentRef || p.providerRef, amount: fromMinor(p.amountMinor), currency: p.currency, state: p.state, fee: p.fee === null || p.fee === undefined ? null : fromMinor(p.fee), net: p.net === null || p.net === undefined ? null : fromMinor(p.net), createdAt: p.createdAt, paidAt: p.paidAt || null }));
   const paidRows = view.filter((x) => x.state === "PAID");
   return { payments: view, totals: { paid: paidRows.reduce((n, x) => n + x.amount, 0), fees: paidRows.reduce((n, x) => n + (x.fee || 0), 0), net: paidRows.reduce((n, x) => n + (x.net ?? x.amount), 0), pending: view.filter((x) => x.state === "CREATED").length, mismatched: view.filter((x) => x.state === "MISMATCH").length } };
 }

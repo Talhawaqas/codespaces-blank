@@ -10,6 +10,7 @@ import { hcol, KINDS, CAN, fail, clean, nowIso, oid, sid, intIn, isEmail, normEm
 export const DEFAULT_POLICY = {
   slotMinutes: 15, leadMinutes: 60, horizonDays: 60, maxPartyOnline: 8, maxCoversPerSlot: null, autoConfirm: true, confirmAbovePartySize: null,
   cancelNoticeHours: 2, noShowGraceMinutes: 15, reminderHours: 24, lastSeatingMinutes: 60, policyText: "",
+  depositPerGuest: 0, depositFromParty: 1, // card deposits on online bookings (Dec 2026), through the restaurant's own Stripe/Safepay
   turnTimes: [{ maxParty: 2, minutes: 90 }, { maxParty: 4, minutes: 105 }, { maxParty: 6, minutes: 120 }, { maxParty: 99, minutes: 150 }],
 };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -55,6 +56,10 @@ export function normalizePolicy(input = {}, base = DEFAULT_POLICY) {
   out.confirmAbovePartySize = p.confirmAbovePartySize === null || p.confirmAbovePartySize === "" || p.confirmAbovePartySize === undefined ? null : intIn(p.confirmAbovePartySize, 1, 100);
   out.autoConfirm = p.autoConfirm !== false;
   out.policyText = clean(p.policyText, 1000);
+  const dep = Number(p.depositPerGuest ?? 0);
+  if (!Number.isFinite(dep) || dep < 0 || dep > 100000) return { error: "The deposit per guest must be 0 or a positive amount." };
+  out.depositPerGuest = Math.round(dep * 100) / 100;
+  out.depositFromParty = intIn(p.depositFromParty ?? 1, 1, 100); if (out.depositFromParty === null) return { error: "depositFromParty is out of range." };
   const tt = Array.isArray(p.turnTimes) ? p.turnTimes : [];
   if (!tt.length || tt.length > 8) return { error: "Give between 1 and 8 turn times." };
   out.turnTimes = [];

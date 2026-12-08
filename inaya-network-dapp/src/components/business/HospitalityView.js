@@ -162,7 +162,7 @@ function ReservationsTab({ orgId, location, locationId, can, options }) {
               {(view === "month" ? list.slice(0, 6) : list).map((r) => (
                 <button key={r.id} className={`${row} w-full text-left`} onClick={() => setOpen(r.id)}>
                   <span className="text-sm text-[var(--inaya-text-primary)]"><strong>{r.time}</strong> · {r.guest.name} · party of {r.partySize}{r.type !== "table" ? ` · ${label(r.type)}` : ""}</span>
-                  <span className={muted}>{r.tableLabels?.length ? `Table ${r.tableLabels.join(" + ")}` : "No table"} · <span className={STATUS_TONE[r.status]}>{label(r.status)}</span> · {r.ref}</span>
+                  <span className={muted}>{r.tableLabels?.length ? `Table ${r.tableLabels.join(" + ")}` : "No table"} · <span className={STATUS_TONE[r.status]}>{label(r.status)}</span> · {r.ref}{r.deposit ? ` · Deposit ${r.deposit.state === "PAID" ? "paid" : r.deposit.state === "DUE" ? "due" : r.deposit.state.toLowerCase()}` : ""}</span>
                 </button>
               ))}
               {view === "month" && list.length > 6 && <button className={ghost} onClick={() => { setDate(d); setView("day"); }}>Show all {list.length}</button>}
@@ -242,6 +242,7 @@ function ReservationDetail({ orgId, id, can, options, location, onClose, onChang
                 <p className={muted}>Table: {r.tableLabels?.length ? r.tableLabels.join(" + ") : "not assigned"} · Came in by {label(r.source).toLowerCase()}</p>
                 {r.guest.email !== undefined && <p className={muted}>{r.guest.email || "No email"} · {r.guest.phone || "No phone"}</p>}
                 {r.occasion && <p className={muted}>Occasion: {r.occasion}</p>}
+                {r.deposit && <p className={muted}>Card deposit: {r.deposit.currency} {Number(r.deposit.amount).toFixed(2)}, {r.deposit.state === "PAID" ? `paid through ${r.deposit.provider === "safepay" ? "Safepay" : "Stripe"}. If you cancel, refund it in that dashboard.` : r.deposit.state === "DUE" ? "waiting for the guest to pay (the table is held for 30 minutes)." : r.deposit.state.toLowerCase() + "."}</p>}
                 {r.guestNote && <p className={muted}>Guest request: {r.guestNote}</p>}
                 {r.preferences && <p className={muted}>Seating preference: {r.preferences}</p>}
                 {r.internalNote && <p className="text-amber-400 text-[12px]">Staff note: {r.internalNote}</p>}

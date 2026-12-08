@@ -168,6 +168,7 @@ export async function integrationStatus({ orgId, membership }) {
   const sms = !!(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER);
   let linkedDishes = 0, tillTickets = 0;
   try { const { hcol, KINDS } = await import("./store.js"); const c = await hcol(); const org = toObjectId(orgId); [linkedDishes, tillTickets] = await Promise.all([c.countDocuments({ orgId: org, kind: KINDS.item, posProductId: { $type: "objectId" }, status: { $ne: "archived" } }), c.countDocuments({ orgId: org, kind: KINDS.ticket, source: "POS" }, { limit: 1 })]); } catch { /* counts are informational */ }
+  let depositsOn = false; try { depositsOn = !!(await (await import("./deposits.js")).depositProvider(orgId)); } catch { /* no store */ }
   return {
     statuses: ["connected_verified", "configured_not_verified", "available", "planned", "unsupported"],
     integrations: [
@@ -178,7 +179,7 @@ export async function integrationStatus({ orgId, membership }) {
       { id: "calendar_google", category: "Calendar", name: "Google Calendar / Outlook two-way sync", status: "planned", detail: "Not built. Sync direction, conflict ownership and cancellation behaviour have to be agreed first." },
       { id: "pos", category: "Point of sale", name: "Inaya POS: recipe stock, food cost and kitchen display", status: tillTickets ? "connected_verified" : linkedDishes ? "configured_not_verified" : "available", detail: tillTickets ? `${linkedDishes} dish(es) linked to the till. Sales take their ingredients out of stock, record the food cost and appear on the Kitchen screen.` : linkedDishes ? `${linkedDishes} dish(es) linked to the till; no sale of one has been made yet.` : "Link a menu item to a Non-stock till product (Menu & recipes > Edit) so its sales use the recipe's ingredients and show on the Kitchen screen. Other POS systems aren't connected." },
       { id: "table_ordering", category: "Ordering", name: "Order from the table (QR code)", status: "available", detail: "Turn it on per table under Settings > Tables & seating. Guests pay at the till; no card details are taken." },
-      { id: "payments", category: "Payments", name: "Deposits and card payments", status: "planned", detail: "Not built. Card details are never stored." },
+      { id: "payments", category: "Payments", name: "Booking deposits by card", status: depositsOn ? "configured_not_verified" : "available", detail: "Online bookings can take a per-guest deposit through your own Stripe or Safepay account (Online Store settings). Card details are never stored." },
       { id: "accounting", category: "Accounting", name: "External accounting platforms", status: "planned", detail: "Supplier bills go to Finance and the AI Bookkeeper inside the workspace." },
       { id: "delivery_marketplaces", category: "Delivery", name: "Food-delivery marketplaces", status: "unsupported", detail: "Outside this product's scope." },
     ],

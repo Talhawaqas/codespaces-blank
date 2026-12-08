@@ -755,6 +755,57 @@ test("incidents: anyone on the team can raise one; details are limited to manage
   assert.ok(note && !/Cold food|upset/.test(`${note.title} ${note.body}`), "the alert names the kind of incident, never the detail");
 });
 
+test("booking deposits: web bookings above the threshold hold the table until the restaurant's own Stripe confirms payment", async () => {
+  const D = await import("../src/lib/hospitality/deposits.js");
+  assert.equal(D.depositFor({ depositPerGuest: 5, depositFromParty: 4 }, 3), 0);
+  assert.equal(D.depositFor({ depositPerGuest: 5, depositFromParty: 4 }, 4), 2000);
+  const { seal } = await import("../src/lib/online/crypto.js");
+  const { ccol } = await import("../src/lib/commerce/store.js");
+  const cc = await ccol();
+  const storeId = (await cc.insertOne({ orgId, kind: "o_store", slug: `dep-${tag}`, payments: { stripe: { enabled: true, mode: "test", secretSealed: seal("sk_test_depositsabcd"), webhookSecretSealed: seal("whsec_x") } } })).insertedId;
+  const slug = `hosp-${tag}`;
+  assert.ok(!(await L.updateLocation({ ...as(manager), locationId: ctx.loc, onlineBooking: true, policy: { depositPerGuest: 5, depositFromParty: 2 } })).error);
+  const st = { paid: false, amount: 0 }; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init = {}) => {
+    const url = String(u);
+    if (init.method === "POST" && url.endsWith("/checkout/sessions")) { st.amount = Number(new URLSearchParams(init.body).get("line_items[0][price_data][unit_amount]")); st.ref = new URLSearchParams(init.body).get("metadata[orderId]"); st.n = (st.n || 0) + 1; return new Response(JSON.stringify({ id: `cs_dep_${tag}_${st.n}`, url: "https://checkout.stripe.test/pay" })); }
+    if (url.includes(`/checkout/sessions/cs_dep_${tag}`)) return new Response(JSON.stringify({ id: url.split("/checkout/sessions/")[1].split("?")[0], payment_status: st.paid ? "paid" : "unpaid", status: st.paid ? "complete" : "open", amount_total: st.amount, currency: "pkr", metadata: { orderId: st.ref }, payment_intent: { id: "pi_1", latest_charge: { refunded: false, disputed: false } } }));
+    return realFetch(u, init);
+  };
+  try {
+    const d = addDaysKey(day, 6);
+    const slots = await R.publicSlots(slug, d, 3); assert.ok(slots.slots?.length, JSON.stringify(slots));
+    const time = slots.slots[Math.floor(slots.slots.length / 2)].time;
+    const b = await R.publicBook(slug, { name: "Deposit Guest", email: `dep-${tag}@test.invalid`, partySize: 3, date: d, time, idempotencyKey: `dep-${tag}` });
+    assert.equal(b.paymentUrl, "https://checkout.stripe.test/pay", b.error);
+    assert.equal(b.status, "REQUESTED"); assert.equal(b.deposit.amount, 15); assert.equal(st.amount, 1500);
+    const view0 = await R.publicManageView(b.manageToken);
+    assert.equal(view0.reservation.deposit.state, "DUE", "a redirect alone is never proof of payment");
+    st.paid = true;
+    const view1 = await R.publicManageView(b.manageToken);
+    assert.equal(view1.reservation.deposit.state, "PAID"); assert.equal(view1.reservation.status, "CONFIRMED");
+    const row = await db.collection("calendar_records").findOne({ kind: "h_reservation", ref: b.ref, orgId });
+    assert.equal(row.depositToken, undefined, "the temporary link token is dropped once paid");
+    // an unpaid one releases its table after the time limit
+    st.paid = false;
+    const time2 = slots.slots[Math.floor(slots.slots.length / 2) + 1]?.time || slots.slots[0].time;
+    const b2 = await R.publicBook(slug, { name: "Late Payer", email: `late-${tag}@test.invalid`, partySize: 2, date: d, time: time2, idempotencyKey: `dep2-${tag}` });
+    assert.ok(b2.paymentUrl, b2.error);
+    const sw = await D.sweepDueDeposits({ now: new Date(Date.now() + 31 * 60000) });
+    assert.ok(sw.released >= 1);
+    const r2 = await db.collection("calendar_records").findOne({ kind: "h_reservation", ref: b2.ref, orgId });
+    assert.equal(r2.status, "CANCELLED"); assert.equal(r2.deposit.state, "UNPAID");
+    assert.equal(await db.collection("calendar_records").countDocuments({ kind: "h_lock", reservationId: r2._id }), 0, "the table is free again");
+    // staff and phone bookings never ask for a deposit
+    const s1 = await R.createReservation({ ...as(manager), locationId: ctx.loc, name: "Phone Guest", partySize: 4, date: d, time, source: "phone" });
+    assert.equal(s1.reservation.deposit, null, s1.error);
+  } finally {
+    globalThis.fetch = realFetch;
+    await L.updateLocation({ ...as(manager), locationId: ctx.loc, onlineBooking: false, policy: { depositPerGuest: 0 } });
+    await cc.deleteMany({ orgId, kind: { $in: ["o_store", "o_payment"] } }); void storeId;
+  }
+});
+
 test("overview and reports: real counts, role-shaped cards, honest 'insufficient data', manager-only", async () => {
   const o = await P.hospitalityOverview({ ...as(manager), locationId: ctx.loc });
   assert.ok(o.cards.reservations && o.cards.stock && o.cards.operations, o.error);
