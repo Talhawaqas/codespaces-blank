@@ -73,8 +73,8 @@ function makeRealSqliteFixture(label) {
   return filePath;
 }
 
-test("connectorRegistry lists the relational and rmsOpenVms connectors, and only those, this pass", () => {
-  assert.deepEqual(listAllConnectorTypes(), ["relational", "rmsOpenVms"]);
+test("connectorRegistry lists the relational, rmsOpenVms, adabas and mainframeFile connectors", () => {
+  assert.deepEqual(listAllConnectorTypes(), ["relational", "rmsOpenVms", "adabas", "mainframeFile"]);
 });
 
 test("registerDataSource creates a source, stores its credential, and tests the connection for real", async () => {

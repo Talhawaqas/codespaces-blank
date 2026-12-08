@@ -19,18 +19,52 @@ async function api(path, options) {
   return data;
 }
 
-// Only "relational" is a real, implemented connector this pass --
-// Adabas/VSAM/IMS/RMS-OpenVMS are not offered here because they don't
-// exist yet, not because the UI forgot them. See
+// Every connector offered here is real and was tested against the real
+// system (or, for mainframe files, real COBOL/EBCDIC data). Live VSAM/IMS
+// access is not offered: it needs a z/OS system to test against. See
 // docs/MAINFRAME_DATA_ACCESS_CAPABILITY_AUDIT.md.
+// Field options: optional (not required), secret (password input), multiline (textarea), choices (select).
 const CONNECTOR_FIELDS = {
   relational: [
-    { key: "filePath", label: "SQLite file path", placeholder: "/path/to/database.sqlite" },
+    { key: "filePath", label: "SQLite file path" },
+  ],
+  rmsOpenVms: [
+    { key: "host", label: "OpenVMS host" },
+    { key: "username", label: "Username" },
+    { key: "password", label: "Password", secret: true },
+    { key: "filePath", label: "File (e.g. DKA0:[DATA]CUSTOMERS.DAT)" },
+  ],
+  adabas: [
+    { key: "host", label: "Adabas host" },
+    { key: "port", label: "ADATCP port (default 60001)", optional: true },
+    { key: "dbid", label: "Database ID (DBID)" },
+    { key: "fileNumber", label: "File number" },
+    { key: "tableName", label: "Table name (optional)", optional: true },
+    { key: "fieldNames", label: 'Column names, JSON (optional), e.g. {"AA":"PERSONNEL_ID"}', optional: true, multiline: true },
+  ],
+  mainframeFile: [
+    { key: "transport", label: "Transport", choices: ["sftp", "ftps", "ftp"] },
+    { key: "host", label: "Host" },
+    { key: "port", label: "Port (optional)", optional: true },
+    { key: "username", label: "Username" },
+    { key: "password", label: "Password (or private key below)", secret: true, optional: true },
+    { key: "privateKey", label: "SSH private key (optional)", optional: true, multiline: true, secret: true },
+    { key: "path", label: "File path, or z/OS dataset in quotes: 'PROD.CUST.UNLOAD'" },
+    { key: "copybook", label: "COBOL copybook", multiline: true },
+    { key: "recordFormat", label: "Record format", choices: ["F", "V", "VB"] },
+    { key: "recordLength", label: "Record length (optional, fixed files)", optional: true },
+    { key: "codepage", label: "Code page", choices: ["cp037", "cp1140", "cp500", "cp273", "ascii", "latin1"] },
+    { key: "segmentField", label: "IMS: segment code field (optional)", optional: true },
+    { key: "segments", label: 'IMS: segments JSON (optional), e.g. {"CUST":"CUSTOMER-SEG"}', optional: true, multiline: true },
+    { key: "parents", label: 'IMS: parents JSON (optional), e.g. {"ORDER-SEG":"CUSTOMER-SEG"}', optional: true, multiline: true },
   ],
 };
 
 const CONNECTOR_LABELS = {
   relational: "Relational (SQLite reference connector)",
+  rmsOpenVms: "OpenVMS RMS (SSH)",
+  adabas: "Adabas (ADATCP)",
+  mainframeFile: "Mainframe file: VSAM / IMS unload, sequential (copybook)",
 };
 
 const STATUS_STYLES = {
@@ -55,7 +89,9 @@ function RegisterForm({ orgId, onChanged }) {
     setBusy(true);
     setError("");
     try {
-      await api("/api/orgs/data-sources", { method: "POST", body: JSON.stringify({ orgId, name: name.trim(), connectorType, credentials: fields }) });
+      const defaults = Object.fromEntries(CONNECTOR_FIELDS[connectorType].filter((f) => f.choices).map((f) => [f.key, f.choices[0]]));
+      const credentials = Object.fromEntries(Object.entries({ ...defaults, ...fields }).filter(([, v]) => v !== ""));
+      await api("/api/orgs/data-sources", { method: "POST", body: JSON.stringify({ orgId, name: name.trim(), connectorType, credentials }) });
       setName("");
       setFields({});
       onChanged();
@@ -78,20 +114,23 @@ function RegisterForm({ orgId, onChanged }) {
           <option key={type} value={type}>{CONNECTOR_LABELS[type]}</option>
         ))}
       </select>
-      {CONNECTOR_FIELDS[connectorType].map((f) => (
-        <input
-          key={f.key} type="text" placeholder={f.label} value={fields[f.key] || ""}
-          onChange={(e) => setFields((prev) => ({ ...prev, [f.key]: e.target.value }))}
-          required className="w-full rounded border border-white/10 bg-transparent px-3 py-2 text-sm"
-        />
-      ))}
+      {CONNECTOR_FIELDS[connectorType].map((f) => {
+        const common = {
+          key: f.key, value: fields[f.key] ?? (f.choices ? f.choices[0] : ""), required: !f.optional, "aria-label": f.label,
+          onChange: (e) => setFields((prev) => ({ ...prev, [f.key]: e.target.value })),
+          className: "w-full rounded border border-white/10 bg-transparent px-3 py-2 text-sm",
+        };
+        if (f.choices) return <select {...common}>{f.choices.map((c) => <option key={c} value={c}>{f.label}: {c}</option>)}</select>;
+        if (f.multiline) return <textarea {...common} rows={f.key === "copybook" ? 8 : 3} placeholder={f.label} spellCheck={false} style={f.secret ? { WebkitTextSecurity: "disc" } : undefined} className={`${common.className} font-mono`} />;
+        return <input {...common} type={f.secret ? "password" : "text"} placeholder={f.label} autoComplete="off" />;
+      })}
       {error && <div className="text-sm text-red-400">{error}</div>}
       <button type="submit" disabled={busy} className="rounded bg-[var(--inaya-accent)] px-4 py-2 text-sm font-medium disabled:opacity-50">
         {busy ? "Registering…" : "Register & Test Connection"}
       </button>
       <p className="text-xs text-[var(--inaya-text-muted)]">
-        Adabas/VSAM/IMS/RMS-OpenVMS connectors aren&apos;t offered here yet — they require a real vendor
-        environment to validate against, not yet available. See the completion report for status.
+        VSAM and IMS are read from unloaded files with your copybook. Live VSAM/IMS access (CICS, IMS Connect)
+        isn&apos;t offered: it needs a z/OS system to test against.
       </p>
     </form>
   );

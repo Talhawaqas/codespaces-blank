@@ -67,6 +67,8 @@ export function isLegacyCredentialCryptoConfigured() {
 export const PROVIDER_FIELDS = {
   relational: ["filePath"],
   rmsOpenVms: ["host", "username", "password", "filePath"],
+  adabas: ["host", "dbid", "fileNumber"],
+  mainframeFile: ["transport", "host", "username", "path", "copybook"],
 };
 
 function validateCredentialFields(connectorType, credentials) {

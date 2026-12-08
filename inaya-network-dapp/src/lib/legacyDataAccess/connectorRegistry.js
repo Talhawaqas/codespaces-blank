@@ -25,18 +25,26 @@
 // "relational" (connectors/relational.js, a real node:sqlite reference
 // implementation) and "rmsOpenVms" (connectors/rmsOpenVms.js, a real
 // SSH+DCL connector validated against a genuine VSI OpenVMS x86-64
-// instance -- see docs/mainframe-legacy-data-access-report.md) are
-// registered. Adabas/VSAM/IMS adapters are still NOT implemented -- this
-// codebase's own discipline (established across every prior SOW this
-// project has shipped) is to never ship a mock as proof of compatibility.
+// instance -- see docs/mainframe-legacy-data-access-report.md),
+// "adabas" (connectors/adabas.js, native ADATCP, validated against
+// Software AG Adabas CE 7.5 and cross-checked with Software AG's own Go
+// client) and "mainframeFile" (connectors/mainframeFile.js, unloaded VSAM /
+// IMS / sequential record files over SFTP or FTP/FTPS decoded with a COBOL
+// copybook) are registered. Live VSAM/IMS access (CICS, IMS Connect) is NOT
+// built: there is no z/OS system to test against, and this codebase never
+// ships a mock as proof of compatibility.
 // See docs/MAINFRAME_DATA_ACCESS_CAPABILITY_AUDIT.md.
 
 import * as relational from "./connectors/relational.js";
 import * as rmsOpenVms from "./connectors/rmsOpenVms.js";
+import * as adabas from "./connectors/adabas.js";
+import * as mainframeFile from "./connectors/mainframeFile.js";
 
 export const CONNECTORS = {
   relational,
   rmsOpenVms,
+  adabas,
+  mainframeFile,
 };
 
 export function listAvailableConnectorTypes() {

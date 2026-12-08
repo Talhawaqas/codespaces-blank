@@ -217,3 +217,11 @@ Adabas are next; VSAM and IMS are a future feature.** Both RMS/OpenVMS
 and Adabas have real, free community-edition paths to a VirtualBox test
 environment (above) — that's the natural next connector work once
 you're ready.
+
+## Update, December 2026: Adabas and mainframe record files
+
+- **Adabas (verified).** `connectors/adabas.js` speaks ADATCP directly. Tested against Software AG Adabas CE 7.5 (Docker, DBID 12): files 9, 11, 12 and 13 read in full (1272, 1107, 773, 1779 records), including multi-value fields, periodic groups, multi-values inside periodic groups and large objects (first 16 KB plus the full byte length). Records were cross-checked against Software AG's own Go client. A missing file gives Adabas response 17; a closed port gives a connection error. Tests: `test/legacy-adabas.test.mjs` (set `ADABAS_TEST=host:port:dbid`).
+- **VSAM / IMS / sequential files (tested with real files).** `connectors/mainframeFile.js` fetches an unloaded dataset over SFTP, FTP or FTPS (z/OS dataset names in quotes, `SITE RDW` for variable records), splits F / V / VB records and decodes them with the customer's copybook (`copybook.js`, `codepages.js`). IMS unloads with several segment types become one table per segment with parent links. Tested with a GnuCOBOL (IBM mode) file and an EBCDIC cp037 IMS-style unload, over real SFTP, FTP and FTPS servers, and end to end through register → import schema → SQL gateway. Tests: `test/legacy-copybook.test.mjs`.
+- **RMS binary files.** Fixed-length binary RMS files are read by the same connector over the OpenVMS host's SFTP; indexed files are converted to sequential with `CONVERT` first. Not run against OpenVMS this round.
+- **Still not built:** live VSAM (CICS / z/OS Connect) and live IMS (IMS Connect) access, and Adabas writes. They need a z/OS system, or write tests against production-like data, which we don't have.
+- Both new connectors run SQL over the fetched records in an in-memory SQLite table (`connectors/sqlOverRows.js`), up to 200,000 scanned records (Adabas) or 512 MB per file (record files) per query.
