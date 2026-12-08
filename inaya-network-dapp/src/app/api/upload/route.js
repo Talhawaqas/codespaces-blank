@@ -1,3 +1,4 @@
+import { requireWalletPass } from "../../../lib/walletReadAuth.js";
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongodb';
 import { replicateShard } from '@/lib/backupEngine';
@@ -132,6 +133,11 @@ export async function POST(request) {
     const session = hasWalletAddress ? null : await getSession(getRawSessionToken(request));
     if (!hasWalletAddress && !session) {
       return NextResponse.json({ error: "A valid walletAddress or an active session is required." }, { status: 401 });
+    }
+    // Security Review 8 Dec 2026 (F2): a walletAddress alone no longer identifies the caller; the wallet must prove it signed.
+    if (hasWalletAddress) {
+      const denied = requireWalletPass(request, walletAddress);
+      if (denied) return NextResponse.json({ error: denied.error, code: denied.code }, { status: denied.status });
     }
     if (typeof encryptedShard !== 'string' || encryptedShard.length === 0 || encryptedShard.length > MAX_ENCODED_SHARD_LENGTH) {
       return NextResponse.json({ error: "encryptedShard is missing or exceeds the size limit." }, { status: 413 });

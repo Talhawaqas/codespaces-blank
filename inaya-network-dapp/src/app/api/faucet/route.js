@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ethers } from 'ethers';
 import { getClientIp } from '../../../lib/ipAddress.js';
 import { checkRateLimit } from '../../../lib/rateLimit.js';
+import { requireWalletPass } from '../../../lib/walletReadAuth.js';
 import {
   recordFaucetRequest,
   getTotalInayaSentToWallet,
@@ -47,6 +48,10 @@ export async function POST(request) {
     if (!walletAddress || !ethers.isAddress(walletAddress)) {
       return NextResponse.json({ success: false, error: "Invalid wallet address." }, { status: 400 });
     }
+
+    // Security Review 8 Dec 2026 (F3): the wallet must sign, so drips go only to wallets someone actually controls.
+    const denied = requireWalletPass(request, walletAddress);
+    if (denied) return NextResponse.json({ success: false, error: denied.error, code: denied.code }, { status: denied.status });
 
     // SQA-009: bound how many wallets one address can farm per day (the per-wallet lifetime cap alone does not stop many fresh wallets)
     try { await checkRateLimit({ action: 'faucet', key: getClientIp(request), max: 20, windowMs: 24 * 60 * 60 * 1000 }); }

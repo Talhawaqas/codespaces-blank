@@ -26,6 +26,7 @@ import ThemeSwitcher from '../components/ThemeSwitcher';
 import { CHAIN_IDS, ensureChain } from '../lib/chains';
 import { STORAGE_USDT_PER_TB_MONTH, ACCOUNT_FEE_USDT_PER_YEAR, EGRESS_INAYA_PER_HALF_TB, CORPORATE_RESERVE_TIERS, NODE_SHARE_PERCENT, COMPETITOR_PRICES, competitorAnnualCost, formatUsdt } from '../lib/dappPricing';
 import { track } from '@vercel/analytics';
+import { registerWalletSigner, walletFetch } from '../lib/walletPassClient';
 
 // Styling for assistant chat replies rendered via react-markdown — kept
 // outside the component since it never changes between renders.
@@ -2934,6 +2935,8 @@ export default function Home() {
     const { signer } = await authorizedSigner();
     return signer.signMessage(message);
   };
+  // Per-wallet reads, upload and faucet carry a once-a-day wallet signature (Security Review 8 Dec 2026).
+  registerWalletSigner(signMessage);
 
   // ========================================================
   // 🤖 AI DOCS ASSISTANT — CHAT WIDGET STATE (Gemini-backed /api/ai/chat)
@@ -4095,7 +4098,7 @@ export default function Home() {
 
   // ⚡ MONGO BUSINESS PIPELINE ROUTING FOR PINATA
  const uploadToPinata = async (encryptedShard, filename, elementTag, fileHash, shardId) => {
-  const response = await fetch("/api/upload", {
+  const response = await walletFetch("/api/upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -5050,7 +5053,7 @@ export default function Home() {
     setIsFauceting(true);
     setFaucetLog("📡 Requesting test tokens from the Inaya faucet...");
     try {
-      const res = await fetch('/api/faucet', {
+      const res = await walletFetch('/api/faucet', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ walletAddress })

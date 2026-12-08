@@ -10,7 +10,14 @@
 
 import { ethers } from "ethers";
 
-const RPC_URL = process.env.BSC_TESTNET_RPC_URL || "https://data-seed-prebsc-1-s1.binance.org:8545";
+// Security Review 8 Dec 2026 (F4): server-side config only (never a NEXT_PUBLIC_ value), with a second public
+// endpoint tried when the first is down, so one unavailable RPC can't block owner checks.
+const RPC_URLS = [...new Set([
+  process.env.BSC_TESTNET_RPC_URL,
+  process.env.BSC_TESTNET_RPC,
+  "https://data-seed-prebsc-1-s1.binance.org:8545",
+  "https://data-seed-prebsc-2-s1.binance.org:8545",
+].filter(Boolean))];
 const INAYA_CUSTODY_ADDRESS = "0x7F5E6cF1353beEE4fc19FD46Dd6EaD0B3895a888";
 const CUSTODY_ASSETS_ABI = ["function assets(bytes32) public view returns (address owner, string shardACID, string shardBCID, uint256 timestamp)"];
 const MAX_SIGNATURE_AGE_MS = 5 * 60 * 1000; // 5 minutes
@@ -43,9 +50,15 @@ export function verifyMetadataAuth({ action, resourceId, extra, address, message
 /** Cross-checks the signer against the REAL on-chain owner of fileHash — the actual security
  *  anchor for shareFile()/revokeShare(), same as every other file-keyed metadata action. */
 export async function verifyOnChainFileOwner(fileHash, claimedAddress) {
-  const provider = new ethers.JsonRpcProvider(RPC_URL);
-  const custody = new ethers.Contract(INAYA_CUSTODY_ADDRESS, CUSTODY_ASSETS_ABI, provider);
-  const [owner] = await custody.assets(fileHash);
+  let owner; let lastErr;
+  for (const url of RPC_URLS) {
+    try {
+      const provider = new ethers.JsonRpcProvider(url, 97, { staticNetwork: true });
+      [owner] = await new ethers.Contract(INAYA_CUSTODY_ADDRESS, CUSTODY_ASSETS_ABI, provider).assets(fileHash);
+      break;
+    } catch (err) { lastErr = err; }
+  }
+  if (owner === undefined) throw new Error(`Could not reach the chain to verify ownership: ${lastErr?.shortMessage || lastErr?.message || "RPC unavailable"}`);
   if (owner === ethers.ZeroAddress) throw new Error(`No asset found on-chain for fileHash "${fileHash}".`);
   if (owner.toLowerCase() !== claimedAddress.toLowerCase()) {
     throw new Error("Signer is not the on-chain owner of this file.");

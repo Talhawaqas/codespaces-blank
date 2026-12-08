@@ -1,5 +1,6 @@
 "use client";
 
+import { walletFetch } from "../lib/walletPassClient";
 // src/components/OsHomeSection.js
 //
 // Enterprise OS SOW, Phase 7 — the dApp's OS Home, the wallet-scoped
@@ -13,7 +14,7 @@ import { useState, useEffect, useCallback } from "react";
 import TrustHealthCard from "./TrustHealthCard";
 
 async function api(path, opts) {
-  const res = await fetch(path, opts);
+  const res = await walletFetch(path, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
   return data;

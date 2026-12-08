@@ -1,5 +1,6 @@
 "use client";
 
+import { walletFetch } from "../lib/walletPassClient";
 // src/components/NotificationsBell.js
 //
 // Enterprise OS SOW, Phase 3 — surface-agnostic bell + dropdown, same
@@ -12,7 +13,7 @@
 //
 // Org scope: GET/POST /api/orgs/notifications* (session-cookie auth, via
 // requireMembership on the server — no client-side signing needed).
-// Wallet scope: GET is unauthenticated (aggregate data only, same trust
+// Wallet scope: GET carries the daily wallet read pass (walletPassClient.js; was unauthenticated, same trust
 // tier as /api/wallet/trust-health); mark-read/mark-all-read need a real
 // wallet signature, built via signMessage() from WalletContext using
 // verifyMetadataAuth's existing message format so the server can verify
@@ -24,7 +25,7 @@ const SEVERITY_DOT = { info: "bg-[#00f2fe]", warning: "bg-amber-400", critical: 
 const POLL_MS = 60000;
 
 async function api(path, opts) {
-  const res = await fetch(path, opts);
+  const res = await walletFetch(path, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
   return data;

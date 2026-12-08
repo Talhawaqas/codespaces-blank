@@ -1,5 +1,6 @@
 "use client";
 
+import { walletFetch } from "../lib/walletPassClient";
 // src/components/CommandPalette.js
 //
 // Enterprise OS SOW, Phase 4 — Cmd/Ctrl+K overlay, surface-agnostic like
@@ -13,7 +14,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
 async function api(path) {
-  const res = await fetch(path);
+  const res = await walletFetch(path);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
   return data;
