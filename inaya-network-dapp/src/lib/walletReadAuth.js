@@ -12,7 +12,7 @@ import { ethers } from "ethers";
 
 export const WALLET_PASS_HEADER = "x-inaya-wallet-auth";
 export const WALLET_PASS_TTL_MS = 24 * 60 * 60 * 1000;
-const FUTURE_SKEW_MS = 5 * 60 * 1000;
+const FUTURE_SKEW_MS = 60 * 60 * 1000; // tolerate phones and PCs whose clock runs up to an hour fast
 
 export function buildWalletPassMessage(address, issuedAt) {
   return [

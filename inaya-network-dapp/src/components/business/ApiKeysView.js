@@ -114,7 +114,7 @@ export default function ApiKeysView({ orgId }) {
                     {k.createdByEmail} · {new Date(k.createdAt).toLocaleDateString()} {k.revokedAt && `· revoked`}
                   </p>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] mt-0.5">
-                    {k.scope === "read" ? "Read-only" : "Full access"} ·{" "}
+                    {k.scope === "read" ? "Read-only" : k.scope === "support" ? "Support key" : "Full access"} ·{" "}
                     {k.expiresAt
                       ? (new Date(k.expiresAt) <= new Date() ? <span className="text-red-400">expired</span> : `expires ${new Date(k.expiresAt).toLocaleDateString()}`)
                       : <span className="text-amber-400">no expiry (older key, replace it)</span>}{" "}

@@ -25,7 +25,7 @@ test("missing, malformed, other-wallet and forged passes are refused", async () 
   assert.throws(() => verifyWalletPass(forged, wallet.address), /Invalid wallet signature/);
 });
 test("expired and far-future passes are refused", async () => {
-  const old = await pass(wallet, Date.now() - 25 * 3600e3), future = await pass(wallet, Date.now() + 10 * 60e3);
+  const old = await pass(wallet, Date.now() - 25 * 3600e3), future = await pass(wallet, Date.now() + 2 * 3600e3);
   assert.throws(() => verifyWalletPass(old, wallet.address), /expired/);
   assert.throws(() => verifyWalletPass(future, wallet.address), /expired/);
   assert.equal(verifyWalletPass(await pass(wallet, Date.now() - 23 * 3600e3), wallet.address), wallet.address.toLowerCase());

@@ -54,13 +54,27 @@ export async function listApiKeys({ orgId }) {
   const { apiKeys } = await getOrgCollections();
   const rows = await apiKeys.find({ orgId: toObjectId(orgId) }).sort({ createdAt: -1 }).toArray();
   // Never returns tokenHash — even the hash isn't something a client needs.
-  return { apiKeys: rows.map((k) => ({ apiKeyId: k._id.toString(), label: k.label, createdByEmail: k.createdByEmail, createdAt: k.createdAt, revokedAt: k.revokedAt, scope: k.scope || "full", expiresAt: k.expiresAt || null, lastUsedAt: k.lastUsedAt || null })) };
+  return { apiKeys: rows.map((k) => ({ apiKeyId: k._id.toString(), label: k.label, createdByEmail: k.createdByEmail, createdAt: k.createdAt, revokedAt: k.revokedAt, scope: k.kind === "support" ? "support" : (k.scope || "full"), expiresAt: k.expiresAt || null, lastUsedAt: k.lastUsedAt || null })) };
 }
 
 /** The API-key equivalent of requireMembership(req, orgId) — but there is
  *  no orgId parameter here on purpose: the key itself IS the org
  *  assertion, so a route calling this can never be tricked into acting on
  *  a different org than the one the presented key actually belongs to. */
+/** One counter document per key per minute in the existing rate_limit_hits collection (its 24h TTL index on createdAt
+ *  cleans them up), so a busy integration adds ~1,440 small documents a day, not one per request. */
+async function countKeyRequest(keyId) {
+  const { connectToDatabase } = await import("./mongodb.js");
+  const { db } = await connectToDatabase();
+  const now = Date.now(); const minute = Math.floor(now / 60000);
+  const doc = await db.collection("rate_limit_hits").findOneAndUpdate(
+    { action: "api_key_minute", key: `${keyId}:${minute}` },
+    { $inc: { count: 1 }, $setOnInsert: { createdAt: new Date(now) } },
+    { upsert: true, returnDocument: "after" }
+  );
+  return { count: doc?.count ?? 1, retryAfterSeconds: Math.max(1, Math.ceil(((minute + 1) * 60000 - now) / 1000)) };
+}
+
 export async function requireApiKey(req) {
   const authHeader = req.headers.get("authorization");
   if (!authHeader?.startsWith("Bearer ")) return { error: "Missing API key.", status: 401 };
@@ -74,9 +88,8 @@ export async function requireApiKey(req) {
   if (key.expiresAt && new Date(key.expiresAt).getTime() <= Date.now()) return { error: "This API key has expired. Create a new one in Settings.", status: 401, code: "API_KEY_EXPIRED" };
   const method = String(req.method || "GET").toUpperCase();
   if (key.scope === "read" && method !== "GET" && method !== "HEAD") return { error: "This API key is read-only.", status: 403, code: "API_KEY_READ_ONLY" };
-  const { slidingWindowCheck } = await import("./rateLimit.js");
-  const rl = await slidingWindowCheck({ action: "api_key", key: key._id.toString(), max: API_KEY_RATE_PER_MINUTE, windowMs: 60 * 1000 });
-  if (!rl.allowed) return { error: "Too many requests for this API key. Slow down and retry.", status: 429, code: "RATE_LIMITED", retryAfterSeconds: Math.ceil(rl.retryAfterMs / 1000) };
+  const rl = await countKeyRequest(key._id);
+  if (rl.count > API_KEY_RATE_PER_MINUTE) return { error: "Too many requests for this API key. Slow down and retry.", status: 429, code: "RATE_LIMITED", retryAfterSeconds: rl.retryAfterSeconds };
   if (!key.lastUsedAt || Date.now() - new Date(key.lastUsedAt).getTime() > LAST_USED_WRITE_EVERY_MS) {
     apiKeys.updateOne({ _id: key._id }, { $set: { lastUsedAt: new Date().toISOString() } }).catch(() => {});
   }

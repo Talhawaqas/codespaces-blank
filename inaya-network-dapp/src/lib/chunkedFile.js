@@ -7,7 +7,7 @@
 // Why a second format: the original one holds the whole file in memory as base64 text and sends each
 // half through our server, so files over ~5 MB failed (the server function's request limit) and the
 // browser's string limit capped it below ~1 GB. Here:
-//   - the key is PBKDF2(passkey, random 16-byte salt, SHA-256) -> AES-256-GCM; 600,000 rounds since 8 Dec 2026 (kdfIter), 100,000 before;
+//   - the key is PBKDF2(passkey, random 16-byte salt, SHA-256) -> AES-256-GCM; rounds recorded as kdfIter (100,000 if absent);
 //   - the file is read in PIECE_SIZE slices; each piece is encrypted on its own with a random 12-byte IV
 //     and additional data binding it to its upload, position and piece count (so pieces can't be
 //     reordered, dropped or mixed between files without decryption failing);
@@ -26,10 +26,14 @@ export const FORMAT_VERSION = 1;
 export const PIECE_SIZE = 16 * 1024 * 1024;
 // Files at or below this keep the original format (its shards stay under the server's request limit).
 export const CHUNKED_THRESHOLD_BYTES = 3.5 * 1024 * 1024;
-// Security Review 8 Dec 2026: new files use 600,000 PBKDF2 rounds (OWASP 2023 guidance), recorded in the manifest as
-// kdfIter. Manifests without kdfIter were written with 100,000 and still open.
+// Security Review 8 Dec 2026: the round count is recorded in the manifest (kdfIter) and every reader (web, phone)
+// honours it, so it can be raised without breaking old files; manifests without kdfIter mean 100,000.
+// New files stay at 100,000 for now: the phone app derives keys in plain JavaScript (Hermes, no WebCrypto), measured
+// at ~7 s for 100,000 rounds and ~44 s for 600,000. Set PBKDF2_ITERATIONS to STRONG_PBKDF2_ITERATIONS once the phone
+// app uses native PBKDF2 (needs a store build, not an OTA). Files written at 600,000 open everywhere already.
 const LEGACY_PBKDF2_ITERATIONS = 100000;
-export const PBKDF2_ITERATIONS = 600000;
+export const STRONG_PBKDF2_ITERATIONS = 600000;
+export const PBKDF2_ITERATIONS = LEGACY_PBKDF2_ITERATIONS;
 
 const subtle = () => {
   const s = globalThis.crypto?.subtle;

@@ -52,9 +52,9 @@ export async function getWalletPass(address) {
       const header = encode({ address: addr, issuedAt, signature });
       try { localStorage.setItem(storeKey(addr), JSON.stringify({ issuedAt, header })); } catch { /* private mode */ }
       return header;
-    } catch (err) {
+    } catch {
       declinedAt.set(addr, Date.now());
-      throw err;
+      throw new Error("Sign the Inaya read-access message in your wallet to see this. It moves no funds.");
     } finally { inflight.delete(addr); }
   })();
   inflight.set(addr, p);

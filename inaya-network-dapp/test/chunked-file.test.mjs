@@ -59,13 +59,25 @@ test("round trip: 3.5 pieces encrypt, split into alpha/beta halves, and decrypt 
   assert.equal(meta.type, "application/pdf");
 });
 
-test("Security Review 8 Dec 2026: new files record 600k rounds; files from before (no kdfIter, 100k) still open", async () => {
+test("Security Review 8 Dec 2026: rounds are recorded as kdfIter; 600k files and files from before (no kdfIter, 100k) open", async () => {
   const t = memoryTransport();
   const original = randomBytes(1.5 * 1024 * 1024);
+  const { PBKDF2_ITERATIONS, STRONG_PBKDF2_ITERATIONS, deriveKey: dk, encryptPiece: ep } = await import("../src/lib/chunkedFile.js");
   await uploadChunkedFile(fileOf(original), "pk", t);
   const [alpha, beta] = manifests(t);
-  assert.equal(alpha.kdfIter, 600000);
+  assert.equal(alpha.kdfIter, PBKDF2_ITERATIONS);
   assert.equal(sha((await readBack(t, alpha, beta, "pk")).bytes), sha(original));
+  // A file written at 600k (as the live site briefly did) opens through kdfIter.
+  {
+    const key = await dk("pk", Buffer.from(alpha.salt, "base64"), STRONG_PBKDF2_ITERATIONS);
+    const head = await ep(key, new TextEncoder().encode(JSON.stringify({ type: "text/plain" })), { uploadId: alpha.uploadId, index: -1, count: 1 });
+    const body = await ep(key, new TextEncoder().encode("strong"), { uploadId: alpha.uploadId, index: 0, count: 1 });
+    const half = Math.ceil(body.length / 2); const store = new Map([["sa", body.slice(0, half)], ["sb", body.slice(half)]]);
+    const base = { format: alpha.format, version: alpha.version, uploadId: alpha.uploadId, pieceSize: alpha.pieceSize, size: 6, count: 1, salt: alpha.salt, kdfIter: STRONG_PBKDF2_ITERATIONS };
+    const parts = [];
+    await openChunkedFile({ ...base, role: "alpha", header: Buffer.from(head).toString("base64"), pieces: [{ index: 0, key: "sa" }] }, { ...base, role: "beta", pieces: [{ index: 0, key: "sb" }] }, "pk", { getBytes: async (p) => store.get(p.key), onPiece: (p) => parts.push(Buffer.from(p)) });
+    assert.equal(Buffer.concat(parts).toString(), "strong");
+  }
   // A legacy file: written with the 100k key and no kdfIter field.
   const { deriveKey, encryptPiece } = await import("../src/lib/chunkedFile.js");
   const salt = Buffer.from(alpha.salt, "base64");

@@ -150,3 +150,17 @@ test("hardening: lastUsedAt is recorded and listed with scope and expiry", async
   assert.equal(k.apiKeyId, apiKeyId);
   assert.ok(k.lastUsedAt && k.expiresAt && k.scope === "full");
 });
+
+test("hardening: the per-minute limit answers 429 with a retry time once exceeded", async () => {
+  const orgId = newOrgId();
+  const { rawKey, apiKeyId } = await createApiKey({ orgId, actorEmail: email("k") });
+  const { connectToDatabase } = await import("../src/lib/mongodb.js");
+  const { db } = await connectToDatabase();
+  const minute = Math.floor(Date.now() / 60000);
+  await db.collection("rate_limit_hits").updateOne({ action: "api_key_minute", key: `${apiKeyId}:${minute}` }, { $set: { count: 10_000, createdAt: new Date() } }, { upsert: true });
+  const r = await requireApiKey(req(rawKey, "GET"));
+  if (Math.floor(Date.now() / 60000) !== minute) return; // crossed a minute boundary mid-test
+  assert.equal(r.status, 429);
+  assert.ok(r.retryAfterSeconds >= 1 && r.retryAfterSeconds <= 60);
+  await db.collection("rate_limit_hits").deleteMany({ action: "api_key_minute", key: new RegExp(`^${apiKeyId}:`) });
+});
