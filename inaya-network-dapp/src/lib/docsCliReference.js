@@ -43,6 +43,7 @@ export const CLI_TOOLS = [
     packageName: "@inaya-network/node-daemon",
     binary: "inaya-node-daemon",
     install: "npm install -g @inaya-network/node-daemon",
+    desktopApp: true, // also offered as the "Inaya Node" desktop app (see /download/node)
     tagline: "Minimal node operator daemon -- registers your node on-chain and reports heartbeat/telemetry. Does not store or serve shards.",
     commands: [
       { command: "inaya-node-daemon login", detail: "Store the node operator wallet, encrypted at rest. For unattended use: INAYA_PRIVATE_KEY / INAYA_DAEMON_PASSWORD env vars." },

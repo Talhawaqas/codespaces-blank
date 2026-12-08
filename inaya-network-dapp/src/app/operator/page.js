@@ -20,6 +20,7 @@
 // render exactly as before, just selected from OperatorSidebar's left nav
 // instead. No section component, route, or API call changed.
 
+import NodeAppDownload from "@/components/operator/NodeAppDownload";
 import { useState, useEffect, useCallback } from "react";
 import { ethers } from "ethers";
 import OperatorSidebar from "../../components/operator/OperatorSidebar";
@@ -130,6 +131,10 @@ export default function OperatorPage() {
           <p className="text-[var(--inaya-text-muted)] text-[11px]">
             Signing in only proves you own this wallet -- it never moves funds or changes your node's registration.
           </p>
+          <div className="border-t border-[var(--inaya-border)] pt-4 space-y-2">
+            <p className="text-[var(--inaya-text-primary)] text-sm font-semibold">No node yet? Get the desktop app</p>
+            <NodeAppDownload compact />
+          </div>
         </div>
       </div>
     );

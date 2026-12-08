@@ -31,6 +31,18 @@ export default async function CliToolPage({ params }) {
         <code>{tool.install}</code>
       </pre>
 
+      {tool.desktopApp && (
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 mb-6">
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">Prefer not to use the command line?</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 mb-3">The Inaya Node desktop app does the same with buttons: wallet setup, registration and keeping your node online. Same wallet file, so you can switch at any time.</p>
+          <div className="flex flex-wrap gap-2 text-sm">
+            {[["windows", "Windows"], ["mac", "Mac (Apple Silicon)"], ["mac-intel", "Mac (Intel)"], ["linux", "Linux"]].map(([os, label]) => (
+              <a key={os} href={`/download/node?os=${os}`} className="font-medium text-[#0B63E5] dark:text-[#5AA9FF] border border-[#0B63E5]/30 dark:border-[#5AA9FF]/30 rounded-md px-3 py-1.5 hover:bg-[#0B63E5]/5">{label}</a>
+            ))}
+          </div>
+        </div>
+      )}
+
       {tool.guideUrl && (
         <a
           href={tool.guideUrl}
