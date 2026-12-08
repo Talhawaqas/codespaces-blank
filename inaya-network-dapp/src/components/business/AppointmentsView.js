@@ -490,6 +490,21 @@ function AvailabilityTab({ orgId, email, isManager, options }) {
         {msg && <p className="text-sm text-[var(--inaya-text-primary)] mt-2">{msg}</p>}
       </div>
       <div className="space-y-4">
+        {data.self && data.availability.calendarSync && (data.availability.calendarSync.connected || data.availability.calendarSync.available?.length > 0) && (
+          <div className={panel}>
+            <h3 className={h3}>Two-way sync with my Google Calendar or Outlook</h3>
+            <p className={muted}>Sign in to your own calendar account. Your appointments are added to it and kept up to date, and times you&apos;re busy there are blocked here. Only start and end times are read.</p>
+            {data.availability.calendarSync.connected ? (
+              <div className="mt-3 space-y-2">
+                <p className="text-sm text-[var(--inaya-text-primary)]">✓ {data.availability.calendarSync.provider === "google" ? "Google Calendar" : "Outlook"}{data.availability.calendarSync.account ? ` (${data.availability.calendarSync.account})` : ""} · {data.availability.calendarSync.busyBlocks} busy blocks · synced {data.availability.calendarSync.lastSyncAt ? fmtFull(data.availability.calendarSync.lastSyncAt) : "—"}</p>
+                {data.availability.calendarSync.lastError && <p className="text-red-300 text-xs">{data.availability.calendarSync.lastError}</p>}
+                <div className="flex gap-2"><button className={ghost} disabled={busy} onClick={() => call("sync/account/refresh", "POST", {}, (r) => (r.error ? r.error : `Synced: ${r.written} written, ${r.removed} removed, ${r.busyBlocks} busy blocks.`))}>Sync now</button><button className={ghost} disabled={busy} onClick={() => call("sync/account", "DELETE", {}, () => "Disconnected. The appointments we added to your calendar were removed.")}>Disconnect</button></div>
+              </div>
+            ) : (
+              <div className="flex gap-2 mt-3 flex-wrap">{data.availability.calendarSync.available.map((p) => <button key={p} className={primary} disabled={busy} onClick={async () => { const r = await call("sync/account", "POST", { provider: p }, () => "Opening your calendar account…"); if (r?.url) window.location.assign(r.url); }}>{p === "google" ? "Connect Google Calendar" : "Connect Outlook"}</button>)}</div>
+            )}
+          </div>
+        )}
         <div className={panel}>
           <h3 className={h3}>Show my appointments in Google Calendar or Outlook</h3>
           <p className={muted}>Creates a private calendar address. Add it once and new bookings appear automatically (calendar apps refresh it every few hours; Outlook sometimes sooner).</p>

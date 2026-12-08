@@ -867,7 +867,7 @@ export const ROADMAP_STAGES = [
           "Confirmation with a calendar invite and a private link to reschedule or cancel; the link changes whenever the appointment moves",
           "Staff working hours, time off, buffers, notice, booking window, daily limits and round-robin assignment; double bookings refused",
           "Day, week and month views for yourself, the team or a department, with total, completed, upcoming-today and customers-engaged cards",
-          "Google Calendar and Outlook sync without a paid API: a private calendar address out, busy times read from the person's own calendar in",
+          "Two-way Google Calendar and Outlook sync: each person signs in to their own calendar, appointments are written to it and kept up to date, and busy times there block bookings. A private calendar address still works for people who prefer not to connect an account",
           "Email reminders, encrypted notes and attachments, Inaya Meet links, and the meeting outcome written to the CRM record",
         ],
       },

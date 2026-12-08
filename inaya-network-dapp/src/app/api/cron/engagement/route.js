@@ -25,7 +25,7 @@ export async function GET(request) {
       name: "engagement", retries: 0,
       fn: async () => {
         const out = {};
-        for (const [k, f] of [["reminders", () => processDueReminders()], ["campaigns", () => processCampaigns()], ["sequences", () => processDueEnrollments()], ["calendarImports", () => syncDueImports()], ["reservationReminders", () => processReservationReminders()], ["overdueChecklists", () => processOverdueChecklists()], ["activationRequestFiling", () => fileActivationRequests()]]) {
+        for (const [k, f] of [["reminders", () => processDueReminders()], ["campaigns", () => processCampaigns()], ["sequences", () => processDueEnrollments()], ["calendarSync", () => import("../../../../lib/engagement/calendarSync.js").then((m) => m.syncDueCalendars())], ["calendarImports", () => syncDueImports()], ["reservationReminders", () => processReservationReminders()], ["overdueChecklists", () => processOverdueChecklists()], ["activationRequestFiling", () => fileActivationRequests()]]) {
           try { out[k] = await f(); } catch (e) { console.error(`cron/engagement ${k} failed:`, e?.message); out[k] = { error: String(e?.message || e).slice(0, 200) }; }
         }
         return out;

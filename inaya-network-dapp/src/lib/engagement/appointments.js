@@ -26,6 +26,8 @@ import * as MSG from "./messages.js";
 
 export const STATUSES = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"];
 const ACTIVE = ["PENDING", "CONFIRMED"];
+// Two-way Google/Outlook sync for the people involved (calendarSync.js); best effort, the cron catches up.
+const calSync = (orgId, emails) => { import("./calendarSync.js").then((m) => m.syncAppointmentPeople(orgId, emails)).catch(() => {}); };
 export const LOCATION_KINDS = ["inaya_meet", "video_url", "phone", "in_person"];
 export const USE_CASES = {
   healthcare: { label: "Healthcare: patient visits", typeName: "Patient consultation", durationMinutes: 20, location: "in_person" },
@@ -90,10 +92,12 @@ export async function updateCalendarSettings({ orgId, membership, actorEmail, up
 
 // -------------------------------------------------------------- availability
 
+const syncViewOf = (d) => (d?.sync ? { connected: true, provider: d.sync.provider, account: d.sync.account || null, lastSyncAt: d.sync.lastSyncAt || null, lastError: d.sync.lastError || null, busyBlocks: (d.syncedBusy || []).length } : { connected: false, available: [process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? "google" : null, process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET ? "microsoft" : null].filter(Boolean) });
 function availabilityView(doc, staffEmail) {
   return {
     staffEmail: doc?.staffEmail || staffEmail, timeZone: doc?.timeZone || "UTC", weekly: doc?.weekly || DEFAULT_WEEKLY,
     timeOff: (doc?.timeOff || []).filter((t) => new Date(t.end) > new Date()),
+    calendarSync: syncViewOf(doc),
     calendarImport: doc?.importUrlSealed ? { connected: true, lastSyncAt: doc.importedAt || null, lastError: doc.importError || null, busyBlocks: (doc.importedBusy || []).length } : { connected: false },
     feed: { enabled: !!doc?.feedTokenHash },
     bookable: doc?.bookable !== false,
@@ -108,7 +112,7 @@ export async function getAvailabilityDoc(orgId, staffEmail) {
 export async function getAvailability({ orgId, membership, staffEmail }) {
   const email = normEmail(staffEmail || membership.email);
   if (!canActForStaff(membership, email)) return fail("You can only see your own availability.", 403);
-  return { availability: availabilityView(await getAvailabilityDoc(orgId, email), email) };
+  return { availability: availabilityView(await getAvailabilityDoc(orgId, email), email), self: email === normEmail(membership.email) };
 }
 
 export async function saveAvailability({ orgId, membership, actorEmail, staffEmail, timeZone, weekly, timeOff, bookable }) {
@@ -472,6 +476,7 @@ export async function bookAppointment({ orgId, typeId, staffEmail, start, custom
     await logActivity({ orgId, contact: crm.contact, type: "NOTE", subject: `Booked: ${type.name}`, body: `${type.name} on ${s.toISOString()} with ${chosen} (${source}).`, at: nowIso(), actorEmail: actorEmail || "appointments", extra: { appointmentId: String(doc._id) } }).catch(() => {});
   }
   await logOrgActivity({ orgId: toObjectId(orgId), recordType: "APPOINTMENT", recordId: doc._id, actorEmail: actorEmail || email, action: "BOOKED", previousState: null, newState: status, metadata: { typeId: String(type._id), staffEmail: chosen, source } }).catch(() => {});
+  calSync(orgId, [chosen]);
   emitEvent(orgId, "appointment.booked", doc, { contactId: doc.contactId ? String(doc.contactId) : null, contactCreated: !!crm?.created });
   return { appointment: fullAppointment(doc), manageToken: token, manageUrl, emailSent: delivery?.sent !== false };
 }
@@ -530,6 +535,7 @@ export async function transitionAppointment({ orgId, membership, actorEmail, app
   }
   await logOrgActivity({ orgId: toObjectId(orgId), recordType: "APPOINTMENT", recordId: a._id, actorEmail: byCustomer ? a.customer?.email : actorEmail, action: toStatus, previousState: a.status, newState: toStatus, metadata: { byCustomer } }).catch(() => {});
   emitEvent(orgId, `appointment.${toStatus.toLowerCase()}`, next, { contactId: a.contactId ? String(a.contactId) : null });
+  calSync(orgId, [a.staffEmail]);
   return { appointment: fullAppointment(next) };
 }
 
@@ -573,6 +579,7 @@ export async function rescheduleAppointment({ orgId, membership, actorEmail, app
   await notifyStaff(orgId, next, "rescheduled", settings);
   await logOrgActivity({ orgId: toObjectId(orgId), recordType: "APPOINTMENT", recordId: a._id, actorEmail: byCustomer ? a.customer?.email : actorEmail, action: "RESCHEDULED", previousState: new Date(a.start).toISOString(), newState: s.toISOString(), metadata: { byCustomer } }).catch(() => {});
   emitEvent(orgId, "appointment.rescheduled", next);
+  calSync(orgId, [a.staffEmail, next.staffEmail]);
   return { appointment: fullAppointment(next), manageUrl: byCustomer ? manageUrl : undefined, manageToken: byCustomer ? token : undefined };
 }
 

@@ -53,6 +53,10 @@ async function handle(req, ctx) {
       if (b === "import" && !c && method === "POST") return out(await F.connectImport({ ...base, staffEmail: body.staffEmail, url: body.url }));
       if (b === "import" && !c && method === "DELETE") return out(await F.disconnectImport({ ...base, staffEmail: body.staffEmail }));
       if (b === "import" && c === "refresh" && method === "POST") return out(await F.syncImportNow({ ...base, staffEmail: body.staffEmail }));
+      // two-way Google/Outlook sync: each person connects their own account (calendarSync.js)
+      if (b === "account" && !c && method === "POST") return out(await (await import("../../../../../lib/engagement/calendarSync.js")).startConnect({ orgId, membership, provider: body.provider }));
+      if (b === "account" && !c && method === "DELETE") return out(await (await import("../../../../../lib/engagement/calendarSync.js")).disconnect({ orgId, membership }));
+      if (b === "account" && c === "refresh" && method === "POST") return out(await (await import("../../../../../lib/engagement/calendarSync.js")).syncNow({ orgId, membership }));
     }
     if (a === "types") {
       if (!b && method === "GET") return out(await A.listTypes(orgId, { includeArchived: q.archived === "1" }));

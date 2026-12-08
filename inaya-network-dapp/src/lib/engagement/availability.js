@@ -92,6 +92,7 @@ export function computeSlots({ availability, rules: rawRules, booked = [], from,
     ...booked.map((b) => ({ s: new Date(b.start).getTime() - after, e: new Date(b.end).getTime() + before })),
     ...(availability?.timeOff || []).map((b) => ({ s: new Date(b.start).getTime(), e: new Date(b.end).getTime() })),
     ...(availability?.importedBusy || []).map((b) => ({ s: new Date(b.start).getTime() - after, e: new Date(b.end).getTime() + before })),
+    ...(availability?.syncedBusy || []).map((b) => ({ s: new Date(b.start).getTime() - after, e: new Date(b.end).getTime() + before })), // two-way Google/Outlook sync
   ].filter((b) => b.e > b.s);
 
   const perDay = new Map();
