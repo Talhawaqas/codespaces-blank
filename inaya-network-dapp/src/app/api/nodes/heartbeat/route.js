@@ -21,7 +21,10 @@ export async function POST(request) {
     const client = await clientPromise;
     const db = client.db('inaya_network');
     const nodes = db.collection('nodes');
-    const shardQueue = db.collection('shard_queue');
+    // The shard queue lives in the existing _meta collection (kind
+    // 'shard_queue'): the cluster is at its collection cap, so a dedicated
+    // collection can't be created.
+    const shardQueue = db.collection('_meta');
     const now = new Date();
 
     // Phase 5 — append this beat to a capped rolling log so
@@ -29,7 +32,7 @@ export async function POST(request) {
     // just "did the most recent one arrive." $push+$slice keeps this a
     // single atomic write, same discipline as every other capped-array
     // pattern in this codebase.
-    const existing = await nodes.findOne({ nodeId }, { projection: { heartbeatLog: 1 } });
+    const existing = await nodes.findOne({ nodeId }, { projection: { heartbeatLog: 1, lastHeartbeatOkAt: 1 } });
     const heartbeatLog = [...(existing?.heartbeatLog || []), now.toISOString()].slice(-HEARTBEAT_LOG_SIZE);
     const uptimeScoreBps = computeUptimeScoreBps({ heartbeatLog, lastHeartbeatAt: now.toISOString() }, now.getTime());
 
@@ -50,15 +53,29 @@ export async function POST(request) {
       lastErrorAt: lastErrorAt ?? null,
       lastErrorMessage: lastErrorMessage ?? null,
     };
+    // The daemon re-sends its last error on every beat. One older than a
+    // beat this route already accepted has been resolved, so drop it.
+    const okAt = existing?.lastHeartbeatOkAt ? new Date(existing.lastHeartbeatOkAt).getTime() : 0;
+    if (lastErrorAt && okAt && new Date(lastErrorAt).getTime() < okAt) {
+      updateFields.lastErrorAt = null;
+      updateFields.lastErrorMessage = null;
+    }
     if (operatorWallet) updateFields.operatorWallet = operatorWallet.toLowerCase();
     await nodes.updateOne({ nodeId }, { $set: updateFields }, { upsert: true });
     const remainingGB = (totalCapacityGB ?? 0) - (usedCapacityGB ?? 0);
-    const result = await shardQueue.findOneAndUpdate(
-      { status: 'queued', sizeGB: { $lte: remainingGB } },
-      { $set: { status: 'assigned', assignedTo: nodeId, assignedAt: now } },
-      { sort: { queuedAt: 1 }, returnDocument: 'after' }
-    );
-    const pendingShard = result?.value || result;
+    let pendingShard = null;
+    try {
+      const result = await shardQueue.findOneAndUpdate(
+        { kind: 'shard_queue', status: 'queued', sizeGB: { $lte: remainingGB } },
+        { $set: { status: 'assigned', assignedTo: nodeId, assignedAt: now } },
+        { sort: { queuedAt: 1 }, returnDocument: 'after' }
+      );
+      pendingShard = result?.value || result;
+    } catch (err) {
+      // A shard-assignment problem must not make a good heartbeat fail.
+      console.error('Heartbeat shard assignment error:', err);
+    }
+    await nodes.updateOne({ nodeId }, { $set: { lastHeartbeatOkAt: now } });
     return NextResponse.json({
       success: true,
       pendingAssignment: pendingShard ? { shardId: pendingShard.shardId, sizeGB: pendingShard.sizeGB } : null,
