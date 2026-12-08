@@ -39,8 +39,8 @@ export function identityCapabilities() {
     localUsers: "IMPLEMENTED", localGroups: "IMPLEMENTED", serviceAccounts: "IMPLEMENTED", passwordRotation: "IMPLEMENTED", accountLockout: "IMPLEMENTED (Samba bad-lockout policy)",
     inayaOrganizationIdentity: "IMPLEMENTED (org membership + nasRole decide who may hold an account)",
     googleIdentity: "Not used on the data plane: SMB/NFS cannot consume it. Google sign-in already protects the Inaya management session.",
-    activeDirectory: "NOT IMPLEMENTED -- CUSTOMER-ENVIRONMENT-DEPENDENT: needs a reachable domain controller (net ads join); none exists here.",
-    ldap: "NOT IMPLEMENTED -- CUSTOMER-ENVIRONMENT-DEPENDENT: needs a customer LDAP server.",
+    activeDirectory: "IMPLEMENTED: the appliance joins the domain (net ads join + winbind); domain users and groups (DOMAIN\\name) can be given share access and sign in to SMB with their domain password. Tested against a Samba AD domain controller. Needs the domain controller reachable from the appliance.",
+    ldap: "IMPLEMENTED: the appliance reads users and groups from an LDAP server (sssd, read-only bind account) for NFS and folder permissions. Tested against OpenLDAP. Windows (SMB) sign-in with directory passwords needs Active Directory.",
     mfa: "Management plane only (authenticated Inaya session). SMB/NFS use the protocol's own security model.",
   };
 }
@@ -210,4 +210,70 @@ export async function setLockoutPolicy({ orgId, applianceId, attempts = 5, durat
   await nasAppliances.updateOne({ _id: res.appliance._id }, { $set: { lockoutPolicy: applied, updatedAt: new Date().toISOString() } });
   await recordNasEvidence({ orgId, applianceId: res.appliance._id, subjectType: "NAS_APPLIANCE", subjectId: res.appliance._id, action: "POLICY_CHANGED", actorEmail, policy: { kind: "lockout", ...applied }, data: { change: "lockout-policy" }, graph: false });
   return { lockoutPolicy: applied };
+}
+
+// ---- Directory sign-in (Active Directory / LDAP) --------------------------------------------------------------------
+// The appliance joins the directory itself; Inaya keeps only the non-secret settings on the appliance record.
+// Join and bind passwords pass straight through to the appliance and are never stored.
+
+const DIR_KINDS = ["ad", "ldap"];
+
+function directoryView(d) {
+  if (!d) return null;
+  const { kind, realm, workgroup, dc, uri, baseDn, joinedAt, joinedBy } = d;
+  return { kind, realm, workgroup, dc, uri, baseDn, joinedAt, joinedBy };
+}
+
+export async function getDirectory({ orgId, applianceId, membership, check = false, user }) {
+  const denied = gate(membership, false);
+  if (denied) return denied;
+  const res = await loadAppliance({ orgId, applianceId });
+  if (res.error) return res;
+  const out = { directory: directoryView(res.appliance.directory), capabilities: identityCapabilities() };
+  if (check && res.appliance.directory) {
+    try { out.status = await res.agent.call("directory_status", user ? { user: String(user).slice(0, 80) } : {}); }
+    catch (err) { out.status = { error: err.message }; }
+  }
+  return out;
+}
+
+export async function joinDirectory({ orgId, applianceId, kind, realm, workgroup, dc, adminUser, password, netbiosName, uri, baseDn, bindDn, bindPassword, startTls, schema, testUser, membership, actorEmail }) {
+  const denied = gate(membership, true);
+  if (denied) return denied;
+  if (!DIR_KINDS.includes(kind)) return fail("Choose Active Directory or LDAP.");
+  const res = await loadAppliance({ orgId, applianceId });
+  if (res.error) return res;
+  if (res.appliance.directory) return fail("This appliance is already connected to a directory. Disconnect it first.", 409);
+  const payload = kind === "ad"
+    ? { kind, realm, workgroup, dc: dc || undefined, adminUser, password, netbiosName: netbiosName || undefined }
+    : { kind, uri, baseDn, bindDn, bindPassword, startTls: !!startTls, schema, testUser: testUser || undefined };
+  let r;
+  try { r = await res.agent.call("directory_join", payload); }
+  catch (err) { return fail(`The appliance couldn't join: ${err.message}`, 502); }
+  if (r.supported === false) return fail(r.reason, 409);
+  const directory = kind === "ad"
+    ? { kind, realm: String(realm).toUpperCase(), workgroup: String(workgroup).toUpperCase(), dc: dc || null }
+    : { kind, uri, baseDn };
+  directory.joinedAt = new Date().toISOString(); directory.joinedBy = actorEmail;
+  const { nasAppliances } = await getOrgCollections();
+  await nasAppliances.updateOne({ _id: res.appliance._id }, { $set: { directory, updatedAt: directory.joinedAt } });
+  await recordNasEvidence({ orgId, applianceId: res.appliance._id, subjectId: res.appliance._id, action: "DIRECTORY_JOINED", actorEmail, newState: kind, data: directoryView(directory) });
+  return { directory: directoryView(directory), status: r };
+}
+
+export async function leaveDirectory({ orgId, applianceId, adminUser, password, membership, actorEmail }) {
+  const denied = gate(membership, true);
+  if (denied) return denied;
+  const res = await loadAppliance({ orgId, applianceId });
+  if (res.error) return res;
+  if (!res.appliance.directory) return fail("This appliance isn't connected to a directory.", 409);
+  const { nasAppliances, nasShares } = await getOrgCollections();
+  const inUse = await nasShares.countDocuments({ orgId: toObjectId(orgId), applianceId: res.appliance._id, deletedAt: null, "access.entries.principalType": "directory" });
+  if (inUse) return fail(`${inUse} share(s) still give access to directory users or groups. Remove those entries first.`, 409);
+  let r;
+  try { r = await res.agent.call("directory_leave", adminUser && password ? { adminUser, password } : {}); }
+  catch (err) { return fail(`The appliance couldn't disconnect: ${err.message}`, 502); }
+  await nasAppliances.updateOne({ _id: res.appliance._id }, { $unset: { directory: "" }, $set: { updatedAt: new Date().toISOString() } });
+  await recordNasEvidence({ orgId, applianceId: res.appliance._id, subjectId: res.appliance._id, action: "DIRECTORY_LEFT", actorEmail, previousState: res.appliance.directory.kind, newState: null, data: { domainAccountRemoved: r.domainAccountRemoved ?? null } });
+  return { left: true, domainAccountRemoved: r.domainAccountRemoved ?? null };
 }

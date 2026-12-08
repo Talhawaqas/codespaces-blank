@@ -36,6 +36,7 @@ const AGENT_PATH = "/usr/local/sbin/inaya-nas-agent.py";
 
 /** Windows path -> the /mnt/<drive>/... path WSL2 always exposes. */
 export function winPathToWslPath(winPath) {
+  if (process.platform !== "win32" && winPath.startsWith("/")) return winPath; // Linux host: paths are already native
   const normalized = winPath.replace(/\\/g, "/");
   const match = normalized.match(/^([a-zA-Z]):\/(.*)$/);
   if (!match) throw new Error(`Cannot map non-drive-letter path into WSL: ${winPath}`);

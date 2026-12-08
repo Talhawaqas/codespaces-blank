@@ -38,7 +38,7 @@ test("identity: only org members holding a NAS role can get a NAS login (fail cl
   assert.equal(stranger.status, 400);
   const staffTry = await provisionNasUser({ orgId: org.orgId, applianceId: String(appliance._id), memberEmail: org.owner.email, membership: org.staff.membership, actorEmail: org.staff.email });
   assert.equal(staffTry.status, 403, "NAS staff cannot manage accounts");
-  assert.ok(identityCapabilities().activeDirectory.includes("NOT IMPLEMENTED"), "AD is honestly reported, not claimed");
+  assert.match(identityCapabilities().activeDirectory, /^IMPLEMENTED: .*Tested against/, "AD status says what was tested");
 });
 
 test("share permissions are enforced by Samba itself: read-only, read/write, explicit deny, and no login at all", async (t) => {

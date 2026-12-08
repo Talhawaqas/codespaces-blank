@@ -37,6 +37,17 @@ export function orgEligibility({ membership, share }) {
 
 /** Pure: the Samba access specification for a share. Deterministic, so the
  *  same policy always renders the same configuration (and hashes the same). */
+/** Directory names as the appliance's Samba expects them: DOMAIN\\user / @DOMAIN\\group for Active Directory (the
+ *  joined domain only), plain user / @group for LDAP. Mirrors the agent's own check. */
+export function directoryPrincipalOk(directory, name) {
+  if (!directory || typeof name !== "string") return false;
+  if (directory.kind === "ad") {
+    const m = /^@?([A-Za-z0-9][A-Za-z0-9_-]{0,14})\\[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.exec(name);
+    return !!m && m[1].toUpperCase() === String(directory.workgroup || "").toUpperCase();
+  }
+  return /^@?[a-z_][a-z0-9_.-]{0,31}$/.test(name);
+}
+
 export function buildShareSpec({ share, usersById = new Map(), groupsById = new Map() }) {
   const acc = share.access || {};
   const valid = new Set();
@@ -44,7 +55,7 @@ export function buildShareSpec({ share, usersById = new Map(), groupsById = new 
   const writeList = [];
   const invalid = [];
   for (const e of acc.entries || []) {
-    const name = e.principalType === "group" ? (groupsById.get(String(e.principalId))?.unixGroup ? "@" + groupsById.get(String(e.principalId)).unixGroup : null) : usersById.get(String(e.principalId))?.unixUsername || null;
+    const name = e.principalType === "directory" ? e.name : e.principalType === "group" ? (groupsById.get(String(e.principalId))?.unixGroup ? "@" + groupsById.get(String(e.principalId)).unixGroup : null) : usersById.get(String(e.principalId))?.unixUsername || null;
     if (!name) continue;
     if (e.level === "deny") { invalid.push(name); continue; }
     valid.add(name);
@@ -59,7 +70,7 @@ export function buildShareSpec({ share, usersById = new Map(), groupsById = new 
 }
 
 export function accessPolicyHash(share) {
-  return canonicalHash({ entries: (share.access?.entries || []).map((e) => ({ t: e.principalType, p: String(e.principalId), l: e.level })).sort((a, b) => (a.p + a.l).localeCompare(b.p + b.l)), hostsAllow: [...(share.access?.hostsAllow || [])].sort(), readOnly: !!share.access?.readOnly, hidden: !!share.access?.hidden, enabled: share.access?.enabled !== false });
+  return canonicalHash({ entries: (share.access?.entries || []).map((e) => ({ t: e.principalType, p: e.principalType === "directory" ? e.name : String(e.principalId), l: e.level })).sort((a, b) => (a.p + a.l).localeCompare(b.p + b.l)), hostsAllow: [...(share.access?.hostsAllow || [])].sort(), readOnly: !!share.access?.readOnly, hidden: !!share.access?.hidden, enabled: share.access?.enabled !== false });
 }
 
 async function accountMaps(orgId, applianceId) {
@@ -91,8 +102,20 @@ export async function setShareAccess({ orgId, shareId, entries = [], hostsAllow,
   if (!Array.isArray(entries) || entries.length > 200) return fail("entries must be an array of at most 200 items.");
   const maps = await accountMaps(orgId, share.applianceId);
   const clean = [];
+  let directory;
   for (const e of entries) {
-    if (!["user", "group"].includes(e?.principalType) || !ACCESS_LEVELS.includes(e?.level)) return fail("Each entry needs principalType user|group and level read|write|deny.");
+    if (!["user", "group", "directory"].includes(e?.principalType) || !ACCESS_LEVELS.includes(e?.level)) return fail("Each entry needs principalType user|group|directory and level read|write|deny.");
+    if (e.principalType === "directory") {
+      if (directory === undefined) {
+        const { nasAppliances } = await getOrgCollections();
+        directory = (await nasAppliances.findOne({ _id: share.applianceId }, { projection: { directory: 1 } }))?.directory || null;
+      }
+      if (!directory) return fail("Connect this appliance to Active Directory or LDAP before adding directory users or groups.", 409);
+      const name = String(e.name || "").trim();
+      if (!directoryPrincipalOk(directory, name)) return fail(directory.kind === "ad" ? `Write directory names as ${directory.workgroup}\\name, or @${directory.workgroup}\\group for a group.` : "Write directory names as name, or @group for a group.");
+      clean.push({ principalType: "directory", name, level: e.level });
+      continue;
+    }
     const key = String(e.principalId);
     if (e.principalType === "user") {
       const u = maps.usersById.get(key);
@@ -119,7 +142,7 @@ export async function setShareAccess({ orgId, shareId, entries = [], hostsAllow,
   const { nasShares } = await getOrgCollections();
   await nasShares.updateOne({ _id: share._id }, { $set: { access, updatedAt: new Date().toISOString() } });
   const after = accessPolicyHash(next);
-  await recordNasEvidence({ orgId, applianceId: share.applianceId, subjectId: share._id, action: "SHARE_PERMISSION_CHANGED", actorEmail, previousState: before, newState: after, integrityHash: after, policy: { entries: clean.map((c) => ({ t: c.principalType, p: String(c.principalId), l: c.level })), hostsAllow: access.hostsAllow, readOnly: access.readOnly, hidden: access.hidden, enabled: access.enabled }, data: { reason: reason || null } });
+  await recordNasEvidence({ orgId, applianceId: share.applianceId, subjectId: share._id, action: "SHARE_PERMISSION_CHANGED", actorEmail, previousState: before, newState: after, integrityHash: after, policy: { entries: clean.map((c) => ({ t: c.principalType, p: c.principalType === "directory" ? c.name : String(c.principalId), l: c.level })), hostsAllow: access.hostsAllow, readOnly: access.readOnly, hidden: access.hidden, enabled: access.enabled }, data: { reason: reason || null } });
   return { access, policyHash: after };
 }
 

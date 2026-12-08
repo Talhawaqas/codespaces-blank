@@ -35,6 +35,7 @@ SMB_DIR = "/etc/samba/shares.d"
 SMB_CONF = "/etc/samba/smb.conf"
 SMB_SHARES_INCLUDE = "/etc/samba/inaya-shares.conf"
 SMB_GLOBAL_INCLUDE = "/etc/samba/inaya-global.conf"
+SMB_DIRECTORY_INCLUDE = "/etc/samba/inaya-directory.conf"
 GLOBAL_DEFAULT = "# managed by inaya-nas-agent\n   log level = 1 auth:2\n"
 EXPORTS_DIR = "/etc/exports.d"
 POOLS_ROOT = NAS_ROOT + "/.pools"
@@ -58,10 +59,11 @@ class AgentError(Exception):
         self.code = code
 
 
-def run(argv, input=None, timeout=120, check=True):
-    """The ONLY way this agent runs a command: an argv list, no shell."""
+def run(argv, input=None, timeout=120, check=True, env=None):
+    """The ONLY way this agent runs a command: an argv list, no shell. `env` adds variables (secrets go here or in
+    a 0600 file, never on the command line where other processes could read them)."""
     try:
-        p = subprocess.run(argv, input=input, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(argv, input=input, capture_output=True, text=True, timeout=timeout, env=dict(os.environ, **env) if env else None)
     except subprocess.TimeoutExpired:
         raise AgentError("%s timed out after %ss" % (argv[0], timeout), "TIMEOUT")
     except FileNotFoundError:
@@ -94,8 +96,13 @@ def v_user(v):
     return v
 
 
+DIR_PRINCIPAL_RE = re.compile(r"^@?[A-Za-z0-9][A-Za-z0-9_-]{0,14}\\[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+
+
 def v_principal(v):
-    """A Samba principal: a user or @group."""
+    """A Samba principal: a user or @group, or a directory one (DOMAIN\\user, @DOMAIN\\group) once joined."""
+    if isinstance(v, str) and DIR_PRINCIPAL_RE.match(v):
+        return v
     if isinstance(v, str) and v.startswith("@"):
         return "@" + v_name(v[1:], "group")
     return v_user(v)
@@ -225,14 +232,25 @@ def ensure_samba_layout():
     kept = [l for l in lines if not re.match(r"^\s*include\s*=\s*/etc/samba/(shares\.d/|inaya-)", l)]
     out = []
     injected = False
+    in_global = False
+    dir_done = False
     for l in kept:
+        if in_global and not dir_done and re.match(r"^\s*\[", l):
+            # Last in [global] so the domain settings win over the distro's own workgroup / server role lines.
+            while out and out[-1].strip() == "":
+                out.pop()
+            out += ["   include = " + SMB_DIRECTORY_INCLUDE, ""]
+            dir_done = True
         out.append(l)
         if not injected and l.strip().lower() == "[global]":
             out.append("   include = " + SMB_GLOBAL_INCLUDE)
-            injected = True
+            injected = in_global = True
+    if injected and not dir_done:
+        out.append("   include = " + SMB_DIRECTORY_INCLUDE)
     if not injected:
         out.insert(0, "[global]")
         out.insert(1, "   include = " + SMB_GLOBAL_INCLUDE)
+        out.insert(2, "   include = " + SMB_DIRECTORY_INCLUDE)
     while out and out[-1].strip() == "":
         out.pop()
     out.append("")
@@ -244,6 +262,9 @@ def ensure_samba_layout():
     if not os.path.exists(SMB_GLOBAL_INCLUDE):
         with open(SMB_GLOBAL_INCLUDE, "w", encoding="utf8") as f:
             f.write(GLOBAL_DEFAULT)
+    if not os.path.exists(SMB_DIRECTORY_INCLUDE):
+        with open(SMB_DIRECTORY_INCLUDE, "w", encoding="utf8") as f:
+            f.write("# managed by inaya-nas-agent (no directory joined)\n")
     write_shares_include()
 
 
@@ -2094,6 +2115,251 @@ def op_config_fingerprint(p):
     payload = {"pools": {k: {"level": v["level"], "memberSizeMb": v.get("memberSizeMb")} for k, v in sorted(reg["pools"].items())}, "shares": shares, "volumes": {k: v["sizeMb"] for k, v in sorted(reg["volumes"].items())}, "remoteAccess": reg["settings"].get("remoteAccess")}
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return {"fingerprint": hashlib.sha256(blob.encode()).hexdigest(), "shareCount": len(shares), "poolCount": len(reg["pools"])}
+
+
+# ------------------------------------------------- enterprise directory (Dec 2026)
+# Active Directory: the appliance joins the domain as a member server (Samba security=ADS + winbind, idmap rid), so
+# people sign in to SMB shares with their own domain accounts and shares/folders can be granted to DOMAIN\group.
+# LDAP (OpenLDAP, 389-DS, FreeIPA's LDAP...): SSSD gives the appliance the directory's users and groups (uid/gid) for
+# NFS and folder permissions. Windows (SMB) sign-in with LDAP passwords needs Active Directory; that is stated, not faked.
+# Secrets (join password, bind password) travel in the request file only and reach tools through the environment or a
+# 0600 file that is deleted straight away.
+KRB5_CONF = "/etc/krb5.conf"
+SSSD_CONF = "/etc/sssd/sssd.conf"
+NSSWITCH = "/etc/nsswitch.conf"
+REALM_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}(\.[A-Za-z0-9-]{1,63})+$")
+WG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,14}$")
+ACCOUNT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+LDAP_URI_RE = re.compile(r"^ldaps?://[A-Za-z0-9]([A-Za-z0-9.-]{0,252})(:[0-9]{1,5})?$")
+DN_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]*=[^,=+<>#;\\\"\n]{1,64}(,[A-Za-z][A-Za-z0-9-]*=[^,=+<>#;\\\"\n]{1,64}){0,15}$")
+
+
+def v_secret(v, label):
+    if not isinstance(v, str) or not 1 <= len(v) <= 256 or "\n" in v or "\x00" in v:
+        raise AgentError("A %s is required." % label, "BAD_INPUT")
+    return v
+
+
+def start_service(name, daemon_argv):
+    proc = daemon_argv[0].rsplit("/", 1)[-1]
+    # Some init scripts report success when the daemon did not start, so check the process is really there.
+    if run(["service", name, "restart"], check=False).returncode != 0 or (time.sleep(1) or run(["pgrep", "-x", proc], check=False).returncode != 0):
+        run(["pkill", "-x", proc], check=False)
+        run(daemon_argv, check=False)
+    for _ in range(10):
+        if run(["pgrep", "-x", proc], check=False).returncode == 0:
+            break
+        time.sleep(0.5)
+    time.sleep(2)
+
+
+def nsswitch_set(source, on):
+    if not os.path.exists(NSSWITCH):
+        return
+    out = []
+    for l in open(NSSWITCH, encoding="utf8").read().splitlines():
+        m = re.match(r"^(passwd|group):\s*(.*)$", l)
+        if m:
+            parts = [x for x in m.group(2).split() if x != source]
+            if on:
+                parts.append(source)
+            l = "%s:%s%s" % (m.group(1), " " * max(1, 9 - len(m.group(1))), " ".join(parts))
+        out.append(l)
+    with open(NSSWITCH, "w", encoding="utf8") as f:
+        f.write("\n".join(out) + "\n")
+
+
+def backup_once(path):
+    os.makedirs(STATE_DIR + "/directory", mode=0o700, exist_ok=True)
+    dst = STATE_DIR + "/directory/" + os.path.basename(path) + ".orig"
+    if os.path.exists(path) and not os.path.exists(dst):
+        shutil.copy2(path, dst)
+    return dst
+
+
+def op_directory_join(p):
+    kind = p.get("kind")
+    if kind == "ad":
+        return directory_join_ad(p)
+    if kind == "ldap":
+        return directory_join_ldap(p)
+    raise AgentError("kind must be ad or ldap.", "BAD_INPUT")
+
+
+def directory_join_ad(p):
+    if not (have("net") and have("winbindd") and have("wbinfo")):
+        return {"supported": False, "reason": "Install samba, winbind and libnss-winbind on the appliance to join Active Directory."}
+    realm = str(p.get("realm", "")).upper()
+    wg = str(p.get("workgroup", "")).upper()
+    if not REALM_RE.match(realm) or not WG_RE.match(wg):
+        raise AgentError("Give the domain (e.g. CORP.EXAMPLE.COM) and its short name (e.g. CORP).", "BAD_INPUT")
+    dc = str(p.get("dc") or "")
+    if dc:
+        v_remote({"host": dc, "port": 88})
+    user = str(p.get("adminUser", ""))
+    if not ACCOUNT_RE.match(user):
+        raise AgentError("Give a domain account allowed to join computers.", "BAD_INPUT")
+    password = v_secret(p.get("password"), "join password")
+    nb = str(p.get("netbiosName") or "")
+    if nb and not WG_RE.match(nb):
+        raise AgentError("The computer name is 1-15 letters, digits, - or _.", "BAD_INPUT")
+    ensure_samba_layout()
+    lines = ["# managed by inaya-nas-agent (Active Directory member)", "   security = ADS", "   server role = member server", "   realm = " + realm, "   workgroup = " + wg]
+    if nb:
+        lines.append("   netbios name = " + nb.upper())
+    if dc:
+        lines.append("   password server = " + dc)  # pinned DC: works where DNS does not publish the domain's SRV records
+    lines += ["   kerberos method = secrets and keytab", "   idmap config * : backend = tdb", "   idmap config * : range = 3000-7999",
+              "   idmap config %s : backend = rid" % wg, "   idmap config %s : range = 10000-999999" % wg,
+              "   winbind use default domain = no", "   winbind refresh tickets = yes", "   winbind enum users = no", "   winbind enum groups = no",
+              "   template shell = /usr/sbin/nologin", "   template homedir = " + NAS_ROOT + "/.home/%D/%U"]
+    previous = open(SMB_DIRECTORY_INCLUDE, encoding="utf8").read() if os.path.exists(SMB_DIRECTORY_INCLUDE) else ""
+    with open(SMB_DIRECTORY_INCLUDE, "w", encoding="utf8") as f:
+        f.write("\n".join(lines) + "\n")
+    ok, err = testparm_ok()
+    if not ok:
+        with open(SMB_DIRECTORY_INCLUDE, "w", encoding="utf8") as f:
+            f.write(previous)
+        raise AgentError("Samba rejected the domain settings: %s" % err, "BAD_CONFIG")
+    backup_once(KRB5_CONF)
+    krb = ["[libdefaults]", "    default_realm = " + realm, "    dns_lookup_realm = false", "    dns_lookup_kdc = %s" % ("false" if dc else "true"), "    rdns = false", ""]
+    if dc:
+        krb += ["[realms]", "    %s = {" % realm, "        kdc = " + dc, "        admin_server = " + dc, "    }", ""]
+    krb += ["[domain_realm]", "    .%s = %s" % (realm.lower(), realm), "    %s = %s" % (realm.lower(), realm)]
+    with open(KRB5_CONF, "w", encoding="utf8") as f:
+        f.write("\n".join(krb) + "\n")
+    args = ["net", "ads", "join", "-U", user] + (["-S", dc] if dc else [])
+    j = run(args, env={"PASSWD": password}, check=False, timeout=180)
+    if j.returncode != 0:
+        with open(SMB_DIRECTORY_INCLUDE, "w", encoding="utf8") as f:
+            f.write(previous)
+        raise AgentError("The domain refused the join: %s" % (j.stderr or j.stdout).strip()[:300], "JOIN_FAILED")
+    nsswitch_set("winbind", True)
+    start_service("winbind", ["/usr/sbin/winbindd", "-D"])
+    samba_reload()
+    reg = load_reg()
+    reg["settings"]["directory"] = {"kind": "ad", "realm": realm, "workgroup": wg, "dc": dc or None, "joinedAt": time.time()}
+    save_reg(reg)
+    return dict(directory_status_ad(reg["settings"]["directory"]), joined=True)
+
+
+def directory_status_ad(d):
+    t = run(["net", "ads", "testjoin"] + (["-S", d["dc"]] if d.get("dc") else []), check=False, timeout=60)
+    w = run(["wbinfo", "-t"], check=False, timeout=60)
+    return {"kind": "ad", "realm": d["realm"], "workgroup": d["workgroup"], "joinOk": t.returncode == 0, "trustOk": w.returncode == 0, "detail": (t.stdout + t.stderr).strip()[:200]}
+
+
+def directory_join_ldap(p):
+    if not have("sssd") or not have("ldapsearch"):
+        return {"supported": False, "reason": "Install sssd-ldap and ldap-utils on the appliance to use an LDAP directory."}
+    uri = str(p.get("uri", ""))
+    base = str(p.get("baseDn", ""))
+    bind = str(p.get("bindDn", ""))
+    if not LDAP_URI_RE.match(uri) or not DN_RE.match(base) or not DN_RE.match(bind):
+        raise AgentError("Give the server (ldaps://ldap.example.com), the search base and a read-only bind account (DNs).", "BAD_INPUT")
+    password = v_secret(p.get("bindPassword"), "bind password")
+    start_tls = bool(p.get("startTls")) and uri.startswith("ldap://")
+    schema = "rfc2307bis" if p.get("schema") == "rfc2307bis" else "rfc2307"
+    os.makedirs(STATE_DIR + "/directory", mode=0o700, exist_ok=True)
+    pw = STATE_DIR + "/directory/.bind"
+    fd = os.open(pw, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, password.encode())
+        os.close(fd)
+        t = run(["ldapsearch", "-x", "-LLL", "-H", uri, "-D", bind, "-y", pw, "-b", base, "-s", "base", "dn"] + (["-ZZ"] if start_tls else []), check=False, timeout=30)
+    finally:
+        os.path.exists(pw) and os.remove(pw)
+    if t.returncode != 0:
+        raise AgentError("The directory refused the bind account: %s" % (t.stderr or t.stdout).strip()[:300], "BIND_FAILED")
+    os.makedirs("/etc/sssd", exist_ok=True)
+    backup_once(SSSD_CONF)
+    conf = ["[sssd]", "services = nss", "domains = inaya", "", "[domain/inaya]", "id_provider = ldap", "auth_provider = ldap", "ldap_uri = " + uri,
+            "ldap_search_base = " + base, "ldap_default_bind_dn = " + bind, "ldap_default_authtok_type = password", "ldap_default_authtok = " + password,
+            "ldap_schema = " + schema, "ldap_id_use_start_tls = " + ("true" if start_tls else "false"), "ldap_tls_reqcert = demand", "cache_credentials = false", "enumerate = false"]
+    fd = os.open(SSSD_CONF, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.write(fd, ("\n".join(conf) + "\n").encode())
+    os.close(fd)
+    nsswitch_set("sss", True)
+    run(["pkill", "-x", "sssd"], check=False)
+    clear_sssd_cache()
+    start_service("sssd", ["/usr/sbin/sssd", "-D"])
+    reg = load_reg()
+    reg["settings"]["directory"] = {"kind": "ldap", "uri": uri, "baseDn": base, "joinedAt": time.time()}
+    save_reg(reg)
+    out = {"joined": True, "kind": "ldap", "uri": uri, "smbSignIn": "Use Active Directory for Windows sign-in with directory passwords; LDAP users and groups apply to NFS and folder permissions."}
+    if p.get("testUser"):
+        out["testUser"] = lookup_user(v_name(p["testUser"], "user"))
+    return out
+
+
+def clear_sssd_cache():
+    """Old answers from a previous directory must not survive a change of settings."""
+    for f in ("cache_inaya.ldb", "timestamps_inaya.ldb"):
+        path = "/var/lib/sss/db/" + f
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def lookup_user(name):
+    g = run(["getent", "passwd", name], check=False, timeout=30)
+    if g.returncode != 0:
+        return {"found": False}
+    parts = g.stdout.strip().split(":")
+    groups = run(["id", "-Gn", name], check=False, timeout=30).stdout.split()
+    return {"found": True, "uid": int(parts[2]), "gid": int(parts[3]), "groups": groups[:50]}
+
+
+def op_directory_status(p):
+    reg = load_reg()
+    d = reg.get("settings", {}).get("directory")
+    if not d:
+        return {"joined": False}
+    if d["kind"] == "ad":
+        out = directory_status_ad(d)
+        if p.get("user"):
+            u = str(p["user"])
+            if not DIR_PRINCIPAL_RE.match(u) or u.startswith("@"):
+                raise AgentError("Give a user as DOMAIN\\name.", "BAD_INPUT")
+            r = run(["wbinfo", "-i", u], check=False, timeout=30)
+            gr = run(["id", "-Gn", u], check=False, timeout=30)
+            out["user"] = {"found": r.returncode == 0, "groups": gr.stdout.split()[:50] if gr.returncode == 0 else []}
+        return dict(out, joined=True)
+    out = {"joined": True, "kind": "ldap", "uri": d["uri"], "baseDn": d["baseDn"]}
+    if p.get("user"):
+        out["user"] = lookup_user(v_name(p["user"], "user"))
+    return out
+
+
+def op_directory_leave(p):
+    reg = load_reg()
+    d = reg.get("settings", {}).get("directory")
+    left = None
+    if d and d["kind"] == "ad":
+        if p.get("adminUser") and p.get("password"):
+            user = str(p["adminUser"])
+            if not ACCOUNT_RE.match(user):
+                raise AgentError("Invalid account.", "BAD_INPUT")
+            r = run(["net", "ads", "leave", "-U", user] + (["-S", d["dc"]] if d.get("dc") else []), env={"PASSWD": v_secret(p["password"], "password")}, check=False, timeout=120)
+            left = r.returncode == 0
+        nsswitch_set("winbind", False)
+        run(["service", "winbind", "stop"], check=False)
+        run(["pkill", "-x", "winbindd"], check=False)
+        with open(SMB_DIRECTORY_INCLUDE, "w", encoding="utf8") as f:
+            f.write("# managed by inaya-nas-agent (no directory joined)\n")
+        orig = STATE_DIR + "/directory/krb5.conf.orig"
+        if os.path.exists(orig):
+            shutil.copy2(orig, KRB5_CONF)
+        samba_reload()
+    elif d and d["kind"] == "ldap":
+        nsswitch_set("sss", False)
+        run(["service", "sssd", "stop"], check=False)
+        run(["pkill", "-x", "sssd"], check=False)
+        if os.path.exists(SSSD_CONF):
+            os.remove(SSSD_CONF)
+        clear_sssd_cache()
+    reg["settings"].pop("directory", None)
+    save_reg(reg)
+    return {"left": True, "domainAccountRemoved": left}
 
 
 # ------------------------------------------------- replication between machines (Dec 2026)

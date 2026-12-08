@@ -219,8 +219,69 @@ export function UsersPanel({ orgId, appliance }) {
         </div>
         <Note>Enforced by Samba on the appliance. Management access is protected by your Inaya sign-in (SMB/NFS cannot use MFA).</Note>
       </Card>
+      <DirectoryCard orgId={orgId} appliance={appliance} identity={identity} />
       {identity.data && <Card title="Enterprise identity (honest status)"><ul className="text-xs space-y-1">{Object.entries(identity.data.capabilities).map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul></Card>}
     </div>
+  );
+}
+
+function DirectoryCard({ orgId, appliance, identity }) {
+  const [f, setF] = useState({ kind: "ad", realm: "", workgroup: "", dc: "", adminUser: "", password: "", uri: "", baseDn: "", bindDn: "", bindPassword: "", startTls: true, testUser: "" });
+  const [who, setWho] = useState("");
+  const [status, setStatus] = useState(null);
+  const act = useAction(async () => { identity.reload(); setF((x) => ({ ...x, password: "", bindPassword: "" })); });
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+  const d = identity.data?.directory;
+  const url = `/api/orgs/nas/appliances/${appliance._id}/identity`;
+  const check = () => act.run(() => api(`${url}?${q(orgId)}&check=1${who.trim() ? `&user=${encodeURIComponent(who.trim())}` : ""}`).then((r) => { setStatus(r.status); return r; }));
+  return (
+    <Card title="Company directory sign-in (Active Directory / LDAP)">
+      {d ? (
+        <>
+          <p className="text-sm">Connected to {d.kind === "ad" ? <>Active Directory <b>{d.realm}</b> ({d.workgroup}){d.dc ? ` via ${d.dc}` : ""}</> : <>LDAP <b>{d.uri}</b> ({d.baseDn})</>} since {fmtTime(d.joinedAt)}.</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Input label={d.kind === "ad" ? `Look up a person (${d.workgroup}\\name)` : "Look up a person"} value={who} onChange={setWho} />
+            <div className="flex items-end"><Btn busy={act.busy} onClick={check}>Check connection</Btn></div>
+          </div>
+          {status && <ul className="text-xs space-y-1">
+            {"joinOk" in status && <li>Computer account valid: <Pill value={status.joinOk ? "OK" : "HIGH"} label={status.joinOk ? "yes" : "no"} /> Trust with the domain: <Pill value={status.trustOk ? "OK" : "HIGH"} label={status.trustOk ? "yes" : "no"} /></li>}
+            {status.user && <li>{status.user.found ? <>Found. Groups: {(status.user.groups || []).join(", ") || "none"}</> : "Not found in the directory."}</li>}
+            {status.error && <li className="text-red-400">{status.error}</li>}
+          </ul>}
+          {d.kind === "ad" && <div className="grid gap-2 sm:grid-cols-3">
+            <Input label="Domain admin (optional, removes the computer account)" value={f.adminUser} onChange={set("adminUser")} />
+            <Input label="Password" type="password" value={f.password} onChange={set("password")} />
+          </div>}
+          <Btn danger busy={act.busy} onClick={() => act.run(() => api(url, { method: "DELETE", body: body(orgId, d.kind === "ad" && f.adminUser ? { adminUser: f.adminUser, password: f.password } : {}) }), "Disconnect the directory? Directory users will no longer be able to sign in to this NAS.")}>Disconnect</Btn>
+        </>
+      ) : (
+        <>
+          <Select label="Directory" value={f.kind} onChange={set("kind")} options={[{ value: "ad", label: "Active Directory (Windows sign-in with company passwords)" }, { value: "ldap", label: "LDAP (users and groups for NFS and folder permissions)" }]} />
+          {f.kind === "ad" ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input label="Domain" value={f.realm} onChange={set("realm")} placeholder="CORP.EXAMPLE.COM" />
+              <Input label="Short domain name" value={f.workgroup} onChange={set("workgroup")} placeholder="CORP" />
+              <Input label="Domain controller (optional if DNS finds it)" value={f.dc} onChange={set("dc")} placeholder="dc1.corp.example.com" />
+              <Input label="Account allowed to join computers" value={f.adminUser} onChange={set("adminUser")} placeholder="Administrator" />
+              <Input label="Its password (used once, never stored)" type="password" value={f.password} onChange={set("password")} />
+            </div>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input label="Server" value={f.uri} onChange={set("uri")} placeholder="ldaps://ldap.example.com" />
+              <Input label="Search base" value={f.baseDn} onChange={set("baseDn")} placeholder="dc=example,dc=com" />
+              <Input label="Read-only bind account" value={f.bindDn} onChange={set("bindDn")} placeholder="cn=nas-reader,dc=example,dc=com" />
+              <Input label="Its password (kept only on the appliance)" type="password" value={f.bindPassword} onChange={set("bindPassword")} />
+              <Input label="Test with a username (optional)" value={f.testUser} onChange={set("testUser")} />
+            </div>
+          )}
+          <Btn busy={act.busy} onClick={() => act.run(() => api(url, { method: "POST", body: body(orgId, f.kind === "ad"
+            ? { kind: "ad", realm: f.realm.trim(), workgroup: f.workgroup.trim(), dc: f.dc.trim(), adminUser: f.adminUser.trim(), password: f.password }
+            : { kind: "ldap", uri: f.uri.trim(), baseDn: f.baseDn.trim(), bindDn: f.bindDn.trim(), bindPassword: f.bindPassword, startTls: f.startTls, testUser: f.testUser.trim() }) }))}>Connect</Btn>
+          <Note>The appliance joins the directory itself. Inaya never stores the join password. After connecting, give directory users and groups access under Permissions.</Note>
+        </>
+      )}
+      <Err error={act.error} />
+    </Card>
   );
 }
 
@@ -234,10 +295,13 @@ export function PermissionsPanel({ orgId, appliance, shares }) {
   const [relPath, setRelPath] = useState("");
   const [folderPrincipal, setFolderPrincipal] = useState("");
   const [perms, setPerms] = useState("---");
+  const [dirName, setDirName] = useState("");
+  const identity = useLoad(`/api/orgs/nas/appliances/${appliance._id}/identity?${q(orgId)}`);
+  const directory = identity.data?.directory;
   const act = useAction();
   const entries = share?.access?.entries || [];
-  const nameOf = (e) => (e.principalType === "group" ? (groups.data?.groups || []).find((g) => g._id === e.principalId)?.unixGroup : (users.data?.nasUsers || []).find((u) => u._id === e.principalId)?.unixUsername) || e.principalId;
-  const save = (next) => act.run(() => api(`/api/orgs/nas/shares/${shareId}/access`, { method: "PUT", body: body(orgId, { entries: next.map((e) => ({ principalType: e.principalType, principalId: String(e.principalId), level: e.level })) }) }).then((r) => { if (share) share.access = r.access; return r; }));
+  const nameOf = (e) => (e.principalType === "directory" ? e.name : e.principalType === "group" ? (groups.data?.groups || []).find((g) => g._id === e.principalId)?.unixGroup : (users.data?.nasUsers || []).find((u) => u._id === e.principalId)?.unixUsername) || e.principalId;
+  const save = (next) => act.run(() => api(`/api/orgs/nas/shares/${shareId}/access`, { method: "PUT", body: body(orgId, { entries: next.map((e) => (e.principalType === "directory" ? { principalType: "directory", name: e.name, level: e.level } : { principalType: e.principalType, principalId: String(e.principalId), level: e.level })) }) }).then((r) => { if (share) share.access = r.access; return r; }));
   const options = [{ value: "", label: "Choose…" }, ...(users.data?.nasUsers || []).map((u) => ({ value: `user:${u._id}`, label: `user ${u.unixUsername}` })), ...(groups.data?.groups || []).map((g) => ({ value: `group:${g._id}`, label: `group ${g.unixGroup}` }))];
   return (
     <div className="space-y-4">
@@ -251,6 +315,10 @@ export function PermissionsPanel({ orgId, appliance, shares }) {
               <Select label="Access" value={level} onChange={setLevel} options={["read", "write", "deny"]} />
               <div className="flex items-end"><Btn onClick={() => { const [t, id] = principal.split(":"); if (id) save([...entries, { principalType: t, principalId: id, level }]); }}>Save access</Btn></div>
             </div>
+            {directory && <div className="grid gap-2 sm:grid-cols-3">
+              <Input label={directory.kind === "ad" ? `Directory user or @group (${directory.workgroup}\\name, @${directory.workgroup}\\group)` : "Directory user or @group"} value={dirName} onChange={setDirName} />
+              <div className="flex items-end"><Btn onClick={() => { if (dirName.trim()) save([...entries, { principalType: "directory", name: dirName.trim(), level }]); }}>Add directory access</Btn></div>
+            </div>}
             <Note>Enforced by Samba on the appliance, not just in this page. Only current organization members with a NAS role (and inside any department boundary) can be added.</Note>
           </>
         )}
