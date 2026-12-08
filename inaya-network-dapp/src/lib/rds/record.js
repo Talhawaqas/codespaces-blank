@@ -8,7 +8,7 @@ import { createBusinessEvent, addBusinessEventRelationship } from "../businessEv
 import { createNotification } from "../notifications.js";
 
 const SYNTH = { role: "owner" };
-export const EVENT_TYPES = ["INSTANCE_PROVISIONED", "INSTANCE_STARTED", "INSTANCE_STOPPED", "INSTANCE_DEPROVISIONED", "SNAPSHOT_LISTED", "PITR_RESTORE_REQUESTED", "QUERY_EXECUTED"];
+export const EVENT_TYPES = ["INSTANCE_PROVISIONED", "INSTANCE_STARTED", "INSTANCE_STOPPED", "INSTANCE_DEPROVISIONED", "SNAPSHOT_LISTED", "PITR_RESTORE_REQUESTED", "QUERY_EXECUTED", "REPLICA_CREATED", "REPLICA_REMOVED", "READ_FAILOVER", "READ_FAILBACK"];
 
 export async function audit({ orgId, recordId = null, action, actorEmail = "rds-control-plane", previousState = null, newState = null, metadata = {} }) {
   try { const ev = await logOrgActivity({ orgId, recordType: "RDS", recordId: recordId || orgId, actorEmail, action, previousState, newState, metadata }); return ev.auditChain || null; }

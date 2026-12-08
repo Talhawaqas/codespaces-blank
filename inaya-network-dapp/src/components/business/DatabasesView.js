@@ -18,6 +18,7 @@ export default function DatabasesView({ orgId }) {
   const [providers, setProviders] = useState([]);
   const [form, setForm] = useState({ providerName: "", name: "", organizationSlug: "", region: "us-east-1", dbPassword: "", highAvailability: false });
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
+  const [open, setOpen] = useState(null);
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/orgs/rds/instances?orgId=${orgId}`).then((x) => x.json()).catch(() => ({ instances: [], availableProviders: [] }));
@@ -93,11 +94,93 @@ export default function DatabasesView({ orgId }) {
                 <button type="button" className={btn} disabled={busy} onClick={() => lifecycle(i.instanceId, "start")}>Start</button>
                 <button type="button" className={btn} disabled={busy} onClick={() => lifecycle(i.instanceId, "stop")}>Stop</button>
                 <button type="button" className={btn} disabled={busy} onClick={() => remove(i.instanceId, i.name)}>Delete</button>
+                <button type="button" className={btn} onClick={() => setOpen(open === i.instanceId ? null : i.instanceId)} aria-expanded={open === i.instanceId}>Replicas &amp; health</button>
               </div>
+              {i.readTarget && <p className="mt-2 text-xs text-amber-400">Reads are failed over to {i.readTarget.host}:{i.readTarget.port} since {String(i.readTarget.since).slice(0, 16).replace("T", " ")}.</p>}
+              {open === i.instanceId && <ReplicaPanel orgId={orgId} instance={i} onChanged={load} />}
             </div>
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+const pct = (v) => (v === null || v === undefined ? "n/a" : `${v}%`);
+const size = (b) => (b === null || b === undefined ? "n/a" : b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(1)} MB`);
+
+/** Read replicas, read failover and live metrics for one instance. Read failover moves READS to a replica
+ *  while the primary is down; the provider fails the primary itself over (High Availability). */
+function ReplicaPanel({ orgId, instance, onChanged }) {
+  const base = `/api/orgs/rds/instances/${instance.instanceId}/replicas`;
+  const [data, setData] = useState(null); const [m, setM] = useState(null);
+  const [region, setRegion] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
+  const load = useCallback(async () => {
+    const r = await fetch(`${base}?orgId=${orgId}`).then(async (x) => ({ ok: x.ok, body: await x.json() })).catch(() => ({ ok: false, body: { error: "Network error." } }));
+    if (r.ok) { setData(r.body); setRegion((v) => v || r.body.regions?.[0] || ""); } else setMsg(r.body.error);
+  }, [base, orgId]);
+  useEffect(() => { load(); }, [load]);
+  async function act(body, confirmText) {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(true); setMsg("");
+    const res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, ...body }) });
+    const r = await res.json();
+    setMsg(res.ok ? "Done." : r.error || "Could not do that.");
+    setBusy(false); load(); onChanged();
+  }
+  async function loadMetrics() {
+    setM({ loading: true });
+    const res = await fetch(`${base}?orgId=${orgId}&view=metrics`); const r = await res.json();
+    setM(res.ok ? r.metrics : { error: r.error });
+  }
+  return (
+    <div className="mt-3 space-y-3 border-t border-white/10 pt-3 text-xs">
+      {!data && !msg && <p className="text-[var(--inaya-text-muted)]">Loading…</p>}
+      {data && (
+        <>
+          <div>
+            <div className="font-medium">Read replicas</div>
+            {!data.replicas.length && <p className="text-[var(--inaya-text-muted)]">None yet. Replicas serve reads from another region and are billed by the provider (Supabase Pro plan or higher).</p>}
+            <ul className="mt-1 space-y-1">
+              {data.replicas.map((r) => (
+                <li key={r.identifier} className="flex items-center justify-between gap-2">
+                  <span className="font-mono">{r.host}:{r.port}{data.readTarget?.identifier === r.identifier ? " (serving reads)" : ""}</span>
+                  <button type="button" className={btn} disabled={busy} onClick={() => act({ action: "remove", identifier: r.identifier }, `Remove replica ${r.host}?`)}>Remove</button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 flex gap-2">
+              <select aria-label="Replica region" className={field} value={region} onChange={(e) => setRegion(e.target.value)}>{data.regions.map((r) => <option key={r} value={r}>{r}</option>)}</select>
+              <button type="button" className={btn} disabled={busy || !region} onClick={() => act({ action: "create", region }, `Add a billed read replica in ${region}?`)}>Add replica</button>
+            </div>
+          </div>
+          <div>
+            <div className="font-medium">Read failover</div>
+            <p className="text-[var(--inaya-text-muted)]">If the primary is down, move reads to a replica. Writes wait for the primary, which the provider recovers itself (High Availability).</p>
+            <div className="mt-1 flex gap-2">
+              {!data.readTarget && <button type="button" className={btn} disabled={busy || !data.replicas.length} onClick={() => act({ action: "failover" })}>Fail over reads</button>}
+              {!data.readTarget && <button type="button" className={btn} disabled={busy || !data.replicas.length} onClick={() => act({ action: "failover", force: true }, "The primary may be healthy. Move reads to a replica anyway?")}>Force</button>}
+              {data.readTarget && <button type="button" className={btn} disabled={busy} onClick={() => act({ action: "failback" })}>Move reads back to primary</button>}
+            </div>
+          </div>
+        </>
+      )}
+      <div>
+        <div className="flex items-center justify-between"><span className="font-medium">Metrics</span><button type="button" className={btn} onClick={loadMetrics}>{m ? "Refresh" : "Load metrics"}</button></div>
+        {m?.loading && <p className="text-[var(--inaya-text-muted)]">Loading…</p>}
+        {m?.error && <p className="text-red-400">{m.error}</p>}
+        {m && !m.loading && !m.error && (
+          <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
+            <dt>Connections</dt><dd>{m.connections ?? "n/a"}</dd>
+            <dt>Database size</dt><dd>{size(m.databaseSizeBytes)}</dd>
+            <dt>Memory used</dt><dd>{pct(m.memoryUsedPercent)}</dd>
+            <dt>Disk used</dt><dd>{pct(m.diskUsedPercent)}</dd>
+            <dt>CPU busy (since boot)</dt><dd>{pct(m.cpuBusyPercentSinceBoot)}</dd>
+            <dt>Replica lag</dt><dd>{m.replicationLagSeconds === null ? "n/a" : `${m.replicationLagSeconds}s`}</dd>
+          </dl>
+        )}
+      </div>
+      {msg && <p role="status" className={msg === "Done." ? "text-emerald-400" : "text-red-400"}>{msg}</p>}
     </div>
   );
 }

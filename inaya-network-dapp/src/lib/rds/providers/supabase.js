@@ -27,14 +27,19 @@
 // the environment ONLY, never stored in Mongo, never logged, never returned to a client. This module never
 // receives or handles the token's value from a caller -- it reads it once, from process.env, at call time.
 //
+//   POST   /v1/projects/{ref}/read-replicas/setup        -- add a read replica in a region (Beta; Pro plan and up)
+//   POST   /v1/projects/{ref}/read-replicas/remove       -- remove one by its database identifier
+//   GET    /v1/projects/{ref}/config/database/pooler     -- lists the primary and every read replica (database_type)
+//   GET    /v1/projects/{ref}/health?services=db         -- primary database health
+//   GET    /v1/projects/{ref}/analytics/endpoints/metrics -- Prometheus scrape of the project
+// (replicas, health and metrics confirmed against Supabase's published OpenAPI spec, Dec 2026)
+//
 // What this provider does NOT claim (SOW's own "never overstate" discipline):
-//   - Multi-AZ / true HA failover: Supabase's "High Availability" is a paid, project-level flag
-//     (high_availability: true at creation) -- this module can REQUEST it, it cannot verify failover
-//     behavior itself without a real outage, so createReplica()/failover() are honestly NOT_SUPPORTED here
-//     until Inaya actually operates such a project through an incident.
-//   - Read replicas as a first-class Inaya concept: Supabase's read-replica feature is region-based and
-//     managed through its own dashboard/API surface this pass hasn't verified end-to-end; left NOT_SUPPORTED
-//     rather than guessed at.
+//   - Primary (write) failover: Supabase has no API to trigger it. With high_availability: true Supabase fails
+//     the primary over itself. failover() here is READ failover only: when the primary is unhealthy it picks
+//     a healthy read replica and returns its endpoint so reads keep working; writes wait for the primary.
+//   - Replica lag: the API does not report it; metrics() returns what the Prometheus scrape contains.
+//   - Tested against the published API shapes at the fetch boundary, not a live paid project.
 
 const API_BASE = "https://api.supabase.com/v1";
 const REQUIRED_ENV = "SUPABASE_ACCESS_TOKEN";
@@ -47,18 +52,19 @@ export function capabilities() {
   return {
     provision: true, start: true, stop: true, deprovision: true,
     snapshot: true, pitr: true, // Supabase PITR is a paid add-on; provision() surfaces the plan requirement, never silently no-ops
-    replicas: false, failover: false, // honestly unsupported -- see header
-    query: true, metrics: false, // no verified metrics-pull endpoint used yet
+    replicas: true, failover: "read", // read replicas (Beta, Pro plan); failover is read-only -- see header
+    query: true, metrics: true,
   };
 }
 
-async function call(path, { method = "GET", body } = {}) {
+async function call(path, { method = "GET", body, text = false } = {}) {
   const token = process.env[REQUIRED_ENV];
   if (!token) return { ok: false, status: 0, error: `${REQUIRED_ENV} is not configured on this server.` };
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   } catch (err) { return { ok: false, status: 0, error: `Supabase Management API is unreachable: ${String(err.message || err).slice(0, 160)}` }; }
+  if (text && res.ok) return { ok: true, status: res.status, data: await res.text() };
   let json = null;
   try { json = await res.json(); } catch { /* empty body on some 2xx responses */ }
   if (!res.ok) return { ok: false, status: res.status, error: (json && (json.message || json.error)) || `Supabase API returned ${res.status}.` };
@@ -113,9 +119,90 @@ export async function restorePointInTime({ providerRef, recoveryTimeUnix }) {
   return call(`/v1/projects/${providerRef}/database/backups/restore-pitr`, { method: "POST", body: { recovery_time_target_unix: recoveryTimeUnix } });
 }
 
-export async function createReplica() { return { ok: false, error: "Read replicas are not yet supported by this provider (see this file's header)." }; }
-export async function failover() { return { ok: false, error: "Failover is not yet supported by this provider (see this file's header)." }; }
-export async function metrics() { return { ok: false, error: "Metrics are not yet supported by this provider (see this file's header)." }; }
+export const REPLICA_REGIONS = ["us-east-1", "us-east-2", "us-west-1", "us-west-2", "ap-east-1", "ap-southeast-1", "ap-northeast-1", "ap-northeast-2", "ap-southeast-2", "eu-west-1", "eu-west-2", "eu-west-3", "eu-north-1", "eu-central-1", "eu-central-2", "ca-central-1", "ap-south-1", "sa-east-1"];
+
+/** The primary and its read replicas, from the pooler config (host/port/name only -- no connection strings). */
+export async function listReplicas({ providerRef }) {
+  const r = await call(`/v1/projects/${providerRef}/config/database/pooler`);
+  if (!r.ok) return r;
+  const dbs = (Array.isArray(r.data) ? r.data : []).map((d) => ({ identifier: d.identifier, role: d.database_type === "READ_REPLICA" ? "replica" : "primary", host: d.db_host, port: d.db_port, database: d.db_name, poolMode: d.pool_mode || null }));
+  const seen = new Set();
+  const unique = dbs.filter((d) => (seen.has(d.identifier + d.port) ? false : seen.add(d.identifier + d.port)));
+  return { ok: true, primary: unique.find((d) => d.role === "primary") || null, replicas: unique.filter((d) => d.role === "replica") };
+}
+
+export async function createReplica({ providerRef, region }) {
+  if (!REPLICA_REGIONS.includes(region)) return { ok: false, error: `Choose a replica region: ${REPLICA_REGIONS.join(", ")}.` };
+  const r = await call(`/v1/projects/${providerRef}/read-replicas/setup`, { method: "POST", body: { read_replica_region: region } });
+  if (!r.ok && r.status === 402) return { ...r, error: `Read replicas need a Supabase Pro plan or higher. ${r.error}` };
+  return r.ok ? { ok: true, region } : r;
+}
+
+export async function removeReplica({ providerRef, identifier }) {
+  if (!identifier || !/^[a-z0-9-]+$/.test(identifier)) return { ok: false, error: "A replica identifier is required." };
+  return call(`/v1/projects/${providerRef}/read-replicas/remove`, { method: "POST", body: { database_identifier: identifier } });
+}
+
+export async function primaryHealth({ providerRef }) {
+  const r = await call(`/v1/projects/${providerRef}/health?services=db&timeout_ms=3000`);
+  if (!r.ok) return r;
+  const db = (r.data || []).find((x) => x.name === "db");
+  return { ok: true, status: db?.status || "UNKNOWN", healthy: db?.status === "ACTIVE_HEALTHY" };
+}
+
+/** Read failover: when the primary is not healthy (or `force`), point reads at a replica. `preferRegion`
+ *  picks a replica whose identifier names that region. Writes are not failed over (see header). */
+export async function failover({ providerRef, force = false, preferRegion }) {
+  const h = await primaryHealth({ providerRef });
+  if (!h.ok) return h;
+  if (h.healthy && !force) return { ok: false, status: 409, error: "The primary database is healthy, so reads stay on it. Use force to move reads anyway." };
+  const l = await listReplicas({ providerRef });
+  if (!l.ok) return l;
+  if (!l.replicas.length) return { ok: false, status: 409, error: "There is no read replica to fail over to. Add one first." };
+  const target = (preferRegion && l.replicas.find((x) => x.identifier.includes(`-rr-${preferRegion}-`))) || l.replicas[0];
+  return { ok: true, mode: "read", primaryStatus: h.status, target };
+}
+
+// Prometheus text: `name{labels} value [timestamp]`. Only samples, never comments.
+export function parsePrometheus(text) {
+  const out = [];
+  for (const line of String(text).split("\n")) {
+    if (!line || line.startsWith("#")) continue;
+    const m = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(\{(.*)\})?\s+(\S+)/.exec(line);
+    if (!m) continue;
+    const labels = {};
+    if (m[3]) for (const p of m[3].matchAll(/([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\]|\\.)*)"/g)) labels[p[1]] = p[2].replace(/\\(.)/g, "$1");
+    const value = Number(m[4]);
+    if (Number.isFinite(value)) out.push({ name: m[1], labels, value });
+  }
+  return out;
+}
+
+/** Headline numbers from the scrape. A number is null when the scrape doesn't contain it -- never estimated. */
+export function summarizeMetrics(samples) {
+  const all = (n, f = () => true) => samples.filter((s) => s.name === n && f(s.labels));
+  const sum = (n, f) => { const x = all(n, f); return x.length ? x.reduce((a, s) => a + s.value, 0) : null; };
+  const memTotal = sum("node_memory_MemTotal_bytes"); const memAvail = sum("node_memory_MemAvailable_bytes");
+  const dataDisk = (l) => l.mountpoint === "/data" || (!all("node_filesystem_size_bytes", (x) => x.mountpoint === "/data").length && l.mountpoint === "/");
+  const fsSize = sum("node_filesystem_size_bytes", dataDisk); const fsAvail = sum("node_filesystem_avail_bytes", dataDisk);
+  const cpuAll = sum("node_cpu_seconds_total"); const cpuIdle = sum("node_cpu_seconds_total", (l) => l.mode === "idle");
+  const pct = (a, b) => (a === null || b === null || !b ? null : Math.round((a / b) * 1000) / 10);
+  return {
+    connections: sum("pg_stat_database_num_backends"),
+    databaseSizeBytes: sum("pg_database_size_bytes"),
+    memoryUsedPercent: memTotal === null || memAvail === null ? null : pct(memTotal - memAvail, memTotal),
+    diskUsedPercent: fsSize === null || fsAvail === null ? null : pct(fsSize - fsAvail, fsSize),
+    cpuBusyPercentSinceBoot: cpuAll === null || cpuIdle === null ? null : pct(cpuAll - cpuIdle, cpuAll),
+    replicationLagSeconds: sum("pg_replication_lag_seconds") ?? sum("physical_replication_lag_physical_replication_lag_seconds"),
+    sampleCount: samples.length,
+  };
+}
+
+export async function metrics({ providerRef }) {
+  const r = await call(`/v1/projects/${providerRef}/analytics/endpoints/metrics`, { text: true });
+  if (!r.ok) return r;
+  return { ok: true, metrics: summarizeMetrics(parsePrometheus(r.data)) };
+}
 
 /** Runs one SQL statement through the Management API against the project itself (governed, audited, never a
  *  raw unauthenticated pass-through) -- the seam the SQL Query Editor (Workstream B) calls into for a

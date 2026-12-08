@@ -8,7 +8,8 @@ import { randomBytes } from "node:crypto";
 import { getOrgCollections, ensureOrgIndexes, createSession } from "../src/lib/orgs.js";
 import { getRdsCollections } from "../src/lib/rds/db.js";
 import { decryptIntegrationSecret } from "../src/lib/integrationCrypto.js";
-import { provisionInstance, listInstances, startInstance, stopInstance, deprovisionInstance, runQuery, listConfiguredProviders } from "../src/lib/rds/instances.js";
+import { provisionInstance, listInstances, startInstance, stopInstance, deprovisionInstance, runQuery, listConfiguredProviders, listReplicas, createReplica, removeReplica, failoverReads, failbackReads, instanceMetrics } from "../src/lib/rds/instances.js";
+import { parsePrometheus, summarizeMetrics } from "../src/lib/rds/providers/supabase.js";
 import { flushEvidence } from "../src/lib/rds/record.js";
 import { listBusinessEvents } from "../src/lib/businessEvents.js";
 import clientPromise from "../src/lib/mongodb.js";
@@ -17,6 +18,21 @@ const RUN = randomBytes(3).toString("hex"); const created = [];
 process.env.INTEGRATION_ENCRYPTION_KEY = process.env.INTEGRATION_ENCRYPTION_KEY || randomBytes(32).toString("base64");
 process.env.SUPABASE_ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN || "sbp_test_token_never_real";
 
+const sb = { replicas: [], dbStatus: "ACTIVE_HEALTHY", plan: "pro" };
+const METRICS_TEXT = `# HELP node_cpu_seconds_total Seconds the CPUs spent in each mode.
+# TYPE node_cpu_seconds_total counter
+node_cpu_seconds_total{cpu="0",mode="idle",service_type="db"} 750
+node_cpu_seconds_total{cpu="0",mode="user",service_type="db"} 200
+node_cpu_seconds_total{cpu="0",mode="system",service_type="db"} 50
+node_memory_MemTotal_bytes{service_type="db"} 1.073741824e+09
+node_memory_MemAvailable_bytes{service_type="db"} 268435456
+node_filesystem_size_bytes{device="/dev/nvme1n1",mountpoint="/data",service_type="db"} 8e+09
+node_filesystem_avail_bytes{device="/dev/nvme1n1",mountpoint="/data",service_type="db"} 6e+09
+node_filesystem_size_bytes{device="/dev/root",mountpoint="/",service_type="db"} 1e+10
+pg_stat_database_num_backends{datname="postgres",server="localhost:5432",service_type="db"} 12
+pg_stat_database_num_backends{datname="template1",server="localhost:5432",service_type="db"} 0
+pg_database_size_bytes{datname="postgres",server="localhost:5432",service_type="db"} 5.24288e+07
+`;
 const realFetch = globalThis.fetch;
 const calls = [];
 globalThis.fetch = async (url, init) => {
@@ -28,6 +44,15 @@ globalThis.fetch = async (url, init) => {
   if (/\/v1\/projects\/proj-.*\/restore$/.test(u)) return new Response(JSON.stringify({ ref: `proj-${RUN}`, status: "RESTORING" }), { status: 200 });
   if (/\/v1\/projects\/proj-.*$/.test(u) && init?.method === "DELETE") return new Response(JSON.stringify({ ref: `proj-${RUN}` }), { status: 200 });
   if (/\/v1\/projects\/proj-.*\/database\/query$/.test(u)) return new Response(JSON.stringify([{ result: "ok" }]), { status: 201 });
+  // Read replicas, health and metrics, shaped as in Supabase's published OpenAPI spec.
+  if (/\/read-replicas\/setup$/.test(u)) { const region = JSON.parse(init.body).read_replica_region; if (sb.plan === "free") return new Response(JSON.stringify({ message: "Read replicas are only available on Pro and above" }), { status: 402 }); sb.replicas.push(`proj-${RUN}-rr-${region}-abcde`); return new Response(null, { status: 204 }); }
+  if (/\/read-replicas\/remove$/.test(u)) { const id = JSON.parse(init.body).database_identifier; sb.replicas = sb.replicas.filter((x) => x !== id); return new Response(null, { status: 204 }); }
+  if (/\/config\/database\/pooler$/.test(u)) return new Response(JSON.stringify([
+    { identifier: `proj-${RUN}`, database_type: "PRIMARY", is_using_scram_auth: true, db_user: "postgres", db_host: "aws-0-us-east-1.pooler.supabase.com", db_port: 6543, db_name: "postgres", connection_string: "postgresql://postgres.x:[YOUR-PASSWORD]@h:6543/postgres", pool_mode: "transaction" },
+    ...sb.replicas.map((id) => ({ identifier: id, database_type: "READ_REPLICA", is_using_scram_auth: true, db_user: "postgres", db_host: `${id}.pooler.supabase.com`, db_port: 6543, db_name: "postgres", connection_string: "postgresql://postgres.x:[YOUR-PASSWORD]@h:6543/postgres", pool_mode: "transaction" })),
+  ]), { status: 200 });
+  if (/\/health\?services=db/.test(u)) return new Response(JSON.stringify([{ name: "db", healthy: sb.dbStatus === "ACTIVE_HEALTHY", status: sb.dbStatus }]), { status: 200 });
+  if (/\/analytics\/endpoints\/metrics$/.test(u)) return new Response(METRICS_TEXT, { status: 200, headers: { "Content-Type": "text/plain" } });
   return new Response(JSON.stringify({ message: "unhandled test route" }), { status: 500 });
 };
 
@@ -134,4 +159,47 @@ test("security hardening: at most 10 active instances per organization, even for
   const overCap = await provisionInstance({ orgId: String(orgId), membership: ownerMembership, actorEmail: `cap-${RUN}@example.com`, providerName: "supabase", name: `di-over-cap-${RUN}`, organizationSlug: "acme-org", dbPassword: "correct horse battery staple" });
   assert.equal(overCap.status, 409, JSON.stringify(overCap));
   assert.match(overCap.error, /at most 10 active/i);
+});
+
+test("read replicas: add in a region, listed from the pooler config without connection strings; plan gate is explained", async () => {
+  const o = { orgId: String(orgId), instanceId };
+  assert.equal((await createReplica({ ...o, membership: memberMembership, actorEmail: "x@example.com", region: "eu-west-2" })).status, 403);
+  assert.match((await createReplica({ ...o, membership: ownerMembership, actorEmail: `rds-${RUN}-owner@example.com`, region: "mars-1" })).error, /Choose a replica region/);
+  sb.plan = "free";
+  const gated = await createReplica({ ...o, membership: ownerMembership, actorEmail: `rds-${RUN}-owner@example.com`, region: "eu-west-2" });
+  assert.equal(gated.status, 402); assert.match(gated.error, /Pro plan/);
+  sb.plan = "pro";
+  assert.ok((await createReplica({ ...o, membership: ownerMembership, actorEmail: `rds-${RUN}-owner@example.com`, region: "eu-west-2" })).ok);
+  assert.deepEqual(calls.findLast((c) => c.url.endsWith("/read-replicas/setup")).body, { read_replica_region: "eu-west-2" });
+  const l = await listReplicas(o);
+  assert.equal(l.primary.role, "primary"); assert.equal(l.replicas.length, 1);
+  assert.equal(l.replicas[0].identifier, `proj-${RUN}-rr-eu-west-2-abcde`);
+  assert.ok(!JSON.stringify(l).includes("connection_string") && !JSON.stringify(l).includes("PASSWORD"));
+});
+
+test("read failover: refused while the primary is healthy unless forced; moves reads when it is down; fail back", async () => {
+  const o = { orgId: String(orgId), instanceId, membership: ownerMembership, actorEmail: `rds-${RUN}-owner@example.com` };
+  const healthy = await failoverReads(o);
+  assert.equal(healthy.status, 409); assert.match(healthy.error, /healthy/);
+  sb.dbStatus = "UNHEALTHY";
+  const f = await failoverReads(o);
+  assert.ok(f.ok, JSON.stringify(f)); assert.equal(f.mode, "read");
+  assert.equal(f.readTarget.identifier, `proj-${RUN}-rr-eu-west-2-abcde`); assert.equal(f.readTarget.primaryStatus, "UNHEALTHY");
+  assert.equal((await listInstances({ orgId: String(orgId) })).instances.find((i) => i.instanceId === instanceId).readTarget.identifier, f.readTarget.identifier);
+  assert.equal((await removeReplica({ ...o, identifier: f.readTarget.identifier })).status, 409, "the replica serving reads can't be removed");
+  assert.ok((await failbackReads(o)).ok);
+  assert.equal((await failbackReads(o)).status, 409);
+  sb.dbStatus = "ACTIVE_HEALTHY";
+  assert.ok((await failoverReads({ ...o, force: true })).ok, "force works on a healthy primary");
+  await failbackReads(o);
+  assert.ok((await removeReplica({ ...o, identifier: `proj-${RUN}-rr-eu-west-2-abcde` })).ok);
+  assert.equal((await failoverReads({ ...o, force: true })).status, 409, "no replica, no failover");
+});
+
+test("metrics: Prometheus scrape summarized; missing series are null, not guessed", async () => {
+  const m = await instanceMetrics({ orgId: String(orgId), instanceId });
+  assert.deepEqual(m.metrics, { connections: 12, databaseSizeBytes: 52428800, memoryUsedPercent: 75, diskUsedPercent: 25, cpuBusyPercentSinceBoot: 25, replicationLagSeconds: null, sampleCount: 11 });
+  const empty = summarizeMetrics(parsePrometheus("# nothing\n"));
+  assert.equal(empty.connections, null); assert.equal(empty.memoryUsedPercent, null);
+  assert.deepEqual(parsePrometheus('a_b{x="q\\"z",y="2"} 3 1700000000'), [{ name: "a_b", labels: { x: 'q"z', y: "2" }, value: 3 }]);
 });

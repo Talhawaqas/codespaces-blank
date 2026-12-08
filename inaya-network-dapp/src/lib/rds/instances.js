@@ -18,7 +18,7 @@ import { fail, nowIso } from "../docIntelligence/common.js";
 import { audit, event, link, notify } from "./record.js";
 import { checkRateLimit } from "../rateLimit.js";
 
-export const instanceView = (i) => ({ instanceId: String(i._id), name: i.name, provider: i.provider, engine: i.engine, providerRef: i.providerRef, region: i.region || null, status: i.status, highAvailability: !!i.highAvailability, createdAt: i.createdAt, updatedAt: i.updatedAt });
+export const instanceView = (i) => ({ instanceId: String(i._id), name: i.name, provider: i.provider, engine: i.engine, providerRef: i.providerRef, region: i.region || null, status: i.status, highAvailability: !!i.highAvailability, readTarget: i.readTarget || null, createdAt: i.createdAt, updatedAt: i.updatedAt });
 
 export function listConfiguredProviders() { return listAvailableProviders(); }
 
@@ -145,4 +145,78 @@ export async function runQuery({ orgId, membership, actorEmail, instanceId, sql,
   if (!r.ok) return fail(r.error, 502);
   await event({ orgId, type: "QUERY_EXECUTED", recordId: inst._id, actorEmail, metadata: { instanceId: String(inst._id), readOnly, sqlPreview: String(sql).slice(0, 200) } });
   return { result: r.result };
+}
+
+// ---- Read replicas, read failover, metrics -------------------------------------------------------------------
+
+async function withProvider(orgId, instanceId, cap) {
+  const inst = await loadInstance(orgId, instanceId); if (!inst) return { err: fail("Instance not found.", 404) };
+  const mod = getProvider(inst.provider); if (!mod) return { err: fail(`Provider "${inst.provider}" is no longer available.`, 500) };
+  if (!mod.capabilities()[cap]) return { err: fail(`Provider "${inst.provider}" does not support ${cap}.`, 400) };
+  return { inst, mod };
+}
+const providerFail = (r) => fail(r.error || "The provider refused.", r.status && r.status >= 400 && r.status < 500 ? r.status : 502);
+
+export async function listReplicas({ orgId, instanceId }) {
+  const { inst, mod, err } = await withProvider(orgId, instanceId, "replicas"); if (err) return err;
+  const r = await mod.listReplicas({ providerRef: inst.providerRef });
+  if (!r.ok) return providerFail(r);
+  return { primary: r.primary, replicas: r.replicas, readTarget: inst.readTarget || null, regions: mod.REPLICA_REGIONS || [] };
+}
+
+export async function createReplica({ orgId, membership, actorEmail, instanceId, region }) {
+  if (!canManageOrg(membership)) return fail("Only the owner or an admin can add a read replica.", 403);
+  const { inst, mod, err } = await withProvider(orgId, instanceId, "replicas"); if (err) return err;
+  if (mod.REPLICA_REGIONS && !mod.REPLICA_REGIONS.includes(region)) return fail(`Choose a replica region: ${mod.REPLICA_REGIONS.join(", ")}.`, 400);
+  try { await checkRateLimit({ action: "rds:replica", key: actorEmail, max: 5, windowMs: 60 * 60 * 1000 }); }
+  catch { return fail("Too many replica requests in the last hour. Please wait a while.", 429); }
+  const r = await mod.createReplica({ providerRef: inst.providerRef, region });
+  if (!r.ok) return providerFail(r);
+  await event({ orgId, type: "REPLICA_CREATED", recordId: inst._id, actorEmail, metadata: { instanceId: String(inst._id), region } });
+  notify({ orgId, title: "Read replica requested", body: `${actorEmail} added a read replica of ${inst.name} in ${region}. It is billed by the provider.`, dedupeKey: `rds:replica:${inst._id}:${region}`, severity: "info", recordId: inst._id });
+  return { ok: true, region };
+}
+
+export async function removeReplica({ orgId, membership, actorEmail, instanceId, identifier }) {
+  if (!canManageOrg(membership)) return fail("Only the owner or an admin can remove a read replica.", 403);
+  const { inst, mod, err } = await withProvider(orgId, instanceId, "replicas"); if (err) return err;
+  if (inst.readTarget?.identifier === identifier) return fail("Reads are failed over to this replica. Fail back first.", 409);
+  const r = await mod.removeReplica({ providerRef: inst.providerRef, identifier });
+  if (!r.ok) return providerFail(r);
+  await event({ orgId, type: "REPLICA_REMOVED", recordId: inst._id, actorEmail, metadata: { instanceId: String(inst._id), identifier } });
+  return { ok: true };
+}
+
+/** Read failover (the provider fails the primary over itself; see providers/supabase.js). Records which replica
+ *  serves reads, so apps that read `readTarget` keep working while the primary is down. */
+export async function failoverReads({ orgId, membership, actorEmail, instanceId, force = false, preferRegion }) {
+  if (!canManageOrg(membership)) return fail("Only the owner or an admin can fail over.", 403);
+  const { inst, mod, err } = await withProvider(orgId, instanceId, "failover"); if (err) return err;
+  const r = await mod.failover({ providerRef: inst.providerRef, force: !!force, preferRegion });
+  if (!r.ok) return providerFail(r);
+  const readTarget = { identifier: r.target.identifier, host: r.target.host, port: r.target.port, database: r.target.database, since: nowIso(), primaryStatus: r.primaryStatus };
+  const c = await getRdsCollections();
+  await c.rdsInstances.updateOne({ _id: inst._id }, { $set: { readTarget, updatedAt: nowIso() } });
+  await event({ orgId, type: "READ_FAILOVER", recordId: inst._id, actorEmail, previousState: inst.readTarget?.identifier || "primary", newState: readTarget.identifier, metadata: { instanceId: String(inst._id), primaryStatus: r.primaryStatus, forced: !!force } });
+  notify({ orgId, title: "Database reads failed over", body: `Reads for ${inst.name} now go to replica ${readTarget.host} (primary: ${r.primaryStatus}). Writes wait for the primary.`, dedupeKey: `rds:failover:${inst._id}:${readTarget.identifier}`, severity: "warning", recordId: inst._id });
+  return { ok: true, readTarget, mode: r.mode };
+}
+
+export async function failbackReads({ orgId, membership, actorEmail, instanceId }) {
+  if (!canManageOrg(membership)) return fail("Only the owner or an admin can fail back.", 403);
+  const inst = await loadInstance(orgId, instanceId); if (!inst) return fail("Instance not found.", 404);
+  if (!inst.readTarget) return fail("Reads are already on the primary.", 409);
+  const c = await getRdsCollections();
+  await c.rdsInstances.updateOne({ _id: inst._id }, { $set: { readTarget: null, updatedAt: nowIso() } });
+  await event({ orgId, type: "READ_FAILBACK", recordId: inst._id, actorEmail, previousState: inst.readTarget.identifier, newState: "primary", metadata: { instanceId: String(inst._id) } });
+  return { ok: true };
+}
+
+export async function instanceMetrics({ orgId, instanceId }) {
+  const { inst, mod, err } = await withProvider(orgId, instanceId, "metrics"); if (err) return err;
+  try { await checkRateLimit({ action: "rds:metrics", key: String(inst._id), max: 30, windowMs: 60 * 1000 }); }
+  catch { return fail("Metrics were refreshed too often. Try again in a minute.", 429); }
+  const r = await mod.metrics({ providerRef: inst.providerRef });
+  if (!r.ok) return providerFail(r);
+  return { metrics: r.metrics, at: nowIso() };
 }
