@@ -757,7 +757,7 @@ test("overview and reports: real counts, role-shaped cards, honest 'insufficient
   assert.equal((await P.hospitalityReports({ ...as(manager), locationId: ctx.loc2 })).status, 404, "a manager limited to one location can't report on another");
   assert.match((await P.hospitalityReports({ ...as(owner), from: "2020-01-01", to: "2026-01-01" })).error, /at most one year/);
   const integ = await P.integrationStatus(as(service));
-  assert.ok(integ.integrations.find((x) => x.id === "pos").status === "planned");
+  assert.equal(integ.integrations.find((x) => x.id === "pos").status, "available", "no dish linked to the till yet");
   assert.ok(integ.integrations.every((x) => x.status !== "connected_verified" || x.id === "email_marketing"), "nothing is called connected without proof");
   assert.notEqual(integ.integrations.find((x) => x.id === "email_marketing").status, "connected_verified", "no provider-confirmed delivery exists for this company");
 });

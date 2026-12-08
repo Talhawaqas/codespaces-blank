@@ -51,12 +51,13 @@ export async function unifiedSearch({ orgId, membership, email, query, filters =
   for (const d of docs) {
     const p = prefs.get(String(d._id)); const lock = activeLock(d);
     if (filters.classification && d.classification !== filters.classification) continue; if (filters.locked && !lock) continue; if (filters.legalHold && !d.legalHold) continue;
-    if (filters.type && extOf(d.filename) !== lc(filters.type).replace(/^\./, "")) continue; if (filters.favorite && !p?.favorite) continue; if (filters.pinned && !p?.pinned) continue; if (filters.tag && !(p?.tags || []).includes(filters.tag)) continue;
+    if (filters.type && extOf(d.filename) !== lc(filters.type).replace(/^\./, "")) continue; if (filters.favorite && !p?.favorite) continue; if (filters.pinned && !p?.pinned) continue; if (filters.tag && !(p?.tags || []).includes(filters.tag) && !(d.tags || []).includes(lc(filters.tag))) continue;
     let why = null;
     if (q.length < 2) why = "matches your filters";
     else if (lc(d.filename).includes(q)) why = "file name";
     else if (lc(d.classification).includes(q.replace(/ /g, "_")) || lc(d.classification).includes(q)) why = "classification";
     else if ((p?.tags || []).some((t) => lc(t).includes(q))) why = "your tag";
+    else if ((d.tags || []).some((t) => lc(t).includes(q.replace(/ /g, "-")))) why = "document tag"; // set by workflow rules (governance/workflowAction.js)
     else { for (const [k, v] of Object.entries(d.metadata || {})) { if (managerOnly.has(k) && !canSeeManagerFields) continue; if (typeof v === "string" && lc(v).includes(q)) { why = `metadata (${k})`; break; } } }
     if (!why) continue;
     push({ entityType: "document", id: String(d._id), title: d.filename, subtitle: [d.classification && d.classification.replace(/_/g, " "), lock && "locked", d.legalHold && "legal hold", `matched ${why}`].filter(Boolean).join(" · "), view: "documents", actionUrl: "/business?view=documents", badges: { classification: d.classification || null, locked: !!lock, legalHold: !!d.legalHold } });

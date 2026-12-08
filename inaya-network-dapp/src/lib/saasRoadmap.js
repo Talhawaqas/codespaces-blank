@@ -909,7 +909,8 @@ export const ROADMAP_STAGES = [
           "Locations with opening hours, closures, time zone, currency and a reservation policy",
           "Seating areas and tables, combinable tables and temporary closures",
           "Reservations by phone, in person, walk-in or an online booking page, with a table chosen automatically and double bookings refused",
-          "A guest limit per time slot, a live floor view and a waitlist that suggests the next party that fits",
+          "A guest limit per time slot, a live floor view and a waitlist that suggests the next party that fits, with a likely wait worked out from how long similar parties actually waited",
+          "Order from the table: a QR code per table opens the live menu; orders go to the kitchen and guests pay at the till",
           "Confirmation, change, cancellation and reminder emails, and a private link for guests to view or cancel",
         ],
       },
@@ -925,7 +926,9 @@ export const ROADMAP_STAGES = [
       {
         title: "Kitchen and stock",
         items: [
-          "Menus, categories, items, options, dietary labels and allergens, reviewed and published by a manager",
+          "Menus, categories, items, options (edited with a simple form), dietary labels and allergens, reviewed and published by a manager",
+          "Dishes linked to the Inaya till: every sale takes one portion of the recipe's ingredients out of stock and records the food cost",
+          "A kitchen display: till and table orders, oldest first, moved through preparing, ready and served",
           "Recipes from Inventory ingredients with versions, stock coverage and an estimated cost only when every price is known",
           "Wastage with reasons and approval, stock counts, reorder suggestions that draft purchase requests, and delivery checks",
         ],
@@ -941,7 +944,7 @@ export const ROADMAP_STAGES = [
       },
     ],
     notes:
-      "Verified with automated tests against the real database, including simultaneous booking attempts, capacity limits, role and location access, other-company isolation and the public booking page. No point-of-sale, payments, kitchen display or payroll: stock isn't deducted from sales and no sales or food-cost figures are shown.",
+      "Verified with automated tests against the real database, including simultaneous booking attempts, capacity limits, role and location access, other-company isolation and the public booking page. December 2026: the kitchen display, table ordering and recipe stock deduction from Inaya POS sales were added and tested. Online card payments and deposits, other POS systems and two-way calendar sync are not offered.",
   },
   {
     number: 34,
@@ -1286,7 +1289,7 @@ export const ROADMAP_STAGES = [
     number: 49,
     title: "AI Gateway: Claude and ChatGPT on Your Inaya Data",
     status: ROADMAP_STATUS.LIVE,
-    description: "Connect Claude or ChatGPT to Inaya Business OS as a custom connector, sign in with a magic link, passkey or company SSO, and ask about live sales, stock, finance, payroll, work orders and more. 136 AI tools cover all 89 modules, each with a written exposure decision. New AI tools for Sales/POS, stock, work orders and payroll also power Inaya's own assistant.",
+    description: "Connect Claude or ChatGPT to Inaya Business OS as a custom connector, sign in with a magic link, passkey or company SSO, and ask about live sales, stock, finance, payroll, work orders and more. 143 AI tools cover all 89 modules, each with a written exposure decision. New AI tools for Sales/POS, stock, work orders and payroll also power Inaya's own assistant.",
     securityStatement: "OAuth 2.1 with PKCE; the assistant sees only what the person can see in Inaya, checked again on every call; it can never pay, refund, mark invoices paid, change people or permissions, run SQL or read encrypted chat; disconnecting stops the next call; every call is in the audit trail without storing questions or answers.",
     groups: [
       { title: "Permission levels", items: ["Read (default)", "Draft: nothing saved or sent", "Request approval: a person accepts it in Inaya (Enterprise)", "Change: owners, admins, Finance Controllers and area managers, with preview, confirm, 100 a day and Undo (Enterprise)"] },
