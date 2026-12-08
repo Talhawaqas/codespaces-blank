@@ -49,6 +49,14 @@ const APPS = [
         instructions: "No installer, no registry changes, no admin rights needed — just run it. Needs the Microsoft Edge WebView2 Runtime already on your machine (present by default on Windows 10 1803+ and Windows 11). Doesn't auto-update — re-download for new versions. Supports opening modules (Security Center, NFT Vault, AI Assistant) in their own pop-out windows alongside the main one.",
       },
       {
+        os: "macOS",
+        icon: "🍎",
+        file: "https://github.com/Talhawaqas/codespaces-blank/releases/download/dapp-desktop-latest/Inaya-Network-macOS-universal.dmg",
+        label: "Download for Mac",
+        sub: ".dmg · Apple Silicon & Intel",
+        instructions: "Open the .dmg and drag the app into Applications.\nFirst launch: macOS blocks it once because it isn't signed with an Apple certificate yet. Go to System Settings → Privacy & Security and click Open Anyway.",
+      },
+      {
         os: "Linux (AppImage)",
         icon: "🐧",
         file: "/downloads/dapp/Inaya-Network-x86_64.AppImage",
@@ -91,6 +99,14 @@ const APPS = [
         instructions: "No installer, no registry changes, no admin rights needed — just run it. Needs the Microsoft Edge WebView2 Runtime already on your machine (present by default on Windows 10 1803+ and Windows 11). Doesn't auto-update — re-download for new versions. Supports opening modules (Audit Trail, AI Assistant) in their own pop-out windows alongside the main one.",
       },
       {
+        os: "macOS",
+        icon: "🍎",
+        file: "https://github.com/Talhawaqas/codespaces-blank/releases/download/desktop-latest/Inaya-Business-Workspace-macOS-universal.dmg",
+        label: "Download for Mac",
+        sub: ".dmg · Apple Silicon & Intel",
+        instructions: "Open the .dmg and drag the app into Applications.\nFirst launch: macOS blocks it once because it isn't signed with an Apple certificate yet. Go to System Settings → Privacy & Security and click Open Anyway.",
+      },
+      {
         os: "Linux (AppImage)",
         icon: "🐧",
         file: "/downloads/business-workspace/Inaya-Business-Workspace-x86_64.AppImage",
@@ -106,6 +122,26 @@ const APPS = [
         sub: "Debian / Ubuntu",
         instructions: "sudo dpkg -i Inaya-Business-Workspace-amd64.deb",
       },
+    ],
+  },
+  {
+    id: "node",
+    name: "Inaya Node",
+    tagline: "Node Operator App",
+    description: "Run an Inaya node without the command line: create or import a wallet, register your node with one click, and keep it online from the tray. Shows uptime, rewards and balance. Uses the same wallet as the command-line node daemon.",
+    note: null,
+    webLink: { href: "/operator", label: "inayanetwork.com/operator" },
+    downloads: [
+      { os: "Windows", icon: "🪟", file: "/download/node?os=windows", label: "Download for Windows", sub: ".exe installer · x64",
+        instructions: "Run the installer. If Windows shows \"Windows protected your PC\", click More info → Run anyway (the app isn't code-signed yet)." },
+      { os: "macOS (Apple Silicon)", icon: "🍎", file: "/download/node?os=mac", label: "Download for Mac", sub: ".dmg · M1 and newer",
+        instructions: "Open the .dmg and drag Inaya Node into Applications.\nFirst launch: System Settings → Privacy & Security → Open Anyway." },
+      { os: "macOS (Intel)", icon: "🍎", file: "/download/node?os=mac-intel", label: "Download for Intel Mac", sub: ".dmg · Intel", 
+        instructions: "Open the .dmg and drag Inaya Node into Applications.\nFirst launch: System Settings → Privacy & Security → Open Anyway." },
+      { os: "Linux (AppImage)", icon: "🐧", file: "/download/node?os=linux", label: "Download AppImage", sub: "AppImage · x86_64",
+        instructions: "Make it executable and run it:\nchmod +x Inaya-Node-*.AppImage\n./Inaya-Node-*.AppImage" },
+      { os: "Linux (.deb)", icon: "🐧", file: "/download/node?os=deb", label: "Download .deb", sub: ".deb · amd64",
+        instructions: "sudo dpkg -i Inaya-Node-*.deb" },
     ],
   },
 ];
@@ -151,7 +187,7 @@ export default function DownloadHubPage() {
           Inaya Sovereign Enterprise OS <span className="bg-gradient-to-r from-[#00f2fe] to-violet-400 bg-clip-text text-transparent">— Desktop Apps</span>
         </h1>
         <p className="text-[#94a3b8] text-sm mb-2 max-w-2xl">
-          Two separate desktop apps — each its own installer, auto-updater, and OS Home screen (identity, notifications, search, trust &amp; health status). On Windows, either app can pop a module out into its own window running alongside the main one. Pick the one you need below.
+          Separate desktop apps for Windows, Mac and Linux — the dApp and Business Workspace each have their own installer, auto-updater, and OS Home screen (identity, notifications, search, trust &amp; health status), and node operators get the Inaya Node app. On Windows, the dApp and Business Workspace can pop a module out into its own window running alongside the main one. Pick the one you need below.
         </p>
         <p className="text-amber-400/80 text-xs font-mono mb-10">
           ⚠ Testnet release. If something looks wrong, please report it — that's exactly the feedback we need right now.
@@ -199,13 +235,15 @@ export default function DownloadHubPage() {
               })}
             </div>
 
-            <div className="mt-4 bg-[#090d16]/80 border border-white/5 rounded-xl p-5">
-              <p className="text-white text-sm font-bold mb-1">macOS</p>
-              <p className="text-[#94a3b8] text-xs">
-                Not available yet. Use {app.name} in your browser at{" "}
-                <a href={app.webLink.href} className="text-[#00f2fe] hover:underline">{app.webLink.label}</a> in the meantime.
-              </p>
-            </div>
+            {!app.downloads.some((d) => d.os.startsWith("macOS")) && (
+              <div className="mt-4 bg-[#090d16]/80 border border-white/5 rounded-xl p-5">
+                <p className="text-white text-sm font-bold mb-1">macOS</p>
+                <p className="text-[#94a3b8] text-xs">
+                  Not available yet. Use {app.name} in your browser at{" "}
+                  <a href={app.webLink.href} className="text-[#00f2fe] hover:underline">{app.webLink.label}</a> in the meantime.
+                </p>
+              </div>
+            )}
           </div>
         ))}
       </div>

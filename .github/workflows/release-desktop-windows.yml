@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # start the Mac build after a Windows publish
 
 jobs:
   build:
@@ -100,3 +101,12 @@ jobs:
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           gh release upload desktop-latest (Get-ChildItem release/*).FullName --clobber --repo ${{ github.repository }}
           gh release edit desktop-latest --title "Inaya Business Workspace v$($conf.version) (desktop auto-update channel)" --repo ${{ github.repository }}
+
+      # latest.json was just rewritten for Windows only, so the Mac entries are gone until the Mac build for
+      # this same version is published. Start it now so Mac copies get the update too.
+      - name: Rebuild and publish the Mac version of this release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: gh workflow run build-desktop-macos.yml --ref ${{ github.ref_name }} -f publish=true --repo ${{ github.repository }}
