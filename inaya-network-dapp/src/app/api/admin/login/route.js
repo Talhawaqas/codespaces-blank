@@ -11,7 +11,8 @@
 // request can't learn server configuration state.
 
 import { NextResponse } from "next/server";
-import { verifyAdminPassphrase, computeAdminSessionCookieValue, ADMIN_SESSION_COOKIE, ADMIN_SESSION_COOKIE_OPTIONS } from "../../../../lib/admin-auth";
+import { verifyAdminPassphrase, computeAdminSessionCookieValue, adminEmailAllowList, ADMIN_SESSION_COOKIE, ADMIN_SESSION_COOKIE_OPTIONS } from "../../../../lib/admin-auth";
+import { getRawSessionToken, getSession } from "../../../../lib/orgs.js";
 import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
 
 export async function POST(req) {
@@ -33,8 +34,20 @@ export async function POST(req) {
       return NextResponse.json({ error: "Invalid passphrase." }, { status: 401 });
     }
 
+    // Individual admins (ADMIN_EMAILS set): the passphrase alone is not enough; the person must also be signed in to
+    // Inaya Business with an allowed email. Two separate things to steal instead of one.
+    let email = null;
+    const allow = adminEmailAllowList();
+    if (allow.length) {
+      const session = await getSession(getRawSessionToken(req));
+      email = String(session?.email || "").toLowerCase();
+      if (!email || !allow.includes(email)) {
+        return NextResponse.json({ error: "Sign in to Inaya Business with an admin email first, then enter the passphrase." }, { status: 403 });
+      }
+    }
+
     const res = NextResponse.json({ ok: true });
-    res.cookies.set(ADMIN_SESSION_COOKIE, computeAdminSessionCookieValue(), ADMIN_SESSION_COOKIE_OPTIONS);
+    res.cookies.set(ADMIN_SESSION_COOKIE, computeAdminSessionCookieValue({ email }), ADMIN_SESSION_COOKIE_OPTIONS);
     return res;
   } catch (err) {
     console.error("admin/login failed:", err);

@@ -5,7 +5,7 @@
 // manager listing/delegation/revocation, and the access-session flow that serves CIPHERTEXT through Inaya so every rule can be enforced
 // for every byte (see policy.js for the honest boundary). New collections: file_share_access_events, drm_sessions, share_email_codes.
 
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { getOrgCollections, toObjectId } from "../orgs.js";
 import { canManageOrg } from "../orgGates.js";
 import { slidingWindowCheck } from "../rateLimit.js";
@@ -262,7 +262,9 @@ async function emailCodeValid(share, email, code) {
   if (!email || !code) return false;
   const em = normEmail(email); const { codes } = await cols();
   const row = await codes.findOneAndUpdate({ shareId: String(share._id), email: em, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } }, { $inc: { attempts: 1 } }, { returnDocument: "after" });
-  if (!row || row.codeHash !== sha(`${share._id}:${em}:${String(code).trim()}`)) return false;
+  // Constant-time compare (Security Review 8 Dec 2026); both sides are fixed-length hex hashes.
+  const given = Buffer.from(sha(`${share._id}:${em}:${String(code).trim()}`)); const stored = Buffer.from(String(row?.codeHash || ""));
+  if (!row || given.length !== stored.length || !timingSafeEqual(given, stored)) return false;
   await codes.deleteOne({ _id: row._id }); // single use
   return true;
 }

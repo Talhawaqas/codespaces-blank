@@ -18,7 +18,7 @@ import { requirePlanFeature } from "../../../../lib/planGates.js";
 export async function POST(req) {
   try {
     let body = {}; try { body = await req.json(); } catch { body = {}; }
-    const { orgId, label } = body;
+    const { orgId, label, scope, expiresInDays } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -27,7 +27,8 @@ export async function POST(req) {
     { const g = await requirePlanFeature(orgId, "apiAccess"); if (g) return NextResponse.json(g, { status: g.status }); }
     if (!canManageOrg(auth.membership)) return NextResponse.json({ error: "Only the owner or an admin can create an API key." }, { status: 403 });
 
-    const result = await createApiKey({ orgId, label, actorEmail: auth.session.email });
+    const result = await createApiKey({ orgId, label, actorEmail: auth.session.email, scope: scope || undefined, expiresInDays: expiresInDays ?? undefined });
+    if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
     console.error("orgs/api-keys POST failed:", err);

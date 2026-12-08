@@ -59,6 +59,30 @@ test("round trip: 3.5 pieces encrypt, split into alpha/beta halves, and decrypt 
   assert.equal(meta.type, "application/pdf");
 });
 
+test("Security Review 8 Dec 2026: new files record 600k rounds; files from before (no kdfIter, 100k) still open", async () => {
+  const t = memoryTransport();
+  const original = randomBytes(1.5 * 1024 * 1024);
+  await uploadChunkedFile(fileOf(original), "pk", t);
+  const [alpha, beta] = manifests(t);
+  assert.equal(alpha.kdfIter, 600000);
+  assert.equal(sha((await readBack(t, alpha, beta, "pk")).bytes), sha(original));
+  // A legacy file: written with the 100k key and no kdfIter field.
+  const { deriveKey, encryptPiece } = await import("../src/lib/chunkedFile.js");
+  const salt = Buffer.from(alpha.salt, "base64");
+  const legacyKey = await deriveKey("pk", salt, 100000);
+  const plain = new TextEncoder().encode(JSON.stringify({ type: "text/plain" }));
+  const body = await encryptPiece(legacyKey, new TextEncoder().encode("legacy"), { uploadId: alpha.uploadId, index: 0, count: 1 });
+  const half = Math.ceil(body.length / 2);
+  const store = new Map([["la", body.slice(0, half)], ["lb", body.slice(half)]]);
+  const base = { format: alpha.format, version: alpha.version, uploadId: alpha.uploadId, pieceSize: alpha.pieceSize, size: 6, count: 1, salt: alpha.salt };
+  const h2 = await encryptPiece(legacyKey, plain, { uploadId: alpha.uploadId, index: -1, count: 1 });
+  const la = { ...base, role: "alpha", header: Buffer.from(h2).toString("base64"), pieces: [{ index: 0, key: "la" }] };
+  const lb = { ...base, role: "beta", pieces: [{ index: 0, key: "lb" }] };
+  const parts = [];
+  await openChunkedFile(la, lb, "pk", { getBytes: async (p) => store.get(p.key), onPiece: (p) => parts.push(Buffer.from(p)) });
+  assert.equal(Buffer.concat(parts).toString(), "legacy");
+});
+
 test("a wrong passkey is refused with a clear message", async () => {
   const t = memoryTransport();
   await uploadChunkedFile(fileOf(randomBytes(2 * 1024 * 1024)), "right", t);

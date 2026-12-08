@@ -23,6 +23,8 @@ export default function ApiKeysView({ orgId }) {
   const [keys, setKeys] = useState(null);
   const [error, setError] = useState("");
   const [label, setLabel] = useState("");
+  const [scope, setScope] = useState("full");
+  const [expiresInDays, setExpiresInDays] = useState(90);
   const [creating, setCreating] = useState(false);
   const [justCreated, setJustCreated] = useState(null);
 
@@ -42,7 +44,7 @@ export default function ApiKeysView({ orgId }) {
     setCreating(true);
     setError("");
     try {
-      const result = await api("/api/orgs/api-keys", { method: "POST", body: JSON.stringify({ orgId, label: label.trim() || undefined }) });
+      const result = await api("/api/orgs/api-keys", { method: "POST", body: JSON.stringify({ orgId, label: label.trim() || undefined, scope, expiresInDays }) });
       setJustCreated(result);
       setLabel("");
       load();
@@ -68,7 +70,8 @@ export default function ApiKeysView({ orgId }) {
         <h3 className="text-[var(--inaya-text-primary)] font-bold text-sm">API Keys</h3>
         <p className="text-[var(--inaya-text-muted)] text-xs mt-0.5 max-w-xl">
           Keys for the Institutional Developer Platform (api/public/v1) — audit verification, evidence
-          trails, and permission checks. A key is shown only once, right after creation.
+          trails, and permission checks. A key is shown only once, right after creation. Keys expire (you choose
+          when), can be read-only, and are limited to a fair number of requests per minute.
         </p>
       </div>
 
@@ -84,6 +87,13 @@ export default function ApiKeysView({ orgId }) {
 
       <form onSubmit={create} className="flex gap-2 flex-wrap">
         <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label (optional)" className="flex-1 min-w-[200px] bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" />
+        <select aria-label="Access" value={scope} onChange={(e) => setScope(e.target.value)} className="bg-black/45 border border-white/15 rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)]">
+          <option value="full">Full access</option>
+          <option value="read">Read-only</option>
+        </select>
+        <select aria-label="Expires after" value={expiresInDays} onChange={(e) => setExpiresInDays(Number(e.target.value))} className="bg-black/45 border border-white/15 rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)]">
+          {[30, 90, 180, 365].map((d) => <option key={d} value={d}>Expires in {d} days</option>)}
+        </select>
         <button type="submit" disabled={creating} className="text-xs font-bold px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">
           {creating ? "Creating…" : "+ New API key"}
         </button>
@@ -102,6 +112,13 @@ export default function ApiKeysView({ orgId }) {
                   <p className="text-[var(--inaya-text-primary)] text-sm">{k.label}</p>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">
                     {k.createdByEmail} · {new Date(k.createdAt).toLocaleDateString()} {k.revokedAt && `· revoked`}
+                  </p>
+                  <p className="text-[var(--inaya-text-muted)] text-[12px] mt-0.5">
+                    {k.scope === "read" ? "Read-only" : "Full access"} ·{" "}
+                    {k.expiresAt
+                      ? (new Date(k.expiresAt) <= new Date() ? <span className="text-red-400">expired</span> : `expires ${new Date(k.expiresAt).toLocaleDateString()}`)
+                      : <span className="text-amber-400">no expiry (older key, replace it)</span>}{" "}
+                    · {k.lastUsedAt ? `last used ${new Date(k.lastUsedAt).toLocaleDateString()}` : "never used"}
                   </p>
                 </div>
                 {!k.revokedAt && (

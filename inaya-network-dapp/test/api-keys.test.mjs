@@ -109,3 +109,44 @@ test("SECURITY: a key always resolves to its OWN org -- there is no parameter to
   assert.equal(resolved.orgId, orgA.toString());
   assert.notEqual(resolved.orgId, orgB.toString(), "org A's key must never resolve to org B under any circumstance");
 });
+
+// Security Review 8 Dec 2026: expiry, read-only scope, per-key rate limit, last used.
+const req = (rawKey, method) => ({ method, headers: fakeReq(rawKey).headers });
+
+test("hardening: bad scope or expiry is refused; new keys expire in 90 days by default", async () => {
+  const orgId = newOrgId();
+  assert.equal((await createApiKey({ orgId, actorEmail: email("g"), scope: "admin" })).status, 400);
+  assert.equal((await createApiKey({ orgId, actorEmail: email("g"), expiresInDays: 9999 })).status, 400);
+  const k = await createApiKey({ orgId, actorEmail: email("g") });
+  const days = (new Date(k.expiresAt) - new Date(k.createdAt)) / 86400000;
+  assert.equal(Math.round(days), 90);
+  assert.equal(k.scope, "full");
+});
+
+test("hardening: a read-only key can GET but not write", async () => {
+  const orgId = newOrgId();
+  const { rawKey } = await createApiKey({ orgId, actorEmail: email("h"), scope: "read", expiresInDays: 30 });
+  assert.equal((await requireApiKey(req(rawKey, "GET"))).orgId, orgId.toString());
+  const post = await requireApiKey(req(rawKey, "POST"));
+  assert.equal(post.status, 403);
+  assert.equal(post.code, "API_KEY_READ_ONLY");
+});
+
+test("hardening: an expired key stops working; a pre-change key without expiry still works", async () => {
+  const orgId = newOrgId();
+  const { rawKey, apiKeyId } = await createApiKey({ orgId, actorEmail: email("i") });
+  await collections.apiKeys.updateOne({ _id: new ObjectId(apiKeyId) }, { $set: { expiresAt: new Date(Date.now() - 1000).toISOString() } });
+  assert.equal((await requireApiKey(req(rawKey, "GET"))).code, "API_KEY_EXPIRED");
+  await collections.apiKeys.updateOne({ _id: new ObjectId(apiKeyId) }, { $unset: { expiresAt: "", scope: "" } });
+  assert.equal((await requireApiKey(req(rawKey, "POST"))).orgId, orgId.toString(), "legacy keys keep full access until revoked");
+});
+
+test("hardening: lastUsedAt is recorded and listed with scope and expiry", async () => {
+  const orgId = newOrgId();
+  const { rawKey, apiKeyId } = await createApiKey({ orgId, actorEmail: email("j") });
+  await requireApiKey(req(rawKey, "GET"));
+  await new Promise((r) => setTimeout(r, 200));
+  const [k] = (await listApiKeys({ orgId })).apiKeys;
+  assert.equal(k.apiKeyId, apiKeyId);
+  assert.ok(k.lastUsedAt && k.expiresAt && k.scope === "full");
+});

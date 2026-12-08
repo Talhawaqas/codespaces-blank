@@ -160,9 +160,14 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // X-Frame-Options goes to every path except the Outlook add-in, which Office frames (its CSP frame-ancestors below
+        // names the Office hosts). Security Review 8 Dec 2026: replaces the invalid "ALLOWALL" value that path used to send.
+        source: "/((?!outlook(?:/|$)).*)",
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      },
+      {
         source: "/:path*",
         headers: [
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
           // Full policy since SQA 17 Nov 2026 (was frame-ancestors only); see csp.config.mjs for what it allows and why.
           { key: "Content-Security-Policy", value: buildContentSecurityPolicy() },
           { key: "X-Content-Type-Options", value: "nosniff" },
@@ -183,7 +188,6 @@ const nextConfig = {
         // The Outlook add-in task pane (public/outlook) is shown by Outlook inside an iframe, so it may be framed by Microsoft's own Office hosts and nobody else.
         source: "/outlook/:path*",
         headers: [
-          { key: "X-Frame-Options", value: "ALLOWALL" },
           { key: "Content-Security-Policy", value: buildContentSecurityPolicy({ frameAncestors: ["'self'", "https://*.office.com", "https://*.office365.com", "https://*.outlook.com", "https://outlook.live.com", "https://*.microsoft.com"], extraScriptHosts: ["https://appsforoffice.microsoft.com"] }) }, // office.js
         ],
       },

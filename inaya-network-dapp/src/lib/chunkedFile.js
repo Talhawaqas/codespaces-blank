@@ -7,7 +7,7 @@
 // Why a second format: the original one holds the whole file in memory as base64 text and sends each
 // half through our server, so files over ~5 MB failed (the server function's request limit) and the
 // browser's string limit capped it below ~1 GB. Here:
-//   - the key is derived exactly as before: PBKDF2(passkey, random 16-byte salt, 100,000, SHA-256) -> AES-256-GCM;
+//   - the key is PBKDF2(passkey, random 16-byte salt, SHA-256) -> AES-256-GCM; 600,000 rounds since 8 Dec 2026 (kdfIter), 100,000 before;
 //   - the file is read in PIECE_SIZE slices; each piece is encrypted on its own with a random 12-byte IV
 //     and additional data binding it to its upload, position and piece count (so pieces can't be
 //     reordered, dropped or mixed between files without decryption failing);
@@ -26,7 +26,10 @@ export const FORMAT_VERSION = 1;
 export const PIECE_SIZE = 16 * 1024 * 1024;
 // Files at or below this keep the original format (its shards stay under the server's request limit).
 export const CHUNKED_THRESHOLD_BYTES = 3.5 * 1024 * 1024;
-const PBKDF2_ITERATIONS = 100000;
+// Security Review 8 Dec 2026: new files use 600,000 PBKDF2 rounds (OWASP 2023 guidance), recorded in the manifest as
+// kdfIter. Manifests without kdfIter were written with 100,000 and still open.
+const LEGACY_PBKDF2_ITERATIONS = 100000;
+export const PBKDF2_ITERATIONS = 600000;
 
 const subtle = () => {
   const s = globalThis.crypto?.subtle;
@@ -53,9 +56,9 @@ export async function sha256HexBytes(bytes) { return hex(await subtle().digest("
 export function pieceCount(sizeBytes, pieceSize = PIECE_SIZE) { return Math.max(1, Math.ceil(sizeBytes / pieceSize)); }
 export function isChunkedManifest(obj) { return !!obj && obj.format === FORMAT && Array.isArray(obj.pieces); }
 
-export async function deriveKey(passkey, salt) {
+export async function deriveKey(passkey, salt, iterations = LEGACY_PBKDF2_ITERATIONS) {
   const material = await subtle().importKey("raw", enc.encode(passkey), { name: "PBKDF2" }, false, ["deriveKey"]);
-  return subtle().deriveKey({ name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  return subtle().deriveKey({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 
 const aadFor = (uploadId, index, count) => enc.encode(`${FORMAT}/${FORMAT_VERSION}|${uploadId}|${index}|${count}`);
@@ -106,7 +109,7 @@ export async function uploadChunkedFile(file, passkey, { start, sign, signManife
   const { uploadId, token, pieceSize = PIECE_SIZE } = await start();
   const count = pieceCount(file.size, pieceSize);
   const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
-  const key = await deriveKey(passkey, salt);
+  const key = await deriveKey(passkey, salt, PBKDF2_ITERATIONS);
   const header = await encryptPiece(key, enc.encode(JSON.stringify({ type: file.type || "application/octet-stream" })), { uploadId, index: -1, count });
 
   const alpha = new Array(count);
@@ -129,7 +132,7 @@ export async function uploadChunkedFile(file, passkey, { start, sign, signManife
     });
   }
 
-  const base = { format: FORMAT, version: FORMAT_VERSION, uploadId, pieceSize, size: file.size, count, salt: toBase64(salt) };
+  const base = { format: FORMAT, version: FORMAT_VERSION, uploadId, pieceSize, size: file.size, count, salt: toBase64(salt), kdfIter: PBKDF2_ITERATIONS };
   const manifestUrls = await signManifests(token);
   const alphaManifest = { ...base, role: "alpha", header: toBase64(header), pieces: alpha };
   const betaManifest = { ...base, role: "beta", pieces: beta };
@@ -144,7 +147,7 @@ export async function uploadChunkedFile(file, passkey, { start, sign, signManife
 export function checkManifestPair(alpha, beta) {
   if (!isChunkedManifest(alpha) || !isChunkedManifest(beta)) throw new Error("This file's storage records are not readable.");
   if (alpha.version !== FORMAT_VERSION || beta.version !== FORMAT_VERSION) throw new Error("This file was stored in a newer format. Update the app to open it.");
-  if (alpha.uploadId !== beta.uploadId || alpha.count !== beta.count || alpha.salt !== beta.salt || alpha.role !== "alpha" || beta.role !== "beta") throw new Error("This file's storage records do not match.");
+  if (alpha.uploadId !== beta.uploadId || alpha.count !== beta.count || alpha.salt !== beta.salt || (alpha.kdfIter ?? null) !== (beta.kdfIter ?? null) || alpha.role !== "alpha" || beta.role !== "beta") throw new Error("This file's storage records do not match.");
   if (alpha.pieces.length !== alpha.count || beta.pieces.length !== beta.count) throw new Error("This file's storage records are incomplete.");
 }
 
@@ -155,7 +158,7 @@ export function checkManifestPair(alpha, beta) {
 export async function openChunkedFile(alpha, beta, passkey, { getBytes, onPiece, onProgress = () => {}, concurrency = 3 }) {
   checkManifestPair(alpha, beta);
   const { uploadId, count } = alpha;
-  const key = await deriveKey(passkey, fromBase64(alpha.salt));
+  const key = await deriveKey(passkey, fromBase64(alpha.salt), alpha.kdfIter || LEGACY_PBKDF2_ITERATIONS);
   const meta = JSON.parse(dec.decode(await decryptPiece(key, fromBase64(alpha.header), { uploadId, index: -1, count })));
   // Fetch ahead with a small window, hand pieces over strictly in order.
   const ready = new Map();

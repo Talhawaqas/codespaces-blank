@@ -8,8 +8,14 @@ export async function decryptData(base64Str, password) {
   for (let i = 0; i < binaryStr.length; i++) combined[i] = binaryStr.charCodeAt(i);
   const salt = combined.slice(0, 16); const iv = combined.slice(16, 28); const encrypted = combined.slice(28);
   const keyMaterial = await window.crypto.subtle.importKey("raw", new TextEncoder().encode(password), { name: "PBKDF2" }, false, ["deriveKey"]);
-  const key = await window.crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, keyMaterial, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-  return new TextDecoder().decode(await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, encrypted));
+  // This format has no field for the round count: files so far use 100,000; files written after the move to 600,000
+  // (Security Review 8 Dec 2026) open on the second try. A wrong passkey fails both.
+  let lastErr;
+  for (const iterations of [100000, 600000]) {
+    const key = await window.crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, keyMaterial, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    try { return new TextDecoder().decode(await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, encrypted)); } catch (err) { lastErr = err; }
+  }
+  throw lastErr;
 }
 
 /** data:<mime>;base64,<payload> -> { bytes, mime } */
