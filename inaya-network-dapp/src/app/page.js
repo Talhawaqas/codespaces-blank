@@ -3475,7 +3475,7 @@ export default function Home() {
     { title: "Pilot Guide — Advanced Storage Capabilities", desc: "A step-by-step guide for pilot admins: scoped access credentials, version history, compliance-grade locked retention, legal hold, and automated lifecycle policies.", href: "/documents/inaya-pilot-guide-advanced-storage-capabilities.pdf", icon: "🔐" },
     { title: "Pilot Guide — Migrating Existing Cloud Data", desc: "A step-by-step guide for pilot IT/ops teams: move data from AWS S3, Azure Blob Storage, or Google Cloud Storage into Inaya with the migration agent.", href: "/documents/inaya-pilot-guide-data-migration.pdf", icon: "📦" },
     { title: "Pilot Guide — Mainframe & Legacy Data Access Virtualization", desc: "A step-by-step guide for pilot IT/ops teams: connect a legacy or relational data source and query it live with standard SQL, a real JDBC driver, a real ODBC driver, or the REST API.", href: "/documents/inaya-pilot-guide-mainframe-legacy-data-access.pdf", icon: "🖥️" },
-    { title: "Desktop Apps — Download & Release Notes", desc: "Windows and Linux desktop apps for both the Inaya Network dApp and the Business Workspace, with WalletConnect wallet support and auto-updates.", href: "/download", icon: "💻", linkLabel: "GO TO DOWNLOAD PAGE →" },
+    { title: "Desktop Apps — Download & Release Notes", desc: "Windows, Mac and Linux desktop apps for the Inaya Network dApp, the Business Workspace and node operators, with WalletConnect wallet support and auto-updates.", href: "/download", icon: "💻", linkLabel: "GO TO DOWNLOAD PAGE →" },
   ];
 
   // ========================================================
@@ -6218,7 +6218,7 @@ export default function Home() {
                 <div className={`grid grid-cols-1 gap-3 ${isTauriApp ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
                   {[
                     { tag: 'For teams & companies', tagClass: 'text-violet-300 bg-violet-400/10 border-violet-400/20', title: 'Inaya Business OS', desc: "Run your company's documents, finance, sales and team on the same encrypted platform.", links: [{ label: 'See pricing', href: '/business/pricing', primary: true }, { label: 'Explore', href: '/business' }] },
-                    !isTauriApp && { tag: 'Desktop app', tagClass: 'text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20', title: 'Inaya on your desktop', desc: 'Faucet, node registry, staking, KYC and referrals as an app for Windows and Linux.', links: [{ label: 'Download', href: '/download', primary: true, sameTab: true }] },
+                    !isTauriApp && { tag: 'Desktop app', tagClass: 'text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20', title: 'Inaya on your desktop', desc: 'Faucet, node registry, staking, KYC and referrals as an app for Windows, Mac and Linux.', links: [{ label: 'Download', href: '/download', primary: true, sameTab: true }] },
                     { tag: 'For node operators', tagClass: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/20', title: 'Track your node', desc: "Your node's measured health, uptime, tier and rewards, in real time.", links: [{ label: 'Open dashboard', href: '/operator', primary: true }] },
                   ].filter(Boolean).map((c) => (
                     <div key={c.title} className="bg-[#090d16]/80 border border-white/10 rounded-2xl p-5 flex flex-col gap-2">
