@@ -46,6 +46,7 @@ import { buildResilienceContext, runResilienceTool, RESILIENCE_TOOL_DECLARATIONS
 import { retrieveContext, formatAttribution } from "./rag/retrieve.js";
 import { getAttentionItems } from "./institutional-attention.js";
 import { OPERATIONS_TOOL_DECLARATIONS, runOperationsTool } from "./ai-operations-tools.js";
+import { EVIDENCE_TOOL_DECLARATIONS, WHATIF_TOOL_DECLARATIONS, runEvidenceTool } from "./ai-evidence-tools.js";
 import { PAYROLL_TAX_TOOL_DECLARATIONS, runPayrollTaxTool } from "./ai-payroll-tax-tools.js";
 
 const DOCS_TOOL_DECLARATION = {
@@ -150,6 +151,8 @@ export function getOsToolDeclarations(scope) {
       ATTENTION_TOOL_DECLARATION,
       ...withPrefix(BUSINESS_TOOL_DECLARATIONS, "business"),
       ...withPrefix(OPERATIONS_TOOL_DECLARATIONS, "ops"),
+      ...withPrefix(EVIDENCE_TOOL_DECLARATIONS, "evidence"),
+      ...withPrefix(WHATIF_TOOL_DECLARATIONS, "whatif"),
       ...withPrefix(PAYROLL_TAX_TOOL_DECLARATIONS, "pt"),
       ...withPrefix(SECURITY_TOOL_DECLARATIONS, "security"),
       ...withPrefix(HEALTH_TOOL_DECLARATIONS, "health"),
@@ -181,6 +184,7 @@ export async function runOsTool(name, args, ctx) {
   }
   if (name.startsWith("pt_") && ctx.opsCtx) return runPayrollTaxTool(name.slice("pt_".length), args, ctx.opsCtx);
   if (name.startsWith("ops_") && ctx.opsCtx) return runOperationsTool(name.slice("ops_".length), args, ctx.opsCtx);
+  if ((name.startsWith("evidence_") || name.startsWith("whatif_")) && ctx.opsCtx) return runEvidenceTool(name.replace(/^(evidence|whatif)_/, ""), args, ctx.opsCtx);
   if (name.startsWith("business_") && ctx.businessCtx) return runBusinessTool(name.slice("business_".length), args, ctx.businessCtx);
   if (name.startsWith("security_") && ctx.securityCtx) return runSecurityTool(name.slice("security_".length), args, ctx.securityCtx);
   if (name.startsWith("health_") && ctx.healthCtx) return runHealthTool(name.slice("health_".length), args, ctx.healthCtx);
@@ -219,6 +223,7 @@ export function osSystemInstruction({ scope, orgName, role, isManager }) {
       `\n\nYou ALSO have Government OS tools (prefixed government_), for organizations running the Government vertical. ${governmentSystemInstruction()}` +
       `\n\nYou ALSO have Autonomous Resilience Layer tools (prefixed resilience_). ${resilienceSystemInstruction()}` +
       `\n\nYou ALSO have read-only governance tools (prefixed governance_). ${governanceSystemInstruction()}` +
+      `\n\nYou ALSO have Evidence Graph tools (prefixed evidence_: list business events, an event's evidence, timeline and 'Why?', and a simulated decision) and What-If Studio tools (prefixed whatif_: run a scenario over the real dependency graph, earlier runs). Simulations never change records; say so, and report UNKNOWN results as unknown.` +
       `\n\nYou ALSO have Education OS tools (prefixed education_), for schools and colleges. ${educationSystemInstruction()}` +
       `\n\nYou ALSO have Hospitality OS tools (prefixed hospitality_), for restaurants, cafes and caterers. ${hospitalitySystemInstruction()}` +
       `

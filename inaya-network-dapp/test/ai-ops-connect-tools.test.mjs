@@ -30,3 +30,14 @@ test("WhatsApp draft tool reads the chat, sends nothing, keeps it unread", async
   const ts = await runOperationsTool("timesheets", { person: "other@t.test" }, { ...ctx, membership: { role: "member", email: "m@t.test" } });
   assert.equal(ts.status, 403, "only your own timesheet");
 });
+
+test("Evidence, What-If and Customer Requests tools: permission-checked, simulations change nothing", async () => {
+  const { runEvidenceTool } = await import("../src/lib/ai-evidence-tools.js");
+  const ctx = { orgId: String(orgId), membership: { role: "owner", email: owner }, email: owner };
+  const ev = await runEvidenceTool("list_events", {}, ctx); assert.equal(ev.count, 0); assert.ok(ev.asOf);
+  assert.equal((await runEvidenceTool("run_scenario", { scenarioType: "NOPE", entityId: "x" }, ctx)).status, 400);
+  assert.ok((await runEvidenceTool("event_detail", { eventId: String(new ObjectId()) }, ctx)).error, "unknown event");
+  const past = await runEvidenceTool("past_scenarios", {}, ctx); assert.ok(!past.error, past.error);
+  const cr = await runOperationsTool("customer_requests", {}, { ...ctx, membership: { role: "member", email: "m@t.test" } }); assert.equal(cr.status, 403);
+  assert.ok(!(await runOperationsTool("customer_requests", {}, ctx)).error);
+});

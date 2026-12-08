@@ -24,8 +24,8 @@ const BUSINESS_MODULE = {
   list_employees: "hr", list_leave_requests: "hr", propose_employee_transition: "hr", propose_leave_decision: "hr",
   get_activity: "activity", get_business_insights: "insights", get_bookkeeping_status: "bookkeeper", get_appointments_and_campaigns: "appointments", get_business_brief: "brief",
 };
-const PREFIX_MODULE = { ops_sales_summary: "pos", ops_stock_levels: "inventory", ops_work_orders: "manageOrders", ops_payroll_summary: "payroll", ops_online_orders: "online", ops_support_tickets: "support", ops_timesheets: "workforce", ops_automation_runs: "workflows", ops_loyalty_promotions: "growth", ops_signing_status: "sign", ops_draft_whatsapp_reply: "inayaConnect",
-  security: "security", health: "health", legal: "legal", compliance: "regulated", investment: "financial", pc: "financial", audit: "regulated", regulatory: "regulated",
+const PREFIX_MODULE = { ops_sales_summary: "pos", ops_stock_levels: "inventory", ops_work_orders: "manageOrders", ops_payroll_summary: "payroll", ops_online_orders: "online", ops_support_tickets: "support", ops_timesheets: "workforce", ops_automation_runs: "workflows", ops_loyalty_promotions: "growth", ops_signing_status: "sign", ops_customer_requests: "portalRequests", ops_draft_whatsapp_reply: "inayaConnect",
+  evidence: "evidence", whatif: "whatIf", security: "security", health: "health", legal: "legal", compliance: "regulated", investment: "financial", pc: "financial", audit: "regulated", regulatory: "regulated",
   government: "government", resilience: "resilience", pt: "integrations", governance: "governance", education: "education", hospitality: "hospitality" };
 export function moduleOf(name) {
   if (name === "get_attention_items") return "osHome";

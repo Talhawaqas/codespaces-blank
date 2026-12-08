@@ -173,6 +173,16 @@ async function signingStatus(args, ctx) {
         signers: (r.signers || []).map((s) => ({ email: s.email || null, role: s.role || null, status: s.status, signedAt: s.signedAt || null })) })) };
   });
 }
+async function customerRequests(args, ctx) {
+  return guard(async () => {
+    const P = await import("./support/portalRequests.js");
+    const r = await P.listRequests({ orgId: ctx.orgId, membership: ctx.membership, status: args.status ? String(args.status).toUpperCase() : null, customerEmail: args.customer || null, limit: lim(args.limit, 25, 100) });
+    if (r.error) return { error: r.error, status: r.status };
+    const now = Date.now(); let list = r.requests; if (args.overdueOnly) list = list.filter((x) => x.dueAt && Date.parse(x.dueAt) < now && !x.completedAt);
+    const byStatus = {}; for (const x of list) byStatus[x.status] = (byStatus[x.status] || 0) + 1;
+    return { ...asOf(), count: list.length, byStatus, requests: list.map((x) => ({ title: x.title, status: x.status, customer: x.customerEmail, dueAt: x.dueAt, createdAt: x.createdAt, completedAt: x.completedAt, progress: x.progress })) };
+  });
+}
 async function draftWhatsappReply(args, ctx) {
   // Draft only: reads the chat (without marking it read) and hands back the context for a suggested reply.
   // It never sends anything; a person sends from the Inaya Connect inbox.
@@ -219,9 +229,11 @@ export const OPERATIONS_TOOL_DECLARATIONS = [
     parameters: { type: Type.OBJECT, properties: { activeOnly: { type: Type.BOOLEAN, description: "Only active promotions." }, limit: { type: Type.NUMBER } } } },
   { name: "signing_status", description: "Inaya Sign e-signature requests: status counts and a list with each signer's status, optionally only overdue ones.",
     parameters: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, overdueOnly: { type: Type.BOOLEAN, description: "Only unfinished requests past their deadline." }, limit: { type: Type.NUMBER } } } },
+  { name: "customer_requests", description: "Customer Requests: files, forms and approvals the team asked one external customer or vendor for, with status and progress, optionally only overdue ones. Support staff only.",
+    parameters: { type: Type.OBJECT, properties: { status: { type: Type.STRING }, customer: { type: Type.STRING, description: "Customer email." }, overdueOnly: { type: Type.BOOLEAN }, limit: { type: Type.NUMBER } } } },
   { name: "draft_whatsapp_reply", description: "DRAFT ONLY: reads a WhatsApp chat in the Inaya Connect inbox so you can suggest a reply. Never sends anything; a team member reviews and sends it. Needs a support role.",
     parameters: { type: Type.OBJECT, properties: { customer: { type: Type.STRING, description: "Customer name or the last digits of their number." }, conversationId: { type: Type.STRING }, goal: { type: Type.STRING, description: "What the reply should do, e.g. confirm the delivery time." } } } },
 ];
 const IMPL = { sales_summary: salesSummary, stock_levels: stockLevels, work_orders: workOrders, payroll_summary: payrollSummary,
-  online_orders: onlineOrders, support_tickets: supportTickets, timesheets, automation_runs: automationRuns, loyalty_promotions: loyaltyPromotions, signing_status: signingStatus, draft_whatsapp_reply: draftWhatsappReply };
+  online_orders: onlineOrders, support_tickets: supportTickets, timesheets, automation_runs: automationRuns, loyalty_promotions: loyaltyPromotions, signing_status: signingStatus, customer_requests: customerRequests, draft_whatsapp_reply: draftWhatsappReply };
 export async function runOperationsTool(name, args, ctx) { const f = IMPL[name]; return f ? f(args || {}, ctx) : { error: `Unknown tool: ${name}` }; }

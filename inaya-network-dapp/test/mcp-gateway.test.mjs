@@ -108,7 +108,8 @@ test("tools: catalogue tiers, scopes, module switches, strict arguments, protoco
   const all = allTools(); assert.ok(all.length > 60); assert.ok(all.every((t) => /^[a-z0-9_]{1,64}$/.test(t.name)), "client-safe names");
   assert.ok(!all.some((t) => /guided_task|trigger_resilience/.test(t.name)), "native-only tools hidden");
   for (const n of ["ops_sales_summary", "ops_stock_levels", "ops_work_orders", "ops_payroll_summary"]) assert.ok(all.find((t) => t.name === n && t.tier === "read"), n);
-  for (const [n, m] of [["ops_online_orders", "online"], ["ops_support_tickets", "support"], ["ops_timesheets", "workforce"], ["ops_automation_runs", "workflows"], ["ops_loyalty_promotions", "growth"], ["ops_signing_status", "sign"]]) assert.ok(all.find((t) => t.name === n && t.tier === "read" && t.module === m), n);
+  for (const [n, m] of [["ops_online_orders", "online"], ["ops_support_tickets", "support"], ["ops_timesheets", "workforce"], ["ops_automation_runs", "workflows"], ["ops_loyalty_promotions", "growth"], ["ops_signing_status", "sign"], ["ops_customer_requests", "portalRequests"]]) assert.ok(all.find((t) => t.name === n && t.tier === "read" && t.module === m), n);
+  for (const [n, m] of [["evidence_list_events", "evidence"], ["evidence_event_detail", "evidence"], ["evidence_event_what_if", "evidence"], ["whatif_run_scenario", "whatIf"], ["whatif_past_scenarios", "whatIf"]]) assert.ok(all.find((t) => t.name === n && t.tier === "read" && t.module === m), n);
   assert.ok(all.find((t) => t.name === "ops_draft_whatsapp_reply" && t.tier === "draft" && t.module === "inayaConnect"), "WhatsApp is draft-only");
   assert.equal(all.find((t) => t.name === "business_propose_expense_decision").tier, "approval");
   const readOnly = visibleTools({ scopes: ["inaya.read"], policy: { disabledModules: [] } }); assert.ok(readOnly.every((t) => t.tier === "read"));

@@ -27,13 +27,13 @@ const NONE = {
 const DEFERRED = {
   whatChanged: "Deferred: change digest; covered today by Brief and Activity tools.", adminDashboard: "Deferred: admin metrics; read tool planned after owner review.",
   complianceReadiness: "Covered by Regulated OS compliance tools (compliance_*).", deviceProtection: "Covered by governance device_summary.", ransomware: "Covered by governance ransomware_status.",
-  governance: null, shares: "Deferred: share links (sensitive access data).", fileRequests: "Deferred: external upload requests.", portalRequests: "Deferred: customer support tickets (read tool next batch).",
-  campaigns: "Covered by business get_appointments_and_campaigns (read).", inayaConnect: "Deferred: WhatsApp conversations hold customer personal data; draft-only design needs owner approval.",
-  growth: "Deferred: loyalty/promotions read tool.", online: "Deferred: online-store orders read tool.", workforce: "Deferred: timesheets (Power BI workforce_hours dataset exists; tool next batch).",
-  sign: "Deferred: e-signature status.", escrow: "Deferred: milestone escrow (payments excluded).", attestations: "Deferred: attestations.",
+  governance: null, shares: "Deferred: share links (sensitive access data).", fileRequests: "Deferred: external upload requests.", 
+  campaigns: "Covered by business get_appointments_and_campaigns (read).", 
+  
+  escrow: "Deferred: milestone escrow (payments excluded).", attestations: "Deferred: attestations.",
   approvals: "Covered by get_attention_items (what's waiting for the person).", aiActions: "Covered by get_attention_items and the approval tools.",
   workflows: "Deferred: automations run status (read tool next batch); running them is excluded.", support: "Deferred: support desk read tool.",
-  docIntelligence: "Deferred: document understanding results.", evidence: "Deferred: Evidence Graph read tool.", whatIf: "Deferred: What-If read-only simulation tool (safe by design; owner review).",
+  docIntelligence: "Deferred: document understanding results.", 
   complianceEvidence: "Covered by audit_* tools (Regulated OS).", integrations: "SOW 1: payroll and tax provider tools land here.", payrollTax: "Covered by the pt_* payroll & tax provider tools (listed under Integrations).", aiSecurity: "Deferred: AI security events read tool.",
   executive: "Deferred: executive dashboard (covered by insights/brief).",
 };

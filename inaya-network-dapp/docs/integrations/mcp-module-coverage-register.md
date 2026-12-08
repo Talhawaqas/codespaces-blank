@@ -27,7 +27,7 @@ Tiers: **Read** (no side effects), **Draft** (nothing saved or sent), **Approval
 | 16 | Shares | Collaboration | members | Deferred | Deferred: share links (sensitive access data). |
 | 17 | File Requests | Collaboration | members | Deferred | Deferred: external upload requests. |
 | 18 | Microsoft 365 and Outlook | Collaboration | members | No exposure | No exposure: Microsoft 365 add-in surface. |
-| 19 | Customer Requests | Collaboration | admins | Deferred | Deferred: customer support tickets (read tool next batch). |
+| 19 | Customer Requests | Collaboration | admins | Read | `ops_customer_requests` |
 | 20 | Departments | Operations | members | Read | `business_list_departments` |
 | 21 | Projects | Operations | members | Read | `business_list_projects` |
 | 22 | Documents | Operations | members | Read + Approval-submit (Enterprise, admin switch) | `business_list_documents`, `business_find_employee_document`, `business_get_document_access`, `business_propose_document_transition` |
@@ -73,8 +73,8 @@ Tiers: **Read** (no side effects), **Draft** (nothing saved or sent), **Approval
 | 62 | Databases | Enterprise | admins | No exposure | No exposure: managed database admin (SOW: no SQL/database access). |
 | 63 | AI/ML Studio | Enterprise | admins | No exposure | No exposure: code sandbox (SOW: no code execution). |
 | 64 | Identity & Access | Enterprise | admins | No exposure | No exposure: identity and access administration (SOW: no access-policy changes). |
-| 65 | Evidence | Trust & Security | members | Deferred | Deferred: Evidence Graph read tool. |
-| 66 | What-If Studio | Trust & Security | members | Deferred | Deferred: What-If read-only simulation tool (safe by design; owner review). |
+| 65 | Evidence | Trust & Security | members | Read | `evidence_list_events`, `evidence_event_detail`, `evidence_event_what_if` |
+| 66 | What-If Studio | Trust & Security | members | Read | `whatif_run_scenario`, `whatif_past_scenarios` |
 | 67 | Audit Trail | Trust & Security | admins | No exposure | No exposure: raw audit chain (admins use it in Inaya; AI Gateway calls are recorded in it). |
 | 68 | Compliance Evidence | Trust & Security | admins | Covered by other tools | Covered by audit_* tools (Regulated OS). |
 | 69 | Cross-Org Trust | Trust & Security | admins | No exposure | No exposure: cross-company trust (security-sensitive). |
@@ -99,4 +99,4 @@ Tiers: **Read** (no side effects), **Draft** (nothing saved or sent), **Approval
 | 88 | Settings | Settings | admins | No exposure | No exposure: company settings. |
 | 89 | Appearance | Settings | members | No exposure | No exposure: display preferences. |
 
-Totals: 143 tools (108 read, 5 draft, 15 approval-submit, 15 change).
+Totals: 149 tools (114 read, 5 draft, 15 approval-submit, 15 change).
