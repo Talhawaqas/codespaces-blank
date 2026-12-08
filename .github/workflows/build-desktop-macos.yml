@@ -1,0 +1,121 @@
+name: Build Desktop (macOS)
+
+# Builds the Mac versions of both Tauri desktop apps (Business Workspace = inaya-desktop, Inaya Network
+# dApp = inaya-dapp-desktop) as ONE universal installer each (Apple Silicon + Intel), opens each built app on
+# a real Mac and takes a screenshot (kept as a downloadable artifact), and -- only when asked to publish --
+# puts the .dmg on the app's update-channel release and adds the Mac entries to its latest.json so installed
+# Mac copies auto-update like Windows ones.
+#
+# Publish: start it by hand with "publish" ticked, or push a commit whose message contains [publish-mac].
+# Not code-signed with an Apple certificate yet: the app is ad-hoc signed, so the first launch needs
+# System Settings > Privacy & Security > Open Anyway (same idea as Windows SmartScreen today).
+# Runs on GitHub's Intel Mac pool: the Apple Silicon pool regularly has no free machines, and an Intel Mac
+# builds the universal app just as well.
+
+on:
+  push:
+    branches: [main-8783hm]
+    paths:
+      - ".github/workflows/build-desktop-macos.yml"
+      - "inaya-desktop/src-tauri/tauri.conf.json"
+      - "inaya-dapp-desktop/src-tauri/tauri.conf.json"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the Mac installer + auto-update entries"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: inaya-desktop, name: Inaya-Business-Workspace, app: "Inaya Business Workspace", channel: desktop-latest }
+          - { dir: inaya-dapp-desktop, name: Inaya-Network, app: "Inaya Network", channel: dapp-desktop-latest }
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        working-directory: ./${{ matrix.dir }}
+    env:
+      PUBLISH: ${{ inputs.publish == true || contains(github.event.head_commit.message, '[publish-mac]') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust (same pinned toolchain as the other builds) with both Mac targets
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+
+      - run: npm install
+
+      - name: Build the universal .app + .dmg (ad-hoc signed; updater-signed with the existing key)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npx tauri build --target universal-apple-darwin --bundles app,dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+
+      - name: Collect the release files
+        id: files
+        run: |
+          B=src-tauri/target/universal-apple-darwin/release/bundle
+          find "$B" -maxdepth 2 -type f | sed 's/^/  /'
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p release
+          cp "$(ls "$B"/dmg/*.dmg | head -1)" "release/${{ matrix.name }}-macOS-universal.dmg"
+          cp "$(ls "$B"/macos/*.app.tar.gz | head -1)" "release/${{ matrix.name }}_${V}_universal.app.tar.gz"
+          cp "$(ls "$B"/macos/*.app.tar.gz.sig | head -1)" "release/${{ matrix.name }}_${V}_universal.app.tar.gz.sig"
+          (cd release && shasum -a 256 *.dmg *.tar.gz > SHA256SUMS-macOS.txt && cat SHA256SUMS-macOS.txt)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      # Mac test: open the built app like a user would, confirm it stays running, and screenshot the screen.
+      - name: Open the app on this Mac and take a screenshot
+        run: |
+          APP="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
+          lipo -info "$APP/Contents/MacOS/"* || true
+          codesign -dv "$APP" 2>&1 | head -5 || true
+          open "$APP"
+          sleep 30
+          screencapture -x release/screenshot-macos.png || true
+          if pgrep -f "$APP/Contents/MacOS" >/dev/null; then echo "App is running after 30s."; else echo "::error::The app did not stay open."; exit 1; fi
+          osascript -e 'tell application "System Events" to get name of every window of (first process whose unix id is '"$(pgrep -f "$APP/Contents/MacOS" | head -1)"')' || true
+          pkill -f "$APP/Contents/MacOS" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.dir }}-macos
+          path: ${{ matrix.dir }}/release/*
+          if-no-files-found: warn
+
+      - name: Publish the .dmg and add the Mac auto-update entries
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.files.outputs.version }}
+        run: |
+          R=${{ github.repository }}; C=${{ matrix.channel }}; N=${{ matrix.name }}
+          gh release upload "$C" release/*.dmg release/*.tar.gz release/SHA256SUMS-macOS.txt --clobber --repo "$R"
+          gh release download "$C" --pattern latest.json --dir channel --repo "$R" --clobber
+          SIG=$(cat release/${N}_${V}_universal.app.tar.gz.sig)
+          URL="https://github.com/$R/releases/download/$C/${N}_${V}_universal.app.tar.gz"
+          # Only add Mac to the update manifest when it describes this same version; otherwise installed Mac
+          # copies would be offered a version number that doesn't match the file.
+          node -e '
+            const fs=require("fs"); const p="channel/latest.json"; const m=JSON.parse(fs.readFileSync(p,"utf8"));
+            if (m.version !== process.env.V) { console.log(`latest.json is ${m.version}, Mac build is ${process.env.V}: manifest left unchanged.`); process.exit(0); }
+            for (const k of ["darwin-aarch64","darwin-x86_64"]) m.platforms[k] = { signature: process.argv[1], url: process.argv[2] };
+            fs.writeFileSync(p, JSON.stringify(m, null, 2)); console.log(Object.keys(m.platforms));
+          ' "$SIG" "$URL"
+          gh release upload "$C" channel/latest.json --clobber --repo "$R"

@@ -1,0 +1,30 @@
+name: Safari check (macOS)
+
+# Opens the live website in real Safari on a Mac and screenshots the main pages at desktop and phone width.
+# Until now the site was only tested in Chrome-family browsers. Screenshots + results are kept as an artifact.
+on:
+  push:
+    branches: [main-8783hm]
+    paths: [".github/workflows/safari-check.yml", "scripts/mac-tests/safari-check.mjs"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly, Monday morning
+
+jobs:
+  safari:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Turn on Safari's automation driver
+        run: sudo safaridriver --enable && safaridriver --version && defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+      - run: npm install --no-save --no-package-lock selenium-webdriver@4
+        working-directory: scripts/mac-tests
+      - run: node safari-check.mjs
+        working-directory: scripts/mac-tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safari-screenshots
+          path: scripts/mac-tests/shots/
