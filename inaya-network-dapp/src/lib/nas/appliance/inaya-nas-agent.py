@@ -1611,6 +1611,8 @@ def op_replicate(p):
         src = share_dir(reg, share)
     if not os.path.isdir(src):
         raise AgentError("Source not found.", "NOT_FOUND")
+    if p.get("remote"):
+        return replicate_remote(p, src, target)
     dst = "%s/%s" % (REPLICA_ROOT, target)
     os.makedirs(dst, exist_ok=True)
     started = time.time()
@@ -2092,6 +2094,125 @@ def op_config_fingerprint(p):
     payload = {"pools": {k: {"level": v["level"], "memberSizeMb": v.get("memberSizeMb")} for k, v in sorted(reg["pools"].items())}, "shares": shares, "volumes": {k: v["sizeMb"] for k, v in sorted(reg["volumes"].items())}, "remoteAccess": reg["settings"].get("remoteAccess")}
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return {"fingerprint": hashlib.sha256(blob.encode()).hexdigest(), "shareCount": len(shares), "poolCount": len(reg["pools"])}
+
+
+# ------------------------------------------------- replication between machines (Dec 2026)
+# NAS A pushes a share to NAS B with rsync over SSH. Pairing is done by the control plane through both agents:
+#   A: replication_key        -> A's own ed25519 public key (created once, private key never leaves A)
+#   B: replication_authorize  -> B lets that key in ONLY through rrsync jailed to B's replica folder (no shell, no
+#                                port/agent forwarding, no pty), and returns B's SSH host key
+#   A: replication_trust      -> A pins B's host key; StrictHostKeyChecking=yes, so a different machine is refused
+# Verification across machines: an rsync --checksum dry run must report zero differences.
+REPL_DIR = STATE_DIR + "/replication"
+REPL_KEY = REPL_DIR + "/id_ed25519"
+REPL_KNOWN = REPL_DIR + "/known_hosts"
+PUBKEY_RE = re.compile(r"^ssh-ed25519 [A-Za-z0-9+/=]{60,120}( [A-Za-z0-9@._-]{1,64})?$")
+HOSTKEY_RE = re.compile(r"^(ssh-ed25519|ecdsa-sha2-nistp256|ssh-rsa) [A-Za-z0-9+/=]{60,800}$")
+
+
+def v_remote(r):
+    host = str(r.get("host", ""))
+    if not HOST_RE.match(host):
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            raise AgentError("Invalid replication host.", "BAD_INPUT")
+    port = int(r.get("port", 22))
+    if not 1 <= port <= 65535:
+        raise AgentError("Invalid replication port.", "BAD_INPUT")
+    user = str(r.get("user", "root"))
+    if user != "root" and not USER_RE.match(user):
+        raise AgentError("Invalid replication user.", "BAD_INPUT")
+    return host, port, user
+
+
+def ssh_cmd(port):
+    return "ssh -i %s -p %d -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=%s -o ConnectTimeout=15" % (REPL_KEY, port, REPL_KNOWN)
+
+
+def op_replication_key(p):
+    if not have("ssh-keygen") or not have("rsync"):
+        return {"supported": False, "reason": "ssh-keygen and rsync are needed on this appliance."}
+    os.makedirs(REPL_DIR, mode=0o700, exist_ok=True)
+    if not os.path.exists(REPL_KEY):
+        run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "inaya-nas-replication", "-f", REPL_KEY])
+    with open(REPL_KEY + ".pub", "r", encoding="utf8") as f:
+        return {"publicKey": f.read().strip()}
+
+
+def op_replication_authorize(p):
+    pub = str(p.get("publicKey", "")).strip()
+    if not PUBKEY_RE.match(pub):
+        raise AgentError("Invalid public key.", "BAD_INPUT")
+    rrsync = shutil.which("rrsync") or "/usr/bin/rrsync"
+    if not os.path.exists(rrsync):
+        return {"supported": False, "reason": "rrsync (part of rsync) is needed on the target appliance."}
+    os.makedirs(REPLICA_ROOT, exist_ok=True)
+    os.makedirs("/root/.ssh", mode=0o700, exist_ok=True)
+    line = 'command="%s %s",restrict %s' % (rrsync, REPLICA_ROOT, pub)
+    path = "/root/.ssh/authorized_keys"
+    existing = open(path, encoding="utf8").read().splitlines() if os.path.exists(path) else []
+    key_body = pub.split(" ")[1]
+    kept = [l for l in existing if key_body not in l]
+    with open(path, "w", encoding="utf8") as f:
+        f.write("\n".join(kept + [line]) + "\n")
+    os.chmod(path, 0o600)
+    host_key = None
+    for cand in ("/etc/ssh/ssh_host_ed25519_key.pub", "/etc/ssh/ssh_host_ecdsa_key.pub"):
+        if os.path.exists(cand):
+            host_key = " ".join(open(cand, encoding="utf8").read().split()[:2])
+            break
+    if not host_key:
+        return {"supported": False, "reason": "The target has no SSH host key (is the SSH server installed?)."}
+    return {"authorized": True, "hostKey": host_key, "replicaRoot": REPLICA_ROOT}
+
+
+def op_replication_revoke(p):
+    pub = str(p.get("publicKey", "")).strip()
+    if not PUBKEY_RE.match(pub):
+        raise AgentError("Invalid public key.", "BAD_INPUT")
+    path = "/root/.ssh/authorized_keys"
+    if os.path.exists(path):
+        body = pub.split(" ")[1]
+        lines = [l for l in open(path, encoding="utf8").read().splitlines() if body not in l]
+        with open(path, "w", encoding="utf8") as f:
+            f.write("\n".join(lines) + ("\n" if lines else ""))
+    return {"revoked": True}
+
+
+def op_replication_trust(p):
+    host, port, _ = v_remote(p)
+    key = str(p.get("hostKey", "")).strip()
+    if not HOSTKEY_RE.match(key):
+        raise AgentError("Invalid host key.", "BAD_INPUT")
+    os.makedirs(REPL_DIR, mode=0o700, exist_ok=True)
+    name = host if port == 22 else "[%s]:%d" % (host, port)
+    lines = open(REPL_KNOWN, encoding="utf8").read().splitlines() if os.path.exists(REPL_KNOWN) else []
+    lines = [l for l in lines if not l.startswith(name + " ")] + ["%s %s" % (name, key)]
+    with open(REPL_KNOWN, "w", encoding="utf8") as f:
+        f.write("\n".join(lines) + "\n")
+    return {"trusted": True, "host": name}
+
+
+def replicate_remote(p, src, target):
+    host, port, user = v_remote(p["remote"])
+    if not os.path.exists(REPL_KEY) or not os.path.exists(REPL_KNOWN):
+        raise AgentError("This appliance isn't paired with the target yet.", "NOT_PAIRED")
+    dest = "%s@%s:%s/" % (user, host, target)  # rrsync on the target roots this in its replica folder
+    base = ["rsync", "-aH", "--partial", "--exclude=.recycle", "--exclude=.restored", "-e", ssh_cmd(port)]
+    started = time.time()
+    args = base + ["--info=stats2"] + (["--delete"] if p.get("delete", True) else [])
+    r = run(args + [src + "/", dest], timeout=int(p.get("timeoutSec", 1800)))
+    m = re.search(r"Total transferred file size:\s*([\d,]+)", r.stdout)
+    f = re.search(r"Number of regular files transferred:\s*([\d,]+)", r.stdout)
+    out = {"targetPath": "%s:%s/%s" % (host, REPLICA_ROOT, target), "transport": "ssh", "bytesTransferred": int(m.group(1).replace(",", "")) if m else None, "filesTransferred": int(f.group(1).replace(",", "")) if f else None, "seconds": round(time.time() - started, 2)}
+    if p.get("verify", True):
+        ms = dir_manifest(src)
+        chk = run(base + ["--checksum", "--dry-run", "--itemize-changes", "--delete", src + "/", dest], timeout=int(p.get("timeoutSec", 1800)))
+        diffs = [l for l in chk.stdout.splitlines() if l.strip() and not l.startswith(".d")]
+        out.update({"sourceManifestHash": ms["manifestHash"], "verified": len(diffs) == 0, "verifiedBy": "rsync-checksum-dry-run", "differences": len(diffs), "fileCount": ms["fileCount"], "totalBytes": ms["totalBytes"]})
+        out["targetManifestHash"] = ms["manifestHash"] if out["verified"] else None
+    return out
 
 
 OPS = {k[3:]: v for k, v in globals().items() if k.startswith("op_") and callable(v)}

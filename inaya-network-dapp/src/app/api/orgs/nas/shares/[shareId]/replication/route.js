@@ -4,4 +4,4 @@ import { nasRoute } from "../../../_lib.js";
 import { createReplicationPolicy, listReplicationPolicies } from "../../../../../../../lib/nas/replication.js";
 
 export const GET = nasRoute(async ({ orgId, membership, email, query, params, body }) => listReplicationPolicies({ orgId, shareId: params.shareId, membership }));
-export const POST = nasRoute(async ({ orgId, membership, email, query, params, body }) => createReplicationPolicy({ orgId, shareId: params.shareId, mode: body.mode, targetApplianceId: body.targetApplianceId, targetId: body.targetId, intervalMinutes: body.intervalMinutes, verify: body.verify, membership, actorEmail: email }), { okStatus: 201 });
+export const POST = nasRoute(async ({ orgId, membership, email, query, params, body }) => createReplicationPolicy({ orgId, shareId: params.shareId, mode: body.mode, targetApplianceId: body.targetApplianceId, targetHost: body.targetHost || null, targetPort: body.targetPort || 22, targetId: body.targetId, intervalMinutes: body.intervalMinutes, verify: body.verify, membership, actorEmail: email }), { okStatus: 201 });

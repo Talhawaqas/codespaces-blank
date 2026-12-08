@@ -132,13 +132,15 @@ export function ReplicationPanel({ orgId, appliance, shares }) {
   const apps = useLoad(`/api/orgs/nas/appliances?${q(orgId)}`);
   const [mode, setMode] = useState("nas-to-nas");
   const [targetApp, setTargetApp] = useState("");
+  const [targetHost, setTargetHost] = useState("");
+  const [targetPort, setTargetPort] = useState("22");
   const [interval, setInterval_] = useState("60");
   const act = useAction(async () => policies.reload());
   const post = (id, payload) => api(`/api/orgs/nas/replication/${id}`, { method: "POST", body: body(orgId, payload) });
   return (
     <div className="space-y-4">
       <Card title="Replication"><ShareSelect shares={shares} value={shareId} onChange={setShareId} />
-        <Note tone="warn">NAS→NAS replication is real (rsync with checksums and manifest comparison) but, with a single appliance host in this environment, the target is another appliance record served by the same host. Cross-host transport is not implemented.</Note>
+        <Note>NAS→NAS copies a share to another appliance with rsync and checks the copy. If the target is a different machine, give its address: the two appliances are paired over SSH, the target accepts only this appliance&apos;s key and only into its replica folder, and every copy is checked file by file.</Note>
         <Note>NAS→Inaya replication is the backup engine on a schedule.</Note>
       </Card>
       {shareId && (
@@ -147,8 +149,10 @@ export function ReplicationPanel({ orgId, appliance, shares }) {
             <div className="grid gap-2 sm:grid-cols-4">
               <Select label="Mode" value={mode} onChange={setMode} options={[{ value: "nas-to-nas", label: "NAS → NAS" }, { value: "nas-to-inaya", label: "NAS → Inaya" }]} />
               {mode === "nas-to-nas" && <Select label="Target appliance" value={targetApp} onChange={setTargetApp} options={[{ value: "", label: "Choose…" }, ...(apps.data?.appliances || []).map((a) => ({ value: a._id, label: a.name }))]} />}
+              {mode === "nas-to-nas" && <Input label="Target machine address (if another machine)" value={targetHost} onChange={setTargetHost} placeholder="nas2.office.lan or 10.0.0.12" />}
+              {mode === "nas-to-nas" && targetHost && <Input label="SSH port" value={targetPort} onChange={setTargetPort} type="number" />}
               <Input label="Every (minutes)" value={interval} onChange={setInterval_} type="number" />
-              <div className="flex items-end"><Btn busy={act.busy} onClick={() => act.run(() => api(`/api/orgs/nas/shares/${shareId}/replication`, { method: "POST", body: body(orgId, { mode, targetApplianceId: targetApp || undefined, intervalMinutes: Number(interval) }) }))}>Create</Btn></div>
+              <div className="flex items-end"><Btn busy={act.busy} onClick={() => act.run(() => api(`/api/orgs/nas/shares/${shareId}/replication`, { method: "POST", body: body(orgId, { mode, targetApplianceId: targetApp || undefined, targetHost: mode === "nas-to-nas" && targetHost.trim() ? targetHost.trim() : undefined, targetPort: Number(targetPort) || 22, intervalMinutes: Number(interval) }) }))}>Create</Btn></div>
             </div>
             <Err error={act.error} />
           </Card>
@@ -174,19 +178,19 @@ export function CloudTargetsPanel({ orgId }) {
   const act = useAction(async () => targets.reload());
   return (
     <div className="space-y-4">
-      <Card title="Cloud targets"><Note>One backup engine, several destinations. Inaya sovereign storage is built in. S3-compatible targets are tested with a write/read/delete probe before use. Google interoperability targets stay UNTESTED (and unusable) until their own test passes; Azure Blob is not available as an outbound target.</Note>
+      <Card title="Cloud targets"><Note>One backup engine, several destinations. Inaya sovereign storage is built in. S3-compatible targets are tested with a write/read/delete probe before use. Azure Blob uses your storage account name and key. Google interoperability targets stay UNTESTED (and unusable) until their own test passes.</Note>
         <Table columns={[{ label: "Label", key: "label" }, { label: "Kind", key: "kind" }, { label: "Status", render: (t) => <Pill value={t.verified ? "OK" : "PENDING"} label={t.verified ? "tested" : "untested"} /> }, { label: "Last success", render: (t) => fmtTime(t.health?.lastSuccessAt) }, { label: "Bytes sent", render: (t) => fmtBytes(t.health?.bytesTransferred) }, { label: "Last error", render: (t) => t.health?.lastError || "-" }, { label: "", render: (t) => (t.builtIn ? null : (
           <span className="flex gap-1"><Btn small onClick={() => act.run(() => api(`/api/orgs/nas/cloud-targets/${t._id}`, { method: "POST", body: body(orgId, {}) }))}>Test connection</Btn><Btn small danger onClick={() => act.run(() => api(`/api/orgs/nas/cloud-targets/${t._id}`, { method: "DELETE", body: body(orgId, {}) }))}>Delete</Btn></span>)) }]} rows={targets.data?.targets || []} />
       </Card>
       <Card title="Add a target">
         <div className="grid gap-2 sm:grid-cols-3">
-          <Select label="Kind" value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={[{ value: "s3-compatible", label: "S3-compatible (AWS S3, Filebase, Wasabi, MinIO…)" }, { value: "gcs-interop", label: "Google Cloud Storage (interoperability, untested)" }]} />
+          <Select label="Kind" value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={[{ value: "s3-compatible", label: "S3-compatible (AWS S3, Filebase, Wasabi, MinIO…)" }, { value: "azure-blob", label: "Azure Blob Storage" }, { value: "gcs-interop", label: "Google Cloud Storage (interoperability, untested)" }]} />
           <Input label="Label" value={f.label} onChange={(v) => setF({ ...f, label: v })} />
-          <Input label="Endpoint (https)" value={f.endpoint} onChange={(v) => setF({ ...f, endpoint: v })} placeholder="https://s3.us-east-1.amazonaws.com" />
-          <Input label="Bucket" value={f.bucket} onChange={(v) => setF({ ...f, bucket: v })} />
+          <Input label={f.kind === "azure-blob" ? "Endpoint (leave empty for the standard one)" : "Endpoint (https)"} value={f.endpoint} onChange={(v) => setF({ ...f, endpoint: v })} placeholder={f.kind === "azure-blob" ? "https://youraccount.blob.core.windows.net" : "https://s3.us-east-1.amazonaws.com"} />
+          <Input label={f.kind === "azure-blob" ? "Container" : "Bucket"} value={f.bucket} onChange={(v) => setF({ ...f, bucket: v })} />
           <Input label="Folder prefix" value={f.prefix} onChange={(v) => setF({ ...f, prefix: v })} />
-          <Input label="Access key id" value={f.accessKeyId} onChange={(v) => setF({ ...f, accessKeyId: v })} />
-          <Input label="Secret access key" value={f.secretAccessKey} onChange={(v) => setF({ ...f, secretAccessKey: v })} type="password" />
+          <Input label={f.kind === "azure-blob" ? "Storage account name" : "Access key id"} value={f.accessKeyId} onChange={(v) => setF({ ...f, accessKeyId: v })} />
+          <Input label={f.kind === "azure-blob" ? "Account key" : "Secret access key"} value={f.secretAccessKey} onChange={(v) => setF({ ...f, secretAccessKey: v })} type="password" />
         </div>
         <Btn busy={act.busy} onClick={() => act.run(() => api("/api/orgs/nas/cloud-targets", { method: "POST", body: body(orgId, f) }))}>Save (encrypted at rest)</Btn>
         <Err error={act.error} /><Result result={act.result?.verified !== undefined ? act.result : null} />

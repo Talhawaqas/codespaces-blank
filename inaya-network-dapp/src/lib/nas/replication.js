@@ -6,10 +6,13 @@
 //   nas-to-nas    NAS A -> NAS B. Real rsync with checksums and a manifest
 //                 comparison of source vs replica. IMPORTANT LIMIT: this
 //                 environment has one appliance host, so the "target
-//                 appliance" is another appliance record served by the same
-//                 host (transport "local-host"). Cross-host transport
-//                 (rsync over SSH between two machines) is NOT implemented
-//                 and therefore not claimed.
+//                 appliance" can be served by the same host (transport
+//                 "local-host"), or -- since Dec 2026 -- be another machine
+//                 (transport "ssh"): rsync over SSH, paired by the control
+//                 plane through both agents (source key, target authorizes it
+//                 jailed to its replica folder with rrsync, source pins the
+//                 target's host key). Verified across machines with an rsync
+//                 --checksum dry run that must find zero differences.
 //   nas-to-inaya  NAS -> Inaya sovereign storage. This is the backup engine
 //                 (backup.js); a replication policy of this mode simply
 //                 schedules it, so there is no second upload protocol.
@@ -34,7 +37,7 @@ function replicaName(policy) {
   return `r${String(policy._id).slice(-12)}`;
 }
 
-export async function createReplicationPolicy({ orgId, shareId, mode, targetApplianceId, targetId, intervalMinutes = 60, verify = true, membership, actorEmail }) {
+export async function createReplicationPolicy({ orgId, shareId, mode, targetApplianceId, targetId, intervalMinutes = 60, verify = true, targetHost = null, targetPort = 22, membership, actorEmail }) {
   const denied = gate(membership, true);
   if (denied) return denied;
   if (!REPLICATION_MODES.includes(mode)) return fail("mode must be nas-to-nas or nas-to-inaya.");
@@ -48,8 +51,24 @@ export async function createReplicationPolicy({ orgId, shareId, mode, targetAppl
     const target = await loadAppliance({ orgId, applianceId: targetApplianceId });
     if (target.error) return fail("The target appliance was not found in this organization.", 404);
     doc.targetApplianceId = target.appliance._id;
-    doc.transport = "local-host";
-    doc.transportNote = "Replica is stored on the target appliance's host. Cross-host transport is not implemented.";
+    if (targetHost) {
+      // another machine: pair the two appliances over SSH (see the header)
+      const host = String(targetHost).trim(); const port = Number(targetPort) || 22;
+      if (!/^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,60}[a-zA-Z0-9])?$/.test(host) || port < 1 || port > 65535) return fail("Give the target machine's address (host name or IP) and SSH port.");
+      try {
+        const key = await res.agent.call("replication_key", {});
+        if (key.supported === false) return fail(key.reason, 409);
+        const auth = await target.agent.call("replication_authorize", { publicKey: key.publicKey });
+        if (auth.supported === false) return fail(auth.reason, 409);
+        await res.agent.call("replication_trust", { host, port, hostKey: auth.hostKey });
+        doc.sourcePublicKey = key.publicKey; doc.targetHostKey = auth.hostKey;
+      } catch (err) { return fail(`Couldn't pair the two machines: ${err.message}`, 502); }
+      doc.transport = "ssh"; doc.remote = { host, port, user: "root" };
+      doc.transportNote = `Replica is pushed over SSH to ${host}:${port}; the target only accepts this appliance's key, and only into its replica folder.`;
+    } else {
+      doc.transport = "local-host";
+      doc.transportNote = "Replica is stored on the target appliance's host.";
+    }
   } else {
     doc.targetId = targetId || "inaya";
   }
@@ -93,7 +112,9 @@ export async function runReplication({ orgId, policyId, actorEmail = "system", a
     if (policy.mode === "nas-to-nas") {
       const target = await loadAppliance({ orgId, applianceId: policy.targetApplianceId });
       if (target.error) throw new Error("The target appliance is no longer available in this organization.");
-      out = await target.agent.call("replicate", { share: share.shareName, targetName: replicaName(policy), verify: policy.verify, delete: true }, { timeout: 1200000 });
+      out = policy.transport === "ssh"
+        ? await agent.call("replicate", { share: share.shareName, targetName: replicaName(policy), verify: policy.verify, delete: true, remote: policy.remote, timeoutSec: 3600 }, { timeout: 3700000 })
+        : await target.agent.call("replicate", { share: share.shareName, targetName: replicaName(policy), verify: policy.verify, delete: true }, { timeout: 1200000 });
       if (policy.verify && !out.verified) throw new Error("The replica does not match the source (manifest hash differs).");
       if (beat) await beat({ verified: out.verified });
     } else {
@@ -192,9 +213,13 @@ export async function deleteReplicationPolicy({ orgId, policyId, purgeReplica = 
   const { nasReplicationPolicies } = await getOrgCollections();
   const policy = await nasReplicationPolicies.findOne({ _id: toObjectId(policyId), orgId: toObjectId(orgId) });
   if (!policy) return fail("Replication policy not found.", 404);
-  if (purgeReplica && policy.mode === "nas-to-nas") {
+  if (policy.mode === "nas-to-nas") {
     const target = await loadAppliance({ orgId, applianceId: policy.targetApplianceId });
-    if (!target.error) await target.agent.call("replica_delete", { targetName: replicaName(policy) }).catch(() => {});
+    if (!target.error && purgeReplica) await target.agent.call("replica_delete", { targetName: replicaName(policy) }).catch(() => {});
+    // the source's key stops being accepted unless another policy still uses the same pairing
+    if (!target.error && policy.transport === "ssh" && policy.sourcePublicKey && !(await nasReplicationPolicies.findOne({ _id: { $ne: policy._id }, orgId: policy.orgId, sourcePublicKey: policy.sourcePublicKey, targetApplianceId: policy.targetApplianceId }))) {
+      await target.agent.call("replication_revoke", { publicKey: policy.sourcePublicKey }).catch(() => {});
+    }
   }
   await nasReplicationPolicies.deleteOne({ _id: policy._id });
   return { deleted: true };
