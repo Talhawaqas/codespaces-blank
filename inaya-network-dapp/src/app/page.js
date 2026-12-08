@@ -2061,67 +2061,77 @@ Frequently Asked Questions (FAQs)
 // Primary site nav, grouped by purpose for the hamburger menu drawer. Items
 // with an `href` are real routes (open in a new tab, unaffected by wallet
 // dApp state); items without one are setCurrentPage tabs on this page.
+// UI cleanup (Dec 2026): grouped by what a visitor wants to do, in plain words. `value` is the page's internal name
+// (the rest of this file checks currentPage against it), so relabelling never changes where a button goes.
 const NAV_GROUPS = [
   {
-    title: 'Web 3 Infrastructure',
+    title: 'Start',
     items: [
-      // `value` is what actually drives setCurrentPage/isActive -- the
-      // rest of this file still checks `currentPage === 'Network Home'`
-      // everywhere (including the initial useState default), so `label`
-      // can show "Home" without touching every one of those call sites.
       { label: 'Home', value: 'Network Home', icon: '🏠' },
-      { label: 'OS Home', icon: '🖥️' },
-      { label: 'Faucet', icon: '🚰' },
-      { label: 'Sovereign Vault', icon: '🔐' },
-      { label: 'Staking', icon: '📈' },
       { label: 'My Dashboard', icon: '📊' },
       { label: 'What Changed?', icon: '📰' },
-      // Real, shipped pages with no prior nav entry anywhere on the site --
-      // confirmed by grep before adding these (zero href references outside
-      // /nfts's own back-link and OsHomeSection.js's OS Home tiles, which
-      // only a connected wallet ever reaches).
-      { label: 'Web3 App Store', icon: '🛍️', href: '/apps' },
-      { label: 'NFT Vault', icon: '💎', href: '/nfts' },
-      { label: 'Referrals', icon: '🤝' },
-      { label: 'Genesis Airdrop', icon: '🎁' },
-      { label: 'Learn', icon: '🎓' },
-      { label: 'Hackathon', icon: '🏆' },
-      { label: 'S3 Storage', icon: '☁️' },
     ],
   },
   {
-    title: 'Business Document Management SaaS',
+    title: 'Storage',
+    items: [
+      { label: 'Encrypted Vault', value: 'Sovereign Vault', icon: '🔐' },
+      { label: 'S3 Storage', icon: '☁️' },
+      { label: 'NFT Vault', icon: '💎', href: '/nfts' },
+      { label: 'Test tokens', value: 'Faucet', icon: '🚰' },
+    ],
+  },
+  {
+    title: 'Earn',
+    items: [
+      { label: 'Staking', icon: '📈' },
+      { label: 'Referrals', icon: '🤝' },
+      { label: 'Genesis Airdrop', icon: '🎁' },
+      { label: 'Hackathon', icon: '🏆' },
+    ],
+  },
+  {
+    title: 'Apps & tools',
+    items: [
+      { label: 'Inaya OS', value: 'OS Home', icon: '🖥️' },
+      { label: 'Web3 App Store', icon: '🛍️', href: '/apps' },
+      { label: 'Node Dashboard', icon: '🛰️', href: '/operator' },
+      { label: 'Security Layer', icon: '🛡️', href: '/security' },
+      { label: 'Desktop & Mobile', icon: '📱', href: '/download' },
+    ],
+  },
+  {
+    title: 'Learn',
+    items: [
+      { label: 'Learn', icon: '🎓' },
+      { label: 'White Paper', icon: '📘' },
+      { label: 'Business Model', icon: '📄' },
+      { label: 'FAQ', icon: '❓', href: '/faq' },
+      { label: 'Documentation', icon: '📚', href: '/docs' },
+      { label: 'Build on Inaya', icon: '⚙️', href: '/build' },
+    ],
+  },
+  {
+    title: 'For business',
     items: [
       { label: 'Inaya Business OS', icon: '🏢', href: '/business' },
       { label: 'Business OS Roadmap', icon: '🧩', href: '/business/roadmap' },
     ],
   },
   {
-    title: 'Security',
+    title: 'Company',
     items: [
-      { label: 'Security Layer', icon: '🛡️', href: '/security' },
-    ],
-  },
-  {
-    title: 'Developers',
-    items: [
-      { label: 'Build on Inaya', icon: '⚙️', href: '/build' },
-      { label: 'Documentation', icon: '📚', href: '/docs' },
-    ],
-  },
-  {
-    title: 'About Us',
-    items: [
-      { label: 'Business Model', icon: '📄' },
-      { label: 'White Paper', icon: '📘' },
       { label: 'About Us', icon: 'ℹ️' },
       { label: 'Contact Us', icon: '✉️' },
-      { label: 'FAQ', icon: '❓', href: '/faq' },
       { label: 'Network Stats', icon: '📉', href: '/stats' },
       { label: "What's New", icon: '🆕', href: '/changelog' },
     ],
   },
 ];
+
+// Pages where the "Your account" panel (sign-up, vault passkey, backups, plans, contracts) is useful. On information
+// pages it is hidden until a wallet is connected, so newcomers see the page itself first.
+const ACCOUNT_PANEL_PAGES = ['Sovereign Vault', 'My Dashboard', 'Staking', 'Faucet', 'Genesis Airdrop', 'OS Home', 'What Changed?', 'S3 Storage', 'Business Model'];
 
 export default function Home() {
   // ========================================================
@@ -2155,6 +2165,7 @@ export default function Home() {
   // the old always-visible two-row, 18-button pill bar (users reported it
   // as overwhelming). Same destinations, just grouped and revealed on demand.
   const [isNavMenuOpen, setIsNavMenuOpen] = useState(false);
+  const [isFeedbackMenuOpen, setIsFeedbackMenuOpen] = useState(false);
   useEffect(() => {
     if (!isNavMenuOpen) return;
     const handleKeyDown = (e) => { if (e.key === 'Escape') setIsNavMenuOpen(false); };
@@ -5192,15 +5203,8 @@ export default function Home() {
   // this should offer help again on a fresh visit, just not re-interrupt
   // every SPA navigation within the same session, and never fight a visitor
   // who already closed it once this session).
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (sessionStorage.getItem('inaya_ai_auto_opened')) return;
-    const timer = setTimeout(() => {
-      setIsChatOpen(true);
-      sessionStorage.setItem('inaya_ai_auto_opened', '1');
-    }, 4000);
-    return () => clearTimeout(timer);
-  }, []);
+  // (UI cleanup, Dec 2026: the assistant no longer opens itself after 4 seconds -- it covered the page for every new
+  // visitor. The round chat button stays in the corner.)
 
   // Reassure Web2/business visitors that Web3 knowledge isn't required to
   // get started, once per browser session -- shown well before the docs
@@ -5306,7 +5310,7 @@ export default function Home() {
           always visible. The ☰ button inside it opens the site menu
           drawer (rendered as a sibling below) instead of an in-header nav. */}
       <div className="sticky top-0 z-50">
-        <header className="relative z-10 flex flex-col sm:grid sm:grid-cols-[1fr_auto_1fr] gap-4 justify-center items-center bg-[#0a0f1e]/90 border-b border-[#00f2fe]/15 px-4 md:px-10 py-4 backdrop-blur-xl">
+        <header className="relative z-10 flex flex-row flex-wrap sm:grid sm:grid-cols-[1fr_auto_1fr] gap-3 sm:gap-4 justify-between items-center bg-[#0a0f1e]/90 border-b border-[#00f2fe]/15 px-4 md:px-10 py-4 backdrop-blur-xl">
           {/* ☰ SITE NAV — its own column so the brand block can sit in a
               true center column (grid-cols-[auto_1fr_auto], not just
               flex justify-between, which only centers relative to the two
@@ -5316,14 +5320,14 @@ export default function Home() {
             onClick={() => setIsNavMenuOpen(true)}
             aria-label="Open site menu"
             aria-expanded={isNavMenuOpen}
-            className="flex items-center gap-3 pl-4 pr-6 py-3 rounded-full border border-[#00f2fe]/25 bg-white/5 hover:border-[#00f2fe]/50 hover:bg-white/10 transition-colors shadow-[0_0_16px_rgba(0,242,254,0.12)] sm:justify-self-start"
+            className="lg:hidden flex items-center gap-2 sm:gap-3 pl-3 pr-4 py-2 sm:pl-4 sm:pr-6 sm:py-3 rounded-full border border-[#00f2fe]/25 bg-white/5 hover:border-[#00f2fe]/50 hover:bg-white/10 transition-colors shadow-[0_0_16px_rgba(0,242,254,0.12)] sm:justify-self-start"
           >
             <span className="flex flex-col justify-center gap-1">
               <span className="block h-[3px] w-6 rounded-full bg-[#00f2fe]" />
               <span className="block h-[3px] w-6 rounded-full bg-[#00f2fe]" />
               <span className="block h-[3px] w-4 rounded-full bg-[#00f2fe] ml-auto" />
             </span>
-            <span className="text-sm font-mono font-bold text-white whitespace-nowrap">Inaya Ecosystem</span>
+            <span className="text-sm font-bold text-white whitespace-nowrap">Menu</span>
           </button>
 
           {/* Brand block — centered in its own grid column instead of
@@ -5338,7 +5342,7 @@ export default function Home() {
                 rows. Decorative marketing copy, not critical navigation. */}
             <span className="hidden 2xl:inline-block text-[12px] ml-2 font-mono px-3 py-0.5 rounded-full font-bold border bg-cyan-500/10 text-[#00f2fe] border-[#00f2fe]/30">⚡ LOW-COST DEPIN DISRUPTOR PLATFORM</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-self-end">
+          <div className="w-full sm:w-auto flex flex-wrap items-center justify-center gap-2 sm:justify-self-end">
             <ThemeSwitcher />
             {/* Enterprise OS SOW, Phase 3 — the new unified wallet-scoped
                 notification center (security/data/web3 categories, real
@@ -5409,29 +5413,33 @@ export default function Home() {
             <button
               onClick={() => setIsUpdatesDrawerOpen(true)}
               aria-label="Open updates and knowledge base"
-              title="Knowledge Base"
+              title="Updates & articles"
               className="relative flex items-center justify-center w-9 h-9 rounded-full border border-[#00f2fe]/30 bg-cyan-500/10 text-[#00f2fe] hover:bg-cyan-500/20 transition-colors"
             >
               📣
             </button>
-            <button
-              onClick={() => openFeedbackModal('bug')}
-              aria-label="Report a bug"
-              title="Report a bug"
-              className="flex items-center justify-center w-9 h-9 rounded-full border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-colors"
-            >
-              🐛
-            </button>
-            <button
-              onClick={() => openFeedbackModal('idea')}
-              aria-label="Suggest an idea"
-              title="Suggest an idea"
-              className="flex items-center justify-center w-9 h-9 rounded-full border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-colors"
-            >
-              💡
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => setIsFeedbackMenuOpen((v) => !v)}
+                aria-label="Send feedback"
+                aria-expanded={isFeedbackMenuOpen}
+                title="Feedback"
+                className="flex items-center justify-center w-9 h-9 rounded-full border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-colors"
+              >
+                💬
+              </button>
+              {isFeedbackMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-[80]" onClick={() => setIsFeedbackMenuOpen(false)} />
+                  <div className="absolute right-0 top-11 w-52 bg-[#0a0f1e] border border-white/10 rounded-xl shadow-2xl z-[90] p-1.5">
+                    <button onClick={() => { setIsFeedbackMenuOpen(false); openFeedbackModal('bug'); }} className="w-full text-left px-3 py-2 rounded-lg text-sm text-slate-200 hover:bg-white/5">🐛 Report a problem</button>
+                    <button onClick={() => { setIsFeedbackMenuOpen(false); openFeedbackModal('idea'); }} className="w-full text-left px-3 py-2 rounded-lg text-sm text-slate-200 hover:bg-white/5">💡 Suggest an idea</button>
+                  </div>
+                </>
+              )}
+            </div>
             <button onClick={() => isConnected ? null : setIsWalletModalOpen(true)} className="px-5 py-2 rounded-full text-xs font-mono font-bold bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-[#060913] transition-transform active:scale-95 whitespace-nowrap">
-              {isConnected ? `🛡️ ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4).toUpperCase()}` : '🔌 CONNECT WALLET'}
+              {isConnected ? `🛡️ ${walletAddress.slice(0, 6)}...${walletAddress.slice(-4).toUpperCase()}` : '🔌 Connect wallet'}
             </button>
           </div>
         </header>
@@ -5588,13 +5596,46 @@ export default function Home() {
         </div>
       </aside>
 
-      {/* FRAME CONTROLLER DOCK PLATFORM */}
-      <div className="flex flex-col md:flex-row w-full">
+      {/* PAGE FRAME (UI cleanup, Dec 2026): computers get a permanent left menu, the page in the middle and the
+          "Your account" panel on the right. Phones get the page first and the account panel after it. */}
+      <div className="flex flex-col lg:flex-row w-full">
+
+        <nav aria-label="Sections" className="hidden lg:block order-1 w-56 shrink-0 border-r border-white/5 bg-[#080c18]/60 backdrop-blur-md">
+          <div className="sticky top-[76px] max-h-[calc(100vh-76px)] overflow-y-auto overscroll-contain px-3 py-5 space-y-5">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.title}>
+                <div className="px-2.5 text-[11px] font-bold text-[#8a96ab] uppercase tracking-widest mb-1.5">{group.title}</div>
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const pageValue = item.value || item.label;
+                    const isActive = !item.href && currentPage === pageValue;
+                    const Tag = item.href ? 'a' : 'button';
+                    return (
+                      <Tag
+                        key={item.label}
+                        {...(item.href ? { href: item.href, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button', 'aria-current': isActive ? 'page' : undefined })}
+                        onClick={item.href ? undefined : () => { setCurrentPage(pageValue); window.scrollTo({ top: 0 }); }}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors ${
+                          isActive ? 'text-white bg-[#00f2fe]/15' : 'text-[#c3ccdb] hover:bg-white/5'
+                        }`}
+                      >
+                        <span className="text-sm shrink-0" aria-hidden="true">{item.icon}</span>
+                        <span className="flex-1 text-left truncate">{item.label}</span>
+                        {item.href && <span className="text-[#8a96ab] text-[11px] shrink-0" aria-hidden="true">↗</span>}
+                      </Tag>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </nav>
         
         {/* ASIDE SECURITY MODULE — pinned to the right on desktop via flex
             order (md:order-2), main content takes the left (md:order-1),
             so the whole Security Dock box reads on the right-hand side. */}
-        <aside className="md:order-2 w-full md:w-80 border-b md:border-b-0 md:border-l border-white/5 bg-[#080c18]/60 p-6 min-h-auto md:min-h-[calc(100vh-80px)] backdrop-blur-md space-y-7">
+        {(isConnected || ACCOUNT_PANEL_PAGES.includes(currentPage)) && (
+        <aside aria-label="Your account" className="order-3 w-full lg:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-white/5 bg-[#080c18]/60 p-6 min-h-auto lg:min-h-[calc(100vh-80px)] backdrop-blur-md space-y-7">
 
           {/* DOCK HEADER */}
           <div className="flex items-center gap-2.5 pb-1">
@@ -5602,14 +5643,80 @@ export default function Home() {
               🛡️
             </div>
             <div>
-              <div className="text-white text-sm font-bold tracking-wide leading-tight">Security Dock</div>
-              <div className="text-[11px] text-[#8a96ab] uppercase tracking-wider">Network diagnostics &amp; identity</div>
+              <div className="text-white text-sm font-bold tracking-wide leading-tight">Your account</div>
+              <div className="text-[11px] text-[#8a96ab] tracking-wide">Sign-up, vault key and backups</div>
+            </div>
+          </div>
+
+          {/* NODE IDENTITY */}
+          <div>
+            <div className="text-[12px] font-mono font-bold text-[#8a96ab] uppercase tracking-widest mb-2.5 px-0.5">Sign-up</div>
+            <div className="border border-[#00f2fe]/20 bg-gradient-to-b from-[#0c162b]/80 to-[#0c162b]/40 p-4 rounded-xl">
+              <div className="flex items-center gap-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-[#64748b]'}`}></span>
+                <span className="text-[#00f2fe] font-mono text-[12px] font-bold uppercase tracking-wide">{isSignedUp ? 'Account status' : 'Finish creating your account'}</span>
+              </div>
+              {isConnected ? (
+                isSignedUp ? (
+                  <div className="mt-3 flex items-center gap-2 text-xs font-mono text-emerald-400 font-bold">
+                    <span>✓</span> Signed up and verified
+                  </div>
+                ) : (
+                  <button onClick={handleWeb3SignUp} disabled={isSigning} className="w-full mt-3 py-2 bg-gradient-to-r from-amber-500 to-orange-600 text-slate-900 font-bold text-xs rounded-lg animate-pulse">
+                    {isSigning ? "SIGNING..." : "📝 Complete sign up (one free signature)"}
+                  </button>
+                )
+              ) : (
+                <div className="text-[#8a96ab] text-[13px] italic mt-3 font-mono">Connect your wallet first, then sign up here.</div>
+              )}
+            </div>
+          </div>
+
+          {/* VAULT ACCESS — one section, one Master Node Passkey. The input
+              (this session's copy, memory-only) and its backup/recovery
+              actions used to live in two visually-separate boxes, which
+              read as "two different keys" -- merged into one so it's
+              unambiguous it's the same passkey throughout. */}
+          <div>
+            <div className="text-[12px] font-mono font-bold text-[#8a96ab] uppercase tracking-widest mb-2.5 px-0.5">Vault key &amp; backups</div>
+            <div className="border border-[#00f2fe]/20 bg-gradient-to-b from-[#0c162b]/80 to-[#0c162b]/40 p-4 rounded-xl space-y-2.5">
+              <label className="block text-xs text-[#94a3b8] font-semibold">Vault passkey (your encryption key)</label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8a96ab] text-xs">🔒</span>
+                <input type="password" value={masterPasskey} onChange={(e) => setMasterPasskey(e.target.value)} placeholder="••••••••" className="w-full bg-[#090d16] border border-white/10 rounded-lg pl-9 pr-4 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-[#00f2fe]/40 transition-colors" />
+              </div>
+              {/* Discoverable right at the point a new-device user actually
+                  looks for it — they don't have a passkey to type, they
+                  have a backup file. */}
+              <button type="button" onClick={() => openBackupModal('restore')} className="text-[11px] text-[#00f2fe] hover:underline font-mono">
+                📁 Switched devices? Restore from your backup file
+              </button>
+
+              <div className="border-t border-white/5 pt-2.5 mt-1">
+                <p className="text-[11px] text-[#8a96ab] font-mono mb-1">🔐 Secure your recovery</p>
+                <p className="text-[11px] text-[#94a3b8] font-mono leading-relaxed mb-2.5">
+                  The encrypted backup file is saved to <span className="text-white font-bold">your own device's storage</span> — Downloads, a USB drive, wherever you choose. It is never uploaded to Inaya, automatically or otherwise.
+                </p>
+                <div className="space-y-2">
+                  <button onClick={() => openBackupModal('create')} className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white text-xs font-bold transition-colors">Create Encrypted Backup</button>
+                  <button onClick={() => openBackupModal('restore')} className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white text-xs font-bold transition-colors">Restore From Backup</button>
+                  <button onClick={() => openBackupModal('manage')} className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white text-xs font-bold transition-colors">Manage Secure Storage</button>
+                </div>
+              </div>
+
+              <div className="flex gap-2 mt-1 bg-amber-500/[0.06] border border-amber-500/20 rounded-lg p-2.5">
+                <span className="text-amber-400 text-xs shrink-0">⚠️</span>
+                <p className="text-[12px] text-amber-400/80 font-mono leading-relaxed">
+                  Never stored or transmitted by Inaya, and Inaya cannot recover it for you. Keep your encrypted backup and recovery password safe — losing both may result in permanent loss of access, with no backdoor or reset.
+                </p>
+              </div>
             </div>
           </div>
 
           {/* B2B CORPORATE RESERVE PANEL CHANGER */}
-          <div className="bg-[#0b1426]/70 border border-[#00f2fe]/20 p-4 rounded-xl space-y-3 font-mono text-[13px]">
-            <div className="text-[#00f2fe] font-extrabold text-xs uppercase border-b border-white/5 pb-1">Corporate Reserve Panel</div>
+          <details className="group bg-[#0b1426]/70 border border-[#00f2fe]/20 p-4 rounded-xl font-mono text-[13px]">
+            <summary className="cursor-pointer list-none flex items-center justify-between text-[#00f2fe] font-extrabold text-xs uppercase">Business storage plans <span className="text-[#8a96ab] group-open:rotate-180 transition-transform">▾</span></summary>
+            <div className="space-y-3 pt-3 mt-2 border-t border-white/5">
             <div>
               <span className="text-slate-400 block mb-1">Select Active Annual Plan:</span>
               <select value={selectedB2BTier} onChange={(e) => setSelectedB2BTier(e.target.value)} className="w-full bg-[#060913] border border-white/10 rounded px-2 py-1 text-white font-bold text-xs cursor-pointer focus:outline-none">
@@ -5627,11 +5734,13 @@ export default function Home() {
             <div className="text-[9.5px] text-slate-500 pt-1 border-t border-white/5">
               Retail / pay-as-you-go storage remains available at the baseline <span className="text-[#00f2fe] font-bold">{paygPricing.storagePerTB} USDT / TB / month</span> rate outside of a Corporate Reserve plan.
             </div>
-          </div>
+            </div>
+          </details>
+
 
           {/* DEPLOYED CONTRACTS */}
-          <div>
-            <div className="text-[12px] font-mono font-bold text-[#8a96ab] uppercase tracking-widest mb-2.5 px-0.5">Deployed Contracts</div>
+          <details className="group">
+            <summary className="cursor-pointer list-none flex items-center justify-between text-[12px] font-mono font-bold text-[#8a96ab] uppercase tracking-widest mb-2.5 px-0.5">Verified contracts <span className="group-open:rotate-180 transition-transform">▾</span></summary>
             <div className="bg-white/[0.02] border border-white/5 rounded-xl divide-y divide-white/5 overflow-hidden">
 
               {/* Core Contract Row */}
@@ -5863,77 +5972,13 @@ export default function Home() {
               </div>
 
             </div>
-          </div>
-
-          {/* NODE IDENTITY */}
-          <div>
-            <div className="text-[12px] font-mono font-bold text-[#8a96ab] uppercase tracking-widest mb-2.5 px-0.5">Node Identity</div>
-            <div className="border border-[#00f2fe]/20 bg-gradient-to-b from-[#0c162b]/80 to-[#0c162b]/40 p-4 rounded-xl">
-              <div className="flex items-center gap-2">
-                <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-400 shadow-[0_0_6px_#34d399]' : 'bg-[#64748b]'}`}></span>
-                <span className="text-[#00f2fe] font-mono text-[12px] font-bold uppercase tracking-wide">Node Authentication</span>
-              </div>
-              {isConnected ? (
-                isSignedUp ? (
-                  <div className="mt-3 flex items-center gap-2 text-xs font-mono text-emerald-400 font-bold">
-                    <span>✓</span> NODE OPERATIONAL (VERIFIED)
-                  </div>
-                ) : (
-                  <button onClick={handleWeb3SignUp} disabled={isSigning} className="w-full mt-3 py-2 bg-gradient-to-r from-amber-500 to-orange-600 text-slate-900 font-bold text-xs rounded-lg animate-pulse">
-                    {isSigning ? "SIGNING..." : "📝 COMPLETE SIGN UP (VERIFY NODE)"}
-                  </button>
-                )
-              ) : (
-                <div className="text-[#8a96ab] text-[13px] italic mt-3 font-mono">// Connect wallet to sign up.</div>
-              )}
-            </div>
-          </div>
-
-          {/* VAULT ACCESS — one section, one Master Node Passkey. The input
-              (this session's copy, memory-only) and its backup/recovery
-              actions used to live in two visually-separate boxes, which
-              read as "two different keys" -- merged into one so it's
-              unambiguous it's the same passkey throughout. */}
-          <div>
-            <div className="text-[12px] font-mono font-bold text-[#8a96ab] uppercase tracking-widest mb-2.5 px-0.5">Vault Access</div>
-            <div className="border border-[#00f2fe]/20 bg-gradient-to-b from-[#0c162b]/80 to-[#0c162b]/40 p-4 rounded-xl space-y-2.5">
-              <label className="block text-xs text-[#94a3b8] font-semibold">Master Node Passkey</label>
-              <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8a96ab] text-xs">🔒</span>
-                <input type="password" value={masterPasskey} onChange={(e) => setMasterPasskey(e.target.value)} placeholder="••••••••" className="w-full bg-[#090d16] border border-white/10 rounded-lg pl-9 pr-4 py-2.5 text-white text-sm font-mono focus:outline-none focus:border-[#00f2fe]/40 transition-colors" />
-              </div>
-              {/* Discoverable right at the point a new-device user actually
-                  looks for it — they don't have a passkey to type, they
-                  have a backup file. */}
-              <button type="button" onClick={() => openBackupModal('restore')} className="text-[11px] text-[#00f2fe] hover:underline font-mono">
-                📁 Switched devices? Restore from your backup file
-              </button>
-
-              <div className="border-t border-white/5 pt-2.5 mt-1">
-                <p className="text-[11px] text-[#8a96ab] font-mono mb-1">🔐 Secure your recovery</p>
-                <p className="text-[11px] text-[#94a3b8] font-mono leading-relaxed mb-2.5">
-                  The encrypted backup file is saved to <span className="text-white font-bold">your own device's storage</span> — Downloads, a USB drive, wherever you choose. It is never uploaded to Inaya, automatically or otherwise.
-                </p>
-                <div className="space-y-2">
-                  <button onClick={() => openBackupModal('create')} className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white text-xs font-bold transition-colors">Create Encrypted Backup</button>
-                  <button onClick={() => openBackupModal('restore')} className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white text-xs font-bold transition-colors">Restore From Backup</button>
-                  <button onClick={() => openBackupModal('manage')} className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-white text-xs font-bold transition-colors">Manage Secure Storage</button>
-                </div>
-              </div>
-
-              <div className="flex gap-2 mt-1 bg-amber-500/[0.06] border border-amber-500/20 rounded-lg p-2.5">
-                <span className="text-amber-400 text-xs shrink-0">⚠️</span>
-                <p className="text-[12px] text-amber-400/80 font-mono leading-relaxed">
-                  Never stored or transmitted by Inaya, and Inaya cannot recover it for you. Keep your encrypted backup and recovery password safe — losing both may result in permanent loss of access, with no backdoor or reset.
-                </p>
-              </div>
-            </div>
-          </div>
+          </details>
 
         </aside>
+        )}
 
-        {/* MAIN ROUTER ROUTING INTERFACE HOOK */}
-        <main className="flex-1 p-4 md:p-10 w-full overflow-x-hidden">
+        {/* PAGE CONTENT */}
+        <main className="order-2 flex-1 min-w-0 p-4 md:p-8 xl:p-10 w-full overflow-x-hidden">
 
           {/* VIEWPORT AREA 1: HOME PANEL */}
           {currentPage === 'Network Home' && (
@@ -5961,20 +6006,26 @@ export default function Home() {
                     <span className="text-white">Built for What Comes Next.</span>
                   </p>
 
-                  <p className="text-[#94a3b8] text-sm leading-relaxed max-w-xl mb-5">
-                    A decentralized ecosystem for sovereign data storage, business infrastructure, security intelligence, AI, and decentralized participation — built around user-controlled data and verifiable infrastructure.
+                  <p className="text-[#c3ccdb] text-base leading-relaxed max-w-xl mb-5">
+                    Store your files encrypted on your own device before they leave it, so no one, not even Inaya, can read them. Take part in the network and earn $INAYA rewards.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 mb-2">
                     {/* Primary CTA — gets retail testers straight into the core upload/encrypt flow instead of leading with enterprise pricing */}
                     <button
-                      onClick={() => setCurrentPage('Sovereign Vault')}
+                      onClick={() => { if (!isConnected) setIsWalletModalOpen(true); else if (!isSignedUp) handleWeb3SignUp(); else setCurrentPage('Sovereign Vault'); }}
                       className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-[#060913] font-bold text-sm px-6 py-3.5 rounded-xl shadow-[0_0_20px_rgba(0,242,254,0.25)] hover:brightness-110 active:scale-95 transition-all"
                     >
-                      🔐 Try the Encrypted Vault — Upload &amp; Decrypt a Test File
+                      {!isConnected ? '🚀 Get started' : !isSignedUp ? '📝 Finish sign up' : '🔐 Open my vault'}
+                    </button>
+                    <button
+                      onClick={() => setCurrentPage('Sovereign Vault')}
+                      className="w-full sm:w-auto text-center text-sm font-semibold text-white bg-white/5 border border-white/10 px-5 py-3.5 rounded-xl hover:bg-white/10 transition-colors"
+                    >
+                      Try the vault with a test file
                     </button>
                     <span className="inline-flex items-center gap-1.5 text-[12px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-full px-3 py-1.5 whitespace-nowrap">
-                      🧪 BNB Chain Testnet — Live &amp; Testable Today
+                      🧪 Live on BNB Chain Testnet
                     </span>
                   </div>
                 </div>
@@ -5989,12 +6040,41 @@ export default function Home() {
                   live in this codebase today, each linking into its real
                   existing tab/route (no invented navigation).
                  ============================================================ */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* GET STARTED IN 3 STEPS -- each step runs the same action as before (wallet modal, sign-up, vault) */}
+              <section aria-labelledby="start-steps" className="bg-[#090d16]/80 border border-white/5 rounded-2xl p-5 sm:p-6">
+                <h2 id="start-steps" className="text-lg font-bold text-white mb-4">Get started in 3 steps</h2>
+                <ol className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {[
+                    { n: 1, title: 'Connect your wallet', desc: 'MetaMask, Trust Wallet, Coinbase Wallet or WalletConnect.', done: isConnected, cta: 'Connect wallet', run: () => setIsWalletModalOpen(true) },
+                    { n: 2, title: 'Sign up', desc: 'One free signature in your wallet. No payment and no gas.', done: isSignedUp, cta: 'Sign up', run: () => handleWeb3SignUp(), needs: isConnected },
+                    { n: 3, title: 'Upload your first file', desc: 'It is encrypted in your browser before it is stored.', done: false, cta: 'Open the vault', run: () => setCurrentPage('Sovereign Vault'), needs: true },
+                  ].map((st) => (
+                    <li key={st.n} className={`rounded-xl border p-4 flex flex-col gap-2 ${st.done ? 'border-emerald-500/30 bg-emerald-500/[0.04]' : 'border-white/10 bg-black/20'}`}>
+                      <div className="flex items-center gap-2">
+                        <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${st.done ? 'bg-emerald-500/20 text-emerald-300' : 'bg-[#00f2fe]/15 text-[#00f2fe]'}`}>{st.done ? '✓' : st.n}</span>
+                        <span className="text-white text-sm font-bold">{st.title}</span>
+                      </div>
+                      <p className="text-[#94a3b8] text-[13px] leading-relaxed flex-1">{st.desc}</p>
+                      {st.done ? (
+                        <span className="text-emerald-300 text-xs font-semibold">Done</span>
+                      ) : (
+                        <button type="button" disabled={st.needs === false || (st.n === 2 && isSigning)} onClick={st.run}
+                          className="self-start text-xs font-bold text-[#060913] bg-[#00f2fe] disabled:bg-white/10 disabled:text-[#8a96ab] px-3.5 py-2 rounded-lg hover:brightness-110">
+                          {st.n === 2 && isSigning ? 'Waiting for your wallet…' : st.needs === false ? 'Connect first' : st.cta}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+
+              <h2 className="text-lg font-bold text-white pt-2">Explore Inaya</h2>
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
                 {[
                   { icon: '🔐', label: 'Sovereign Storage', desc: 'Client-side encryption, sharding, and decentralized custody.', action: () => setCurrentPage('Sovereign Vault') },
                   { icon: '🏢', label: 'Business Workspace', desc: 'Encrypted business documents, permissions, workflows, and secure sharing.', href: '/business' },
                   { icon: '🛡️', label: 'Inaya Firewall', desc: 'Decentralized threat intelligence and on-chain security verification.', href: '/security' },
-                  { icon: '🤖', label: 'AI', desc: 'Product-grounded AI assistants for Docs, Security, and Learn.' },
+                  { icon: '🤖', label: 'Ask the AI assistant', desc: 'Questions about storage, pricing, staking or tokens, answered from our own docs.', action: () => setIsChatOpen(true) },
                   { icon: '🎓', label: 'Inaya Learn', desc: 'Web3, AI, and programming learning with an integrated AI tutor.', action: () => setCurrentPage('Learn') },
                   { icon: '📱', label: 'Mobile & Desktop', desc: 'Native applications for accessing the Inaya ecosystem.', href: '/download' },
                   { icon: '🤝', label: 'Network Participation', desc: 'Watcher Pioneer, node staking, and referrals — real participation, real rewards.', action: () => setCurrentPage('Referrals') },
@@ -6018,11 +6098,6 @@ export default function Home() {
                 })}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                <div className="bg-[#0b1120]/40 border-l-4 border-[#00f2fe] p-5 rounded-r-xl"><div className="font-mono text-xl font-bold text-white">{isConnected ? (isSignedUp ? "ACTIVE_NODE" : "UNVERIFIED_SIGNUP") : "WAITING_AUTH"}</div><div className="text-[12px] uppercase text-[#8a96ab] mt-1">Wallet Core Status</div></div>
-                <div className="bg-[#0b1120]/40 border-l-4 border-[#00f2fe] p-5 rounded-r-xl"><div className="font-mono text-xl font-bold text-white">30,000,000</div><div className="text-[12px] uppercase text-[#8a96ab] mt-1">Supply Cap Weight</div></div>
-                <div className="bg-[#0b1120]/40 border-l-4 border-[#00f2fe] p-5 rounded-r-xl"><div className="font-mono text-xl font-bold text-white">{isConnected ? "LIVE" : "IDLE"}</div><div className="text-[12px] uppercase text-[#8a96ab] mt-1">RPC Connection Status</div></div>
-              </div>
 
               {/* ============================================================
                   ❓ WHAT IS INAYA NETWORK — same simple-then-technical framing
@@ -6035,9 +6110,12 @@ export default function Home() {
                 <p className="text-[#94a3b8] text-sm leading-relaxed mb-4">
                   <span className="text-white font-bold">Simply put:</span> Inaya Network is a decentralized platform where you own and control your own data — files are encrypted on your own device before they ever leave it, so no one, not even Inaya, can read them. Beyond storage, it's a full ecosystem: encrypted tools for businesses, an AI-powered security layer, a learning platform, and real token rewards for taking part in the network.
                 </p>
-                <p className="text-[#94a3b8] text-sm leading-relaxed">
+                <details className="group">
+                  <summary className="cursor-pointer list-none text-[#00f2fe] text-sm font-semibold">Read the technical answer <span className="inline-block group-open:rotate-180 transition-transform">▾</span></summary>
+                <p className="text-[#94a3b8] text-sm leading-relaxed mt-3">
                   <span className="text-white font-bold">Technically:</span> Inaya Network is a DePIN (Decentralized Physical Infrastructure Network) combining eight integrated products — Sovereign Storage (client-side AES-256-GCM encryption, IPFS sharding, on-chain proof-of-storage), Business Workspace (zero-knowledge document management for teams), the Inaya Firewall Security Layer (on-chain threat verification and fraud/abuse protection), product-grounded AI assistants, Inaya Learn, an Oracle &amp; Automation Layer (validated on-chain data and permissionless automated settlement), Network Participation (staking, referrals, Genesis Airdrop, Hackathon), and native Mobile &amp; Desktop apps — all built on BNB Chain.
                 </p>
+                </details>
               </div>
 
               {/* ============================================================
@@ -6130,93 +6208,32 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Business Workspace / SaaS cross-promotion — converts
-                  wallet-connected retail users into Business Workspace
-                  signups. Opens in a new tab, same reasoning as the nav's
-                  Business Workspace/SaaS links: switching products
-                  shouldn't navigate the visitor away from the wallet dApp. */}
-              <div className="relative overflow-hidden bg-gradient-to-r from-violet-500/10 via-[#090d16] to-[#00f2fe]/10 border border-white/10 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div>
-                  <span className="inline-block text-[12px] font-bold uppercase tracking-wide text-violet-300 bg-violet-400/10 border border-violet-400/20 rounded-full px-2.5 py-1 mb-2">
-                    New · For Teams &amp; Companies
-                  </span>
-                  <h3 className="text-white font-extrabold text-base sm:text-lg">Run your company on Inaya, not just your files</h3>
-                  <p className="text-[#94a3b8] text-xs sm:text-sm mt-1 max-w-lg">
-                    Business Workspace brings the same zero-knowledge encryption to your team's documents — departments, projects, permissions, an AI assistant, and real pricing plans.
-                  </p>
+              {/* MORE FROM INAYA -- the Business OS, desktop app and node dashboard promotions as one row of cards
+                  (each opens in a new tab, as before; the desktop card is hidden inside the desktop app itself). */}
+              <section aria-labelledby="more-from-inaya">
+                <h2 id="more-from-inaya" className="text-lg font-bold text-white mb-3">More from Inaya</h2>
+                <div className={`grid grid-cols-1 gap-3 ${isTauriApp ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
+                  {[
+                    { tag: 'For teams & companies', tagClass: 'text-violet-300 bg-violet-400/10 border-violet-400/20', title: 'Inaya Business OS', desc: "Run your company's documents, finance, sales and team on the same encrypted platform.", links: [{ label: 'See pricing', href: '/business/pricing', primary: true }, { label: 'Explore', href: '/business' }] },
+                    !isTauriApp && { tag: 'Desktop app', tagClass: 'text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20', title: 'Inaya on your desktop', desc: 'Faucet, node registry, staking, KYC and referrals as an app for Windows and Linux.', links: [{ label: 'Download', href: '/download', primary: true, sameTab: true }] },
+                    { tag: 'For node operators', tagClass: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/20', title: 'Track your node', desc: "Your node's measured health, uptime, tier and rewards, in real time.", links: [{ label: 'Open dashboard', href: '/operator', primary: true }] },
+                  ].filter(Boolean).map((c) => (
+                    <div key={c.title} className="bg-[#090d16]/80 border border-white/10 rounded-2xl p-5 flex flex-col gap-2">
+                      <span className={`self-start text-[11px] font-bold uppercase tracking-wide border rounded-full px-2.5 py-1 ${c.tagClass}`}>{c.tag}</span>
+                      <h3 className="text-white font-bold text-base">{c.title}</h3>
+                      <p className="text-[#94a3b8] text-[13px] leading-relaxed flex-1">{c.desc}</p>
+                      <div className="flex gap-2 pt-1">
+                        {c.links.map((l) => (
+                          <a key={l.label} href={l.href} {...(l.sameTab ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
+                            className={`text-center text-xs font-bold px-4 py-2.5 rounded-lg ${l.primary ? 'text-black bg-gradient-to-r from-[#00f2fe] to-violet-400 hover:brightness-110' : 'text-slate-200 bg-white/5 border border-white/10 hover:bg-white/10'}`}>
+                            {l.label}{l.sameTab ? '' : ' ↗'}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <div className="flex gap-2 shrink-0 w-full sm:w-auto">
-                  <a
-                    href="/business/pricing"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 sm:flex-none text-center text-xs font-bold uppercase text-black bg-gradient-to-r from-violet-400 to-[#00f2fe] px-4 py-2.5 rounded-lg hover:brightness-110"
-                  >
-                    See Pricing
-                  </a>
-                  <a
-                    href="/business"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 sm:flex-none text-center text-xs font-bold uppercase text-slate-200 bg-white/5 border border-white/10 px-4 py-2.5 rounded-lg hover:bg-white/10"
-                  >
-                    Explore ↗
-                  </a>
-                </div>
-              </div>
-
-              {/* Desktop app cross-promotion -- hidden when already running
-                  inside the desktop app itself (window.__TAURI__), same
-                  reasoning as the Business Workspace dashboard's banner. */}
-              {!isTauriApp && (
-                <div className="relative overflow-hidden bg-gradient-to-r from-[#00f2fe]/10 via-[#090d16] to-violet-500/10 border border-white/10 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div>
-                    <span className="inline-block text-[12px] font-bold uppercase tracking-wide text-[#00f2fe] bg-[#00f2fe]/10 border border-[#00f2fe]/20 rounded-full px-2.5 py-1 mb-2">
-                      New · Desktop App
-                    </span>
-                    <h3 className="text-white font-extrabold text-base sm:text-lg">🖥️ Inaya Network, now on your desktop</h3>
-                    <p className="text-[#94a3b8] text-xs sm:text-sm mt-1 max-w-lg">
-                      Faucet, node registry, staking, KYC, and referrals as a real app — runs in your system tray and updates itself. Available for Windows and Linux.
-                    </p>
-                  </div>
-                  <div className="flex gap-2 shrink-0 w-full sm:w-auto">
-                    <a
-                      href="/download"
-                      className="flex-1 sm:flex-none text-center text-xs font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-violet-400 px-4 py-2.5 rounded-lg hover:brightness-110"
-                    >
-                      Download
-                    </a>
-                  </div>
-                </div>
-              )}
-
-              {/* Node Operator Dashboard cross-promotion -- opens in a new
-                  tab, same reasoning as the Business Workspace/Desktop App
-                  banners above: this is its own wallet-session product
-                  (nodeOperatorAuth.js), separate from the dApp's own wallet
-                  connection, so switching to it shouldn't navigate the
-                  visitor away from here. */}
-              <div className="relative overflow-hidden bg-gradient-to-r from-emerald-500/10 via-[#090d16] to-[#00f2fe]/10 border border-white/10 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div>
-                  <span className="inline-block text-[12px] font-bold uppercase tracking-wide text-emerald-300 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2.5 py-1 mb-2">
-                    For Node Operators
-                  </span>
-                  <h3 className="text-white font-extrabold text-base sm:text-lg">🛰️ Track your node in real time</h3>
-                  <p className="text-[#94a3b8] text-xs sm:text-sm mt-1 max-w-lg">
-                    Sign in with your node's wallet to see its real, measured health, uptime, tier, and rewards — the same telemetry the network itself uses, not a guess.
-                  </p>
-                </div>
-                <div className="flex gap-2 shrink-0 w-full sm:w-auto">
-                  <a
-                    href="/operator"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 sm:flex-none text-center text-xs font-bold uppercase text-black bg-gradient-to-r from-emerald-400 to-[#00f2fe] px-4 py-2.5 rounded-lg hover:brightness-110"
-                  >
-                    Open Dashboard
-                  </a>
-                </div>
-              </div>
+              </section>
 
               {/* Product overview video — embedded from YouTube (adaptive quality per
                   visitor's connection, no repo bloat, feeds the existing channel).
