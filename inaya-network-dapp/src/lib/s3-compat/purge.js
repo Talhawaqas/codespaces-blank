@@ -18,13 +18,27 @@ function refsOf(doc) {
 }
 
 /** Best-effort: never throws, so a provider outage can't fail the user's DELETE/PUT. */
+/** Fast restores and clones (storageSnapshots.js) point several objects at the same stored pieces: another object of
+ *  the company that still references them (not purged itself) keeps them alive. */
+async function stillReferenced(doc) {
+  const { orgDocuments } = await getOrgCollections();
+  const same = doc.storage?.prefix ? { "storage.prefix": doc.storage.prefix } : doc.cidAlpha ? { cidAlpha: doc.cidAlpha } : null;
+  if (!same) return false;
+  return !!(await orgDocuments.findOne({ orgId: doc.orgId, _id: { $ne: doc._id }, storagePurgedAt: { $exists: false }, ...same }, { projection: { _id: 1 } }));
+}
+
 export async function purgeObjectStorage(doc) {
   if (!doc?.fileHash || (!doc.cidAlpha && !doc.cidBeta)) return { skipped: true };
+  if (await stillReferenced(doc)) {
+    const { orgDocuments } = await getOrgCollections();
+    await orgDocuments.updateOne({ _id: doc._id }, { $set: { storagePurgedAt: new Date().toISOString(), storageKeptShared: true }, $unset: { purgePending: "" } });
+    return { purged: 0, failed: 0, keptShared: true };
+  }
   // Chunked large files keep every piece and both manifests under one prefix: delete them all.
   if (doc.storage?.prefix) {
     try {
       const { deleteStoredPrefix } = await import("../chunkedStorage.js");
-      const r = await deleteStoredPrefix(doc.storage.prefix);
+      const r = await deleteStoredPrefix(doc.storage.prefix, doc.storage);
       const { orgDocuments } = await getOrgCollections();
       await orgDocuments.updateOne({ _id: doc._id }, { $set: { storagePurgedAt: new Date().toISOString() }, $unset: { purgePending: "" } });
       return { purged: r.deleted, failed: 0 };

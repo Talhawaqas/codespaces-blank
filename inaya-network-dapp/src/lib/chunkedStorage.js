@@ -191,10 +191,20 @@ function objectBackend() {
   };
 }
 
+/** The backend holding a stored record: Inaya's own store, or the company's routed storage (storage.targetId). */
+async function backendFor(storage) {
+  if (!storage?.targetId) return objectBackend();
+  if (routedBackendForTests) return routedBackendForTests(storage);
+  const { routedBackend } = await import("./s3-compat/routing.js");
+  return routedBackend(storage.orgId, storage.targetId);
+}
+let routedBackendForTests = null;
+export function setRoutedBackendForTests(fn) { routedBackendForTests = fn; }
+
 /** Deletes one upload's pieces and manifests wherever they are stored (purges of S3 objects and documents). */
-export async function deleteStoredPrefix(prefix) {
+export async function deleteStoredPrefix(prefix, storage = null) {
   if (!/^ws\/[^/]+\/[0-9a-f]{24}\/$/.test(String(prefix))) throw new ChunkedError(400, "Refusing to delete outside one upload.");
-  return objectBackend().deletePrefix(prefix);
+  return (await backendFor(storage)).deletePrefix(prefix);
 }
 
 /** True when the server can store objects in this format (the bucket is configured and, in tests, opted in). */
@@ -204,8 +214,10 @@ export function serverChunkedAvailable() {
 }
 
 /** Encrypts and stores bytes; returns { cidAlpha, cidBeta, storage } for the object record. Cleans up on failure. */
-export async function storeBytesChunked({ orgId, email, bytes, contentType, passkey }) {
-  const backend = objectBackend();
+export async function storeBytesChunked({ orgId, email, bytes, contentType, passkey, routeTargetId = null }) {
+  // Storage routing (Dec 2026): a bucket routed to the company's own S3-compatible storage keeps its pieces there.
+  const route = routeTargetId ? { targetId: String(routeTargetId), orgId: String(orgId) } : null;
+  const backend = await backendFor(route);
   const started = startUpload({ orgId, email: email || "s3-compat", sizeBytes: bytes.length });
   const prefix = prefixFor(String(orgId), started.uploadId);
   const link = (key) => ({ key, url: key }); // the server writes by key; "url" is just the key here
@@ -216,7 +228,7 @@ export async function storeBytesChunked({ orgId, email, bytes, contentType, pass
       signManifests: async () => ({ alpha: link(manifestKey(prefix, "alpha")), beta: link(manifestKey(prefix, "beta")) }),
       put: (key, data, type) => backend.put(key, data, type),
     });
-    return { cidAlpha: out.cidAlpha, cidBeta: out.cidBeta, storage: { format: STORAGE_FORMAT, provider: "filebase", prefix, uploadId: started.uploadId, pieces: started.count } };
+    return { cidAlpha: out.cidAlpha, cidBeta: out.cidBeta, storage: { format: STORAGE_FORMAT, provider: route ? "own" : "filebase", prefix, uploadId: started.uploadId, pieces: started.count, ...(route || {}) } };
   } catch (err) {
     await backend.deletePrefix(prefix).catch(() => {});
     throw err;
@@ -227,7 +239,7 @@ export async function storeBytesChunked({ orgId, email, bytes, contentType, pass
 export async function readBytesChunked(doc, passkey) {
   const prefix = doc?.storage?.prefix;
   if (!prefix || doc.storage.format !== STORAGE_FORMAT) throw new ChunkedError(400, "This object is not stored in pieces.");
-  const backend = objectBackend();
+  const backend = await backendFor(doc.storage);
   const dec = new TextDecoder();
   const [alpha, beta] = await Promise.all(["alpha", "beta"].map(async (role) => JSON.parse(dec.decode(await backend.get(manifestKey(prefix, role))))));
   if ([...alpha.pieces, ...beta.pieces].some((p) => typeof p.key !== "string" || !p.key.startsWith(prefix))) throw new ChunkedError(422, "This object's storage record is damaged.");

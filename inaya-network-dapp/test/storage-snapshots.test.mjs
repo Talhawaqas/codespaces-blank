@@ -13,7 +13,7 @@ import mongoClientPromise from "../src/lib/mongodb.js";
 import { createStorageResource } from "../src/lib/storageResources.js";
 import {
   createSnapshot, listSnapshots, getSnapshot, restoreSnapshot, deleteSnapshot,
-  createConsistencyGroup, copySnapshotToResource,
+  createConsistencyGroup, copySnapshotToResource, cloneSnapshot,
   shareSnapshot, revokeSnapshotGrant, resolveSnapshotGrant,
 } from "../src/lib/storageSnapshots.js";
 
@@ -209,4 +209,40 @@ test("expired snapshot grant resolves to null even before explicit revocation", 
 
   const resolved = await resolveSnapshotGrant({ callerOrgId: orgB.orgId, grantId });
   assert.equal(resolved, null);
+});
+
+test("fast restore and clone point at the stored pieces (nothing re-uploaded); shared pieces survive until the last reference is gone", async () => {
+  const { setChunkedObjectBackendForTests } = await import("../src/lib/chunkedStorage.js");
+  const { getS3ObjectBody, deleteS3Object, putBucketVersioning } = await import("../src/lib/s3-compat/store.js");
+  const { purgeObjectStorage } = await import("../src/lib/s3-compat/purge.js");
+  const m = new Map(); let puts = 0, deletes = 0;
+  setChunkedObjectBackendForTests({ put: async (k, b) => { puts++; m.set(k, Buffer.from(b)); return `cid-${m.size}`; }, get: async (k) => new Uint8Array(m.get(k)), deletePrefix: async (p) => { let n = 0; for (const k of [...m.keys()]) if (k.startsWith(p)) { m.delete(k); n++; deletes++; } return { deleted: n }; } });
+  try {
+    const { orgId, membership } = await makeTestOrg("fast");
+    const { resource } = await createStorageResource({ orgId, type: "volume", name: "fastvol", membership, actorEmail: membership.email });
+    const big = Buffer.alloc(300000, 7);
+    await putS3Object({ orgId, bucket: resource.backingBucket, key: "big.bin", bodyBuffer: big, contentType: "application/octet-stream", actorEmail: membership.email });
+    const { snapshot } = await createSnapshot({ orgId, resourceId: resource._id, membership, actorEmail: membership.email });
+    await putS3Object({ orgId, bucket: resource.backingBucket, key: "big.bin", bodyBuffer: Buffer.from("changed"), contentType: "text/plain", actorEmail: membership.email });
+
+    const before = puts;
+    const r = await restoreSnapshot({ orgId, snapshotId: snapshot._id, membership, actorEmail: membership.email });
+    assert.equal(r.fastCount, 1); assert.equal(r.copiedCount, 0);
+    assert.equal(puts, before, "a fast restore stores no bytes");
+    assert.ok((await getS3ObjectBody({ orgId, bucket: resource.backingBucket, key: "big.bin" })).buffer.equals(big));
+
+    const cl = await cloneSnapshot({ orgId, snapshotId: snapshot._id, name: "fastvol-copy", membership, actorEmail: membership.email });
+    assert.equal(cl.fastCount, 1, cl.error); assert.equal(puts, before);
+    assert.ok((await getS3ObjectBody({ orgId, bucket: cl.resource.backingBucket, key: "big.bin" })).buffer.equals(big), "the clone reads the same content");
+
+    // permanently delete every reference but one: the pieces stay; delete the last: they go
+    const docs = await collections.orgDocuments.find({ orgId: new ObjectId(orgId), filename: "big.bin", storage: { $exists: true }, contentSha256: (await collections.orgDocuments.findOne({ orgId: new ObjectId(orgId), filename: "big.bin", storageSharedFrom: { $exists: true } })).contentSha256 }).toArray();
+    assert.ok(docs.length >= 3, "original, restored and cloned versions share one stored copy");
+    const prefix = docs[0].storage.prefix; assert.ok(docs.every((d) => d.storage.prefix === prefix));
+    for (const d of docs.slice(0, -1)) assert.equal((await purgeObjectStorage(d)).keptShared, true);
+    assert.ok([...m.keys()].some((k) => k.startsWith(prefix)), "still referenced, so still stored");
+    await purgeObjectStorage(docs[docs.length - 1]);
+    assert.equal([...m.keys()].filter((k) => k.startsWith(prefix)).length, 0, "freed once nothing references it");
+    void deleteS3Object; void putBucketVersioning; void deletes;
+  } finally { setChunkedObjectBackendForTests(null); }
 });

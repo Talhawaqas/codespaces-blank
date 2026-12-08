@@ -153,7 +153,7 @@ function NodesTab({ orgId }) {
                   <span className="text-[var(--inaya-text-primary)] font-mono">{n.nodeWallet.slice(0, 10)}…</span>
                   <p className="text-[var(--inaya-text-muted)] mt-0.5">{n.capacityGB} GB · {n.status}</p>
                 </div>
-                <span className="text-amber-400 text-[10px] font-bold uppercase">Routing not yet supported</span>
+                <span className="text-[var(--inaya-text-muted)] text-[10px]">To keep a bucket&apos;s data on your own storage, connect it under NAS &gt; Cloud targets and pick it in S3 Storage &gt; Data kept in</span>
               </div>
             ))}
           </div>

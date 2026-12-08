@@ -90,7 +90,7 @@ export async function listS3Buckets(orgId) {
   const departmentId = await ensureS3SystemDepartment(orgId);
   const { projects } = await getOrgCollections();
   const docs = await projects.find({ orgId: toObjectId(orgId), departmentId }).sort({ createdAt: 1 }).toArray();
-  return docs.map((p) => ({ name: p.name, createdAt: p.createdAt }));
+  return docs.map((p) => ({ name: p.name, createdAt: p.createdAt, ...(p.storageRoute ? { storageRoute: { label: p.storageRoute.label, region: p.storageRoute.region, endpointHost: p.storageRoute.endpointHost, targetId: p.storageRoute.targetId } } : {}) }));
 }
 
 export async function getS3Bucket({ orgId, bucket }) {
@@ -338,9 +338,13 @@ function bufferToFile(buffer, { key, contentType }) {
 /** Real encrypt -> shard -> pin -> register pipeline. Returns the inserted
  *  org_documents row shape (etag == fileHash, matching S3's own convention
  *  of ETag being a content hash). */
-export async function putS3Object({ orgId, bucket, key, bodyBuffer, contentType, actorEmail, tags, providerName, etagOverride, notifyEventName = "s3:ObjectCreated:Put", governance }) {
+export async function putS3Object({ orgId, bucket, key, bodyBuffer, contentType, actorEmail, tags, providerName, etagOverride, notifyEventName = "s3:ObjectCreated:Put", governance, reuse = null }) {
+  // `reuse` (fast snapshot restore / clone, Dec 2026): a stored version of THIS company whose encrypted pieces the new
+  // object points at instead of storing the bytes again. Nothing is read, decrypted or uploaded; deleting either
+  // object later never frees pieces still referenced by another (purge.js). Callers check canReuseStorage() first.
+  if (reuse) bodyBuffer = Buffer.alloc(0);
   await assertContained(orgId, actorEmail);
-  if (governance) await governed(() => assertUpload({ orgId, actorEmail, source: "s3", filename: key, bytes: bodyBuffer, contentType, path: `${bucket}/${key}`, ip: governance.ip, role: governance.role }));
+  if (governance && !reuse) await governed(() => assertUpload({ orgId, actorEmail, source: "s3", filename: key, bytes: bodyBuffer, contentType, path: `${bucket}/${key}`, ip: governance.ip, role: governance.role }));
   const bucketDoc = await ensureS3Bucket({ orgId, bucket, actorEmail });
   const passphrase = await getOrgS3Passphrase(orgId);
   const { orgDocuments } = await getOrgCollections();
@@ -363,11 +367,13 @@ export async function putS3Object({ orgId, bucket, key, bodyBuffer, contentType,
   // The original format is still used, exactly as before, for empty objects (folder markers), when a caller has
   // fallen back to Pinata (putS3ObjectWithFallback's second attempt), and as the fallback when the Filebase bucket can't take the write -- so an outage
   // there still can't stop a write. Reads follow each object's own record, so both formats keep working.
-  let chunked = null;
-  if (bodyBuffer.length > 0 && providerName !== "pinata" && serverChunkedAvailable()) {
+  let chunked = reuse ? { cidAlpha: reuse.cidAlpha, cidBeta: reuse.cidBeta, storage: reuse.storage, reused: true } : null;
+  if (!reuse && bucketDoc.storageRoute?.targetId && bodyBuffer.length > 0 && !serverChunkedAvailable()) throw Object.assign(new Error("Routed storage needs the chunked storage format, which isn't configured on this server."), { status: 503 });
+  if (!reuse && bodyBuffer.length > 0 && (providerName !== "pinata" || bucketDoc.storageRoute?.targetId) && serverChunkedAvailable()) {
     try {
-      chunked = await storeBytesChunked({ orgId, email: actorEmail, bytes: bodyBuffer, contentType, passkey: passphrase });
+      chunked = await storeBytesChunked({ orgId, email: actorEmail, bytes: bodyBuffer, contentType, passkey: passphrase, routeTargetId: bucketDoc.storageRoute?.targetId || null });
     } catch (err) {
+      if (bucketDoc.storageRoute?.targetId) throw Object.assign(new Error(`This bucket stores its data in your own storage (${bucketDoc.storageRoute.label}), which refused the write: ${String(err.message).slice(0, 160)}`), { status: 503, code: "ServiceUnavailable" }); // routed data never falls back to another place
       console.error(`s3-compat putS3Object: chunked store failed (${String(err.message).slice(0, 100)}); using the original format`);
     }
   }
@@ -425,7 +431,7 @@ export async function putS3Object({ orgId, bucket, key, bodyBuffer, contentType,
   // fileHash a genuine hash of real bytes while guaranteeing it's always
   // unique, so ordinary repeat uploads never collide with the existing
   // index's constraint.
-  const fileHash = createHash("sha256").update(bodyBuffer).update(documentId.toString()).digest("hex");
+  const fileHash = createHash("sha256").update(reuse ? String(reuse.contentSha256 || reuse.fileHash) : bodyBuffer).update(documentId.toString()).digest("hex");
 
   // AWS S3 Feature Expansion SOW, Phase 5 -- a genuine, additional checksum
   // field: the REAL, unsalted SHA-256 of the plaintext bytes as uploaded,
@@ -435,7 +441,7 @@ export async function putS3Object({ orgId, bucket, key, bodyBuffer, contentType,
   // that field's own comment) and therefore can't serve this purpose --
   // this field is additive, not a replacement, and touches nothing about
   // how fileHash/dedup already works.
-  const contentSha256 = createHash("sha256").update(bodyBuffer).digest("hex");
+  const contentSha256 = reuse ? reuse.contentSha256 || null : createHash("sha256").update(bodyBuffer).digest("hex");
 
   // Versioning (SOW §3): when Enabled, the prior live object at this key is
   // demoted to a non-latest version and KEPT (real S3 semantics -- a new PUT
@@ -461,13 +467,14 @@ export async function putS3Object({ orgId, bucket, key, bodyBuffer, contentType,
     filename: key, // the full S3 key, slashes included -- S3 keys are flat strings, not real paths
     fileHash,
     contentSha256,
-    etag: etagOverride || md5Hex(bodyBuffer), // SQA-023: the real S3 ETag (content MD5, or md5-of-part-md5s-N for multipart), see etag.js
+    etag: reuse ? reuse.etag : etagOverride || md5Hex(bodyBuffer), // SQA-023: the real S3 ETag (content MD5, or md5-of-part-md5s-N for multipart), see etag.js
     contentType: contentType || "application/octet-stream",
-    sizeBytes: bodyBuffer.length,
+    sizeBytes: reuse ? reuse.sizeBytes || 0 : bodyBuffer.length,
     cidAlpha: chunked ? chunked.cidAlpha : alphaResult.providerRef,
     cidBeta: chunked ? chunked.cidBeta : betaResult.providerRef,
-    pinProvider: chunked ? "filebase" : alphaResult.provider,
-    ...(chunked ? { storage: chunked.storage } : {}), // where the pieces live; read by getS3ObjectBody and purge.js
+    pinProvider: reuse ? reuse.pinProvider : chunked ? "filebase" : alphaResult.provider,
+    ...(chunked?.storage ? { storage: chunked.storage } : {}),
+    ...(reuse ? { storageSharedFrom: reuse._id } : {}), // where the pieces live; read by getS3ObjectBody and purge.js
     encryptionMode: "server-managed", // see crypto.js header -- distinct from every other Inaya document's client-managed model
     uploadedByEmail: actorEmail || "s3-compat",
     txHash: null, // see module header -- not synchronously anchored on-chain for this compatibility layer
@@ -483,7 +490,7 @@ export async function putS3Object({ orgId, bucket, key, bodyBuffer, contentType,
     retentionMode: null,
     retentionUntil: null,
     legalHold: false,
-    entropy: entropyOf(bodyBuffer),
+    entropy: reuse ? reuse.entropy ?? null : entropyOf(bodyBuffer),
     tags: tags ? normalizeTags(tags) : {},
     createdAt: now,
     deletedAt: null,
@@ -1250,4 +1257,13 @@ export async function commitAzureBlockList({ orgId, bucket, key, blockIds, conte
   const doc = await putS3Object({ orgId, bucket, key, bodyBuffer: fullBuffer, contentType, actorEmail, notifyEventName: "s3:ObjectCreated:CompleteMultipartUpload" });
   await db.collection("s3_azure_blocks").deleteMany({ orgId: toObjectId(orgId), bucket, key });
   return doc;
+}
+
+/** Fast restore / clone: can `dest` bucket point at `version`'s stored pieces instead of copying the bytes? Same
+ *  company (same encryption key), pieces still stored, and the same storage location (routing) on both sides. */
+export async function canReuseStorage({ orgId, version, destBucket }) {
+  if (!version || String(version.orgId) !== String(orgId) || version.storagePurgedAt || !(version.cidAlpha || version.storage?.prefix)) return false;
+  if (version.encryptionMode !== "server-managed") return false;
+  const dest = await getS3Bucket({ orgId, bucket: destBucket });
+  return String(dest?.storageRoute?.targetId || "") === String(version.storage?.targetId || "");
 }

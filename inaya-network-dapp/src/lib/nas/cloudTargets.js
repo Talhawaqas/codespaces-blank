@@ -65,7 +65,7 @@ export async function assertSafeEndpoint(endpoint) {
   return u;
 }
 
-function s3Client(target, secret) {
+export function s3Client(target, secret) {
   return new S3Client({ endpoint: target.endpoint, region: target.region || "us-east-1", forcePathStyle: true, credentials: { accessKeyId: target.accessKeyId, secretAccessKey: secret }, maxAttempts: 3 });
 }
 
@@ -161,6 +161,7 @@ export async function deleteCloudTarget({ orgId, targetId, membership }) {
   const t = await nasCloudTargets.findOne({ _id: toObjectId(targetId), orgId: toObjectId(orgId), deletedAt: null });
   if (!t) return fail("Target not found.", 404);
   if (await nasBackupPolicies.findOne({ orgId: toObjectId(orgId), targetIds: String(t._id) })) return fail("A backup policy still uses this target.", 409);
+  { const { projects } = await getOrgCollections(); const b = await projects.findOne({ orgId: toObjectId(orgId), "storageRoute.targetId": String(t._id) }); if (b) return fail(`Bucket "${b.name}" keeps its data in this storage. Route it elsewhere first.`, 409); }
   await nasCloudTargets.updateOne({ _id: t._id }, { $set: { deletedAt: new Date().toISOString() } });
   return { deleted: true };
 }

@@ -45,17 +45,31 @@
 // this codebase already uses. It does not mean physical geographic
 // replication, because Inaya's storage backend has none.
 //
-// FAST RESTORE / CLONE (Workstream H): NOT implemented. The audit found
-// no backend primitive that could actually accelerate a restore beyond
-// the normal copy-forward path above -- per the SOW's own instruction
-// ("If no, document this as a future infrastructure capability... Do not
-// label a normal restore as fast restore"), restoreSnapshot() below is a
-// normal restore and is never described as fast.
+// FAST RESTORE / CLONE (Workstream H, built Dec 2026): restore, copy and clone now point the new object versions at
+// the snapshot's already-stored encrypted pieces (putS3Object `reuse`) instead of reading, decrypting, re-encrypting
+// and uploading every byte. The cost is one database write per object, whatever the file size. It applies when the
+// recorded version is still stored, belongs to this company and both buckets keep data in the same place (storage
+// routing); anything else falls back to the normal copy and is counted separately (fastCount / copiedCount), so the
+// result says exactly how each object was restored. Shared pieces are only freed when no object references them.
 
 import { createHash } from "node:crypto";
 import { getOrgCollections, toObjectId, canManageStorage, canAccessStorage, canManageOrg } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
-import { listS3Objects, getS3ObjectBody, putS3Object, putBucketVersioning, getBucketVersioning } from "./s3-compat/store.js";
+import { listS3Objects, getS3ObjectBody, headS3Object, putS3Object, putBucketVersioning, getBucketVersioning, canReuseStorage } from "./s3-compat/store.js";
+
+/** Writes one manifest entry into `destBucket`: by reference when possible (fast), otherwise by copying the bytes. */
+async function bringBack({ orgId, srcBucket, destBucket, entry, actorEmail }) {
+  const version = await headS3Object({ orgId, bucket: srcBucket, key: entry.key, versionId: entry.versionId });
+  if (!version) throw new Error(`Recorded version for "${entry.key}" is no longer retrievable.`);
+  if (await canReuseStorage({ orgId, version, destBucket })) {
+    await putS3Object({ orgId, bucket: destBucket, key: entry.key, contentType: version.contentType, actorEmail, reuse: version, tags: version.tags });
+    return "fast";
+  }
+  const object = await getS3ObjectBody({ orgId, bucket: srcBucket, key: entry.key, versionId: entry.versionId });
+  if (!object) throw new Error(`Recorded version for "${entry.key}" is no longer retrievable.`);
+  await putS3Object({ orgId, bucket: destBucket, key: entry.key, bodyBuffer: object.buffer, contentType: object.doc.contentType, actorEmail });
+  return "copied";
+}
 import { canonicalizeForExport } from "./evidenceExporter.js";
 
 async function assertAccess(membership, requireManage) {
@@ -146,13 +160,12 @@ export async function restoreSnapshot({ orgId, snapshotId, membership, actorEmai
 
   await storageSnapshots.updateOne({ _id: snapshot._id }, { $set: { status: "RESTORING", updatedAt: new Date().toISOString() } });
 
-  let restored = 0;
+  let restored = 0, fast = 0;
   const failures = [];
+  const started = Date.now();
   for (const entry of snapshot.manifest) {
     try {
-      const object = await getS3ObjectBody({ orgId, bucket: resource.backingBucket, key: entry.key, versionId: entry.versionId });
-      if (!object) throw new Error(`Recorded version for "${entry.key}" is no longer retrievable.`);
-      await putS3Object({ orgId, bucket: resource.backingBucket, key: entry.key, bodyBuffer: object.buffer, contentType: object.doc.contentType, actorEmail: actorEmail || "storage-snapshot-restore" });
+      if ((await bringBack({ orgId, srcBucket: resource.backingBucket, destBucket: resource.backingBucket, entry, actorEmail: actorEmail || "storage-snapshot-restore" })) === "fast") fast++;
       restored++;
     } catch (err) {
       failures.push({ key: entry.key, reason: err.message });
@@ -163,7 +176,7 @@ export async function restoreSnapshot({ orgId, snapshotId, membership, actorEmai
   await storageSnapshots.updateOne({ _id: snapshot._id }, { $set: { status: finalStatus, restoreStatus: { restoredCount: restored, failedCount: failures.length, failures: failures.slice(0, 20), restoredAt: new Date().toISOString() }, updatedAt: new Date().toISOString() } });
   await logOrgActivity({ orgId, recordType: "STORAGE_SNAPSHOT", recordId: snapshot._id, actorEmail, action: finalStatus === "RESTORE_FAILED" ? "SNAPSHOT_RESTORE_FAILED" : "SNAPSHOT_RESTORED", previousState: "RESTORING", newState: finalStatus, metadata: { restoredCount: restored, failedCount: failures.length } });
 
-  return { status: finalStatus, restoredCount: restored, failedCount: failures.length, failures };
+  return { status: finalStatus, restoredCount: restored, fastCount: fast, copiedCount: restored - fast, failedCount: failures.length, failures, tookMs: Date.now() - started };
 }
 
 export async function deleteSnapshot({ orgId, snapshotId, membership, actorEmail }) {
@@ -238,13 +251,11 @@ export async function copySnapshotToResource({ orgId, snapshotId, destinationRes
   const destResource = await storageResources.findOne({ _id: toObjectId(destinationResourceId), orgId: toObjectId(orgId), deletedAt: null });
   if (!sourceResource || !destResource) return { error: "Source or destination resource not found.", status: 404 };
 
-  let copied = 0;
+  let copied = 0, fast = 0;
   const failures = [];
   for (const entry of snapshot.manifest) {
     try {
-      const object = await getS3ObjectBody({ orgId, bucket: sourceResource.backingBucket, key: entry.key, versionId: entry.versionId });
-      if (!object) throw new Error(`Recorded version for "${entry.key}" is no longer retrievable.`);
-      await putS3Object({ orgId, bucket: destResource.backingBucket, key: entry.key, bodyBuffer: object.buffer, contentType: object.doc.contentType, actorEmail: actorEmail || "storage-snapshot-copy" });
+      if ((await bringBack({ orgId, srcBucket: sourceResource.backingBucket, destBucket: destResource.backingBucket, entry, actorEmail: actorEmail || "storage-snapshot-copy" })) === "fast") fast++;
       copied++;
     } catch (err) {
       failures.push({ key: entry.key, reason: err.message });
@@ -252,7 +263,24 @@ export async function copySnapshotToResource({ orgId, snapshotId, destinationRes
   }
 
   await logOrgActivity({ orgId, recordType: "STORAGE_SNAPSHOT", recordId: snapshot._id, actorEmail, action: "SNAPSHOT_COPIED", previousState: null, newState: null, metadata: { destinationResourceId, destinationRegion: destResource.region, copiedCount: copied, failedCount: failures.length } });
-  return { copiedCount: copied, failedCount: failures.length, failures, destinationRegion: destResource.region };
+  return { copiedCount: copied, fastCount: fast, failedCount: failures.length, failures, destinationRegion: destResource.region };
+}
+
+/** Clone: a new storage resource of the same type, filled from the snapshot (fast where possible). */
+export async function cloneSnapshot({ orgId, snapshotId, name, membership, actorEmail }) {
+  const denied = await assertAccess(membership, true);
+  if (denied) return denied;
+  const { storageResources, storageSnapshots } = await getOrgCollections();
+  const snapshot = await storageSnapshots.findOne({ _id: toObjectId(snapshotId), orgId: toObjectId(orgId), deletedAt: null });
+  if (!snapshot) return { error: "Snapshot not found.", status: 404 };
+  const source = await storageResources.findOne({ _id: snapshot.sourceResourceId, orgId: toObjectId(orgId) });
+  if (!source) return { error: "The snapshot's source resource no longer exists.", status: 404 };
+  const { createStorageResource } = await import("./storageResources.js");
+  const made = await createStorageResource({ orgId, type: source.type, name: name || `${source.name}-clone-${new Date().toISOString().slice(0, 10)}`, region: source.region, tags: { ...(source.tags || {}), clonedFrom: String(snapshot._id) }, membership, actorEmail });
+  if (made.error) return made;
+  const r = await copySnapshotToResource({ orgId, snapshotId, destinationResourceId: String(made.resource._id), membership, actorEmail: actorEmail || "storage-snapshot-clone" });
+  await logOrgActivity({ orgId, recordType: "STORAGE_SNAPSHOT", recordId: snapshot._id, actorEmail, action: "SNAPSHOT_CLONED", previousState: null, newState: null, metadata: { resourceId: String(made.resource._id), fast: r.fastCount, copied: r.copiedCount } });
+  return { resource: made.resource, ...r };
 }
 
 // ---------------------------------------------------------------------

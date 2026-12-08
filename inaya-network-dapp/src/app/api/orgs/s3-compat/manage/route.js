@@ -49,6 +49,7 @@ export async function GET(req) {
       const withVersioning = await Promise.all(buckets.map(async (b) => ({ ...b, ...(await store.getBucketVersioning({ orgId, bucket: b.name })) })));
       return NextResponse.json({ buckets: withVersioning });
     }
+    if (action === "route-targets") return NextResponse.json({ targets: await (await import("../../../../../lib/s3-compat/routing.js")).listRouteTargets(orgId) });
     if (action === "objects") {
       if (!bucket) return NextResponse.json({ error: "bucket is required." }, { status: 400 });
       const result = await store.listS3Objects({ orgId, bucket, maxKeys: 1000 });
@@ -111,6 +112,10 @@ export async function POST(req) {
     if (action === "versioning") {
       const result = await store.putBucketVersioning({ orgId, bucket, status: body.status });
       return NextResponse.json(result);
+    }
+    if (action === "route") {
+      const r = await (await import("../../../../../lib/s3-compat/routing.js")).setBucketRoute({ orgId, bucket, targetId: body.targetId || null, membership: auth.membership, actorEmail });
+      return NextResponse.json(r.error ? { error: r.error } : r, { status: r.error ? r.status || 400 : 200 });
     }
     if (action === "object-lock") {
       const result = await store.enableBucketObjectLock({ orgId, bucket });

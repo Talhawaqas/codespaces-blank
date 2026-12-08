@@ -317,10 +317,12 @@ function BucketsPanel({ orgId }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [routeTargets, setRouteTargets] = useState([]);
   const loadBuckets = useCallback(async () => {
     try {
       const data = await api(`/api/orgs/s3-compat/manage?orgId=${orgId}&action=buckets`);
       setBuckets(data.buckets);
+      api(`/api/orgs/s3-compat/manage?orgId=${orgId}&action=route-targets`).then((r) => setRouteTargets(r.targets || [])).catch(() => {});
     } catch (err) {
       setError(err.message);
     }
@@ -353,6 +355,14 @@ function BucketsPanel({ orgId }) {
       await api("/api/orgs/s3-compat/manage", { method: "POST", body: JSON.stringify({ orgId, action: "versioning", bucket, status: next }) });
       await loadBuckets();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+
+  async function setRoute(bucket, targetId) {
+    const t = routeTargets.find((x) => x.id === targetId);
+    if (!window.confirm(targetId ? `New files in "${bucket}" will be kept in ${t?.label} (${t?.region}), encrypted. Files already stored stay where they are. Continue?` : `New files in "${bucket}" will be kept in Inaya storage again. Continue?`)) return;
+    setBusy(true);
+    try { await api("/api/orgs/s3-compat/manage", { method: "POST", body: JSON.stringify({ orgId, action: "route", bucket, targetId: targetId || null }) }); await loadBuckets(); }
+    catch (err) { setError(err.message); } finally { setBusy(false); }
   }
 
   async function enableLock(bucket) {
@@ -444,6 +454,13 @@ function BucketsPanel({ orgId }) {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <button onClick={() => openBucketPanel(b.name)} className="text-[var(--inaya-text-primary)] text-sm font-bold">{b.name}</button>
                 <div className="flex gap-1.5 items-center flex-wrap">
+                  <label className="text-[10px] px-2 py-1 rounded-md bg-white/5 text-[var(--inaya-text-muted)] flex items-center gap-1">Data kept in
+                    <select aria-label={`Where ${b.name} keeps its data`} disabled={busy} value={b.storageRoute?.targetId || ""} onChange={(e) => setRoute(b.name, e.target.value)} className="bg-black/40 border border-white/10 rounded px-1 py-0.5 text-[10px] text-[var(--inaya-text-primary)]">
+                      <option value="">Inaya storage</option>
+                      {b.storageRoute && !routeTargets.some((t) => t.id === b.storageRoute.targetId) && <option value={b.storageRoute.targetId}>{b.storageRoute.label} ({b.storageRoute.region})</option>}
+                      {routeTargets.map((t) => <option key={t.id} value={t.id} disabled={!t.verified}>{t.label} ({t.region}){t.verified ? "" : ": test it first"}</option>)}
+                    </select>
+                  </label>
                   <span className="text-[10px] px-2 py-1 rounded-md bg-white/5 text-[var(--inaya-text-muted)]">Versioning: {b.versioningStatus}</span>
                   {b.objectLockEnabled && <span className="text-[10px] px-2 py-1 rounded-md bg-amber-400/10 text-amber-400">Object Lock ON</span>}
                   <button disabled={busy} onClick={() => toggleVersioning(b.name, b.versioningStatus)} className="text-[10px] font-bold uppercase px-2 py-1 rounded-md bg-white/5 text-[var(--inaya-text-muted)] disabled:opacity-40">

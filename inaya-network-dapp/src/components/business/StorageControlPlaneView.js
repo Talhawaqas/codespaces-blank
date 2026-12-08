@@ -62,8 +62,19 @@ function ResourceRow({ orgId, resource, onChanged }) {
   async function restore(snapshotId) {
     setBusy(true); setError("");
     try {
-      await api(`/api/orgs/storage/snapshots/${snapshotId}/restore`, { method: "POST", body: JSON.stringify({ orgId }) });
+      const r = await api(`/api/orgs/storage/snapshots/${snapshotId}/restore`, { method: "POST", body: JSON.stringify({ orgId }) });
+      setError(`Restored ${r.restoredCount} object(s) in ${((r.tookMs || 0) / 1000).toFixed(1)} s: ${r.fastCount || 0} instantly from the stored copy, ${r.copiedCount || 0} copied${r.failedCount ? `, ${r.failedCount} failed` : ""}.`);
       loadSnapshots();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+
+  async function clone(snapshotId) {
+    const name = window.prompt("Name for the new copy", `${resource.name}-clone`);
+    if (!name) return;
+    setBusy(true); setError("");
+    try {
+      const r = await api(`/api/orgs/storage/snapshots/${snapshotId}/clone`, { method: "POST", body: JSON.stringify({ orgId, name }) });
+      setError(`Created "${r.resource.name}" with ${r.copiedCount} object(s): ${r.fastCount || 0} instantly from the stored copy${r.failedCount ? `, ${r.failedCount} failed` : ""}. Find it in the resource list.`);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
 
@@ -133,6 +144,7 @@ function ResourceRow({ orgId, resource, onChanged }) {
               <span className="text-[var(--inaya-text-muted)] truncate">{new Date(s.createdAt).toLocaleString()} · {s.manifest?.length ?? 0} object(s)</span>
               <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full border border-white/10 text-[var(--inaya-text-muted)] shrink-0">{s.status}</span>
               <button onClick={() => restore(s._id)} disabled={busy || s.status !== "AVAILABLE"} className="text-[10px] font-bold uppercase text-[#00f2fe] disabled:opacity-40 shrink-0">Restore</button>
+              <button onClick={() => clone(s._id)} disabled={busy || s.status === "CAPTURING"} className="text-[10px] font-bold uppercase text-[#00f2fe] disabled:opacity-40 shrink-0">Clone</button>
             </div>
           ))}
         </div>
