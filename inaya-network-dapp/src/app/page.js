@@ -7541,6 +7541,13 @@ export default function Home() {
                     📱 Download Inaya Mobile App - Alpha Version 1.1 (.apk)
                   </a>
 
+                  <span
+                    title="iPhone apps can only be installed from the App Store or TestFlight, which opens with our Apple developer account in March 2027."
+                    className="px-6 py-3 bg-white/5 border border-white/10 text-slate-300 font-black text-xs rounded-xl text-center cursor-default"
+                  >
+                    🍎 iPhone app — coming to the App Store, March 2027
+                  </span>
+
                   <a
                     href="https://github.com/Talhawaqas/custody-sdk"
                     target="_blank"

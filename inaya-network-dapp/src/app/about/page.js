@@ -60,7 +60,7 @@ const products = [
   { icon: "🛡️", name: "Inaya Firewall", desc: "Decentralized threat intelligence, reputation-weighted node reporting, and on-chain confirmed threat records." },
   { icon: "🎓", name: "Inaya Learn", desc: "Web3, AI, and programming education with an integrated AI tutor for every video." },
   { icon: "📁", name: "Investor Data Room", desc: "NDA-gated, per-visitor-tracked document viewing for investors." },
-  { icon: "🖥️", name: "Desktop & Mobile Apps", desc: "Native apps for Windows, Linux, and Android, running the full ecosystem outside the browser." },
+  { icon: "🖥️", name: "Desktop & Mobile Apps", desc: "Native apps for Windows, Mac, Linux and Android (iPhone coming to the App Store in March 2027), running the full ecosystem outside the browser." },
   { icon: "⚙️", name: "Oracle & Automation Layer", desc: "An on-chain registry of approved data sources and a self-operating keeper that executes pre-approved contract actions automatically — live on BSC Testnet." },
 ];
 
