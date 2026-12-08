@@ -19,6 +19,7 @@
 //   GET|POST stock/counts                      POST stock/counts/{id}/decide { approve }
 //   GET|POST stock/receiving                   POST stock/receiving/{id}/resolve { resolution }
 //   GET roster (?locationId&weekStart)         POST roster/shifts   PATCH|DELETE roster/shifts/{id}   POST roster/publish   PUT roster/unavailable
+//   POST roster/meetings   PATCH roster/meetings/{id}   POST roster/meetings/{id}/cancel (staff meetings, Dec 2026)
 //   POST roster/shifts/{id}/swap { toEmail }   POST roster/shifts/{id}/swap/decide { approve }
 //   GET checklists (?locationId&date)          POST checklists/templates   POST checklists/runs { templateId }   PATCH checklists/runs/{id} { n, done, note }
 //   GET|POST incidents                         GET|PATCH incidents/{id}
@@ -138,6 +139,9 @@ async function handle(req, ctx) {
     }
     if (a === "roster") {
       if (!b && method === "GET") return out(await OPS.getRoster({ ...base, locationId: q.locationId, weekStart: q.weekStart }));
+      if (b === "meetings" && !c && method === "POST") return out(await OPS.saveMeeting({ ...input, ...base, locationId: loc, meetingId: undefined }), 201);
+      if (b === "meetings" && c && !d && method === "PATCH") return out(await OPS.saveMeeting({ ...input, ...base, locationId: loc, meetingId: c }));
+      if (b === "meetings" && c && d === "cancel" && method === "POST") return out(await OPS.cancelMeeting({ ...base, meetingId: c, reason: input.reason }));
       if (b === "publish" && method === "POST") return out(await OPS.publishRoster({ ...base, locationId: loc, weekStart: input.weekStart }));
       if (b === "unavailable" && method === "PUT") return out(await OPS.setUnavailable({ ...base, date: input.date, note: input.note, remove: input.remove === true }));
       if (b === "shifts" && !c && method === "POST") return out(await OPS.saveShift({ ...input, ...base, locationId: loc, shiftId: undefined }), 201);

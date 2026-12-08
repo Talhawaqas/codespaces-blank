@@ -49,6 +49,7 @@ export async function getRoster({ orgId, membership, actorEmail, locationId, wee
   const filter = { orgId: org, kind: KINDS.shift, locationId: got.location._id, date: { $gte: from, $lte: to } };
   // Staff see the published roster; drafts are the manager's working copy.
   if (!edit) filter.status = "PUBLISHED";
+  const meetings = await c.find({ orgId: org, kind: KINDS.meeting, locationId: got.location._id, date: { $gte: from, $lte: to }, cancelledAt: null, ...(edit ? {} : { attendees: me }) }).sort({ start: 1 }).limit(500).toArray();
   const [shifts, unavailable, directory] = await Promise.all([c.find(filter).sort({ start: 1 }).limit(2000).toArray(), c.find({ orgId: org, kind: KINDS.unavailable, date: { $gte: from, $lte: to }, ...(edit ? {} : { email: me }) }).limit(2000).toArray(), staffDirectory(orgId)]);
   const leave = edit ? await approvedLeave(orgId, directory, from, to) : [];
   return {
@@ -56,6 +57,7 @@ export async function getRoster({ orgId, membership, actorEmail, locationId, wee
     shifts: shifts.map(shiftView), staff: edit ? [...directory.values()].map((d) => ({ email: d.email, name: d.name, jobTitle: d.jobTitle })) : [],
     unavailable: unavailable.map((u) => ({ id: sid(u._id), email: u.email, date: u.date, note: u.note || null })), leave,
     draftCount: shifts.filter((s) => s.status === "DRAFT").length,
+    meetings: meetings.map(meetingView),
   };
 }
 
@@ -102,6 +104,66 @@ export async function saveShift({ orgId, membership, actorEmail, locationId, shi
   await logH({ orgId, recordType: "SHIFT", recordId: doc._id, actorEmail, action: existing ? "SHIFT_UPDATED" : "SHIFT_CREATED", metadata: { email: e, date, startTime, endTime, role } });
   if (existing?.status === "PUBLISHED") emitH(orgId, "shift.changed", `${doc._id}:${Date.now()}`, { shift: { id: String(doc._id), email: e, date, startTime, endTime, role, locationId: String(got.location._id) } });
   return { shift: shiftView(doc), warnings };
+}
+
+// ---- staff meetings (owner decision 8 Dec 2026) ----
+// A team meeting on the roster: date, time, who attends, optional agenda. Attendees are told in-app; a clash with their own
+// shift, leave or unavailability is reported to the manager as a warning, never silently. Cancelling keeps the record.
+const meetingView = (m) => ({ id: sid(m._id), title: m.title, date: m.date, startTime: m.startTime, endTime: m.endTime, start: m.start, end: m.end, attendees: m.attendees, agenda: m.agenda || null, place: m.place || null, cancelledAt: m.cancelledAt || null, createdByEmail: m.createdByEmail });
+
+export async function saveMeeting({ orgId, membership, actorEmail, locationId, meetingId, title, date, startTime, endTime, attendees, agenda, place }) {
+  if (!CAN.rosterEdit(membership)) return fail("Only a manager can arrange staff meetings.", 403);
+  const got = await requireLocation(orgId, membership, locationId); if (got.error) return got;
+  const t = clean(title, 120); if (!t) return fail("Give the meeting a title.");
+  const a = minutesOf(startTime), b = minutesOf(endTime);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || a === null || b === null || b <= a) return fail("Give a date, a start time and a later end time.");
+  const directory = await staffDirectory(orgId);
+  const people = [...new Set((Array.isArray(attendees) ? attendees : []).map(normEmail))];
+  if (!people.length) return fail("Choose who attends.");
+  if (people.length > 200) return fail("At most 200 attendees.");
+  const unknown = people.filter((e) => !directory.has(e)); if (unknown.length) return fail(`Not on your team: ${unknown.slice(0, 3).join(", ")}.`);
+  const start = zonedToUtc(date, startTime, got.location.timeZone), end = zonedToUtc(date, endTime, got.location.timeZone);
+  const c = await hcol(); const org = toObjectId(orgId);
+  const existing = meetingId ? await c.findOne({ _id: oid(meetingId), orgId: org, kind: KINDS.meeting, locationId: got.location._id }) : null;
+  if (meetingId && !existing) return fail("Meeting not found.", 404);
+  const set = { title: t, date, startTime, endTime, start, end, attendees: people, agenda: clean(agenda, 2000) || null, place: clean(place, 120) || null, updatedAt: nowIso(), updatedByEmail: actorEmail };
+  // Warnings: attendees not rostered then (they may need paying for the time), on leave or unavailable.
+  const warnings = [];
+  const shifts = await c.find({ orgId: org, kind: KINDS.shift, email: { $in: people }, date: { $gte: addDaysKey(date, -1), $lte: date } }).toArray();
+  const off = people.filter((e) => !shifts.some((s) => s.email === e && s.start <= start && s.end >= end));
+  if (off.length) warnings.push({ type: "not_rostered", message: `${off.length} attendee(s) aren't on shift at that time.`, emails: off });
+  const unav = await c.find({ orgId: org, kind: KINDS.unavailable, email: { $in: people }, date }).toArray();
+  if (unav.length) warnings.push({ type: "unavailable", message: `${unav.length} attendee(s) marked themselves unavailable that day.`, emails: unav.map((u) => u.email) });
+  const leave = await approvedLeave(orgId, new Map(people.map((e) => [e, directory.get(e)])), date, date);
+  if (leave.length) warnings.push({ type: "leave", message: `${leave.length} attendee(s) have approved leave that day.`, emails: leave.map((l) => l.email) });
+  let doc;
+  if (existing) { await c.updateOne({ _id: existing._id }, { $set: set }); doc = { ...existing, ...set }; }
+  else { doc = { orgId: org, kind: KINDS.meeting, locationId: got.location._id, cancelledAt: null, ...set, createdByEmail: actorEmail, createdAt: nowIso() }; doc._id = (await c.insertOne(doc)).insertedId; }
+  await logH({ orgId, recordType: "STAFF_MEETING", recordId: doc._id, actorEmail, action: existing ? "MEETING_UPDATED" : "MEETING_CREATED", metadata: { title: t, date, startTime, endTime, attendees: people.length } });
+  const fresh = existing ? people.filter((e) => !(existing.attendees || []).includes(e)) : people;
+  await notifyMeeting(orgId, got.location, doc, existing ? people : fresh, existing ? "A staff meeting has changed" : "Staff meeting");
+  return { meeting: meetingView(doc), warnings };
+}
+
+export async function cancelMeeting({ orgId, membership, actorEmail, meetingId, reason }) {
+  if (!CAN.rosterEdit(membership)) return fail("Only a manager can cancel staff meetings.", 403);
+  const c = await hcol();
+  const m = await c.findOne({ _id: oid(meetingId), orgId: toObjectId(orgId), kind: KINDS.meeting });
+  if (!m) return fail("Meeting not found.", 404);
+  const got = await requireLocation(orgId, membership, sid(m.locationId)); if (got.error) return got;
+  if (m.cancelledAt) return { meeting: meetingView(m) };
+  const set = { cancelledAt: nowIso(), cancelledByEmail: actorEmail, cancelReason: clean(reason, 200) || null };
+  await c.updateOne({ _id: m._id }, { $set: set });
+  await logH({ orgId, recordType: "STAFF_MEETING", recordId: m._id, actorEmail, action: "MEETING_CANCELLED", metadata: { title: m.title, reason: set.cancelReason } });
+  await notifyMeeting(orgId, got.location, m, m.attendees, "Staff meeting cancelled");
+  return { meeting: meetingView({ ...m, ...set }) };
+}
+
+async function notifyMeeting(orgId, location, m, emails, title) {
+  try {
+    const { createNotification } = await import("../notifications.js");
+    await Promise.all((emails || []).map((e) => createNotification({ scope: "org", orgId, targetEmail: e, category: "business", type: "staff_meeting", title, body: `${m.title}: ${m.date}, ${m.startTime} to ${m.endTime} at ${location.name}${m.place ? ` (${m.place})` : ""}.`, sourceModule: "hospitality", sourceId: String(m._id), actionUrl: "/business?view=hospitality&section=operations", dedupeKey: `hospitality:meeting:${m._id}:${title}:${e}` })));
+  } catch (e) { console.error("hospitality meeting notify failed:", e.message); }
 }
 
 async function notifyShift(orgId, location, s, title) {

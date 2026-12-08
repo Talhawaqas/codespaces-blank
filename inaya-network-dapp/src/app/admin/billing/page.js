@@ -14,7 +14,7 @@ const pkr = (n) => `PKR ${Math.round(n || 0).toLocaleString("en-US")}`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
 
 function RequestRow({ r, onDone }) {
-  const [months, setMonths] = useState(r.interval === "year" ? 12 : 1);
+  const [months, setMonths] = useState(r.interval === "year" ? 12 : (r.currency !== "PKR" && r.cardMinMonths > 1 ? r.cardMinMonths : 1));
   const [reference, setReference] = useState("");
   const [payLink, setPayLink] = useState(r.paymentLink || "");
   const [busy, setBusy] = useState(false);
@@ -81,6 +81,7 @@ function RequestRow({ r, onDone }) {
               <label className="text-[11px] text-[#94a3b8]">Months paid
                 <input type="number" min="1" max="24" value={months} onChange={(e) => setMonths(e.target.value)} className="ml-1 w-14 bg-black/30 border border-white/10 rounded px-2 py-1 text-white" />
               </label>
+              {r.currency !== "PKR" && r.interval !== "year" && r.cardMinMonths > 1 && <span className="text-[11px] text-amber-300">Card needs {r.cardMinMonths}+ months (Payoneer minimum 20)</span>}
               <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Bank reference (optional)" className="w-44 bg-black/30 border border-white/10 rounded px-2 py-1 text-white text-[12px]" />
             </div>
             {r.currency !== "PKR" && <label className="block text-[11px] text-[#94a3b8]">Payoneer card link for this invoice (optional; Payoneer app: Create a payment link, "Me", the invoice total{(r.amount ?? r.amountUsd ?? 0) < 20 && r.interval !== "year" ? "; under 20 card is not possible" : ""})

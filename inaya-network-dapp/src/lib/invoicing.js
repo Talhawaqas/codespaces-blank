@@ -109,6 +109,15 @@ export function invoiceLines(r, months = 1) {
 
 /** Payoneer's card minimum per payment (seen on the payment page, 7 Dec 2026): below it the card link is left off. */
 export const CARD_MIN = { USD: 20, EUR: 20, GBP: 20, PKR: Infinity };
+/** Fewest months (up to 24) whose invoice reaches the card minimum, e.g. 3 for monthly Starter at 7.99 (owner decision 8 Dec
+ *  2026: small monthly packages are billed a few months at once so they can be paid by card). null: card isn't possible. */
+export function cardMinMonths(r) {
+  const currency = r.currency || "PKR"; const min = CARD_MIN[currency] ?? Infinity;
+  if (!Number.isFinite(min) || r.paymentMethod === "nayapay") return null;
+  if (r.interval === "year") return invoiceLines(r, 1).total >= min ? 1 : null;
+  for (let m = 1; m <= 24; m++) if (invoiceLines(r, m).total >= min) return m;
+  return null;
+}
 const cardLinkFor = (r, currency, total) => (total >= (CARD_MIN[currency] ?? Infinity) ? payLinkFor(r) : "");
 const niceDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -197,9 +206,11 @@ export function renderInvoicePdf({ number, issuedAt, dueAt, r, channels, months 
     y += boxH + 16;
     // Payoneer receiving-account rules (owner's account guidelines, 8 Dec 2026): business bank accounts only; the USD
     // account takes US transfers (ACH / Fedwire) only, so payers outside the US use card or the EUR / GBP account.
-    const rulesNote = method === "nayapay" || !intlBank ? "" : currency === "USD"
+    const minM = !cardLink && method !== "nayapay" && Number.isFinite(CARD_MIN[currency] ?? Infinity) ? cardMinMonths(r) : null;
+    const cardNote = minM && minM > 1 ? ` Card payment needs an invoice of ${CARD_MIN[currency]} ${currency} or more: ask us for ${minM} months together to pay by card.` : "";
+    const rulesNote = method === "nayapay" || !intlBank ? cardNote : (currency === "USD"
       ? " Bank transfers must come from a US business bank account (ACH or Fedwire). From outside the US, please pay by card."
-      : " Bank transfers must come from a business bank account; payments from personal accounts are returned.";
+      : " Bank transfers must come from a business bank account; payments from personal accounts are returned.") + cardNote;
     doc.fillColor(grey).font("Helvetica").fontSize(8.5).text(ascii(`Please use ${number} as the payment reference and pay by ${niceDate(dueAt)}. Your package is activated as soon as the payment arrives.${rulesNote}${channels.note ? ` ${channels.note}` : ""}`), L, y, { width: CW });
 
     // Footer

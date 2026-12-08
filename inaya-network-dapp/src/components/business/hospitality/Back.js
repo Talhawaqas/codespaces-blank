@@ -443,6 +443,8 @@ function Roster({ orgId, locationId, location, email }) {
   const { busy, msg, run } = useAction();
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const me = String(email || "").toLowerCase();
+  const [meet, setMeet] = useState(null);
+  const saveMeet = (e) => { e.preventDefault(); run(() => send(orgId, meet.id ? `roster/meetings/${meet.id}` : "roster/meetings", meet.id ? "PATCH" : "POST", { locationId, ...meet }), (r) => (r.warnings?.length ? `Meeting saved. ${r.warnings.map((w) => w.message).join(" ")}` : "Meeting saved; attendees were told.")).then((x) => { if (x) { setMeet(null); reload(); } }); };
   const add = (e, allowOverlap = false) => { e.preventDefault(); const fd = new FormData(e.target); run(() => send(orgId, "roster/shifts", "POST", { locationId, email: fd.get("email"), role: fd.get("role"), date: fd.get("date"), startTime: fd.get("start"), endTime: fd.get("end"), note: fd.get("note"), allowOverlap }), (r) => (r.warnings?.length ? `Shift added. Note: ${r.warnings.map((w) => w.message).join(" ")}` : "Shift added as a draft.")).then((x) => x && reload()); };
   return (
     <div className="space-y-4">
@@ -459,7 +461,28 @@ function Roster({ orgId, locationId, location, email }) {
           <Field label="End"><input name="end" type="time" className={input} required /></Field>
           <Field label="Note"><input name="note" className={input} /></Field>
           <button className={primary} disabled={busy}>Add shift</button>
+          <button type="button" className={ghost} onClick={() => setMeet({ title: "Team meeting", date: days[0], startTime: "", endTime: "", attendees: [], place: "", agenda: "" })}>Staff meeting</button>
           {msg && !msg.ok && /overlaps/i.test(msg.text) && <button type="button" className={ghost} onClick={(e) => add({ preventDefault() {}, target: e.target.form }, true)}>Add anyway</button>}
+        </form>
+      )}
+      {meet && data?.canEdit && (
+        <form className={`${panel} space-y-3`} onSubmit={saveMeet}>
+          <h3 className={h3}>{meet.id ? "Edit staff meeting" : "New staff meeting"}</h3>
+          <div className="flex gap-3 flex-wrap items-end">
+            <Field label="Title"><input className={input} required value={meet.title} onChange={(e) => setMeet({ ...meet, title: e.target.value })} /></Field>
+            <Field label="Date"><select className={input} value={meet.date} onChange={(e) => setMeet({ ...meet, date: e.target.value })}>{days.map((d) => <option key={d} value={d}>{new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</option>)}</select></Field>
+            <Field label="Start"><input type="time" className={input} required value={meet.startTime} onChange={(e) => setMeet({ ...meet, startTime: e.target.value })} /></Field>
+            <Field label="End"><input type="time" className={input} required value={meet.endTime} onChange={(e) => setMeet({ ...meet, endTime: e.target.value })} /></Field>
+            <Field label="Where"><input className={input} placeholder="e.g. Private dining room" value={meet.place} onChange={(e) => setMeet({ ...meet, place: e.target.value })} /></Field>
+          </div>
+          <fieldset><legend className="text-[11px] uppercase font-bold text-[var(--inaya-text-muted)] mb-1">Who attends</legend>
+            <div className="flex gap-2 flex-wrap">
+              <button type="button" className={ghost} onClick={() => setMeet({ ...meet, attendees: data.staff.map((x) => x.email) })}>Everyone</button>
+              {data.staff.map((x) => <label key={x.email} className="flex items-center gap-1 text-[12px] text-[var(--inaya-text-muted)]"><input type="checkbox" checked={meet.attendees.includes(x.email)} onChange={() => setMeet({ ...meet, attendees: meet.attendees.includes(x.email) ? meet.attendees.filter((y) => y !== x.email) : [...meet.attendees, x.email] })} />{x.name || x.email}</label>)}
+            </div>
+          </fieldset>
+          <Field label="Agenda"><textarea className={`${input} w-full h-20`} value={meet.agenda || ""} onChange={(e) => setMeet({ ...meet, agenda: e.target.value })} /></Field>
+          <div className="flex gap-2"><button className={primary} disabled={busy}>Save and notify</button><button type="button" className={ghost} onClick={() => setMeet(null)}>Cancel</button></div>
         </form>
       )}
       <State loading={loading} error={error}>
@@ -469,6 +492,13 @@ function Roster({ orgId, locationId, location, email }) {
           return (
             <div key={d} className={`${panel} !p-3`}>
               <h4 className="text-[12px] font-bold text-[var(--inaya-text-primary)] mb-2">{new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</h4>
+              {(data?.meetings || []).filter((m) => m.date === d).map((m) => (
+                <div key={m.id} className="bg-[#00f2fe]/10 border border-[#00f2fe]/30 rounded-lg p-2 text-[12px] text-[var(--inaya-text-primary)] mb-2">
+                  <p className="font-bold">{m.title}</p><p className={muted}>{m.startTime} to {m.endTime}{m.place ? ` · ${m.place}` : ""} · {m.attendees.length} attending</p>
+                  {m.agenda && <p className={muted}>{m.agenda}</p>}
+                  {data.canEdit && <div className="flex gap-1 mt-1"><button className={ghost} onClick={() => setMeet({ ...m })}>Edit</button><Confirm text={`Cancel "${m.title}"? Attendees will be told.`} className={danger} disabled={busy} onYes={() => run(() => send(orgId, `roster/meetings/${m.id}/cancel`, "POST", {}), "Meeting cancelled.").then(reload)}>Cancel</Confirm></div>}
+                </div>
+              ))}
               {!list.length && <p className={muted}>No shifts</p>}
               <div className="space-y-2">{list.map((s) => (
                 <div key={s.id} className="bg-black/20 border border-white/5 rounded-lg p-2 text-[12px] text-[var(--inaya-text-primary)]">

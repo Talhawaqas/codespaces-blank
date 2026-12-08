@@ -102,3 +102,12 @@ test("quality add-on: on by default for paying companies only (owner decision 8 
   assert.equal(on("starter", {}, { addOns: { qualityAtp: true } }), false, "not sold on Starter");
   assert.equal(on("enterprise", { FEATURE_QUALITY_ATP: false }), false, "switched off on purpose");
 });
+
+test("card minimum: small monthly packages are invoiced a few months at once to allow card payment", async () => {
+  const { cardMinMonths } = await import("../src/lib/invoicing.js");
+  assert.equal(cardMinMonths({ planId: "starter", interval: "month", currency: "USD", amount: 7.99 }), 3, "3 x 7.99 = 23.97");
+  assert.equal(cardMinMonths({ planId: "starter", interval: "month", currency: "GBP", amount: 6.99 }), 3);
+  assert.equal(cardMinMonths({ planId: "professional", interval: "month", currency: "USD", amount: 39 }), 1);
+  assert.equal(cardMinMonths({ planId: "starter", interval: "month", currency: "PKR", amountPkr: 2000 }), null, "no card for PKR");
+  assert.equal(cardMinMonths({ planId: "starter", interval: "month", currency: "USD", amount: 7.99, paymentMethod: "nayapay" }), null);
+});

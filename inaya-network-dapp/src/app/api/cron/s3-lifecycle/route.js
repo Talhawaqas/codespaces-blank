@@ -12,7 +12,7 @@
 
 import { NextResponse } from "next/server";
 import { runLifecycleEnforcement } from "../../../../lib/s3-compat/store.js";
-import { sweepPendingPurges } from "../../../../lib/s3-compat/purge.js";
+import { sweepPendingPurges, sweepExpiredDeletes } from "../../../../lib/s3-compat/purge.js";
 
 import { isAuthorizedCron } from "@/lib/cronAuth";
 export async function GET(request) {
@@ -25,7 +25,9 @@ export async function GET(request) {
     const result = await runLifecycleEnforcement({});
     // Retry any provider cleanup that failed when an object was deleted (see s3-compat/purge.js).
     const purges = await sweepPendingPurges({});
-    return NextResponse.json({ success: true, ...result, purges });
+    // Business OS documents deleted more than 30 days ago: free their provider storage too.
+    const expiredDeletes = await sweepExpiredDeletes({});
+    return NextResponse.json({ success: true, ...result, purges, expiredDeletes });
   } catch (err) {
     console.error("cron/s3-lifecycle failed:", err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

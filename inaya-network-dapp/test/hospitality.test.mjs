@@ -694,6 +694,27 @@ test("roster: drafts are private, overlaps warn, publishing notifies, swaps need
   assert.equal((await O.deleteShift({ orgId: String(otherOrgId), membership: stranger, actorEmail: stranger.email, shiftId: s.shift.id })).status, 404);
 });
 
+test("staff meetings: managers arrange them, attendees are told, only attendees see them", async () => {
+  const d = addDaysKey(day, 5);
+  const base = { locationId: ctx.loc, title: "Menu briefing", date: d, startTime: "15:00", endTime: "15:30", attendees: [service.email, kitchen.email], place: "Bar" };
+  assert.equal((await O.saveMeeting({ ...as(host), ...base })).status, 403);
+  assert.match((await O.saveMeeting({ ...as(manager), ...base, attendees: ["nobody@test.invalid"] })).error, /Not on your team/);
+  assert.match((await O.saveMeeting({ ...as(manager), ...base, endTime: "14:00" })).error, /later end time/);
+  await O.saveShift({ ...as(manager), locationId: ctx.loc, email: service.email, role: "server", date: d, startTime: "12:00", endTime: "18:00" });
+  const m = await O.saveMeeting({ ...as(manager), ...base });
+  assert.ok(m.meeting?.id, m.error);
+  const nr = m.warnings.find((w) => w.type === "not_rostered");
+  assert.deepEqual(nr?.emails, [kitchen.email], "only the attendee off shift is flagged");
+  assert.ok(await db.collection("notifications").findOne({ targetEmail: kitchen.email, type: "staff_meeting" }), "attendees are told");
+  assert.equal((await O.getRoster({ ...as(service), locationId: ctx.loc, weekStart: d })).meetings.length, 1);
+  assert.equal((await O.getRoster({ ...as(host), locationId: ctx.loc, weekStart: d })).meetings.length, 0, "non-attendees don't see it");
+  const ed = await O.saveMeeting({ ...as(manager), ...base, meetingId: m.meeting.id, startTime: "16:00", endTime: "16:30" });
+  assert.equal(ed.meeting.startTime, "16:00");
+  assert.equal((await O.cancelMeeting({ ...as(host), meetingId: m.meeting.id })).status, 403);
+  assert.ok((await O.cancelMeeting({ ...as(manager), meetingId: m.meeting.id })).meeting.cancelledAt);
+  assert.equal((await O.getRoster({ ...as(manager), locationId: ctx.loc, weekStart: d })).meetings.length, 0);
+});
+
 test("checklists: one run per day, evidence required where asked, overdue items raise one alert", async () => {
   assert.equal((await O.saveChecklistTemplate({ ...as(kitchen), locationId: ctx.loc, name: "Opening", type: "opening", items: ["Unlock"] })).status, 403);
   const t = await O.saveChecklistTemplate({ ...as(manager), locationId: ctx.loc, name: "Opening", type: "opening", items: [{ label: "Unlock", dueTime: "00:00" }, { label: "Fridge temperatures", requiresEvidence: true }] });

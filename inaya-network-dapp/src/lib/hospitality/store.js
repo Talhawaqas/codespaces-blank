@@ -30,7 +30,7 @@ export const KINDS = {
   settings: "h_settings", location: "h_location", area: "h_area", table: "h_table", reservation: "h_reservation", lock: "h_lock", cap: "h_cap",
   waitlist: "h_waitlist", counter: "h_counter", menu: "h_menu", category: "h_category", item: "h_item", wastage: "h_wastage", count: "h_count",
   receiving: "h_receiving", supplierPref: "h_supplier_pref", shift: "h_shift", unavailable: "h_unavailable", checklistTpl: "h_checklist_tpl",
-  checklistRun: "h_checklist_run", incident: "h_incident", ticket: "h_ticket",
+  checklistRun: "h_checklist_run", incident: "h_incident", ticket: "h_ticket", meeting: "h_meeting",
 };
 
 export const fail = (error, status = 400) => ({ error, status });

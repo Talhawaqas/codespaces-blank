@@ -77,3 +77,25 @@ export async function purgeOrgObjects(orgId) {
   }
   return { scanned: docs.length, purged };
 }
+
+/** Business OS documents deleted more than `graceDays` ago (owner decision 8 Dec 2026): their bytes are removed from the
+ *  storage providers too, so a deleted file doesn't keep using space for ever. Skipped: S3 objects (purged at delete time;
+ *  a versioned bucket's delete marker keeps its bytes on purpose), anything under legal hold or an unexpired retention
+ *  date, and bytes still referenced by another live document. Bounded per run; failures are retried by sweepPendingPurges. */
+export const DELETE_GRACE_DAYS = 30;
+export async function sweepExpiredDeletes({ now = new Date(), graceDays = DELETE_GRACE_DAYS, limit = 50 } = {}) {
+  const { orgDocuments } = await getOrgCollections();
+  const cutoff = new Date(now.getTime() - graceDays * 86400000).toISOString();
+  const docs = await orgDocuments.find({
+    deletedAt: { $ne: null, $lte: cutoff }, versionId: { $exists: false }, storagePurgedAt: { $exists: false }, storageKeptShared: { $ne: true }, purgePending: { $ne: true },
+    legalHold: { $ne: true }, $and: [{ $or: [{ cidAlpha: { $exists: true } }, { "storage.prefix": { $exists: true } }] }, { $or: [{ retentionUntil: { $exists: false } }, { retentionUntil: null }, { retentionUntil: { $lte: now.toISOString() } }] }],
+  }).limit(limit).toArray();
+  let purged = 0, shared = 0, failed = 0;
+  for (const doc of docs) {
+    const refs = [doc.fileHash && { fileHash: doc.fileHash }, doc.cidAlpha && { cidAlpha: doc.cidAlpha }].filter(Boolean);
+    const inUse = refs.length && (await orgDocuments.countDocuments({ _id: { $ne: doc._id }, deletedAt: null, $or: refs }, { limit: 1 }));
+    if (inUse) { await orgDocuments.updateOne({ _id: doc._id }, { $set: { storageKeptShared: true } }); shared += 1; continue; }
+    const r = await purgeObjectStorage(doc); if (r.failed) failed += 1; else purged += 1;
+  }
+  return { scanned: docs.length, purged, shared, failed };
+}

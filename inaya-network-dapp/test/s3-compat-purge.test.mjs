@@ -127,3 +127,21 @@ test("sweepPendingPurges retries a purge that was marked pending", async () => {
   assert.ok(row.storagePurgedAt);
   assert.equal(row.purgePending, undefined);
 });
+
+test("deleted Business OS documents free their provider storage after 30 days, except held, retained, shared or S3-versioned ones", async () => {
+  const { sweepExpiredDeletes } = await import("../src/lib/s3-compat/purge.js");
+  const orgId = new ObjectId(); cleanup.orgIds.push(orgId);
+  const old = new Date(Date.now() - 40 * 86400000).toISOString(); const recent = new Date().toISOString();
+  const mk = (x) => collections.orgDocuments.insertOne({ orgId, filename: "f", fileHash: `0x${randomUUID()}`, cidAlpha: `Qm${randomUUID()}`, createdAt: old, ...x }).then((r) => r.insertedId);
+  const gone = await mk({ deletedAt: old });
+  const fresh = await mk({ deletedAt: recent });
+  const held = await mk({ deletedAt: old, legalHold: true });
+  const retained = await mk({ deletedAt: old, retentionUntil: new Date(Date.now() + 86400000).toISOString() });
+  const s3 = await mk({ deletedAt: old, versionId: "v1" });
+  const sharedCid = `Qm${randomUUID()}`; const shared = await mk({ deletedAt: old, cidAlpha: sharedCid }); await mk({ deletedAt: null, cidAlpha: sharedCid });
+  await sweepExpiredDeletes({ limit: 1000 });
+  const st = async (id) => collections.orgDocuments.findOne({ _id: id });
+  assert.ok((await st(gone)).storagePurgedAt, "old delete purged");
+  for (const id of [fresh, held, retained, s3]) assert.equal((await st(id)).storagePurgedAt, undefined);
+  assert.equal((await st(shared)).storageKeptShared, true, "bytes still used by a live document are kept");
+});

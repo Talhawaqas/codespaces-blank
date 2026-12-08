@@ -255,6 +255,7 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
 
 /** Pending and recent requests for the admin page, newest first. */
 export async function listBillingRequests({ limit = 100 } = {}) {
+  const inv = await import("./invoicing.js"); // card minimum per request (lazy: invoicing.js imports this file)
   const col = await requests();
   // Only activation requests: license history rows share this collection with a `kind` (src/lib/licensing/service.js).
   const rows = await col.find({ kind: { $exists: false } }).sort({ requestedAt: -1 }).limit(limit).toArray();
@@ -264,6 +265,7 @@ export async function listBillingRequests({ limit = 100 } = {}) {
     activatedAt: r.activatedAt || null, paidUntil: r.paidUntil || null, paymentReference: r.paymentReference || null,
     currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, amount: r.amount ?? (r.currency === "USD" ? r.amountUsd : r.amountPkr) ?? null, setupFee: r.setupFee ?? null, paymentMethod: r.paymentMethod || "bank_transfer", paymentLink: r.paymentLink || "", contact: r.contact || null,
     invoices: (r.invoices || []).map((i) => ({ number: i.number, issuedAt: i.issuedAt, total: i.total, currency: i.currency, months: i.months })),
+    cardMinMonths: (() => { try { return inv.cardMinMonths({ ...r, currency: r.currency || "PKR" }); } catch { return null; } })(),
   }));
 }
 
