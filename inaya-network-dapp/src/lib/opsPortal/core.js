@@ -31,6 +31,7 @@ export async function audit(actor, action, metadata = {}) {
 /** The month being closed on `now`: the previous calendar month (UTC). */
 /** Records start 1 Dec 2026 (owner decision, 9 Dec 2026): the first month to close is December, due 10 Jan 2027. */
 export const FIRST_PERIOD = "2026-12";
+export const FINANCE_DEPT = "Finance & Operations";
 export function closingPeriod(now = new Date()) {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   const p = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -120,7 +121,7 @@ export async function dashboard(ctx, now = new Date()) {
 
   return {
     me: { email: ctx.email, role: ctx.role, isOwner: ctx.isOwner }, orgId: String(org), period, deadlines: deadlines(now, { salesActive }),
-    departments: depts.map((d) => ({ id: String(d._id), name: d.name })), sources, todo,
+    departments: depts.filter((d) => ctx.role === "owner" || (ctx.membership?.departmentIds || []).some((x) => String(x) === String(d._id))).map((d) => ({ id: String(d._id), name: d.name })), sources, todo,
     expenses: views.slice(0, 500), periodSummary: { period, count: inPeriod.length, byStatus: inPeriod.reduce((o, e) => ((o[e.status] = (o[e.status] || 0) + 1), o), {}), total: sum(inPeriod.filter((e) => ["APPROVED", "PENDING_APPROVAL"].includes(e.status))), noReceipt: inPeriod.filter((e) => !e.receipt && e.status !== "CANCELLED").length },
     bank: { unmatched, openReview, docsToCheck, scan, periods },
     sales: { teamActive: salesActive, leadsWaiting, earnedUnbatched: sum(ledger.filter((e) => e.status === "earned" && !e.batchId)), batches },
@@ -144,8 +145,10 @@ export async function setup(ctx, { name, email: rawEmail, startDate, rate = 0.05
   const { orgMembers, departments } = await getOrgCollections(); const org = oid(); const now = nowIso();
   const existing = await orgMembers.findOne({ orgId: org, email });
   if (existing && ["owner", "admin"].includes(existing.role)) fail(409, "That person is an owner or admin; a restricted workspace can't be applied.", "IS_ADMIN");
-  let depts = await departments.find({ orgId: org }).project({ _id: 1 }).toArray();
-  if (!depts.length) { const r = await departments.insertOne({ orgId: org, name: "Finance & Operations", createdAt: now, createdByEmail: ctx.email }); depts = [{ _id: r.insertedId }]; }
+  // Only the finance department: never the company's other departments (engineering, system storage, ...).
+  let fin = await departments.findOne({ orgId: org, name: FINANCE_DEPT }, { projection: { _id: 1 } });
+  if (!fin) { const r = await departments.insertOne({ orgId: org, name: FINANCE_DEPT, createdAt: now, createdByEmail: ctx.email }); fin = { _id: r.insertedId }; }
+  const depts = [fin];
   const preset = presetMembership({ email, departmentIds: depts.map((d) => d._id) });
   await orgMembers.updateOne({ orgId: org, email }, { $set: { orgId: org, ...preset, ...(existing?.status === "active" ? {} : { status: "invited", invitedAt: now }), opsSetupAt: now, opsSetupBy: ctx.email }, $unset: { hrRole: "", legalRole: "", healthRole: "", adminRoles: "" } }, { upsert: true });
   await savePolicy({ email: ctx.email, isOwner: true }, { opsLead: { email, name, rate, startDate, monthlyMonths: 10 } });

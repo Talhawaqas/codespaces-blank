@@ -88,6 +88,7 @@ test("setup: owner only, restricted preset, nothing sent, commission terms saved
   const d = await db();
   await d.collection("orgs").insertOne({ _id: HOME, name: `Inaya ${RUN}`, plan: "enterprise" });
   await d.collection("org_members").insertOne({ orgId: HOME, email: owner, role: "owner", status: "active" });
+  const dev = (await d.collection("departments").insertOne({ orgId: HOME, name: "Development" })).insertedId;
   ownerCtx = await O.opsContext(await sessionReq(owner)); assert.equal(ownerCtx.role, "owner");
   await assert.rejects(O.setup({ ...ownerCtx, isOwner: false }, { name: "X", email: umer, startDate: "2026-12-06" }), /owner/);
   await assert.rejects(O.setup(ownerCtx, { name: "Me", email: owner, startDate: "2026-12-06" }), /not yours|owner or admin/);
@@ -95,7 +96,9 @@ test("setup: owner only, restricted preset, nothing sent, commission terms saved
   assert.equal(r.status, "invited"); assert.match(r.note, /Nothing was sent/);
   const m = await d.collection("org_members").findOne({ orgId: HOME, email: umer });
   assert.equal(m.accessScope, O.SCOPE); assert.equal(m.role, "member"); assert.equal(m.financeRole, "staff"); assert.equal(m.financePreparer, true); assert.equal(m.salesRole, "manager");
-  assert.ok(m.departmentIds.length >= 1, "a department exists so expenses can be recorded");
+  assert.equal(m.departmentIds.length, 1, "only the finance department");
+  assert.ok(!m.departmentIds.some((x) => String(x) === String(dev)), "never the company's other departments");
+  assert.equal((await d.collection("departments").findOne({ _id: m.departmentIds[0] })).name, "Finance & Operations");
   assert.equal(await d.collection("magic_links").countDocuments({ email: umer }), 0, "no invite emailed by setup");
   assert.equal((await S.currentPolicy()).opsLead.email, umer);
   await d.collection("org_members").updateOne({ orgId: HOME, email: umer }, { $set: { status: "active" } });
@@ -162,5 +165,6 @@ test("dashboard, report and reminders", async () => {
   assert.deepEqual(await O.runReminders(new Date("2027-01-07T06:30:00Z")), { skipped: true, day: 7 });
   assert.equal((await O.runReminders(new Date("2026-12-10T06:30:00Z"))).reason, "before the first close");
   assert.equal((await O.runReminders(new Date("2027-01-15T06:30:00Z"))).reason, "no active sales team yet");
+  assert.deepEqual(d.departments.map((x) => x.name), ["Finance & Operations"], "he only records into the finance department");
   assert.equal(d.sales.teamActive, false); assert.ok(!d.deadlines.some((x) => x.key === "payouts"));
 });
