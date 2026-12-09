@@ -37,7 +37,8 @@ export function closingPeriod(now = new Date()) {
   return p < FIRST_PERIOD ? FIRST_PERIOD : p;
 }
 /** Deadlines for this month, each with days left (negative = overdue). */
-export function deadlines(now = new Date()) {
+/** salesActive: the commission deadline only applies once the first Account Manager is active (owner decision, 9 Dec 2026). */
+export function deadlines(now = new Date(), { salesActive = false } = {}) {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const [py, pm] = closingPeriod(now).split("-").map(Number); const y = py, m = pm; // deadlines fall in the month after the period (pm is 1-based)
   const at = (day) => { const t = Date.UTC(y, m, day); return { date: new Date(t).toISOString().slice(0, 10), daysLeft: Math.round((t - today) / 86400000) }; };
@@ -45,7 +46,7 @@ export function deadlines(now = new Date()) {
   return [
     { key: "close", label: `Close ${period}: every expense recorded with its receipt, statements matched`, ...at(DEADLINES.closeDay) },
     { key: "report", label: `Send the ${period} report to the owner`, ...at(DEADLINES.reportDay) },
-    { key: "payouts", label: `Commission for ${period}: batches prepared, approved and paid`, ...at(DEADLINES.payoutDay) },
+    ...(salesActive ? [{ key: "payouts", label: `Commission for ${period}: batches prepared, approved and paid`, ...at(DEADLINES.payoutDay) }] : []),
   ];
 }
 
@@ -88,6 +89,7 @@ export async function dashboard(ctx, now = new Date()) {
     periods = (await PER.listPeriods({ orgId: org })).periods;
   } catch (e) { console.error("ops dashboard bookkeeper:", e.message); }
 
+  const salesActive = await salesTeamActive();
   const S = await import("../salesPortal/commission.js");
   const sctx = { email: ctx.email, roles: ["prep", ...(ctx.role === "owner" ? ["manager", "finance"] : ["manager"])], isOwner: ctx.isOwner };
   let ledger = [], batches = [], leadsWaiting = 0, mine = null;
@@ -114,19 +116,22 @@ export async function dashboard(ctx, now = new Date()) {
     { key: "approve_expenses", label: "Expenses waiting for your approval", count: views.filter((e) => e.status === "PENDING_APPROVAL").length, tab: "approvals", who: "owner" },
     { key: "approve_batches", label: "Payout batches waiting for your approval", count: batches.filter((b) => b.status === "prepared").length, tab: "approvals", who: "owner" },
     { key: "to_pay", label: "Approved payouts for you to pay", count: batches.filter((b) => b.status === "approved").length, tab: "approvals", who: "owner" },
-  ].filter((t) => t.who === ctx.role);
+  ].filter((t) => t.who === ctx.role && (salesActive || !["leads", "commission", "to_record"].includes(t.key) || t.count));
 
   return {
-    me: { email: ctx.email, role: ctx.role, isOwner: ctx.isOwner }, orgId: String(org), period, deadlines: deadlines(now),
+    me: { email: ctx.email, role: ctx.role, isOwner: ctx.isOwner }, orgId: String(org), period, deadlines: deadlines(now, { salesActive }),
     departments: depts.map((d) => ({ id: String(d._id), name: d.name })), sources, todo,
     expenses: views.slice(0, 500), periodSummary: { period, count: inPeriod.length, byStatus: inPeriod.reduce((o, e) => ((o[e.status] = (o[e.status] || 0) + 1), o), {}), total: sum(inPeriod.filter((e) => ["APPROVED", "PENDING_APPROVAL"].includes(e.status))), noReceipt: inPeriod.filter((e) => !e.receipt && e.status !== "CANCELLED").length },
     bank: { unmatched, openReview, docsToCheck, scan, periods },
-    sales: { leadsWaiting, earnedUnbatched: sum(ledger.filter((e) => e.status === "earned" && !e.batchId)), batches },
+    sales: { teamActive: salesActive, leadsWaiting, earnedUnbatched: sum(ledger.filter((e) => e.status === "earned" && !e.batchId)), batches },
     myCommission: mine, reports: reports.map((r) => ({ period: r.period, sentAt: r.sentAt, sentBy: r.sentBy, to: r.to })),
   };
 }
 
 // ---------------------------------------------------------------- setup (owner): the team member's access, his commission terms, bookkeeping accounts
+/** True once at least one Account Manager (sales partner) is active. Until then there is no commission to pay. */
+export async function salesTeamActive() { return !!(await (await ccol()).findOne({ orgId: oid(), kind: "sp_partner", status: "active" }, { projection: { _id: 1 } })); }
+
 export function presetMembership({ email, departmentIds }) {
   return { email, role: "member", financeRole: "staff", financePreparer: true, salesRole: "manager", accessScope: SCOPE, departmentIds };
 }
@@ -267,6 +272,7 @@ export async function sendReport(ctx, period) {
 export async function runReminders(now = new Date()) {
   const day = now.getUTCDate(); if (!DEADLINES.reminderDays.includes(day)) return { skipped: true, day };
   if (deadlines(now)[0].date.slice(0, 7) !== now.toISOString().slice(0, 7)) return { skipped: true, day, reason: "before the first close" };
+  if (day === DEADLINES.payoutDay && !(await salesTeamActive())) return { skipped: true, day, reason: "no active sales team yet" };
   const { orgMembers } = await getOrgCollections(); const org = oid(); const period = closingPeriod(now); const key = `${now.toISOString().slice(0, 10)}`;
   const c = await ccol(); if (await c.findOne({ orgId: org, kind: K.reminder, key })) return { already: true };
   await c.insertOne({ orgId: org, kind: K.reminder, key, createdAt: nowIso() });

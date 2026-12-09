@@ -73,11 +73,13 @@ test("team member commission rules: new customers only, yearly once, monthly cap
 
 test("deadlines: closing month and the 10th / 15th", () => {
   assert.equal(O.closingPeriod(new Date("2027-01-04T10:00:00Z")), "2026-12");
-  const d = O.deadlines(new Date("2027-01-08T10:00:00Z"));
+  const d = O.deadlines(new Date("2027-01-08T10:00:00Z"), { salesActive: true });
   assert.equal(d.find((x) => x.key === "close").daysLeft, 2); assert.equal(d.find((x) => x.key === "payouts").daysLeft, 7);
   assert.equal(O.deadlines(new Date("2027-01-12T00:00:00Z")).find((x) => x.key === "report").daysLeft, -2);
   assert.equal(O.closingPeriod(new Date("2026-12-09T10:00:00Z")), "2026-12", "records start in December: no November close");
   assert.equal(O.deadlines(new Date("2026-12-09T10:00:00Z"))[0].date, "2027-01-10", "first close due 10 Jan");
+  assert.equal(O.deadlines(new Date("2027-01-08T10:00:00Z")).some((x) => x.key === "payouts"), false, "no commission deadline before the sales team is hired");
+  assert.equal(O.deadlines(new Date("2027-01-08T10:00:00Z"), { salesActive: true }).some((x) => x.key === "payouts"), true);
 });
 
 // ---------------------------------------------------------------- on the test database
@@ -159,4 +161,6 @@ test("dashboard, report and reminders", async () => {
   await assert.rejects(O.buildReport(prepCtx, "December"), /month/);
   assert.deepEqual(await O.runReminders(new Date("2027-01-07T06:30:00Z")), { skipped: true, day: 7 });
   assert.equal((await O.runReminders(new Date("2026-12-10T06:30:00Z"))).reason, "before the first close");
+  assert.equal((await O.runReminders(new Date("2027-01-15T06:30:00Z"))).reason, "no active sales team yet");
+  assert.equal(d.sales.teamActive, false); assert.ok(!d.deadlines.some((x) => x.key === "payouts"));
 });

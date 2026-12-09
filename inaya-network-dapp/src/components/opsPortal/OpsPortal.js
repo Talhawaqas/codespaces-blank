@@ -132,6 +132,7 @@ function Close({ d, act, owner }) {
 function Sales({ d }) {
   const b = d.sales.batches;
   return (<>
+    {!d.sales.teamActive && <Card title="Sales team: not started yet"><p className="text-sm text-slate-600">There are no active Account Managers yet, so there is no commission to prepare and no payout deadline. Once the first Account Manager is activated, commission is prepared and paid by the 15th of each month.</p></Card>}
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><Stat k="Leads waiting for review" v={d.sales.leadsWaiting} /><Stat k="Commission not yet in a batch" v={sumText(d.sales.earnedUnbatched)} /><Stat k="Batches waiting for the owner" v={b.filter((x) => x.status === "prepared").length} /><Stat k="Approved, to record as paid" v={b.filter((x) => x.status === "approved").length} /></div>
     <Card title="Sales team console"><p className="text-sm text-slate-600">Account Managers, onboarding, lead review, pipeline, support, announcements and commission batches are in the Partner Console.</p><a href="/partners" className="inline-block mt-3 px-3 py-1.5 rounded-md text-sm text-white" style={{ background: "#0a0e14" }}>Open the Partner Console</a></Card>
   </>);
