@@ -3492,6 +3492,7 @@ export default function Home() {
   // ========================================================
   const contactList = [
     { label: "General Inquiries", email: "contact@inayanetwork.com", icon: "✉️" },
+    { label: "Community", email: "community@inayanetwork.com", icon: "🌐" },
     { label: "Support", email: "support@inayanetwork.com", icon: "🛠️" },
     { label: "Partnerships", email: "partners@inayanetwork.com", icon: "🤝" },
     { label: "Investor Relations", email: "investors@inayanetwork.com", icon: "📈" },
