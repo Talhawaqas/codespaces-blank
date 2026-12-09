@@ -101,6 +101,14 @@ test("setup: owner only, restricted preset, nothing sent, commission terms saved
   assert.equal((await d.collection("departments").findOne({ _id: m.departmentIds[0] })).name, "Finance & Operations");
   assert.equal(await d.collection("magic_links").countDocuments({ email: umer }), 0, "no invite emailed by setup");
   assert.equal((await S.currentPolicy()).opsLead.email, umer);
+  // An account an earlier setup filed under another department is moved into Finance & Operations on a re-run.
+  const { getBookkeeperCollections } = await import("../src/lib/bookkeeper/db.js"); const bkc = await getBookkeeperCollections();
+  await bkc.bkSources.insertOne({ orgId: HOME, type: "BANK_ACCOUNT", name: "NayaPay", departmentId: dev, currency: "PKR", status: "ACTIVE", createdAt: new Date().toISOString() });
+  const again = await O.setup(ownerCtx, { name: "Team Member", email: umer, startDate: "2026-12-06", accounts: [{ type: "BANK_ACCOUNT", name: "NayaPay", currency: "PKR" }] });
+  assert.equal(again.accounts[0].moved, true);
+  assert.equal(String((await bkc.bkSources.findOne({ orgId: HOME, name: "NayaPay" })).departmentId), String(m.departmentIds[0]));
+  assert.equal(await bkc.bkSources.countDocuments({ orgId: HOME, name: "NayaPay" }), 1, "not duplicated");
+  await bkc.bkSources.deleteMany({ orgId: HOME, name: "NayaPay" });
   await d.collection("org_members").updateOne({ orgId: HOME, email: umer }, { $set: { status: "active" } });
   prepCtx = await O.opsContext(await sessionReq(umer)); assert.equal(prepCtx.role, "preparer");
 });

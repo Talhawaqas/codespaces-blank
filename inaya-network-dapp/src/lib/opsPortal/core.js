@@ -156,9 +156,15 @@ export async function setup(ctx, { name, email: rawEmail, startDate, rate = 0.05
   const made = [];
   if (accounts.length) {
     const SRC = await import("../bookkeeper/sources.js"); const c = await bk();
-    const have = new Set((await c.bkSources.find({ orgId: org, status: "ACTIVE" }).project({ name: 1 }).toArray()).map((s) => s.name.toLowerCase()));
+    const active = await c.bkSources.find({ orgId: org, status: "ACTIVE" }).project({ name: 1, type: 1, departmentId: 1 }).toArray();
+    const have = new Map(active.map((s) => [s.name.toLowerCase(), s]));
     for (const a of accounts.slice(0, 8)) {
-      const nm = String(a.name || "").trim(); if (!nm || have.has(nm.toLowerCase())) continue;
+      const nm = String(a.name || "").trim(); if (!nm) continue;
+      const ex = have.get(nm.toLowerCase());
+      if (ex) { // already there: make sure a finance account sits in the finance department (an earlier setup filed it elsewhere)
+        if (["BANK_ACCOUNT", "UPLOAD"].includes(ex.type) && String(ex.departmentId) !== String(depts[0]._id)) { await c.bkSources.updateOne({ _id: ex._id }, { $set: { departmentId: depts[0]._id, updatedAt: nowIso() } }); made.push({ name: nm, id: String(ex._id), moved: true }); }
+        continue;
+      }
       const r = await SRC.createSource({ orgId: org, type: a.type === "UPLOAD" ? "UPLOAD" : "BANK_ACCOUNT", name: nm, departmentId: String(depts[0]._id), currency: a.type === "UPLOAD" ? null : String(a.currency || "PKR").toUpperCase(), actor: ctx.email });
       if (r.error) made.push({ name: nm, error: r.error }); else made.push({ name: nm, id: r.source?.sourceId || r.source?.id || null });
     }
