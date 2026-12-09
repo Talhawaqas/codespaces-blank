@@ -17,7 +17,7 @@ export default function PartnersConsole() {
   const P = { d, act, say, pName: (id) => d.partners.find((p) => p.id === id)?.name || "–", payeeName: (e) => (e.earner === "ops" || e.kind === "ops" ? `${d.opsLead?.name || d.opsLead?.email || "Finance & Sales Ops Lead"} (team member)` : d.partners.find((p) => p.id === e.partnerId)?.name || "–") };
   const signOut = async () => { await fetch("/api/orgs/logout", { method: "POST", credentials: "include" }).catch(() => {}); location.reload(); };
   return (
-    <Shell title="Inaya Partner Console" subtitle="Sales partner management" nav={nav} tab={tab} setTab={setTab} user={`${d.me.email} · ${d.me.roles.join(", ")}`} onSignOut={signOut}>
+    <Shell title="Inaya Partner Console" subtitle="Sales partner management" nav={nav} tab={tab} setTab={setTab} user={`${d.me.email} · ${d.me.roles.map((r) => ({ manager: "sales manager", finance: "finance", prep: "finance preparer" }[r] || r)).join(", ")}`} onSignOut={signOut}>
       {tab === "overview" && <Overview {...P} />}
       {tab === "partners" && <Partners {...P} />}
       {tab === "leads" && <LeadReview {...P} />}

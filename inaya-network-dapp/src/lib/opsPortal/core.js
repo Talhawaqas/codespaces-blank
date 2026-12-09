@@ -29,13 +29,17 @@ export async function audit(actor, action, metadata = {}) {
 
 // ---------------------------------------------------------------- periods and deadlines (pure)
 /** The month being closed on `now`: the previous calendar month (UTC). */
+/** Records start 1 Dec 2026 (owner decision, 9 Dec 2026): the first month to close is December, due 10 Jan 2027. */
+export const FIRST_PERIOD = "2026-12";
 export function closingPeriod(now = new Date()) {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const p = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  return p < FIRST_PERIOD ? FIRST_PERIOD : p;
 }
 /** Deadlines for this month, each with days left (negative = overdue). */
 export function deadlines(now = new Date()) {
-  const y = now.getUTCFullYear(), m = now.getUTCMonth(); const today = Date.UTC(y, m, now.getUTCDate());
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const [py, pm] = closingPeriod(now).split("-").map(Number); const y = py, m = pm; // deadlines fall in the month after the period (pm is 1-based)
   const at = (day) => { const t = Date.UTC(y, m, day); return { date: new Date(t).toISOString().slice(0, 10), daysLeft: Math.round((t - today) / 86400000) }; };
   const period = closingPeriod(now);
   return [
@@ -262,6 +266,7 @@ export async function sendReport(ctx, period) {
 // ---------------------------------------------------------------- reminders (daily cron; acts on the 5th, 10th and 15th)
 export async function runReminders(now = new Date()) {
   const day = now.getUTCDate(); if (!DEADLINES.reminderDays.includes(day)) return { skipped: true, day };
+  if (deadlines(now)[0].date.slice(0, 7) !== now.toISOString().slice(0, 7)) return { skipped: true, day, reason: "before the first close" };
   const { orgMembers } = await getOrgCollections(); const org = oid(); const period = closingPeriod(now); const key = `${now.toISOString().slice(0, 10)}`;
   const c = await ccol(); if (await c.findOne({ orgId: org, kind: K.reminder, key })) return { already: true };
   await c.insertOne({ orgId: org, kind: K.reminder, key, createdAt: nowIso() });

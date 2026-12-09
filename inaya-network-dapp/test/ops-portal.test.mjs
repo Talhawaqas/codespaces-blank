@@ -76,6 +76,8 @@ test("deadlines: closing month and the 10th / 15th", () => {
   const d = O.deadlines(new Date("2027-01-08T10:00:00Z"));
   assert.equal(d.find((x) => x.key === "close").daysLeft, 2); assert.equal(d.find((x) => x.key === "payouts").daysLeft, 7);
   assert.equal(O.deadlines(new Date("2027-01-12T00:00:00Z")).find((x) => x.key === "report").daysLeft, -2);
+  assert.equal(O.closingPeriod(new Date("2026-12-09T10:00:00Z")), "2026-12", "records start in December: no November close");
+  assert.equal(O.deadlines(new Date("2026-12-09T10:00:00Z"))[0].date, "2027-01-10", "first close due 10 Jan");
 });
 
 // ---------------------------------------------------------------- on the test database
@@ -156,4 +158,5 @@ test("dashboard, report and reminders", async () => {
   assert.match(O.reportCsv(r), /Confidential\. Prepared by/);
   await assert.rejects(O.buildReport(prepCtx, "December"), /month/);
   assert.deepEqual(await O.runReminders(new Date("2027-01-07T06:30:00Z")), { skipped: true, day: 7 });
+  assert.equal((await O.runReminders(new Date("2026-12-10T06:30:00Z"))).reason, "before the first close");
 });

@@ -113,7 +113,7 @@ function Bank({ d, act, say }) {
 
 function Close({ d, act, owner }) {
   const prev = d.period; const [period, setPeriod] = useState(prev); const scan = period === prev ? d.bank.scan : null;
-  const months = Array.from({ length: 12 }, (_, i) => { const dt = new Date(Date.UTC(Number(prev.slice(0, 4)), Number(prev.slice(5, 7)) - 1 - i, 1)); return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`; });
+  const months = Array.from({ length: 12 }, (_, i) => { const dt = new Date(Date.UTC(Number(prev.slice(0, 4)), Number(prev.slice(5, 7)) - 1 - i, 1)); return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`; }).filter((x) => x >= "2026-12"); // records start 1 Dec 2026
   const sent = d.reports.filter((r) => r.period === period);
   return (<>
     <Card title="Month" action={<div className="w-40"><Select value={period} onChange={(e) => setPeriod(e.target.value)} options={months.map((x) => [x, x])} /></div>}>
