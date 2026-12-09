@@ -9,7 +9,7 @@ audience: [business-admin, security, it-admin]
 status: live
 version: current
 tags: [passkey, webauthn, face id, fingerprint, sso, single sign-on, oidc, microsoft entra, okta, google workspace, custom domain, packages, plans, pricing, priority support, sla, onboarding]
-lastVerifiedAt: 2026-12-09
+lastVerifiedAt: "2026-12-09"
 relatedDocs: [business-workspace, customer-portal, identity-integration]
 ---
 
