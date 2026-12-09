@@ -24,7 +24,7 @@ export async function POST(request) {
     // The shard queue lives in the existing _meta collection (kind
     // 'shard_queue'): the cluster is at its collection cap, so a dedicated
     // collection can't be created.
-    const shardQueue = db.collection('_meta');
+    const shardQueue = client.db('inaya_network_corporate').collection('_meta'); // _meta exists only in the main database (the node database has none, and the cluster can't create one)
     const now = new Date();
 
     // Phase 5 — append this beat to a capped rolling log so
@@ -65,7 +65,9 @@ export async function POST(request) {
     const remainingGB = (totalCapacityGB ?? 0) - (usedCapacityGB ?? 0);
     let pendingShard = null;
     try {
-      const result = await shardQueue.findOneAndUpdate(
+      // A read never creates a collection; only claim when something is actually queued.
+      const queued = await shardQueue.findOne({ kind: 'shard_queue', status: 'queued', sizeGB: { $lte: remainingGB } }, { projection: { _id: 1 } });
+      const result = !queued ? null : await shardQueue.findOneAndUpdate(
         { kind: 'shard_queue', status: 'queued', sizeGB: { $lte: remainingGB } },
         { $set: { status: 'assigned', assignedTo: nodeId, assignedAt: now } },
         { sort: { queuedAt: 1 }, returnDocument: 'after' }

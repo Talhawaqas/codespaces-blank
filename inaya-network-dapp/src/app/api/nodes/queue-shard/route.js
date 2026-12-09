@@ -26,7 +26,7 @@ export async function POST(request) {
     const client = await clientPromise;
     const db = client.db('inaya_network');
     // Stored in the existing _meta collection (kind 'shard_queue'): no new collections.
-    const shardQueue = db.collection('_meta');
+    const shardQueue = client.db('inaya_network_corporate').collection('_meta'); // _meta exists only in the main database (the node database has none, and the cluster can't create one)
     const existing = await shardQueue.findOne({ kind: 'shard_queue', shardId });
     if (existing) {
       return NextResponse.json({ success: true, message: 'Shard already queued or assigned.', shard: existing });

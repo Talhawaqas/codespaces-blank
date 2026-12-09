@@ -4,12 +4,12 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 
-const EXISTING = new Set(["nodes", "_meta"]);
+const EXISTING = new Set(["inaya_network.nodes", "inaya_network_corporate._meta"]);
 const store = { nodes: [], _meta: [] };
 const capErr = () => Object.assign(new Error("cannot create a new collection -- already using 500 collections of 500"), { code: 8000 });
 const match = (doc, q) => Object.entries(q).every(([k, v]) => (v && typeof v === "object" && "$lte" in v ? doc[k] <= v.$lte : doc[k] === v));
-function coll(name) {
-  const guard = () => { if (!EXISTING.has(name)) throw capErr(); return store[name]; };
+function coll(dbName, name) {
+  const guard = () => { if (!EXISTING.has(`${dbName}.${name}`)) throw capErr(); return store[name]; };
   return {
     async findOne(q) { return (store[name] || []).find((d) => match(d, q)) || null; },
     async insertOne(d) { guard().push({ ...d }); },
@@ -25,7 +25,7 @@ function coll(name) {
     },
   };
 }
-const client = { db: () => ({ collection: coll }) };
+const client = { db: (dbName) => ({ collection: (name) => coll(dbName, name) }) };
 mock.module("../src/lib/mongodb.js", { defaultExport: Promise.resolve(client) });
 mock.module("../src/lib/nodeAuth.js", { namedExports: { verifyNodeAuth: () => true } });
 mock.module("../src/lib/metadata-auth.js", { namedExports: { verifyMetadataAuth: () => true } });
