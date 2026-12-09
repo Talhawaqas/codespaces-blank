@@ -9,7 +9,7 @@ audience: [business-admin, security, it-admin]
 status: live
 version: current
 tags: [passkey, webauthn, face id, fingerprint, sso, single sign-on, oidc, microsoft entra, okta, google workspace, custom domain, packages, plans, pricing, priority support, sla, onboarding]
-lastVerifiedAt: "2026-12-09"
+lastVerifiedAt: 2026-12-09
 relatedDocs: [business-workspace, customer-portal, identity-integration]
 ---
 
@@ -25,7 +25,8 @@ A passkey lets you sign in with your fingerprint, your face or your device PIN i
 - It already counts as two-step verification, so you are not asked for an authenticator code as well.
 - You can add up to 10 passkeys and remove any of them in **Security**.
 - A passkey made on www.inayanetwork.com does not work on your company's custom domain. Add a separate one there.
-- **Desktop app:** "Sign in with a passkey" works through Windows Hello, or your phone (Windows shows a QR code to scan).
+- **Desktop app (Windows):** "Sign in with a passkey" works through Windows Hello, or your phone (Windows shows a QR code to scan).
+- **Desktop app (Mac, version 0.3.3 or later):** "Sign in with a passkey" opens Safari. Approve with Touch ID (or your iPhone), and the app continues signed in on its own. You can then close the Safari tab.
 - **Android app:** tap "Sign in with a passkey". A secure browser tab opens, you confirm with your passkey, and you're back in the app signed in.
 
 ## Company single sign-on (SSO): Enterprise
