@@ -1,0 +1,39 @@
+name: Passkey check (macOS)
+
+# Checks passkey sign-in for Inaya Business OS on a real Mac: in Safari, and in an Apple WKWebView app set up
+# like our Mac desktop apps (Tauri, ad-hoc signed, no Apple entitlements). Results + screenshots kept as an artifact.
+on:
+  push:
+    branches: [main-8783hm]
+    paths: [".github/workflows/passkey-check-macos.yml", "scripts/mac-tests/passkey-*"]
+  workflow_dispatch:
+
+jobs:
+  passkey:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: sudo safaridriver --enable && sw_vers && defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+      - run: npm install --no-save --no-package-lock selenium-webdriver@4
+        working-directory: scripts/mac-tests
+      - name: Safari
+        run: node passkey-safari.mjs
+        working-directory: scripts/mac-tests
+        continue-on-error: true
+      - name: App webview (like the Mac desktop apps)
+        working-directory: scripts/mac-tests
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          (sleep 12; screencapture -x shots/webview-passkey.png) &
+          swiftc -O passkey-webview.swift -o pkwv && ./pkwv | tee shots/webview-passkey.txt
+      - name: WebKit log lines about passkeys
+        if: always()
+        run: log show --last 10m --style compact --predicate 'eventMessage CONTAINS[c] "webauthn" OR eventMessage CONTAINS[c] "entitle" OR eventMessage CONTAINS[c] "passkey" OR process == "AuthenticationServicesAgent"' 2>/dev/null | grep -iv "^Filtering" | tail -60 | tee scripts/mac-tests/shots/log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: passkey-check
+          path: scripts/mac-tests/shots/
