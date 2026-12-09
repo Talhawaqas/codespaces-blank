@@ -13,4 +13,10 @@ try {
   let r = null; for (let i = 0; i < 40 && !r; i++) { await d.sleep(1000); if (i === 6) { try { execSync("screencapture -x shots/safari-passkey-prompt.png"); } catch {} } try { r = await d.executeScript("return window.__r"); } catch (e) { r = null; } }
   console.log("SAFARI RESULT", JSON.stringify(r, null, 1));
   fs.writeFileSync("shots/safari-passkey.json", JSON.stringify(r, null, 1));
+  // The page the Mac app opens in Safari (loopback return address): it must offer the passkey and open the passkey prompt.
+  await d.get("https://www.inayanetwork.com/business/app-signin?mode=passkey&challenge=" + "A".repeat(43) + "&redirect=" + encodeURIComponent("http://127.0.0.1:53124/inaya-desktop-auth"));
+  await d.sleep(5000);
+  const btn = await d.findElements(By.xpath("//button[contains(., 'Sign in with a passkey')]"));
+  console.log("APP-SIGNIN passkey button", btn.length);
+  if (btn.length) { await btn[0].click(); await d.sleep(6000); try { execSync("screencapture -x shots/safari-app-signin-prompt.png"); } catch {} }
 } finally { await d.quit().catch(() => {}); }
