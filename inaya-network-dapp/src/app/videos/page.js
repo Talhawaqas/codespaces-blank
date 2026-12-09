@@ -35,7 +35,7 @@ export default function VideosPage() {
           {DEMO_VIDEOS.map((v) => (
             <div key={v.src} className="bg-[#090d16]/80 border border-white/5 rounded-xl overflow-hidden">
               <video controls preload="metadata" playsInline poster={v.poster} className="w-full aspect-video bg-black block">
-                <source src={v.src} type="video/mp4" />
+                <source src={v.poster ? v.src : `${v.src}#t=0.5`} type="video/mp4" />
               </video>
               <div className="p-4">
                 <h2 className="text-sm font-bold text-white">{v.title}</h2>
