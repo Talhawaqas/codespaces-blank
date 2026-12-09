@@ -2,12 +2,14 @@
 
 // app/business/app-signin/page.js -- sign the Inaya mobile app in with a passkey or company SSO (src/lib/appHandoff.js).
 // Opened by the app in a secure in-app browser tab: ?challenge=<base64url SHA-256>&redirect=inayamobile://auth[&mode=passkey|sso].
+// The Mac desktop app opens it in Safari with redirect=http://127.0.0.1:<port>/inaya-desktop-auth instead.
 // Once signed in on the website, the page gets a one-time code and sends the browser back to the app with it.
 // Nothing here is shown to a normal website visitor: without a valid app redirect the page just points to /business.
 
 import { useCallback, useEffect, useState } from "react";
 
 const REDIRECTS = ["inayamobile://auth"];
+const DESKTOP_LOOPBACK = /^http:\/\/127\.0\.0\.1:\d{4,5}\/inaya-desktop-auth$/; // the Mac desktop app (src/lib/appHandoff.js)
 async function api(path, options) {
   const res = await fetch(path, { credentials: "include", ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
   const data = await res.json().catch(() => ({}));
@@ -22,7 +24,7 @@ export default function AppSignIn() {
     setParams({ challenge: q.get("challenge") || "", redirect: q.get("redirect") || "", mode: q.get("mode") || "" });
     if (q.get("ssoError")) setError(q.get("ssoError").slice(0, 200));
   }, []);
-  const valid = params && REDIRECTS.includes(params.redirect) && /^[A-Za-z0-9_-]{43}$/.test(params.challenge);
+  const valid = params && (REDIRECTS.includes(params.redirect) || DESKTOP_LOOPBACK.test(params.redirect)) && /^[A-Za-z0-9_-]{43}$/.test(params.challenge);
 
   const handBack = useCallback(async () => {
     const { code } = await api("/api/orgs/app-handoff", { method: "POST", body: JSON.stringify({ challenge: params.challenge }) });

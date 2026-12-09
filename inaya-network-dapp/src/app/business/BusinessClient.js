@@ -566,12 +566,29 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
   async function signInWithPasskey() {
     setPasskeyBusy(true); setError(""); setMessage("");
     try {
+      if (await signInThroughSafari()) { onAuthed(); return; }
       const { startAuthentication } = await import("@simplewebauthn/browser");
       const { options, requestToken } = await api("/api/orgs/login/passkey", { method: "POST", body: JSON.stringify({ step: "start" }) });
       const response = await startAuthentication({ optionsJSON: options });
       await api("/api/orgs/login/passkey", { method: "POST", body: JSON.stringify({ step: "finish", requestToken, response }) });
       onAuthed();
     } catch (err) { setError(err?.name === "NotAllowedError" ? "The passkey request was cancelled." : err.message); } finally { setPasskeyBusy(false); }
+  }
+  // Mac desktop app: Apple blocks passkeys inside the app's own window, so the app opens this sign-in in Safari and gets a
+  // one-time code back on a loopback address (src/lib/appHandoff.js). Returns false outside the Mac app, or in an older app
+  // without the command, so the normal passkey prompt is used.
+  async function signInThroughSafari() {
+    const invoke = window.__TAURI__?.core?.invoke;
+    if (!invoke || !/Macintosh/.test(navigator.userAgent)) return false;
+    const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+    let code;
+    try { setMessage("Finish signing in with your passkey in Safari. This window will continue on its own."); code = await invoke("browser_signin", { challenge }); }
+    catch (e) { setMessage(""); if (/not found|not allowed|unknown command/i.test(String(e))) return false; throw new Error(String(e)); }
+    setMessage("");
+    await api("/api/orgs/app-handoff/exchange", { method: "POST", body: JSON.stringify({ code, verifier, setCookie: true }) });
+    return true;
   }
   async function signInWithSso() {
     setError(""); setMessage("");

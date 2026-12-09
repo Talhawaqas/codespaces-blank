@@ -98,6 +98,109 @@ fn retrieve_passkey_secure(window: tauri::WebviewWindow) -> Result<Option<String
     }
 }
 
+// ---- Passkey sign-in through Safari (Mac) ----
+// Apple only lets apps signed with an Apple Developer account use passkeys inside their own window, so on the Mac the
+// website's "Sign in with a passkey" asks the app to open the sign-in page in the person's browser instead. The page sends
+// a one-time code back to a loopback address this app listens on (RFC 8252 section 7.3); the website then redeems it with
+// the PKCE verifier it kept, so the code is useless to anything else that sees it.
+const BROWSER_SIGNIN_TIMEOUT_SECS: u64 = 300;
+
+/// Pure: the code from a loopback request line like "GET /inaya-desktop-auth?code=abc HTTP/1.1", if it is one.
+fn signin_code_from_request_line(line: &str) -> Option<String> {
+    let mut parts = line.split_whitespace();
+    if parts.next()? != "GET" { return None; }
+    let target = parts.next()?;
+    let query = target.strip_prefix("/inaya-desktop-auth?")?;
+    for pair in query.split('&') {
+        if let Some(v) = pair.strip_prefix("code=") {
+            if !v.is_empty() && v.len() <= 200 && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                return Some(v.to_string());
+            }
+        }
+    }
+    None
+}
+
+/// Waits on the listener for the sign-in code, answering each browser request with a short page. Blocking.
+fn wait_for_signin_code(listener: std::net::TcpListener, timeout: std::time::Duration) -> Result<String, String> {
+    use std::io::{BufRead, BufReader, Write};
+    let deadline = std::time::Instant::now() + timeout;
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    loop {
+        if std::time::Instant::now() > deadline { return Err("Sign-in timed out. Please try again.".into()); }
+        match listener.accept() {
+            Ok((mut stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+                let mut line = String::new();
+                let _ = BufReader::new(&stream).read_line(&mut line);
+                let code = signin_code_from_request_line(&line);
+                let body = if code.is_some() {
+                    "<!doctype html><meta charset=utf-8><title>Inaya</title><body style=\"font-family:-apple-system,sans-serif;text-align:center;padding:60px\"><h2>Signed in</h2><p>You can close this tab and go back to the Inaya app.</p>"
+                } else { "Not found" };
+                let status = if code.is_some() { "200 OK" } else { "404 Not Found" };
+                let _ = write!(stream, "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n{body}", body.len());
+                if let Some(c) = code { return Ok(c); }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::sleep(std::time::Duration::from_millis(150)),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
+fn open_in_browser(url: &str) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    { std::process::Command::new("open").arg(url).spawn().map(|_| ()) }
+    #[cfg(target_os = "windows")]
+    { std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn().map(|_| ()) }
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    { std::process::Command::new("xdg-open").arg(url).spawn().map(|_| ()) }
+}
+
+#[tauri::command]
+async fn browser_signin(window: tauri::WebviewWindow, challenge: String) -> Result<String, String> {
+    verify_trusted_origin(&window)?;
+    if challenge.len() != 43 || !challenge.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return Err("The sign-in request was not valid.".into());
+    }
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    let url = format!("{TRUSTED_ORIGIN}/business/app-signin?mode=passkey&challenge={challenge}&redirect=http%3A%2F%2F127.0.0.1%3A{port}%2Finaya-desktop-auth");
+    open_in_browser(&url).map_err(|e| format!("Could not open your browser: {e}"))?;
+    let code = tauri::async_runtime::spawn_blocking(move || wait_for_signin_code(listener, std::time::Duration::from_secs(BROWSER_SIGNIN_TIMEOUT_SECS)))
+        .await.map_err(|e| e.to_string())??;
+    let _ = window.unminimize(); let _ = window.show(); let _ = window.set_focus();
+    Ok(code)
+}
+
+#[cfg(test)]
+mod browser_signin_tests {
+    use super::*;
+    #[test]
+    fn reads_only_a_valid_code() {
+        assert_eq!(signin_code_from_request_line("GET /inaya-desktop-auth?code=ab12_-Z HTTP/1.1").as_deref(), Some("ab12_-Z"));
+        assert_eq!(signin_code_from_request_line("GET /favicon.ico HTTP/1.1"), None);
+        assert_eq!(signin_code_from_request_line("POST /inaya-desktop-auth?code=abc HTTP/1.1"), None);
+        assert_eq!(signin_code_from_request_line("GET /inaya-desktop-auth?code=a%3Cb HTTP/1.1"), None);
+        assert_eq!(signin_code_from_request_line("GET /inaya-desktop-auth?x=1 HTTP/1.1"), None);
+    }
+    #[test]
+    fn loopback_round_trip() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let t = std::thread::spawn(move || wait_for_signin_code(l, std::time::Duration::from_secs(10)));
+        // A stray request first (browsers ask for a favicon), then the real one.
+        for path in ["/favicon.ico", "/inaya-desktop-auth?code=deadbeef"] {
+            let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+            write!(s, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+            let mut out = String::new(); s.read_to_string(&mut out).unwrap();
+            assert!(out.starts_with(if path.contains("code") { "HTTP/1.1 200" } else { "HTTP/1.1 404" }));
+        }
+        assert_eq!(t.join().unwrap().unwrap(), "deadbeef");
+    }
+}
+
 #[tauri::command]
 fn clear_passkey_secure(window: tauri::WebviewWindow) -> Result<(), String> {
     verify_trusted_origin(&window)?;
@@ -824,6 +927,7 @@ pub fn run() {
             block_ip,
             unblock_ip,
             store_passkey_secure,
+            browser_signin,
             retrieve_passkey_secure,
             clear_passkey_secure,
             open_module_window,

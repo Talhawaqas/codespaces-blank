@@ -22,13 +22,16 @@ const TTL_MS = 2 * 60 * 1000;
 export const FRESH_MS = 10 * 60 * 1000;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/; // base64url SHA-256
 export const APP_REDIRECTS = ["inayamobile://auth"];
+// The Mac desktop app cannot use passkeys inside its own window (Apple only allows that for apps signed with an Apple
+// Developer account), so it signs in through Safari and listens for the code on a loopback address (RFC 8252 section 7.3).
+export const DESKTOP_LOOPBACK = /^http:\/\/127\.0\.0\.1:\d{4,5}\/inaya-desktop-auth$/;
 
 export class HandoffError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const fail = (status, message) => { throw new HandoffError(status, message); };
 async function col() { const { db } = await connectToDatabase(); return db.collection("mfa_pending"); }
 
 /** Pure: is this a redirect the website may send a handoff code to? */
-export const isAppRedirect = (r) => APP_REDIRECTS.includes(String(r || ""));
+export const isAppRedirect = (r) => APP_REDIRECTS.includes(String(r || "")) || DESKTOP_LOOPBACK.test(String(r || ""));
 /** Pure: the challenge for a verifier (base64url SHA-256). */
 export const challengeFor = (verifier) => createHash("sha256").update(String(verifier)).digest("base64url");
 

@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "store_passkey_secure",
     "retrieve_passkey_secure",
     "clear_passkey_secure",
+    "browser_signin",
     "open_module_window",
     "mount_inaya_drive",
     "unmount_inaya_drive",

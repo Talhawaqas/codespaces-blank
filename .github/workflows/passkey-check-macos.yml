@@ -5,7 +5,7 @@ name: Passkey check (macOS)
 on:
   push:
     branches: [main-8783hm]
-    paths: [".github/workflows/passkey-check-macos.yml", "scripts/mac-tests/passkey-*"]
+    paths: [".github/workflows/passkey-check-macos.yml", "scripts/mac-tests/passkey-*", "inaya-desktop/src-tauri/src/lib.rs"]
   workflow_dispatch:
 
 jobs:
@@ -37,3 +37,17 @@ jobs:
         with:
           name: passkey-check
           path: scripts/mac-tests/shots/
+
+  # The Mac app's Safari sign-in: its loopback listener tests, run on a Mac.
+  desktop-signin-tests:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust (pinned toolchain)
+        working-directory: inaya-desktop/src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Safari sign-in tests
+        working-directory: inaya-desktop/src-tauri
+        run: |
+          mkdir -p ../dist && [ -f ../dist/index.html ] || echo '<!doctype html>' > ../dist/index.html
+          cargo test --lib browser_signin
