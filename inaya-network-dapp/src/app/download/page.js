@@ -31,6 +31,7 @@ const APPS = [
     description: "The faucet, node registry, staking, KYC, and referrals — as a real app on your computer. Runs in your system tray and updates itself.",
     note: "Wallet connection: use WalletConnect when prompted — MetaMask/Trust/Coinbase need a browser extension, which doesn't exist inside the desktop app. The app detects this automatically and leads with WalletConnect for you.",
     webLink: { href: "/", label: "inayanetwork.com" },
+    guide: { href: "/docs/inaya-dapp-getting-started-guide.pdf", label: "Getting Started Guide (PDF, step by step)" },
     downloads: [
       {
         os: "Windows",

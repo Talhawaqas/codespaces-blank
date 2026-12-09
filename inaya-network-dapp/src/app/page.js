@@ -6045,7 +6045,10 @@ export default function Home() {
                  ============================================================ */}
               {/* GET STARTED IN 3 STEPS -- each step runs the same action as before (wallet modal, sign-up, vault) */}
               <section aria-labelledby="start-steps" className="bg-[#090d16]/80 border border-white/5 rounded-2xl p-5 sm:p-6">
-                <h2 id="start-steps" className="text-lg font-bold text-white mb-4">Get started in 3 steps</h2>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+                  <h2 id="start-steps" className="text-lg font-bold text-white">Get started in 3 steps</h2>
+                  <a href="/docs/inaya-dapp-getting-started-guide.pdf" target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[#00f2fe] hover:underline">📘 Step-by-step guide (PDF)</a>
+                </div>
                 <ol className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   {[
                     { n: 1, title: 'Connect your wallet', desc: 'MetaMask, Trust Wallet, Coinbase Wallet or WalletConnect.', done: isConnected, cta: 'Connect wallet', run: () => setIsWalletModalOpen(true) },
