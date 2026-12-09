@@ -1,21 +1,21 @@
 ---
 slug: business-workspace
-title: Business Workspace
+title: Inaya Business OS (formerly Business Workspace)
 description: The organization, department, project, and document layer that every Business Operations module (Tasks, CRM, Procurement, Inventory, Finance, HR) builds on.
-product: Business Workspace
+product: Inaya Business OS
 category: concept
 contentType: Product Guide
 audience: [enterprise-it, business-workspace-admin]
 status: live
 version: current
 tags: [business-workspace, organizations, permissions, documents]
-lastVerifiedAt: "2026-11-16"
+lastVerifiedAt: "2026-12-09"
 relatedDocs: [security-layer, appointments-email-marketing, education-os, hospitality-os, ai-bookkeeper, customer-portal]
 ---
 
 ## Overview
 
-Business Workspace is Inaya's SaaS-style layer on top of the core storage/encryption platform: organizations, departments, projects, documents, and a real role-based permission model, with a growing set of business-operations modules built directly on top of it rather than as separate products.
+Inaya Business OS (formerly Business Workspace; the same product, data and sign-in) is Inaya's SaaS-style layer on top of the core storage/encryption platform: organizations, departments, projects, documents, and a real role-based permission model, with a growing set of business-operations modules built directly on top of it rather than as separate products.
 
 ## Core structure
 
@@ -26,21 +26,23 @@ Business Workspace is Inaya's SaaS-style layer on top of the core storage/encryp
 
 ## Packages and getting started
 
-The Business Workspace launches publicly on 1 January 2027. A new company starts on the package screen and its workspace opens once a package is paid and activated:
+Inaya Business OS launches publicly on 1 January 2027. A new company starts on the package screen and its workspace opens once a package is paid and activated. Prices are shown in US dollars, euros (Europe), pounds (UK) or rupees (Pakistan), depending on where the company is; euro and pound prices exclude VAT:
 
-| Package | Users included | Storage | USD a month | PKR a month (Pakistan) |
-| --- | --- | --- | --- | --- |
-| Starter | 2 | 250 GB | $7.99 | PKR 8,000 |
-| Professional | 5 | 1 TB | $39 | PKR 20,000 |
-| Business | 10 | 5 TB | $99 | PKR 30,000 |
-| Enterprise | 25 | 10 TB | $799 | PKR 60,000 |
+| Package | Users included | Storage | USD a month | EUR a month | GBP a month | PKR a month (Pakistan) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Starter | 2 | 250 GB | $7.99 | €7.99 | £6.99 | PKR 8,000 |
+| Professional | 5 | 1 TB | $39 | €39 | £35 | PKR 20,000 |
+| Business | 10 | 5 TB | $199 | €199 | £169 | PKR 30,000 |
+| Enterprise | 25 | 10 TB | $799 | €799 | £699 | PKR 60,000 |
 
-Packages are requested from inside the Workspace ("Request activation") and paid by NayaPay or bank transfer against an emailed invoice; there is no card checkout. Annual billing costs about 17% less. Extra users cost $3 a month (PKR 2,500), up to 3 on Starter, 10 on Professional, 15 on Business and 20 on Enterprise. Companies in Pakistan pay a one-time setup fee (PKR 10,000 for Starter, 25,000 otherwise). The [step-by-step setup guide](/docs/business-workspace-guide.md) walks through creating a company, choosing a package and the first week.
+Packages are requested from inside Business OS ("Request activation") and paid against an emailed, numbered invoice: by bank transfer, by NayaPay (USD and PKR), or with the card payment link printed on larger invoices (card payments have a minimum amount, so a small monthly package such as Starter is paid by card a few months at a time). Yearly billing costs 10 months instead of 12. Extra users cost $3 / €3 / £2.50 a month (PKR 2,500), up to 3 on Starter, 10 on Professional, 15 on Business and 20 on Enterprise. Every package has a one-time setup fee: $99 / €99 / £89 for Starter, $299 / €299 / £259 for Professional, $599 / €599 / £519 for Business and $1,499 / €1,499 / £1,299 for Enterprise; in Pakistan PKR 10,000 for Starter and PKR 25,000 otherwise. For USD, EUR and GBP customers, finance, inventory, HR and the industry editions start at Professional. The [step-by-step setup guide](/docs/business-workspace-guide.md) walks through creating a company, choosing a package and the first week.
 
 ## Your data and help
 
 - Owners and admins can download all of the company's records and documents as one ZIP file from Settings, then Billing.
 - Company records are backed up every day, encrypted.
+- A deleted document can be restored for 30 days; after that its stored bytes are removed for good, unless it is under a legal hold or retention date or another document still uses them (December 2026).
+- Use it in a web browser, in the desktop app for Windows, Mac (Apple Silicon and Intel) or Linux, or on Android. Download the desktop apps at [inayanetwork.com/download](/download). Step-by-step pictures: the [Business OS User Guide (PDF)](/docs/inaya-business-os-user-guide.pdf).
 - "? Help" opens the support assistant: it checks your account, fixes common problems (a missing company name, the wrong business type, a lost invitation) after an owner or admin confirms, and emails anything else to the support team, who reply within one working day.
 
 ## Business Operations modules

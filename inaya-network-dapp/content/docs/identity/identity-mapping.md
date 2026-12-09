@@ -2,7 +2,7 @@
 slug: identity-mapping
 title: "Group and Attribute Mapping"
 description: "How directory groups and attributes become Inaya departments, projects and roles, why privileged access is never granted from an arbitrary group, and how manual overrides are kept."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [it-admin, security-admin]

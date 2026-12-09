@@ -2,7 +2,7 @@
 slug: customer-portal
 title: Customer Portal & Customer Service
 description: Let your customers sign in, raise and follow requests, read help articles, ask an AI assistant that only answers from your published knowledge, and suggest ideas, while your team works tickets with queues, SLAs and a full audit trail.
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, support-manager, support-agent, it-admin, auditor]

@@ -2,7 +2,7 @@
 slug: identity-rmm-psa-hr
 title: "RMM, PSA and HR Webhooks"
 description: "Generic adapters that normalize RMM, PSA (ITSM) and HR events into Inaya joiner, mover, leaver and status-change events."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [msp, it-admin, hr-admin]

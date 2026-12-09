@@ -2,7 +2,7 @@
 slug: ai-security
 title: "AI Security Workflow"
 description: "One checked, recorded checkpoint in front of Inaya's text AI assistants: it detects prompt injection and personal data, applies your organization's policy, sends risky actions for human approval, and records every decision in the audit trail and Evidence Graph."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, it-admin, security, auditor]

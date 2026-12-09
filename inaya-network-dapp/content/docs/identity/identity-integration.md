@@ -2,7 +2,7 @@
 slug: identity-integration
 title: "Identity Integration (Active Directory, Entra, Rewst, SCIM)"
 description: "Let your directory, HR system, PSA or MSP automation drive who has access to Inaya. Joiners, movers and leavers change access automatically, a leaver is cut off at once, and Inaya stays the authority, verifying and recording every change."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [it-admin, msp, security-admin, auditor]

@@ -2,7 +2,7 @@
 slug: identity-microsoft-entra
 title: "Microsoft Entra ID"
 description: "Connect your Entra tenant to Inaya: signed events, optional Microsoft Graph pull with your own app registration, and how this relates to Inaya's existing Microsoft sign-in."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [it-admin, msp, security-admin]

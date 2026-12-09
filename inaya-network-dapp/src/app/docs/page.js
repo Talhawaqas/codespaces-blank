@@ -13,7 +13,7 @@ export const metadata = {
 export default function DocsHomePage() {
   const docs = loadAllDocs();
   const primaryCards = [
-    { href: "/docs/products", title: "Product Guides", description: "Storage, Business Workspace, Security, and more — organized by product." },
+    { href: "/docs/products", title: "Product Guides", description: "Storage, Inaya Business OS, Security, and more — organized by product." },
     { href: "/docs/api", title: "API Reference", description: "Every public/v1 endpoint — auth, parameters, responses." },
     { href: "/docs/sdk", title: "SDK Reference", description: `All ${SDK_PACKAGES.length} published npm packages, documented from their real exports.` },
     { href: "/docs/cli", title: "CLI Reference", description: `All ${CLI_TOOLS.length} published CLI tools — every real command.` },
@@ -89,6 +89,19 @@ export default function DocsHomePage() {
               New to Inaya? Start with the <Link href="/docs/developer/developer-overview" className="text-[#0B63E5] dark:text-[#5AA9FF] hover:underline">Developer Overview</Link> for a 30-second quickstart, then the <Link href="/docs/products/storage" className="text-[#0B63E5] dark:text-[#5AA9FF] hover:underline">Storage</Link> and <Link href="/docs/products/storage-control-plane" className="text-[#0B63E5] dark:text-[#5AA9FF] hover:underline">Storage Control Plane</Link> guides for the platform's core.
             </p>
           </div>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-8 mb-3">Step-by-step guides (PDF)</h2>
+          <ul className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-1.5 text-sm">
+            {[
+              ["/docs/inaya-dapp-getting-started-guide.pdf", "Inaya Network: Getting Started", "connect a wallet, sign up free, upload your first encrypted file"],
+              ["/docs/inaya-business-os-user-guide.pdf", "Inaya Business OS User Guide", "every module with pictures, from creating your company to restaurants and IT"],
+              ["/docs/inaya-node-operator-guide.pdf", "Node Operator Guide", "install the node app, register, rewards and troubleshooting"],
+            ].map(([href, title, sub]) => (
+              <li key={href}>
+                <a href={href} target="_blank" rel="noopener noreferrer" className="text-[#0B63E5] dark:text-[#5AA9FF] hover:underline font-medium">{title}</a>
+                <span className="text-slate-500 dark:text-slate-400">: {sub}</span>
+              </li>
+            ))}
+          </ul>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-8 mb-3">Ask Inaya</h2>
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4">
             <p className="text-sm text-slate-600 dark:text-slate-300">

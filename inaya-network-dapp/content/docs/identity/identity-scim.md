@@ -2,7 +2,7 @@
 slug: identity-scim
 title: "SCIM 2.0 Provisioning"
 description: "Inaya's SCIM 2.0 server: what it supports, how users and groups map to lifecycle events, and what is deliberately not supported."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [it-admin, msp]

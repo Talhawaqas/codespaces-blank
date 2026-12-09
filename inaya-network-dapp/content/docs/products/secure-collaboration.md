@@ -2,7 +2,7 @@
 slug: secure-collaboration
 title: Secure Collaboration
 description: End-to-end encrypted chat, notes and sharing inside Inaya, with the controls an organization needs to run them safely.
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, it-admin, security-team, auditor]

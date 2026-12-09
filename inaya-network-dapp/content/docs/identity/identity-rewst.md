@@ -2,7 +2,7 @@
 slug: identity-rewst
 title: "Rewst and MSP Automation"
 description: "How a Rewst workflow (or any automation platform) drives Inaya identity actions and receives Inaya events, with reference workflows, and an honest statement of what has and has not been tested."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [msp, it-admin, developer]

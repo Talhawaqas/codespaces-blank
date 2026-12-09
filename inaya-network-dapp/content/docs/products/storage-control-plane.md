@@ -9,7 +9,7 @@ audience: [developer, enterprise-it, cloud-migration-team]
 status: live
 version: current
 tags: [storage, terraform, snapshots, backup, infrastructure-as-code]
-lastVerifiedAt: "2026-09-21"
+lastVerifiedAt: "2026-12-08"
 relatedDocs: [storage, s3-compatible-storage]
 ---
 
@@ -26,6 +26,8 @@ IBM's "attachable hard drive" feature assumes a running virtual computer to plug
 - **Storage resources.** Create a volume or file share, tag it, resize it (capacity only ever increases — a decrease is rejected, never silently ignored).
 - **Attach/detach.** A real reservation/lock mechanism preventing two declared consumers from believing they own the same volume at once.
 - **Snapshots.** Genuinely incremental at capture time (references existing object versions, no bytes copied), with an independently recomputable integrity hash. Restorable, copyable to a different resource, and shareable with another organization on a revocable, expiring grant. Consistency groups honestly disclose a sequential — not atomic — capture boundary.
+- **Fast restore and clone (December 2026).** Restoring, copying or cloning a snapshot now points the new files at the snapshot's already-stored encrypted pieces instead of re-uploading every byte, so it costs one database write per file whatever its size. It applies when the stored version still exists, belongs to your company and both buckets keep their data in the same place; anything else falls back to a normal copy, and the result tells you how many files were restored each way.
+- **Your own storage per bucket (December 2026).** An owner or admin can route a bucket to the company's own S3-compatible storage (AWS S3 in a region you choose, MinIO or Ceph on your premises, Wasabi, Filebase and others), using a storage connection already added and tested under NAS > Cloud targets. Files are still encrypted and split with your company's own key before they leave Inaya, so the provider only sees ciphertext. If a storage policy lists allowed regions, the target must be in one. New files never fall back elsewhere if your storage fails, and files written before keep reading from where they were written.
 - **Automated backup policies.** Select resources by tag, add a daily/weekly/monthly/long-term plan with a retention count, and Inaya's own hourly cron sweep runs due plans and enforces retention automatically — every deletion audited, never silent.
 
 ## terraform-provider-inaya
@@ -57,7 +59,7 @@ Resources: `inaya_storage_resource`, `inaya_snapshot`, `inaya_backup_policy`, `i
 
 ## What's not built
 
-Fast/accelerated restore (no backend primitive exists to make one honestly faster than a normal restore), real physical block-volume attach or real multi-client NFS mounting (structurally impossible without a compute layer Inaya doesn't have), and live interop validation against real IBM Cloud Object Storage (blocked on IBM Cloud account sign-up, not on anything left to build).
+Real physical block-volume attach or real multi-client NFS mounting (structurally impossible without a compute layer Inaya doesn't have), and live interop validation against real IBM Cloud Object Storage (blocked on IBM Cloud account sign-up, not on anything left to build).
 
 ## Related
 

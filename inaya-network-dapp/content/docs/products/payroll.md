@@ -2,7 +2,7 @@
 slug: payroll
 title: "Payroll"
 description: "Run monthly payroll in Inaya Business OS: pay profiles, allowances and deductions, overtime from clock-ins, unpaid leave, loans, country tax and contribution rules, a second-person approval, payslips employees view and download, password-locked PDFs by email and WhatsApp, bank files and the ledger entry. Included in Business and Enterprise; an add-on for Professional."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, hr, finance]

@@ -3403,6 +3403,15 @@ export default function Home() {
         // Added 26 November 2026: Why Inaya page (stage 45) and Inaya Connect (stage 46) in Inaya Business OS.
         { text: "Why Inaya Business OS: a page with the differentiators, a source-linked comparison with Odoo, Shopify, Lightspeed, Zoho and Cin7, and an optional AI walkthrough", done: true },
         { text: "Inaya Connect (Business and Enterprise): a company's own WhatsApp Business number connected to Inaya Business OS through the official Cloud API; a shared team inbox with Support Desk tickets, a business assistant staff can ask about sales, stock and orders, an optional customer assistant with email-code verification, and bills sent on WhatsApp going to AI Bookkeeper as drafts", done: true },
+        // Added 9 December 2026: late-November and December work.
+        { text: "Inaya Business OS, late November: payroll with payslips, tax, loans and bank files for six countries and 22 currencies; company sign-in with SAML and passkeys; Microsoft Power BI; the AI Gateway so Claude and ChatGPT can work on a company's own data with permission; Employment Hero payroll and UK HMRC VAT", done: true },
+        { text: "Inaya Business OS, December: quality control and available-to-promise in Inventory; a restaurant kitchen display, ordering from a QR code on the table and card deposits for bookings; two-way Google and Outlook calendar sync; a company's own S3-compatible storage per bucket and faster snapshot restores; NAS replication to a second machine and Active Directory/LDAP sign-in; Adabas and VSAM/IMS data access; prices in euros and pounds", done: true },
+        { text: "Inaya Network website cleanup: a left menu with plain-language groups, a simpler home page with a 3-step start, and the account panel only where it is needed; wallet sign-up asks the wallet for permission again before signing and explains errors in plain language", done: true },
+        { text: "Security review, 8 December 2026: a once-a-day wallet signature now protects per-wallet file lists, uploads and the test-token faucet; on-chain owner checks fall back to a second RPC endpoint; Business OS API keys gained expiry and read-only scope, admin sessions are signed, and documents use stronger key derivation", done: true },
+        { text: "Mac desktop apps (Apple Silicon and Intel, auto-updating) for the Inaya Network dApp and Inaya Business OS, plus the Inaya Node app for Mac", done: true },
+        { text: "Storage nodes: check-ins no longer fail when the database reaches its collection limit, and old errors clear themselves once a node is healthy again", done: true },
+        { text: "Step-by-step PDF guides with pictures: Getting Started for the dApp, the Node Operator Guide, and the Business OS User Guide version 4", done: true },
+        { text: "Inaya Network on the iPhone App Store — built and tested on the iPhone simulator; release planned for March 2027", done: false },
       ],
     },
     {

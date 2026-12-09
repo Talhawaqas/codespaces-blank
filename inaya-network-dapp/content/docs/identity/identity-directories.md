@@ -2,7 +2,7 @@
 slug: identity-active-directory
 title: "Active Directory"
 description: "How Active Directory changes reach Inaya (through an RMM, Rewst or a connector you run), what is mapped, and what Inaya never does."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [it-admin, msp]

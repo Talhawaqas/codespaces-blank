@@ -2,14 +2,14 @@
 slug: ai-business-operations-manager
 title: Automations (AI Business Operations Manager)
 description: Build, schedule and audit business workflows that combine your Inaya data, an AI Operations Manager, rules and notifications, with human approval for anything that changes a record and evidence for every run.
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, it-admin, auditor]
 status: live
 version: current
 tags: [automation, workflows, ai, notifications, approvals, evidence, slack, gmail]
-lastVerifiedAt: "2026-09-26"
+lastVerifiedAt: "2026-12-08"
 relatedDocs: [business-workspace, security-layer, sovereign-nas]
 ---
 
@@ -32,6 +32,7 @@ The idea is: **data, then AI, then a decision, then governance, then action, the
 | Rules | Conditions with AND, OR, NOT, comparisons, thresholds and the AI's structured result |
 | Notifications | Inaya notifications and email (through Inaya), plus Slack and Gmail. Repeats are deduplicated, so a retry never sends twice |
 | Approvals | A step can only *propose* a business change. A person approves it, the normal delay applies, and the existing system performs it |
+| Document filing (December 2026) | Add or remove tags on a document, or move it with all its versions to another project, for example "tag every contract from this supplier and move it to Legal". The step needs the same access a person would need, and nothing is deleted |
 | Test and dry run | Test uses synthetic data; dry run reads real data. Both simulate every write and label every output |
 | Evaluations | Save test cases with expected branches, notifications, tools and latency, and run them safely |
 | Evidence | Every run is recorded in your tamper-evident audit trail and the Evidence Graph, with an exportable Evidence Passport and a plain "why did it do this" explanation |

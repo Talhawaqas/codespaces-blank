@@ -2,14 +2,14 @@
 slug: appointments-email-marketing
 title: "Appointments & Email Marketing"
 description: "A public booking page, team calendars, reminders and Google/Outlook sync, plus approved email campaigns and follow-up sequences to your CRM contacts. Included in the Business and Enterprise packages."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, sales, marketing, operations]
 status: live
 version: current
 tags: [appointments, booking, calendar, scheduling, reminders, google calendar, outlook, ics, email marketing, campaigns, newsletter, segments, unsubscribe, crm]
-lastVerifiedAt: "2026-11-14"
+lastVerifiedAt: "2026-12-08"
 relatedDocs: [business-workspace, ai-business-operations-manager, customer-portal]
 ---
 
@@ -45,7 +45,14 @@ Customers pick a service and a time shown in their own time zone, enter their de
 
 ### Google Calendar and Outlook
 
-No paid API or app approval is needed.
+**Two-way sync (December 2026).** In *My availability*, press **Google / Outlook sync** and sign in to your own calendar (only you can connect yours; an admin can't connect someone else's). From then on:
+
+- your Inaya appointments are written to your calendar and kept up to date: moved when rescheduled, moved to the new person's calendar when reassigned, and removed when cancelled;
+- busy times in your calendar block those booking slots. Inaya keeps only the start and end, never titles or guests, and skips events marked free or cancelled.
+
+Sign-in tokens are stored encrypted. Until Google finishes its review of Inaya's calendar access, Google may show an "unverified app" warning when you connect.
+
+**Without connecting an account**, two calendar addresses still work, with no paid API or app approval needed:
 
 - **Your appointments in your calendar app**: *My availability → Create calendar address*, then add it in Google Calendar (*Other calendars → From URL*) or Outlook (*Add calendar → Subscribe from web*). Keep the address private. Calendar apps refresh subscribed calendars on their own schedule, so a new booking can take a few hours to appear.
 - **Block times you're busy elsewhere**: paste your calendar's secret iCal address (Google: *Settings → your calendar → Integrate calendar → Secret address in iCal format*; Outlook: *Settings → Calendar → Shared calendars → Publish a calendar → ICS link*). Inaya reads only busy times, never titles or guests, every 15 minutes.

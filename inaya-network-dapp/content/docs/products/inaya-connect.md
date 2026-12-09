@@ -2,7 +2,7 @@
 slug: inaya-connect
 title: "Inaya Connect (WhatsApp Business & AI Gateway)"
 description: "Connect your company's own WhatsApp Business number to Inaya Business OS: one shared inbox, a business assistant for staff, an optional customer assistant, and bills and files sent on WhatsApp landing in the right place. Included in the Business and Enterprise plans."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, operations, finance, support]

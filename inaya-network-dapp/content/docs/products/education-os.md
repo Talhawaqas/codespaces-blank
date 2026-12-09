@@ -2,7 +2,7 @@
 slug: education-os
 title: "Education OS"
 description: "The Business Workspace edition for schools, colleges and academies: an encrypted student and guardian register, admissions, attendance, exams and report cards, fees and receipts, and read-only parent links."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, principal, admissions, accounts, teacher]

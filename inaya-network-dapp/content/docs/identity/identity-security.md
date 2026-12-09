@@ -2,7 +2,7 @@
 slug: identity-security
 title: "Identity Integration Security and Webhooks"
 description: "The webhook contract (signature, timestamp, replay, size, tenant binding), credential lifecycle, privilege rules, and what is tested."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [security-admin, developer, it-admin, auditor]

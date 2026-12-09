@@ -2,14 +2,14 @@
 slug: sign-in-and-package-features
 title: "Passkeys, Company SSO, Custom Domains and What Each Package Includes"
 description: "Sign in with a passkey, set up single sign-on for your staff (Enterprise), serve your workspace on your own domain (Business and Enterprise), see which features each Inaya Business OS package includes, and the support response times for each package."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, security, it-admin]
 status: live
 version: current
 tags: [passkey, webauthn, face id, fingerprint, sso, single sign-on, oidc, microsoft entra, okta, google workspace, custom domain, packages, plans, pricing, priority support, sla, onboarding]
-lastVerifiedAt: "2026-11-26"
+lastVerifiedAt: "2026-12-09"
 relatedDocs: [business-workspace, customer-portal, identity-integration]
 ---
 
@@ -67,15 +67,17 @@ On a live custom domain, the sign-in screen shows your logo and company name.
 
 On Professional you can add Business features one at a time. Choose them when you request your package, or later in **Settings > Billing > Add-ons**.
 
-| Add-on | USD per month | PKR per month |
-|---|---|---|
-| Appointment booking & team calendars | $15 | PKR 3,000 |
-| Email campaigns (10,000 emails a month) | $15 | PKR 3,000 |
-| Inaya Connect (WhatsApp Business & AI) | $35 | PKR 6,000 |
-| Secure client portal | $15 | PKR 3,000 |
-| Custom domain | $10 | PKR 2,000 |
-| API access | $15 | PKR 3,000 |
-| Extra storage, per TB (up to 4 TB) | $30 | PKR 7,500 |
+| Add-on | USD a month | EUR a month | GBP a month | PKR a month |
+|---|---|---|---|---|
+| Appointment booking & team calendars | $15 | €15 | £13 | PKR 3,000 |
+| Email campaigns (10,000 emails a month) | $15 | €15 | £13 | PKR 3,000 |
+| Inaya Connect (WhatsApp Business & AI) | $35 | €35 | £30 | PKR 6,000 |
+| Secure client portal | $15 | €15 | £13 | PKR 3,000 |
+| Custom domain | $10 | €10 | £9 | PKR 2,000 |
+| API access | $15 | €15 | £13 | PKR 3,000 |
+| Extra storage, per TB (up to 4 TB) | $30 | €30 | £26 | PKR 7,500 |
+| Payroll (payslips, tax, bank files) | $35 | €35 | £30 | PKR 7,500 |
+| Quality control & available-to-promise (also on Business; included in Enterprise) | $29 | €29 | £25 | PKR 5,000 |
 
 A year costs 10 months. Add-ons are not discounted in the Pakistan pilot. If you choose several, the form shows when Business costs less, since it includes them all plus 5 TB, 10 users and the admin features. If you move to Business or Enterprise, the add-ons end because the package already includes them.
 

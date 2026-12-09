@@ -2,7 +2,7 @@
 slug: payroll-tax-providers
 title: "Payroll & Tax Providers: Employment Hero and HMRC VAT"
 description: "Keep using Employment Hero Payroll and file UK VAT with HMRC from Inaya: sync pay runs, reconcile them with your books, prepare VAT returns and file them with a second person's approval."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, finance, hr]

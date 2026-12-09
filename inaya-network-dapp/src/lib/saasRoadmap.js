@@ -227,10 +227,10 @@ export const ROADMAP_STAGES = [
       "Signed, auto-updating releases",
       "Google Sign-In support inside the native app window",
       "Magic-link email sign-in support",
-      "Combined download page for Windows & Linux",
+      "Combined download page for Windows, Mac & Linux",
     ],
     notes:
-      "Same Business OS, same permissions and encryption, running in its own window instead of a browser tab. macOS is not available yet. October 2026: found and fixed a real bug where the desktop app's security allowlist never actually granted the website permission to call most of its native features (chat notifications, tray unread count, pop-out module windows, DirectSync, Inaya Drive mount) — every installed copy needed a new signed build to pick up the fix, since that allowlist is compiled into the app, not loaded from the website. Also rotated the auto-update signing key after the original key's password turned out to be unrecoverable, and fixed the updater checking the wrong app's release.",
+      "Same Business OS, same permissions and encryption, running in its own window instead of a browser tab. December 2026: a Mac version (one app for Apple Silicon and Intel, with auto-update) was built and opened on a real Mac. October 2026: found and fixed a real bug where the desktop app's security allowlist never actually granted the website permission to call most of its native features (chat notifications, tray unread count, pop-out module windows, DirectSync, Inaya Drive mount) — every installed copy needed a new signed build to pick up the fix, since that allowlist is compiled into the app, not loaded from the website. Also rotated the auto-update signing key after the original key's password turned out to be unrecoverable, and fixed the updater checking the wrong app's release.",
   },
   {
     number: 6,
@@ -518,7 +518,7 @@ export const ROADMAP_STAGES = [
       "49 API route files, an 18-section Business OS console and a background worker, reusing the existing permissions, audit chain, Evidence Graph, Digital Twin and encrypted storage",
     ],
     notes:
-      "Implemented and tested end to end on ONE documented profile: a Linux VM appliance (Ubuntu 26.04, Samba, NFSv4.2, mdadm, Btrfs) with real disk failure, crash recovery and real Windows and Linux clients. NOT validated on physical hardware (SMART, temperature and UPS are reported UNKNOWN on virtual disks) — the largest remaining gap and the next step before selling hardware. NAS-to-NAS replication was tested on one host only; Active Directory/LDAP login, iSCSI, a local S3 gateway and Kubernetes CSI are not implemented; macOS is untested.",
+      "Implemented and tested end to end on ONE documented profile: a Linux VM appliance (Ubuntu 26.04, Samba, NFSv4.2, mdadm, Btrfs) with real disk failure, crash recovery and real Windows and Linux clients. NOT validated on physical hardware (SMART, temperature and UPS are reported UNKNOWN on virtual disks) — the largest remaining gap and the next step before selling hardware. December 2026: replication to a second machine over SSH (tested with an SSH server standing in for that machine), Active Directory and LDAP sign-in (tested against a real Samba AD domain controller and OpenLDAP) and Azure Blob backup (tested against Microsoft's Azurite emulator) were added. iSCSI, a local S3 gateway and Kubernetes CSI are not implemented; macOS clients are untested.",
   },
   {
     number: 20,
@@ -961,8 +961,8 @@ export const ROADMAP_STAGES = [
       {
         title: "Packages and billing",
         items: [
-          "Request a package from inside the Workspace with your contact details and NayaPay or bank transfer as the payment method; a confirmation email arrives straight away",
-          "Prices in USD, or in PKR for companies in Pakistan, with the pilot discount and setup fee shown before you send",
+          "Request a package from inside the Workspace with your contact details and how you will pay (bank transfer, NayaPay for USD and PKR, or a card payment link on larger invoices); a confirmation email arrives straight away",
+          "Prices in USD, EUR (Europe), GBP (UK) or PKR (Pakistan), with the pilot discount and setup fee shown before you send",
           "Numbered PDF invoices with the payment details, emailed in one click by the Inaya team",
           "The workspace opens as soon as the payment is confirmed, and the company is emailed when its package is active",
           "Extra users on top of a package, up to each package's limit, and upgrades to a larger package",
@@ -1312,6 +1312,31 @@ export const ROADMAP_STAGES = [
       { title: "After March 2027", items: ["Deel Global Payroll", "Avalara AvaTax (US sales tax)", "HMRC live filing (needs the registered company)"] },
     ],
     notes: "Comes with the AI Gateway: included in Enterprise, part of the Business add-on. HMRC VAT filing live-tested in HMRC's sandbox on 29 November 2026 (form bundle 587570347592). Employment Hero live sync waits on a customer or trial key.",
+  },
+  {
+    number: 51,
+    title: "Quality Control and Available-to-Promise in Inventory",
+    status: ROADMAP_STATUS.LIVE,
+    description: "One rule for what you can sell or promise at each branch, used by the till, sales orders, the web store, Shopify, WooCommerce and Inaya Connect: usable stock is on hand minus anything awaiting inspection, on hold, damaged, rejected or expired, and available-to-promise is usable stock minus what is reserved. Goods can be inspected before they are sold, and an order that can't be promised says why and when more is expected.",
+    securityStatement: "Nothing is cancelled, written off or returned automatically: people decide. A second approval must come from a different quality manager, every decision is recorded and can be reversed once without rewriting history, and branch access applies to every read and write.",
+    groups: [
+      { title: "Availability", items: ["Inventory > Availability: on hand, held back, promised and still available, per branch", "In-transit and incoming stock shown as projected, never as available today", "Expired batches never sold or picked", "Order promise check: shortfall, the reason, other branches with stock, and the next purchase order"] },
+      { title: "Quality", items: ["Inspections for purchase receipts, customer returns and transfers, with sampling and checklists", "Holds, quarantine and a second approval by a different manager", "Alerts for slow inspections, stock on hold, expiry, orders at risk and supplier rejections", "Nine reports, including supplier quality and blocked orders"] },
+    ],
+    notes: "Released 7 December 2026. The availability rule applies to every company. Quality control is included in Enterprise and is a $29 / €29 / £25 / PKR 5,000 a month add-on on Professional and Business.",
+  },
+  {
+    number: 52,
+    title: "December 2026: Your Own Storage, Faster Restores, Company Sign-in for the NAS, and Euro and Pound Prices",
+    status: ROADMAP_STATUS.LIVE,
+    description: "A round of improvements for IT teams and for customers outside Pakistan: keep a bucket's data in the company's own S3-compatible storage, restore and clone snapshots without re-uploading, give the office NAS a copy at a second site and company sign-in, and pay in euros or pounds.",
+    securityStatement: "Data sent to a company's own storage is still encrypted and split with the company's own key before it leaves Inaya, so the provider only sees ciphertext. Only owners and admins can route a bucket, and only to a storage connection that passed its own write, read and delete test. NAS directory join passwords are passed through and never stored.",
+    groups: [
+      { title: "Storage", items: ["Route a bucket to the company's own S3-compatible storage (AWS S3 in a chosen region, MinIO, Ceph, Wasabi and others)", "Fast snapshot restore, copy and clone that reuse the stored encrypted pieces", "Deleted documents can be restored for 30 days, then their stored bytes are removed (legal holds and retention dates are respected)"] },
+      { title: "Sovereign NAS", items: ["Replication to a second machine over SSH, checksum-verified", "Active Directory and LDAP sign-in for shares", "Azure Blob Storage as a backup target"] },
+      { title: "Billing and apps", items: ["Prices in euros for Europe and pounds for the UK (excluding VAT)", "Card payment link on larger invoices, alongside bank transfer and NayaPay", "Mac desktop app for Apple Silicon and Intel", "User guide version 4, with Mac and restaurant sections"] },
+    ],
+    notes: "Live 8 December 2026. Tested with automated tests against real software: NAS replication with an SSH server standing in for the second machine, directory sign-in against a real Samba AD domain controller and OpenLDAP, Azure against Microsoft's Azurite emulator. Not yet run with a customer's own Microsoft domain or a live Azure account.",
   },
 ];
 

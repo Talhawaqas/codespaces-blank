@@ -2,7 +2,7 @@
 slug: ai-bookkeeper
 title: "AI Bookkeeper"
 description: "Capture bills and receipts from upload, email and WhatsApp, import bank statements, and let the AI categorize, match and reconcile. It recommends; your permissions and approvals decide. Every step is audited and recorded as evidence."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, finance-manager, finance-staff, auditor, it-admin]

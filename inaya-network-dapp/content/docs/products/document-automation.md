@@ -2,7 +2,7 @@
 slug: document-automation
 title: Document & Invoice Automation
 description: Turn your Finance, CRM and Procurement records into official, numbered, encrypted, verifiable documents — with approval, secure delivery and a full evidence trail.
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [finance-team, business-admin, auditor]

@@ -2,7 +2,7 @@
 slug: identity-lifecycle
 title: "Joiner, Mover, Leaver"
 description: "What happens to Inaya access when someone joins, changes team or leaves; how immediate revocation works, its states, and the honest limits on tokens and sessions."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [it-admin, security-admin, auditor]

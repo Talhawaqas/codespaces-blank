@@ -2,7 +2,7 @@
 slug: identity-reconciliation-review
 title: "Reconciliation, Access Review and Orphans"
 description: "Find drift between your directory and Inaya, certify who should have access, expire temporary access, and find work left without an owner. Reports and decisions only; nothing is deleted or reassigned silently."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [it-admin, security-admin, auditor]

@@ -2,14 +2,14 @@
 slug: ai-gateway
 title: "AI Gateway: use ChatGPT or Claude with Inaya"
 description: "Connect Claude or ChatGPT to Inaya Business OS: ask about live sales, stock, finance, payroll, work orders and more, prepare drafts, request approvals and (Enterprise) let managers make confirmed, undoable changes, all under your Inaya permissions."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, operations, finance]
 status: live
 version: current
 tags: [ai gateway, mcp, model context protocol, chatgpt, claude, openai, anthropic, connector, ai assistant, oauth]
-lastVerifiedAt: "2026-11-29"
+lastVerifiedAt: "2026-12-08"
 relatedDocs: [payroll-tax-providers, sign-in-and-package-features]
 ---
 
@@ -33,8 +33,8 @@ Then sign in to Inaya (passkey, company SSO or email link), choose the company, 
 
 | Level | Examples | Who |
 |---|---|---|
-| Read | Sales by branch, overdue invoices, stock and low stock, work orders, payroll summary, CRM, procurement, HR, documents, insights | Everyone with the gateway, within their access |
-| Draft | VAT return draft, client letters, reports: nothing saved or sent | Business add-on and Enterprise |
+| Read | Sales by branch, overdue invoices, stock and low stock, work orders, payroll summary, CRM, procurement, HR, documents, insights; since December 2026 also online orders, support tickets, timesheets, automations, loyalty, e-signatures, customer requests, Evidence Graph business events and What-If Studio results | Everyone with the gateway, within their access |
+| Draft | VAT return draft, client letters, reports, WhatsApp replies through Inaya Connect: nothing saved or sent | Business add-on and Enterprise |
 | Approval request | "Approve this expense", "move this purchase order": a person approves it in Inaya | Enterprise, if your admin allows it |
 | Change | Tasks, CRM, documents, expense/leave/purchase decisions, invoice send/cancel, stock transfer requests and counts, work orders | Enterprise, if allowed; owners, admins, Finance Controllers and the area's manager; previewed and confirmed; 100 a day; undo by managers/admins |
 

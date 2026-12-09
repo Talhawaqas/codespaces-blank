@@ -2,7 +2,7 @@
 slug: power-bi
 title: "Microsoft Power BI: Connect, Refresh and Data Dictionary"
 description: "Build your own Power BI dashboards on Inaya Business OS data: install the Inaya connector, sign in securely, load the starter reports, set up scheduled refresh, and look up every dataset, field and metric. Enterprise package, or an add-on for Business."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [business-admin, finance, operations, it-admin, analyst]

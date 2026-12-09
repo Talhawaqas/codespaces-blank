@@ -1,7 +1,7 @@
 # Release notes: Quality-Controlled Inventory & Intelligent ATP
 
 SOW: *Inaya Business OS — Quality-Controlled Inventory & Intelligent Available-to-Promise (ATP)*, 7 Dec 2026.
-Branch: `main-8783hm`. **Not deployed.** Production rollout needs the owner's explicit approval (SOW §14).
+Branch: `main-8783hm`. **Live in production (December 2026)**, with the owner's approval (SOW §14).
 
 ## What changes for users
 

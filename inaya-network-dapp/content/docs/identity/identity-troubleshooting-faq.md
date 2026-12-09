@@ -2,7 +2,7 @@
 slug: identity-troubleshooting-faq
 title: "Identity Integration Troubleshooting and FAQ"
 description: "Why an event was refused, ignored or parked, what to check first, and answers to the questions administrators ask most."
-product: Business Workspace
+product: Inaya Business OS
 category: how-to
 contentType: Product Guide
 audience: [it-admin, msp, developer]

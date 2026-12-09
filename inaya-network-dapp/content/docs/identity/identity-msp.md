@@ -2,7 +2,7 @@
 slug: identity-msp
 title: "MSP Multi-Tenancy"
 description: "How a managed service provider manages customer organizations through Inaya identity automation without ever crossing tenant boundaries, with delegated technician roles."
-product: Business Workspace
+product: Inaya Business OS
 category: guide
 contentType: Product Guide
 audience: [msp, it-admin, security-admin]
