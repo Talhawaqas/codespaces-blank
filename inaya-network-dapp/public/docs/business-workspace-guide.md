@@ -34,6 +34,14 @@ The pricing page shows your own currency: euros in Europe, pounds in the UK, rup
 3. Our team contacts you within one working day and emails an invoice.
 4. Pay using the invoice number as the reference. Larger invoices also include a card payment link. We switch your package on as soon as the payment arrives and email you.
 
+**Use the desktop app (Windows, Mac or Linux)**
+
+1. Go to inayanetwork.com/download and find "Inaya Business Workspace".
+2. Windows: run the installer. If Windows shows a SmartScreen warning, press "More info", then "Run anyway".
+3. Mac (Apple Silicon or Intel): open the .dmg file and drag the app into Applications. The first time, macOS blocks it once because it isn't signed with an Apple certificate yet: go to System Settings > Privacy & Security and press "Open Anyway".
+4. Linux: use the AppImage or the .deb file.
+5. Sign in exactly as on the website. The app updates itself and opens in ERP mode.
+
 **Sign in next time**
 
 1. Go to inayanetwork.com/business and press "Sign in".
