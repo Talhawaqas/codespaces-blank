@@ -40,6 +40,7 @@ export default async function CliToolPage({ params }) {
               <a key={os} href={`/download/node?os=${os}`} className="font-medium text-[#0B63E5] dark:text-[#5AA9FF] border border-[#0B63E5]/30 dark:border-[#5AA9FF]/30 rounded-md px-3 py-1.5 hover:bg-[#0B63E5]/5">{label}</a>
             ))}
           </div>
+          <p className="text-sm mt-3"><a href="/docs/inaya-node-operator-guide.pdf" target="_blank" rel="noopener" className="text-[#0B63E5] dark:text-[#5AA9FF] hover:underline">Read the Node Operator Guide (PDF)</a>: setup, backup, registration, rewards and troubleshooting.</p>
         </div>
       )}
 

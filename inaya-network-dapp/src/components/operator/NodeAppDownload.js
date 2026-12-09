@@ -34,6 +34,8 @@ export default function NodeAppDownload({ compact = false }) {
       <p className="text-[var(--inaya-text-muted)] text-[11px] text-center">
         First launch shows a one-time security prompt because the app isn&apos;t code-signed yet.{" "}
         <a href="/download/node" className="underline">All downloads and instructions</a>
+        {" · "}
+        <a href="/docs/inaya-node-operator-guide.pdf" target="_blank" rel="noopener" className="underline">Node Operator Guide (PDF)</a>
       </p>
     </div>
   );

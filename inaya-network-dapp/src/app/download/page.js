@@ -130,6 +130,7 @@ const APPS = [
     tagline: "Node Operator App",
     description: "Run an Inaya node without the command line: create or import a wallet, register your node with one click, and keep it online from the tray. Shows uptime, rewards and balance. Uses the same wallet as the command-line node daemon.",
     note: null,
+    guide: { href: "/docs/inaya-node-operator-guide.pdf", label: "Node Operator Guide (PDF, step by step)" },
     webLink: { href: "/operator", label: "inayanetwork.com/operator" },
     downloads: [
       { os: "Windows", icon: "🪟", file: "/download/node?os=windows", label: "Download for Windows", sub: ".exe installer · x64",
@@ -199,6 +200,9 @@ export default function DownloadHubPage() {
               {app.name} <span className="text-[#8a96ab] font-semibold">— {app.tagline}</span>
             </h2>
             <p className="text-[#94a3b8] text-sm mb-2 max-w-2xl">{app.description}</p>
+            {app.guide && (
+              <p className="text-sm mb-2"><a href={app.guide.href} target="_blank" rel="noopener" className="text-[#00f2fe] hover:underline">📘 {app.guide.label}</a></p>
+            )}
             {app.note && (
               <p className="text-[#94a3b8] text-sm mb-2 max-w-2xl">
                 <strong className="text-slate-200">Wallet connection:</strong>{" "}
