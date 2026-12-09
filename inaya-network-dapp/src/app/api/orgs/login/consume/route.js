@@ -32,7 +32,7 @@ export async function GET(req) {
     return NextResponse.redirect(`${origin}/business?mfaPending=${mfaPendingToken}`);
   }
 
-  const safeReturn = typeof result.returnTo === "string" && (/^\/business\/(ai-authorize|powerbi-authorize)\?/.test(result.returnTo) || /^\/(sales|partners)$/.test(result.returnTo)) && !result.returnTo.includes("//") ? result.returnTo : null;
+  const safeReturn = typeof result.returnTo === "string" && (/^\/business\/(ai-authorize|powerbi-authorize)\?/.test(result.returnTo) || /^\/(sales|partners|ops)$/.test(result.returnTo)) && !result.returnTo.includes("//") ? result.returnTo : null;
   const response = NextResponse.redirect(`${origin}${safeReturn || "/business?orgLoggedIn=true"}`);
   response.cookies.set(SESSION_COOKIE, result.sessionToken, {
     httpOnly: true,

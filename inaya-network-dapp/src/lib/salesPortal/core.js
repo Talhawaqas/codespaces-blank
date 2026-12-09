@@ -65,10 +65,15 @@ export async function managerFromRequest(req) {
   if (m && ["owner", "admin"].includes(m.role)) { roles.add("manager"); roles.add("finance"); }
   if (m?.salesRole === "manager") roles.add("manager");
   if (m && ["manager", "controller"].includes(m.financeRole)) roles.add("finance");
+  // Finance preparer (Finance & Sales Operations Lead): reviews the ledger, prepares payout batches, records payment
+  // references. Approval of commission and payouts is the owner's alone (Team Member Agreement clause 3).
+  if (m && m.financePreparer === true && ["staff", "manager", "controller"].includes(m.financeRole)) roles.add("prep");
+  if (roles.has("finance")) roles.add("prep");
   if (!roles.size) fail(403, "Only Inaya management can open the partner console.", "NOT_MANAGER");
   return { email, roles: [...roles], isOwner: m.role === "owner" };
 }
-export const need = (ctx, role) => { if (!ctx.roles.includes(role)) fail(403, role === "finance" ? "Only finance can do this." : "Only sales management can do this.", "FORBIDDEN"); };
+const NEED_MSG = { finance: "Only finance can do this.", prep: "Only finance can do this.", owner: "Only the owner can approve this.", manager: "Only sales management can do this." };
+export const need = (ctx, role) => { const ok = role === "owner" ? ctx.isOwner : ctx.roles.includes(role); if (!ok) fail(403, NEED_MSG[role] || "Not allowed.", "FORBIDDEN"); };
 
 /** Used by /api/orgs/login/request: an active sales partner may receive a sign-in link. */
 export async function isSignInPartner(email) {
@@ -318,9 +323,22 @@ export async function ackAnnouncement(p, id) { const c = await col(); await c.up
 // ---------------------------------------------------------------- commission policy (rates live ONLY here)
 export const DEFAULT_POLICY = { version: 1, effectiveFrom: "2026-11-29", protectionDays: 90, extensionDays: 90, refundWindowDays: 90, monthlyMonths: 10, partialRefund: "proportional", resignTailDays: 30, annualTailDaysWithoutCause: 60, rates: { business: { annual: 0.15, monthly: 0.10 }, enterprise: { annual: 0.20, monthly: 0.15 } }, source: "Independent Sales Representative Agreement v1.0, Schedule A and clauses 3, 4, 12" };
 export async function currentPolicy() { const c = await col(); const p = await c.find({ ...scope(), kind: K.policy }).sort({ version: -1 }).limit(1).next(); return p ? p.policy : DEFAULT_POLICY; }
+/** The Finance & Sales Operations Lead's own commission (Team Member Agreement clause 4), kept in the same versioned policy.
+ *  Personal details live only in the database, never in code. null = not configured. */
+export function cleanOpsLead(v) {
+  if (v === null) return null;
+  if (!v || typeof v !== "object") return undefined;
+  const email = normalizeEmail(v.email); if (!isValidEmail(email)) fail(400, "Enter the team member's email.", "OPS_EMAIL");
+  const rate = Number(v.rate); if (!(rate > 0 && rate <= 0.2)) fail(400, "The team member's rate must be above 0% and at most 20%.", "OPS_RATE");
+  const startDate = String(v.startDate || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) fail(400, "Enter the start date.", "OPS_START");
+  const months = Number(v.monthlyMonths || 10); if (!(Number.isInteger(months) && months >= 1 && months <= 36)) fail(400, "Monthly commission months must be 1 to 36.", "OPS_MONTHS");
+  const endDate = v.endDate ? String(v.endDate).slice(0, 10) : null; const endType = endDate ? (["resigned", "without_cause", "for_cause"].includes(v.endType) ? v.endType : "resigned") : null;
+  return { email, name: t(v.name, 80) || null, rate, startDate, monthlyMonths: months, packages: PACKAGES, endDate, endType };
+}
 export async function savePolicy(ctx, policy) {
   if (!ctx.isOwner) fail(403, "Only the owner can change the commission policy.", "OWNER_ONLY");
   const cur = await currentPolicy(); const next = { ...cur, ...policy, rates: { ...cur.rates, ...(policy.rates || {}) }, version: (cur.version || 1) + 1, effectiveFrom: policy.effectiveFrom || new Date().toISOString().slice(0, 10) };
+  if ("opsLead" in (policy || {})) { const o = cleanOpsLead(policy.opsLead); if (o === undefined) fail(400, "Invalid team member commission.", "OPS"); next.opsLead = o; } else next.opsLead = cur.opsLead || null;
   for (const pk of PACKAGES) for (const b of ["annual", "monthly"]) { const r = Number(next.rates[pk]?.[b]); if (!(r >= 0 && r <= 0.5)) fail(400, "Rates must be between 0% and 50%.", "RATE"); }
   const c = await col(); await c.insertOne({ ...scope(), kind: K.policy, version: next.version, policy: next, createdAt: nowIso(), createdBy: ctx.email }); await audit(ctx.email, "SALES_POLICY_VERSION", null, { version: next.version }); return next;
 }

@@ -41,7 +41,7 @@ export async function transitionExpense({ orgId, expenseId, action, membership, 
 
   const updated = await expenses.findOneAndUpdate(
     { _id: expenseObjectId, orgId: orgObjectId, status: fromFilter },
-    { $set: { status: definition.to, updatedAt: now } },
+    { $set: { status: definition.to, updatedAt: now, ...(definition.requiresManage ? { decidedBy: actorEmail, decidedAt: now, decisionNote: note ? String(note).slice(0, 500) : null } : {}) } },
     { returnDocument: "after" }
   );
   if (!updated) {

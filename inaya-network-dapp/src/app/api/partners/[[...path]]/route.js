@@ -1,6 +1,7 @@
 // app/api/partners/[[...path]]/route.js -- Inaya Sales Partner Portal management API (/partners console).
 // Access: membership of Inaya's own company. owner/admin = manager + finance; salesRole manager = manager;
-// financeRole manager/controller = finance (commission review, approval and payouts only).
+// financeRole manager/controller = finance; a finance preparer = prep (review, prepare payout batches, record references).
+// Approving commission or a payout batch is the OWNER's alone, never for a batch that pays the approver.
 import { NextResponse } from "next/server";
 import * as S from "../../../../lib/salesPortal/core.js";
 import * as C from "../../../../lib/salesPortal/commission.js";
@@ -20,11 +21,12 @@ async function customers() {
 
 export async function GET(req) {
   try {
-    const ctx = await S.managerFromRequest(req); const isMgr = ctx.roles.includes("manager"); const isFin = ctx.roles.includes("finance");
+    const ctx = await S.managerFromRequest(req); const isMgr = ctx.roles.includes("manager");
     const out = { me: ctx, stages: S.STAGES, policy: await S.currentPolicy() };
     out.partners = await S.listPartners(ctx);
     if (isMgr) Object.assign(out, { leads: await S.allLeads(ctx), opps: await S.allOpps(ctx), support: await S.allSupport(ctx), materials: await S.listMaterials({ includeArchived: true }), announcements: await S.listAnnouncements(null), customers: await customers() });
-    if (isFin) out.ledger = await C.allEntries(ctx);
+    if (ctx.roles.includes("prep")) { out.ledger = await C.allEntries(ctx); out.batches = await C.listBatches(ctx); out.opsLead = out.policy.opsLead ? { email: out.policy.opsLead.email, name: out.policy.opsLead.name } : null; }
+    if (!ctx.isOwner && out.policy) out.policy = { ...out.policy, opsLead: out.policy.opsLead ? { name: out.policy.opsLead.name, email: out.policy.opsLead.email } : null };
     return ok(out);
   } catch (e) { return err(e); }
 }
@@ -43,7 +45,10 @@ export async function POST(req, { params }) {
     if (a === "announcements") return ok(await S.publishAnnouncement(ctx, b));
     if (a === "support" && id) { S.need(ctx, "manager"); return ok(await S.replySupport(ctx.email, {}, id, b)); }
     if (a === "policy") return ok({ policy: await S.savePolicy(ctx, b) });
-    if (a === "commission" && id === "sync") { S.need(ctx, "finance"); return ok(await C.syncCommissions()); }
+    if (a === "commission" && id === "sync") { S.need(ctx, "prep"); return ok(await C.syncCommissions()); }
+    if (a === "batches" && !id) return ok({ batch: await C.prepareBatch(ctx, b) });
+    if (a === "batches" && sub === "decide") return ok(await C.decideBatch(ctx, id, b));
+    if (a === "batches" && sub === "paid") return ok(await C.recordBatchPaid(ctx, id, b));
     if (a === "commission" && id === "approve") return ok(await C.approveEntries(ctx, b.ids));
     if (a === "commission" && id === "payout") return ok(await C.recordPayout(ctx, b));
     if (a === "commission" && sub === "partial-refund") return ok({ entry: await C.partialRefund(ctx, id, b) });

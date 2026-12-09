@@ -1,0 +1,281 @@
+// src/lib/opsPortal/core.js -- Inaya Finance & Sales Operations portal (/ops). Owner decision 9 Dec 2026.
+//
+// One page for Inaya's Finance & Sales Operations Lead (the "preparer") and for the owner who approves. It is built on what
+// already exists, inside Inaya's own Business OS company (homeOrgId, the same company the Sales Partner Portal uses):
+//   expenses        org expenses + the existing DRAFT -> PENDING_APPROVAL -> APPROVED|REJECTED workflow
+//   receipts/bank   the AI Bookkeeper (receipt capture, statement import, matching, the month-close checklist)
+//   sales team      the /partners console; commission batches in lib/salesPortal/commission.js
+// The preparer's membership carries accessScope "finance_sales_ops" (lib/accessScope.js), financeRole "staff",
+// financePreparer true and salesRole "manager": he records, imports, matches and prepares; the owner approves every payment.
+// No new collections: portal records (report log, reminder log) live in calendar_records under kind "ops_*".
+
+import { getOrgCollections, getRawSessionToken, getSession, getMembership, normalizeEmail, isValidEmail, toObjectId, generateToken, hashToken, MAGIC_LINK_TTL_MS } from "../orgs.js";
+import { ccol, nowIso } from "../commerce/store.js";
+import { logOrgActivity } from "../org-activity-log.js";
+import { homeOrgId, currentPolicy, savePolicy, allLeads } from "../salesPortal/core.js";
+
+export const SCOPE = "finance_sales_ops";
+export const DEADLINES = { closeDay: 10, reportDay: 10, payoutDay: 15, reminderDays: [5, 10, 15] };
+const K = { report: "ops_report", reminder: "ops_reminder" };
+
+export class OpsError extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; } }
+export const fail = (status, message, code) => { throw new OpsError(status, message, code); };
+const oid = () => toObjectId(homeOrgId());
+const r2 = (n) => Math.round(n * 100) / 100;
+
+export async function audit(actor, action, metadata = {}) {
+  await logOrgActivity({ orgId: oid(), recordType: "OPS_PORTAL", recordId: null, actorEmail: actor, action, metadata }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- periods and deadlines (pure)
+/** The month being closed on `now`: the previous calendar month (UTC). */
+export function closingPeriod(now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+/** Deadlines for this month, each with days left (negative = overdue). */
+export function deadlines(now = new Date()) {
+  const y = now.getUTCFullYear(), m = now.getUTCMonth(); const today = Date.UTC(y, m, now.getUTCDate());
+  const at = (day) => { const t = Date.UTC(y, m, day); return { date: new Date(t).toISOString().slice(0, 10), daysLeft: Math.round((t - today) / 86400000) }; };
+  const period = closingPeriod(now);
+  return [
+    { key: "close", label: `Close ${period}: every expense recorded with its receipt, statements matched`, ...at(DEADLINES.closeDay) },
+    { key: "report", label: `Send the ${period} report to the owner`, ...at(DEADLINES.reportDay) },
+    { key: "payouts", label: `Commission for ${period}: batches prepared, approved and paid`, ...at(DEADLINES.payoutDay) },
+  ];
+}
+
+// ---------------------------------------------------------------- identity
+/** { email, role: "owner" | "preparer", membership }. Owner/admin approve; a preparer prepares. Nobody else. */
+export async function opsContext(req) {
+  const s = await getSession(getRawSessionToken(req)); if (!s) fail(401, "Please sign in.", "NO_SESSION");
+  const email = normalizeEmail(s.email); const m = await getMembership(homeOrgId(), email);
+  if (!m) fail(403, "This workspace is for Inaya's finance team.", "NOT_MEMBER");
+  if (["owner", "admin"].includes(m.role)) return { email, role: "owner", isOwner: m.role === "owner", membership: m };
+  if (m.accessScope === SCOPE || m.financePreparer === true) return { email, role: "preparer", isOwner: false, membership: m };
+  fail(403, "This workspace is for Inaya's finance team.", "NOT_OPS");
+}
+
+// ---------------------------------------------------------------- dashboard
+async function bk() { const { getBookkeeperCollections } = await import("../bookkeeper/db.js"); return getBookkeeperCollections(); }
+
+export async function dashboard(ctx, now = new Date()) {
+  const { db, departments, expenses } = await getOrgCollections(); const org = oid(); const period = closingPeriod(now);
+  const [depts, exps] = await Promise.all([
+    departments.find({ orgId: org }).project({ name: 1 }).toArray(),
+    expenses.find({ orgId: org, deletedAt: null }).sort({ expenseDate: -1 }).limit(2000).toArray(),
+  ]);
+  const ids = exps.map((e) => e._id);
+  const withAttachment = new Set((ids.length ? await db.collection("attachments").find({ orgId: org, relatedRecordType: "EXPENSE", relatedRecordId: { $in: [...ids, ...ids.map(String)] } }).project({ relatedRecordId: 1 }).toArray() : []).map((a) => String(a.relatedRecordId)));
+  const hasReceipt = (e) => !!e.bookkeeperDocumentId || withAttachment.has(String(e._id));
+  const expenseView = (e) => ({ id: String(e._id), departmentId: String(e.departmentId), vendor: e.vendor, category: e.category, amount: e.amount, currency: e.currency, expenseDate: e.expenseDate, description: e.description || null, status: e.status, createdBy: e.createdByEmail, receipt: hasReceipt(e), source: e.source || null, note: e.decisionNote || e.reviewNote || null });
+
+  let sources = [], unmatched = 0, openReview = 0, docsToCheck = 0, scan = null, periods = [];
+  try {
+    const c = await bk();
+    sources = (await c.bkSources.find({ orgId: org, status: "ACTIVE" }).toArray()).map((s) => ({ id: String(s._id), name: s.name, type: s.type, currency: s.currency || null, departmentId: String(s.departmentId), lastSyncAt: s.lastSyncAt || null }));
+    [unmatched, openReview, docsToCheck] = await Promise.all([
+      c.bkTransactions.countDocuments({ orgId: org, status: { $in: ["UNMATCHED", "EXCEPTION", "HUMAN_REVIEW", "SUGGESTED"] } }),
+      c.bkReviewItems.countDocuments({ orgId: org, status: "OPEN" }),
+      c.bkDocuments.countDocuments({ orgId: org, status: { $in: ["NEEDS_REVIEW", "EXTRACTED"] }, postedExpenseId: { $exists: false } }),
+    ]);
+    const PER = await import("../bookkeeper/period.js");
+    scan = await PER.scanPeriod({ orgId: org, period });
+    periods = (await PER.listPeriods({ orgId: org })).periods;
+  } catch (e) { console.error("ops dashboard bookkeeper:", e.message); }
+
+  const S = await import("../salesPortal/commission.js");
+  const sctx = { email: ctx.email, roles: ["prep", ...(ctx.role === "owner" ? ["manager", "finance"] : ["manager"])], isOwner: ctx.isOwner };
+  let ledger = [], batches = [], leadsWaiting = 0, mine = null;
+  try {
+    ledger = await S.allEntries(sctx); batches = await S.listBatches(sctx);
+    leadsWaiting = (await allLeads({ ...sctx, roles: ["manager"] })).filter((l) => ["submitted", "duplicate_review", "under_review"].includes(l.status)).length;
+    if (ctx.role === "preparer") mine = await S.opsStatement(ctx.email);
+  } catch (e) { console.error("ops dashboard sales:", e.message); }
+  const sum = (rows) => { const o = {}; for (const x of rows) o[x.currency] = r2((o[x.currency] || 0) + x.amount); return o; };
+
+  const reports = await (await ccol()).find({ orgId: org, kind: K.report }).sort({ sentAt: -1 }).limit(24).toArray();
+  const views = exps.map(expenseView);
+  const inPeriod = views.filter((e) => String(e.expenseDate || "").slice(0, 7) === period);
+  const todo = [
+    { key: "drafts", label: "Expenses in draft: add the receipt and submit them", count: views.filter((e) => e.status === "DRAFT").length, tab: "expenses", who: "preparer" },
+    { key: "rejected", label: "Expenses rejected by the owner: read the note and record a corrected copy if needed", count: views.filter((e) => e.status === "REJECTED").length, tab: "expenses", who: "preparer" },
+    { key: "no_receipt", label: `Expenses in ${period} with no receipt`, count: inPeriod.filter((e) => !e.receipt && e.status !== "CANCELLED").length, tab: "expenses", who: "preparer" },
+    { key: "receipts", label: "Receipts read by the Bookkeeper, waiting to be checked and posted", count: docsToCheck, tab: "receipts", who: "preparer" },
+    { key: "unmatched", label: "Bank lines not yet matched to an expense or invoice", count: unmatched, tab: "bank", who: "preparer" },
+    { key: "review", label: "Bookkeeping questions to resolve", count: openReview, tab: "bank", who: "preparer" },
+    { key: "leads", label: "Account Manager leads waiting for review", count: leadsWaiting, href: "/partners", who: "preparer" },
+    { key: "commission", label: "Commission earned and not yet in a payout batch", count: ledger.filter((e) => e.status === "earned" && e.amount !== 0 && !e.batchId).length, href: "/partners", who: "preparer" },
+    { key: "to_record", label: "Approved payouts: record the transfer reference once paid", count: batches.filter((b) => b.status === "approved").length, href: "/partners", who: "preparer" },
+    { key: "approve_expenses", label: "Expenses waiting for your approval", count: views.filter((e) => e.status === "PENDING_APPROVAL").length, tab: "approvals", who: "owner" },
+    { key: "approve_batches", label: "Payout batches waiting for your approval", count: batches.filter((b) => b.status === "prepared").length, tab: "approvals", who: "owner" },
+    { key: "to_pay", label: "Approved payouts for you to pay", count: batches.filter((b) => b.status === "approved").length, tab: "approvals", who: "owner" },
+  ].filter((t) => t.who === ctx.role);
+
+  return {
+    me: { email: ctx.email, role: ctx.role, isOwner: ctx.isOwner }, orgId: String(org), period, deadlines: deadlines(now),
+    departments: depts.map((d) => ({ id: String(d._id), name: d.name })), sources, todo,
+    expenses: views.slice(0, 500), periodSummary: { period, count: inPeriod.length, byStatus: inPeriod.reduce((o, e) => ((o[e.status] = (o[e.status] || 0) + 1), o), {}), total: sum(inPeriod.filter((e) => ["APPROVED", "PENDING_APPROVAL"].includes(e.status))), noReceipt: inPeriod.filter((e) => !e.receipt && e.status !== "CANCELLED").length },
+    bank: { unmatched, openReview, docsToCheck, scan, periods },
+    sales: { leadsWaiting, earnedUnbatched: sum(ledger.filter((e) => e.status === "earned" && !e.batchId)), batches },
+    myCommission: mine, reports: reports.map((r) => ({ period: r.period, sentAt: r.sentAt, sentBy: r.sentBy, to: r.to })),
+  };
+}
+
+// ---------------------------------------------------------------- setup (owner): the team member's access, his commission terms, bookkeeping accounts
+export function presetMembership({ email, departmentIds }) {
+  return { email, role: "member", financeRole: "staff", financePreparer: true, salesRole: "manager", accessScope: SCOPE, departmentIds };
+}
+
+/** Saves (does NOT send) the team member's restricted membership and commission terms; creates missing bookkeeping accounts. */
+export async function setup(ctx, { name, email: rawEmail, startDate, rate = 0.05, accounts = [] }) {
+  if (!ctx.isOwner) fail(403, "Only the owner can set this up.", "OWNER_ONLY");
+  const email = normalizeEmail(rawEmail); if (!isValidEmail(email)) fail(400, "Enter the team member's email.", "EMAIL");
+  if (email === ctx.email) fail(400, "Use the team member's email, not yours.", "SELF");
+  const { orgMembers, departments } = await getOrgCollections(); const org = oid(); const now = nowIso();
+  const existing = await orgMembers.findOne({ orgId: org, email });
+  if (existing && ["owner", "admin"].includes(existing.role)) fail(409, "That person is an owner or admin; a restricted workspace can't be applied.", "IS_ADMIN");
+  let depts = await departments.find({ orgId: org }).project({ _id: 1 }).toArray();
+  if (!depts.length) { const r = await departments.insertOne({ orgId: org, name: "Finance & Operations", createdAt: now, createdByEmail: ctx.email }); depts = [{ _id: r.insertedId }]; }
+  const preset = presetMembership({ email, departmentIds: depts.map((d) => d._id) });
+  await orgMembers.updateOne({ orgId: org, email }, { $set: { orgId: org, ...preset, ...(existing?.status === "active" ? {} : { status: "invited", invitedAt: now }), opsSetupAt: now, opsSetupBy: ctx.email }, $unset: { hrRole: "", legalRole: "", healthRole: "", adminRoles: "" } }, { upsert: true });
+  await savePolicy({ email: ctx.email, isOwner: true }, { opsLead: { email, name, rate, startDate, monthlyMonths: 10 } });
+
+  const made = [];
+  if (accounts.length) {
+    const SRC = await import("../bookkeeper/sources.js"); const c = await bk();
+    const have = new Set((await c.bkSources.find({ orgId: org, status: "ACTIVE" }).project({ name: 1 }).toArray()).map((s) => s.name.toLowerCase()));
+    for (const a of accounts.slice(0, 8)) {
+      const nm = String(a.name || "").trim(); if (!nm || have.has(nm.toLowerCase())) continue;
+      const r = await SRC.createSource({ orgId: org, type: a.type === "UPLOAD" ? "UPLOAD" : "BANK_ACCOUNT", name: nm, departmentId: String(depts[0]._id), currency: a.type === "UPLOAD" ? null : String(a.currency || "PKR").toUpperCase(), actor: ctx.email });
+      if (r.error) made.push({ name: nm, error: r.error }); else made.push({ name: nm, id: r.source?.sourceId || r.source?.id || null });
+    }
+  }
+  await audit(ctx.email, "OPS_MEMBER_SETUP", { email, departments: depts.length, accounts: made.length });
+  return { saved: true, status: existing?.status === "active" ? "active" : "invited", accounts: made, note: "Nothing was sent. Use Send invite when you're ready." };
+}
+
+/** Owner: email the sign-in invite. The member must already be set up with the restricted workspace. */
+export async function sendInvite(ctx, { email: rawEmail }, origin) {
+  if (!ctx.isOwner) fail(403, "Only the owner can send the invite.", "OWNER_ONLY");
+  const email = normalizeEmail(rawEmail); const { orgMembers, magicLinks, orgs } = await getOrgCollections(); const org = oid();
+  const m = await orgMembers.findOne({ orgId: org, email }); if (!m || m.accessScope !== SCOPE) fail(409, "Set up the team member first.", "NOT_SETUP");
+  const token = generateToken();
+  await magicLinks.insertOne({ tokenHash: hashToken(token), email, orgId: org, purpose: "invite", expiresAt: new Date(Date.now() + MAGIC_LINK_TTL_MS).toISOString(), usedAt: null, createdAt: nowIso() });
+  const o = await orgs.findOne({ _id: org }, { projection: { name: 1 } });
+  const { sendMagicLinkEmail } = await import("../email.js");
+  const r = await sendMagicLinkEmail({ to: email, url: `${origin}/api/orgs/login/consume?token=${token}`, purpose: "invite", orgName: o?.name || "Inaya Network" });
+  await audit(ctx.email, "OPS_INVITE_SENT", { email, sent: !!r?.sent });
+  return { sent: !!r?.sent };
+}
+
+// ---------------------------------------------------------------- monthly report (clause 3.2)
+export async function buildReport(ctx, period) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(period))) fail(400, "Choose a month.", "PERIOD");
+  const d = await dashboard(ctx, new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 5)));
+  const exps = d.expenses.filter((e) => String(e.expenseDate || "").slice(0, 7) === period && e.status !== "CANCELLED");
+  const byCat = {}; for (const e of exps.filter((x) => ["APPROVED", "PENDING_APPROVAL"].includes(x.status))) { const k = `${e.category}|${e.currency}`; byCat[k] = r2((byCat[k] || 0) + e.amount); }
+  const S = await import("../salesPortal/commission.js");
+  const ledger = await S.allEntries({ email: ctx.email, roles: ["prep"], isOwner: ctx.isOwner });
+  const earned = ledger.filter((e) => String(e.earnedAt || "").slice(0, 7) === period && e.amount !== 0);
+  const byPayee = {}; for (const e of earned) { const k = `${e.earner === "ops" ? "Finance & Sales Ops Lead" : e.partnerId}|${e.currency}`; byPayee[k] = r2((byPayee[k] || 0) + e.amount); }
+  const partners = new Map(); try { const { listPartners } = await import("../salesPortal/core.js"); for (const p of await listPartners({})) partners.set(p.id, p.name); } catch { /* names optional */ }
+  return {
+    period, preparedBy: ctx.email, preparedAt: nowIso(),
+    summary: [
+      ["Expenses recorded", String(exps.length)],
+      ["Approved", String(exps.filter((e) => e.status === "APPROVED").length)], ["Waiting for approval", String(exps.filter((e) => e.status === "PENDING_APPROVAL").length)],
+      ["In draft", String(exps.filter((e) => e.status === "DRAFT").length)], ["Rejected", String(exps.filter((e) => e.status === "REJECTED").length)],
+      ["Without a receipt", String(exps.filter((e) => !e.receipt).length)],
+      ["Bank lines unmatched (all time)", String(d.bank.unmatched)], ["Open bookkeeping questions", String(d.bank.openReview)],
+      ["Month-close checklist", d.bank.scan ? (d.bank.scan.ready ? "Ready: nothing blocking" : `${d.bank.scan.blocking} item(s) blocking`) : "Bookkeeper not available"],
+      ["Account Manager leads waiting", String(d.sales.leadsWaiting)],
+    ],
+    categories: Object.entries(byCat).map(([k, v]) => { const [cat, cur] = k.split("|"); return [cat, cur, v.toFixed(2)]; }),
+    expenses: exps.map((e) => [String(e.expenseDate || "").slice(0, 10), e.vendor, e.category, `${e.currency} ${Number(e.amount).toFixed(2)}`, e.status.replace(/_/g, " ").toLowerCase(), e.receipt ? "yes" : "NO"]),
+    checklist: (d.bank.scan?.checklist || []).map((k) => [k.label, String(k.count), k.status]),
+    commission: Object.entries(byPayee).map(([k, v]) => { const [who, cur] = k.split("|"); return [partners.get(who) || who, cur, v.toFixed(2)]; }),
+    batches: d.sales.batches.filter((b) => String(b.preparedAt || "").slice(0, 7) >= period).map((b) => [String(b.preparedAt || "").slice(0, 10), b.payee.kind === "ops" ? "Finance & Sales Ops Lead" : partners.get(b.payee.partnerId) || "Partner", `${b.currency} ${Number(b.amount).toFixed(2)}`, b.status, b.reference || ""]),
+  };
+}
+
+export function reportCsv(r) {
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`; const L = [];
+  const block = (title, head, rows) => { L.push(q(title)); L.push(head.map(q).join(",")); rows.forEach((x) => L.push(x.map(q).join(","))); L.push(""); };
+  block(`Inaya Network: finance & sales report ${r.period}`, ["Item", "Value"], r.summary);
+  block("Expenses by category (approved + waiting)", ["Category", "Currency", "Total"], r.categories);
+  block("Expenses", ["Date", "Vendor", "Category", "Amount", "Status", "Receipt"], r.expenses);
+  block("Month-close checklist", ["Check", "Count", "Status"], r.checklist);
+  block("Commission earned", ["Payee", "Currency", "Amount"], r.commission);
+  block("Payout batches", ["Prepared", "Pay to", "Amount", "Status", "Reference"], r.batches);
+  L.push(q(`Confidential. Prepared by ${r.preparedBy} on ${r.preparedAt.slice(0, 10)} from Inaya Business OS.`));
+  return "﻿" + L.join("\r\n");
+}
+
+export async function reportPdf(r) {
+  const { default: PDFDocument } = await import("pdfkit");
+  const latin = (v) => String(v ?? "").replace(/[^ -~ -ÿ]/g, "?");
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 40, info: { Title: `Inaya finance & sales report ${r.period}`, Producer: "Inaya Business OS" } });
+    const chunks = []; doc.on("data", (c) => chunks.push(c)); doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject);
+    const left = 40, width = doc.page.width - 80, bottom = doc.page.height - 60;
+    const footer = () => { doc.font("Helvetica").fontSize(7).fillColor("#888888").text(latin(`Confidential - prepared by ${r.preparedBy} on ${r.preparedAt.slice(0, 10)} - Inaya Network`), left, doc.page.height - 34, { width, align: "center", lineBreak: false }); doc.fillColor("#000000"); };
+    doc.on("pageAdded", () => { doc.y = 40; });
+    doc.font("Helvetica-Bold").fontSize(16).text("Inaya Network", left, 40); doc.font("Helvetica").fontSize(11).fillColor("#334155").text(latin(`Finance & sales report: ${r.period}`)); doc.fillColor("#000000").moveDown(0.8);
+    const table = (title, cols, widths, rows) => {
+      if (doc.y + 50 > bottom) { footer(); doc.addPage(); }
+      doc.font("Helvetica-Bold").fontSize(10.5).text(latin(title), left, doc.y); doc.moveDown(0.3);
+      const rowH = 14; const xs = []; let x = left; widths.forEach((w) => { xs.push(x); x += w * width; });
+      const head = () => { const y = doc.y; doc.font("Helvetica-Bold").fontSize(8); cols.forEach((c, i) => doc.text(latin(c), xs[i], y, { width: widths[i] * width - 4, lineBreak: false, ellipsis: true })); doc.y = y + rowH; doc.moveTo(left, doc.y - 3).lineTo(left + width, doc.y - 3).strokeColor("#cbd5e1").lineWidth(0.5).stroke(); };
+      head(); doc.font("Helvetica").fontSize(8);
+      if (!rows.length) { doc.fillColor("#64748b").text("None.", left, doc.y); doc.fillColor("#000000"); }
+      for (const row of rows) { if (doc.y + rowH > bottom) { footer(); doc.addPage(); head(); doc.font("Helvetica").fontSize(8); } const y = doc.y; row.forEach((v, i) => doc.text(latin(v), xs[i], y, { width: widths[i] * width - 4, lineBreak: false, ellipsis: true })); doc.y = y + rowH; }
+      doc.moveDown(0.8);
+    };
+    table("Summary", ["Item", "Value"], [0.6, 0.4], r.summary);
+    table("Expenses by category (approved + waiting for approval)", ["Category", "Currency", "Total"], [0.5, 0.2, 0.3], r.categories);
+    table("Month-close checklist (bank and receipts)", ["Check", "Count", "Status"], [0.65, 0.12, 0.23], r.checklist);
+    table("Commission earned this month", ["Payee", "Currency", "Amount"], [0.5, 0.2, 0.3], r.commission);
+    table("Payout batches", ["Prepared", "Pay to", "Amount", "Status", "Reference"], [0.15, 0.3, 0.2, 0.15, 0.2], r.batches);
+    table("All expenses", ["Date", "Vendor", "Category", "Amount", "Status", "Receipt"], [0.13, 0.27, 0.2, 0.17, 0.15, 0.08], r.expenses);
+    footer(); doc.end();
+  });
+}
+
+async function ownerEmails() {
+  const { orgMembers } = await getOrgCollections();
+  return (await orgMembers.find({ orgId: oid(), role: "owner", status: "active" }).project({ email: 1 }).toArray()).map((m) => m.email);
+}
+
+/** Emails the report (PDF + CSV) to the owner and logs it. */
+export async function sendReport(ctx, period) {
+  const r = await buildReport(ctx, period); const pdf = await reportPdf(r); const csv = reportCsv(r);
+  const to = await ownerEmails(); if (!to.length) fail(409, "No owner to send it to.", "NO_OWNER");
+  const { sendEmail } = await import("../email.js");
+  const lines = r.summary.map(([k, v]) => `${k}: ${v}`).join("\n");
+  const res = await sendEmail({ to, subject: `Inaya finance & sales report: ${period}`, text: `The ${period} report is attached (PDF and spreadsheet).\n\n${lines}\n\nPrepared by ${ctx.email}. Open inayanetwork.com/ops to approve anything waiting.`, html: `<p>The <b>${period}</b> finance &amp; sales report is attached (PDF and spreadsheet).</p><ul>${r.summary.map(([k, v]) => `<li>${k}: <b>${String(v).replace(/[<>&]/g, "")}</b></li>`).join("")}</ul><p>Prepared by ${ctx.email.replace(/[<>&]/g, "")}. <a href="https://www.inayanetwork.com/ops">Open the portal</a> to approve anything waiting.</p>`, attachments: [{ filename: `inaya-report-${period}.pdf`, content: pdf.toString("base64"), contentType: "application/pdf" }, { filename: `inaya-report-${period}.csv`, content: Buffer.from(csv, "utf8").toString("base64"), contentType: "text/csv" }] });
+  await (await ccol()).insertOne({ orgId: oid(), kind: K.report, period, sentAt: nowIso(), sentBy: ctx.email, to, sent: !!res?.sent });
+  await audit(ctx.email, "OPS_REPORT_SENT", { period, sent: !!res?.sent });
+  return { sent: !!res?.sent, to: to.length };
+}
+
+// ---------------------------------------------------------------- reminders (daily cron; acts on the 5th, 10th and 15th)
+export async function runReminders(now = new Date()) {
+  const day = now.getUTCDate(); if (!DEADLINES.reminderDays.includes(day)) return { skipped: true, day };
+  const { orgMembers } = await getOrgCollections(); const org = oid(); const period = closingPeriod(now); const key = `${now.toISOString().slice(0, 10)}`;
+  const c = await ccol(); if (await c.findOne({ orgId: org, kind: K.reminder, key })) return { already: true };
+  await c.insertOne({ orgId: org, kind: K.reminder, key, createdAt: nowIso() });
+  const preparers = await orgMembers.find({ orgId: org, status: "active", accessScope: SCOPE }).project({ email: 1, role: 1 }).toArray();
+  const owners = await ownerEmails(); const { sendEmail } = await import("../email.js"); let sent = 0;
+  const list = (todo) => todo.filter((t) => t.count).map((t) => `- ${t.label}: ${t.count}`).join("\n") || "- Nothing open. Well done.";
+  for (const p of preparers) {
+    const d = await dashboard({ email: p.email, role: "preparer", isOwner: false }, now);
+    const what = day === 5 ? `Five days to close ${period} (due on the 10th).` : day === 10 ? `Today is the deadline: close ${period} and send the report to the owner.` : `Today is the deadline to pay ${period} commission.`;
+    const r = await sendEmail({ to: p.email, subject: `Inaya: ${what}`, text: `${what}\n\nOpen items:\n${list(d.todo)}\n\nOpen https://www.inayanetwork.com/ops` }); if (r?.sent) sent++;
+  }
+  if (day !== 5 && owners.length) {
+    const d = await dashboard({ email: owners[0], role: "owner", isOwner: true }, now);
+    const r = await sendEmail({ to: owners, subject: day === 10 ? `Inaya: ${period} report due today` : `Inaya: commission payouts due today`, text: `Waiting for you:\n${list(d.todo)}\n\nOpen https://www.inayanetwork.com/ops` }); if (r?.sent) sent++;
+  }
+  return { day, preparers: preparers.length, sent };
+}

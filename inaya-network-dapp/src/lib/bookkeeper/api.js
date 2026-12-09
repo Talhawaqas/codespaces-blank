@@ -7,7 +7,7 @@
 //   * confirming, posting, reversing and period close need a Finance Manager (or owner/admin); sources, secrets and settings need an owner/admin;
 //   * responses never contain a secret.
 
-import { toObjectId, getOrgCollections, canAccessFinance, canManageFinance, canManageOrg, canAccessDepartment } from "../orgs.js";
+import { toObjectId, getOrgCollections, canAccessFinance, canManageFinance, canPrepareFinance, canManageOrg, canAccessDepartment } from "../orgs.js";
 import { toXlsx, toPdf } from "./exportFormats.js";
 import { getBookkeeperCollections } from "./db.js";
 import { fail, DOCUMENT_TYPES } from "./common.js";
@@ -41,6 +41,10 @@ export async function handleBookkeeper({ method, path, query = {}, body = {}, or
   const [a, b, c] = path; const m = method.toUpperCase(); const manager = canManageFinance(membership); const admin = canManageOrg(membership);
   const deptIds = await departmentScope({ orgId, membership });
   const needManager = () => (manager ? null : fail("This needs a Finance Manager or an owner/admin.", 403, { reasonCode: "MANAGER_REQUIRED" }));
+  // Bookkeeping work (import, match, post receipts as DRAFT expenses, month-close checklist) may also be done by a finance
+  // preparer. None of it approves anything: posted expenses start as DRAFT, "mark invoice paid" stays a proposal.
+  const preparer = canPrepareFinance(membership);
+  const needPreparer = () => (preparer ? null : fail("This needs a Finance Manager, a finance preparer or an owner/admin.", 403, { reasonCode: "MANAGER_REQUIRED" }));
   const needAdmin = () => (admin ? null : fail("Only an owner or admin can do that.", 403, { reasonCode: "ADMIN_REQUIRED" }));
   const { bkTransactions, bkMatches } = await getBookkeeperCollections();
 
@@ -59,7 +63,7 @@ export async function handleBookkeeper({ method, path, query = {}, body = {}, or
     if (b && !c && m === "DELETE") return needAdmin() || SRC.disableSource({ orgId, sourceId: b, actor: email });
     if (b && c === "rotate-secret" && m === "POST") return needAdmin() || SRC.rotateIngestSecret({ orgId, sourceId: b, actor: email });
     if (b && c === "import" && m === "POST") {
-      const e = needManager(); if (e) return e;
+      const e = needPreparer(); if (e) return e;
       const src = await SRC.getSource({ orgId, sourceId: b }); if (!src || src.status !== "ACTIVE") return fail("Source not found.", 404);
       if (!inScope(deptIds, src.departmentId)) return fail("You don't have access to this source's department.", 403);
       const r = await BANK.importStatement({ orgId, source: src, text: body.text, format: body.format || null, mapping: body.mapping || null, dayFirst: body.dayFirst !== false, actor: email });
@@ -67,7 +71,7 @@ export async function handleBookkeeper({ method, path, query = {}, body = {}, or
       if (body.reconcile !== false && r.imported) r.reconciliation = await REC.reconcile({ orgId, scope: { sourceId: b, departmentIds: deptIds }, actor: email });
       return r;
     }
-    if (b && c === "sync" && m === "POST") { const e = needManager(); if (e) return e; const src = await SRC.getSource({ orgId, sourceId: b }); if (!src) return fail("Source not found.", 404); return BANK.syncSource({ orgId, source: src, actor: email }); }
+    if (b && c === "sync" && m === "POST") { const e = needPreparer(); if (e) return e; const src = await SRC.getSource({ orgId, sourceId: b }); if (!src) return fail("Source not found.", 404); return BANK.syncSource({ orgId, source: src, actor: email }); }
   }
 
   // -------------------------------------------------------------------------------------------------------------- documents
@@ -85,8 +89,8 @@ export async function handleBookkeeper({ method, path, query = {}, body = {}, or
     if (doc && !inScope(deptIds, doc.departmentId)) return fail("Document not found.", 404);
     if (doc && !c && m === "GET") return { document: DOC.documentView(doc, { full: true }) };
     if (doc && c === "download" && m === "GET") { const d = await DOC.downloadDocument({ orgId, documentId: b }); if (!d) return fail("The stored file could not be read.", 502); await audit({ orgId, recordId: doc._id, action: "BOOKKEEPER_DOCUMENT_DOWNLOADED", actorEmail: email, metadata: { documentId: b } }); return { raw: { contentType: d.contentType, body: d.buffer, filename: d.filename } }; }
-    if (doc && c === "reprocess" && m === "POST") return needManager() || DOC.reprocessDocument({ orgId, documentId: b, actor: email });
-    if (doc && c === "post" && m === "POST") return needManager() || REC.postBill({ orgId, documentId: b, membership, actorEmail: email });
+    if (doc && c === "reprocess" && m === "POST") return needPreparer() || DOC.reprocessDocument({ orgId, documentId: b, actor: email });
+    if (doc && c === "post" && m === "POST") return needPreparer() || REC.postBill({ orgId, documentId: b, membership, actorEmail: email });
     if (doc && c === "three-way" && m === "GET") { const { threeWayMatch } = await import("./match.js"); return threeWayMatch({ orgId, doc, settings: await S.getSettings(orgId) }); }
   }
 
@@ -97,14 +101,14 @@ export async function handleBookkeeper({ method, path, query = {}, body = {}, or
     const txn = id ? await bkTransactions.findOne({ _id: id, orgId: toObjectId(orgId) }) : null;
     if (b && (!txn || !inScope(deptIds, txn.departmentId))) return fail("Transaction not found.", 404);
     if (txn && !c && m === "GET") { const matches = await bkMatches.find({ orgId: toObjectId(orgId), transactionId: txn._id }).sort({ createdAt: -1 }).toArray(); return { transaction: REV.txnView(txn), matches: matches.map((x) => ({ matchId: String(x._id), targetKind: x.targetKind, targetId: x.targetId, number: x.targetNumber, party: x.targetParty, type: x.matchType, confidence: x.confidence, allocation: x.allocation, status: x.status, explanation: x.explanation, discrepancy: x.discrepancy, signals: x.signals, paymentId: x.paymentId ? String(x.paymentId) : null })) }; }
-    if (txn && c === "process" && m === "POST") return needManager() || REC.processTransaction({ orgId, txn, actor: email });
-    if (txn && c === "confirm" && m === "POST") return needManager() || REC.confirmMatch({ orgId, transactionId: b, membership, actorEmail: email, post: body.post !== false, note: body.note || null });
-    if (txn && c === "reverse" && m === "POST") return needManager() || REC.reverseMatch({ orgId, transactionId: b, actorEmail: email, reason: body.reason });
+    if (txn && c === "process" && m === "POST") return needPreparer() || REC.processTransaction({ orgId, txn, actor: email });
+    if (txn && c === "confirm" && m === "POST") return needPreparer() || REC.confirmMatch({ orgId, transactionId: b, membership, actorEmail: email, post: body.post !== false, note: body.note || null });
+    if (txn && c === "reverse" && m === "POST") return needPreparer() || REC.reverseMatch({ orgId, transactionId: b, actorEmail: email, reason: body.reason });
     if (txn && c === "category" && m === "POST") return REV.act({ orgId, itemId: body.itemId, action: "edit", body: { category: body.category }, membership, actorEmail: email });
   }
-  if (a === "reconcile" && m === "POST") { const e = needManager(); if (e) return e; return REC.reconcile({ orgId, scope: { from: body.from || null, to: body.to || null, sourceId: body.sourceId || null, departmentIds: deptIds, limit: body.limit }, actor: email, useAi: body.ai !== false }); }
+  if (a === "reconcile" && m === "POST") { const e = needPreparer(); if (e) return e; return REC.reconcile({ orgId, scope: { from: body.from || null, to: body.to || null, sourceId: body.sourceId || null, departmentIds: deptIds, limit: body.limit }, actor: email, useAi: body.ai !== false }); }
   if (a === "reconciliation" && m === "GET") { const { bkReconciliations } = await getBookkeeperCollections(); const rows = await bkReconciliations.find({ orgId: toObjectId(orgId) }).sort({ createdAt: -1 }).limit(50).toArray(); return { reconciliations: rows.map((r) => ({ reconciliationId: String(r._id), status: r.status, startedAt: r.startedAt, completedAt: r.completedAt || null, processed: r.processed, autoMatched: r.autoMatched, humanReview: r.humanReview, unmatched: r.unmatched, exceptions: r.exceptions, reconciled: r.reconciled || 0, scope: r.scope })) }; }
-  if (a === "process" && m === "POST") { const e = needManager(); if (e) return e; return REC.reconcile({ orgId, scope: { departmentIds: deptIds }, actor: email }); }
+  if (a === "process" && m === "POST") { const e = needPreparer(); if (e) return e; return REC.reconcile({ orgId, scope: { departmentIds: deptIds }, actor: email }); }
 
   // -------------------------------------------------------------------------------------------------------------- review queue
   if (a === "review") {
@@ -138,8 +142,8 @@ export async function handleBookkeeper({ method, path, query = {}, body = {}, or
   if (a === "periods") {
     if (!b && m === "GET") return PER.listPeriods({ orgId });
     if (b && c === "scan" && m === "GET") return PER.scanPeriod({ orgId, period: b, departmentIds: deptIds });
-    if (b && c === "start" && m === "POST") return needManager() || PER.startPeriodClose({ orgId, period: b, departmentIds: deptIds, actorEmail: email });
-    if (b && c === "close" && m === "POST") return needManager() || PER.completePeriodClose({ orgId, period: b, departmentIds: deptIds, actorEmail: email, overrideNote: body.overrideNote || null });
+    if (b && c === "start" && m === "POST") return needPreparer() || PER.startPeriodClose({ orgId, period: b, departmentIds: deptIds, actorEmail: email });
+    if (b && c === "close" && m === "POST") return needPreparer() || PER.completePeriodClose({ orgId, period: b, departmentIds: deptIds, actorEmail: email, overrideNote: body.overrideNote || null });
   }
   if (a === "evidence" && m === "GET") {
     const kind = query.documentId ? "BOOKKEEPING_DOCUMENT" : query.transactionId ? "BOOKKEEPING_TRANSACTION" : null; const rid = oidOf(query.documentId || query.transactionId);

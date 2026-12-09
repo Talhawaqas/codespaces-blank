@@ -52,6 +52,13 @@ export function canAccessFinance(membership) {
   return canManageFinance(membership) || membership?.financeRole === "staff";
 }
 
+/** Finance preparer (Inaya's own Finance & Sales Operations Lead, 9 Dec 2026): finance staff who may also do the bookkeeping
+ *  work a Finance Manager does -- import statements, match, post receipts as DRAFT expenses, run the month-close checklist --
+ *  but never approve. canManageFinance stays false for a preparer, so every approval gate keeps refusing them. */
+export function canPrepareFinance(membership) {
+  return canManageFinance(membership) || (membership?.financePreparer === true && canAccessFinance(membership));
+}
+
 export function canManageHR(membership) {
   return canManageOrg(membership) || membership?.hrRole === "manager";
 }

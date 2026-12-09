@@ -43,6 +43,7 @@ import {
   canAccessDepartment,
   canManageFinance,
   canAccessFinance,
+  canPrepareFinance,
   canManageHR,
   canAccessHR,
   isDepartmentManager,
@@ -81,7 +82,7 @@ import {
 } from "./orgGates.js";
 
 export {
-  canManageOrg, canAccessDepartment, canManageFinance, canAccessFinance, canManageHR, canAccessHR, isDepartmentManager,
+  canManageOrg, canAccessDepartment, canManageFinance, canAccessFinance, canPrepareFinance, canManageHR, canAccessHR, isDepartmentManager,
   canManageHealth, canAccessHealthRecords, canManageLegal, canAccessLegalMatters, isCareTeamMember, isMatterTeamMember,
   canManageCompliance, canAccessCompliance, canManageAudit, canAccessAudit,
   canManageFinancialEntities, canAccessFinancialEntities, isFundTeamMember,
@@ -1147,6 +1148,12 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
     return { error: "Invalid company ID.", status: 400 };
   }
   if (!membership) return { error: "You're not a member of this company.", status: 403 };
+  // Restricted members (e.g. Inaya's Finance & Sales Operations Lead): only an allow-list of APIs, whatever their roles say.
+  if (membership.accessScope) {
+    const { accessScopeGate } = await import("./accessScope.js");
+    const denied = accessScopeGate(req, membership);
+    if (denied) return denied;
+  }
   if (requireManage && !canManageOrg(membership)) {
     return { error: "Only the owner or an admin can do that.", status: 403 };
   }

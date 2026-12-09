@@ -239,6 +239,8 @@ export default function BusinessPage({ initialSignedOut = false }) {
         return;
       }
       const data = await res.json();
+      // A member whose only company access is a restricted workspace (Inaya's Finance & Sales Operations) works in /ops.
+      if (data.orgs?.length && data.orgs.every((o) => o.accessScope === "finance_sales_ops")) { window.location.replace("/ops"); return; }
       setSession(data);
       setSelectedOrgId((prev) => prev || data.orgs?.[0]?.orgId || null);
     } catch {

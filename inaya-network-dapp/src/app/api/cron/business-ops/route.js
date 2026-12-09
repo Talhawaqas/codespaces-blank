@@ -10,6 +10,7 @@
 //   ledger         post any missing automatic journal entries (lib/ledger.js)
 //   commerceStock  Inaya Commerce companies: stock levels and reservations checked against the stock ledger and open
 //                  orders; differences are reported (never auto-repaired -- a manager repairs from Point of Sale)
+//   opsReminders   Inaya's own finance team: month-close, report and payout reminders on the 5th, 10th and 15th
 //   growth         Inaya Commerce companies: loyalty points expiry, membership housekeeping, triggered marketing
 //                  (consent, suppression, frequency caps and quiet hours enforced in src/lib/growth/triggers.js)
 
@@ -64,5 +65,7 @@ export async function GET(request) {
     }
     return { companies: list.length, expiredPoints: expired, expiredMemberships: memberships, enrolled, failed };
   });
-  return NextResponse.json({ success: taskReminders.ok && autoReorder.ok && fxRates.ok && ledger.ok && commerceStock.ok && growth.ok, taskReminders, autoReorder, fxRates, ledger, commerceStock, growth });
+  // Inaya's own finance & sales operations: deadline reminders on the 5th, 10th and 15th (lib/opsPortal/core.js).
+  const opsReminders = await runJob(async () => (await import("../../../../lib/opsPortal/core.js")).runReminders());
+  return NextResponse.json({ success: taskReminders.ok && autoReorder.ok && fxRates.ok && ledger.ok && commerceStock.ok && growth.ok && opsReminders.ok, taskReminders, autoReorder, fxRates, ledger, commerceStock, growth, opsReminders });
 }

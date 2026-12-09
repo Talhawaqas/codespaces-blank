@@ -34,8 +34,8 @@ let mgr, finCtx, pa, pb, leadA, oppId;
 test("identity: managers by company role, partners by partner record; strangers refused", async () => {
   const sessions = (await import("../src/lib/orgs.js")); const { sessions: sc } = await sessions.getOrgCollections(); assert.ok(sc, "sessions collection");
   await member(owner, { role: "owner" }); await member(fin, { role: "member", financeRole: "controller" });
-  mgr = await S.managerFromRequest(await sessionReq(owner)); assert.deepEqual(mgr.roles.sort(), ["finance", "manager"]);
-  finCtx = await S.managerFromRequest(await sessionReq(fin)); assert.deepEqual(finCtx.roles, ["finance"]);
+  mgr = await S.managerFromRequest(await sessionReq(owner)); assert.deepEqual(mgr.roles.sort(), ["finance", "manager", "prep"]);
+  finCtx = await S.managerFromRequest(await sessionReq(fin)); assert.deepEqual(finCtx.roles.sort(), ["finance", "prep"]);
   await assert.rejects(S.managerFromRequest(await sessionReq(`x-${RUN}@sp.test`)), /management/);
   await assert.rejects(S.invitePartner(finCtx, { name: "X", email: a }), /sales management/);
   await S.invitePartner(mgr, { name: "Rep A", email: a }); await S.invitePartner(mgr, { name: "Rep B", email: b });
@@ -121,7 +121,7 @@ test("commission: four plan/billing combinations, 10-month cap, once-only annual
   assert.equal((await C.partnerStatement(pb._id)).entries.length, 0, "B sees none of A's commission");
 });
 
-test("refund reversal within 90 days, partial refund proportional, approval + payout by finance only", async () => {
+test("refund reversal within 90 days, partial refund proportional; finance prepares, only the owner approves", async () => {
   const cust = await customer("business", "monthly"); await wonOpp(pa, "business", "monthly", cust, "Refund Co");
   const pid = await payment(cust, 99); await C.syncCommissions();
   await (await db()).collection("billing_requests").updateOne({ _id: pid }, { $set: { paymentStatus: "reversed", reversedAt: new Date(Date.now() + 10 * 864e5).toISOString() } });
@@ -130,11 +130,20 @@ test("refund reversal within 90 days, partial refund proportional, approval + pa
   assert.equal(rev.length, 1); assert.equal(rev[0].amount, -9.9);
   const big = s.entries.find((e) => e.customer.includes("enterprise yearly") && e.type === "earned");
   const adj = await C.partialRefund(finCtx, big.id, { refundAmount: 2397, reason: "30% refund" }); assert.equal(adj.amount, -479.4, "30% of 1,598 reversed");
-  await assert.rejects(C.approveEntries({ ...mgr, roles: ["manager"] }, [big.id]), /finance/);
-  const ids = (await C.allEntries(finCtx)).filter((e) => e.status === "earned" && e.currency === "USD" && e.amount !== 0).map((e) => e.id);
-  await C.approveEntries(finCtx, ids); const po = await C.recordPayout(finCtx, { partnerId: String(pa._id), currency: "USD", reference: "WIRE-1" });
-  assert.ok(po.amount > 0); assert.equal((await C.partnerStatement(pa._id)).entries.filter((e) => e.status === "approved").length, 0);
-  await assert.rejects(C.recordPayout(finCtx, { partnerId: String(pa._id), currency: "USD", reference: "WIRE-2" }), /No approved/);
+  // Team Member Agreement clause 3 (9 Dec 2026): finance prepares, the OWNER approves; finance can no longer approve.
+  await assert.rejects(C.approveEntries(finCtx, [big.id]), /owner/);
+  await assert.rejects(C.prepareBatch({ ...mgr, roles: ["manager"] }, { payee: { kind: "partner", partnerId: String(pa._id) }, currency: "USD" }), /finance/);
+  const batch = await C.prepareBatch(finCtx, { payee: { kind: "partner", partnerId: String(pa._id) }, currency: "USD" });
+  assert.ok(batch.amount > 0); assert.equal(batch.status, "prepared");
+  await assert.rejects(C.prepareBatch(finCtx, { payee: { kind: "partner", partnerId: String(pa._id) }, currency: "USD" }), /Nothing earned/, "lines already in a batch are not batched twice");
+  await assert.rejects(C.recordBatchPaid(finCtx, batch.id, { reference: "WIRE-0" }), /hasn't approved/);
+  await assert.rejects(C.decideBatch(finCtx, batch.id, { decision: "approve" }), /owner/);
+  await C.decideBatch(mgr, batch.id, { decision: "approve" });
+  await assert.rejects(C.recordBatchPaid(finCtx, batch.id, {}), /reference/);
+  await C.recordBatchPaid(finCtx, batch.id, { reference: "WIRE-1" });
+  const after1 = await C.partnerStatement(pa._id);
+  assert.equal(after1.entries.filter((e) => e.status === "approved" || (e.status === "earned" && e.currency === "USD" && e.amount !== 0)).length, 0);
+  assert.equal(after1.payouts.length, 1); assert.equal(after1.payouts[0].reference, "WIRE-1");
 });
 
 test("termination rules, suspension revokes sessions and access", async () => {
