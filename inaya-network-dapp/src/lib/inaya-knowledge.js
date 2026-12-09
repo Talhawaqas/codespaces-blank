@@ -149,7 +149,7 @@ For institutional/enterprise discussions, direct people to partners@inayanetwork
 ## LINKS
 - Telegram: https://t.me/inayanetwork
 - YouTube: (see the Contact Us page for the current channel link)
-Official whitepaper, business model, operator manifesto, institutional/community FAQs, SDK guide, technical SOW, and company profile PDFs are all available from the "About Us" tab of the dApp.
+Official whitepaper, business model, operator manifesto, institutional/community FAQs, SDK guide, technical SOW, and company profile PDFs are all on the Documents page (inayanetwork.com/documents), grouped by reader; demo videos are on inayanetwork.com/videos.
 
 // ADDENDUM — append this block inside the INAYA_KNOWLEDGE_BASE template string
 // in src/lib/inaya-knowledge.js (just before the closing backtick), so the chatbot

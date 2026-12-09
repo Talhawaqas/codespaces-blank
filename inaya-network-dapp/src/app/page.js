@@ -2109,6 +2109,8 @@ const NAV_GROUPS = [
       { label: 'Business Model', icon: '📄' },
       { label: 'FAQ', icon: '❓', href: '/faq' },
       { label: 'Documentation', icon: '📚', href: '/docs' },
+      { label: 'Documents', icon: '🗂️', href: '/documents' },
+      { label: 'Demo Videos', icon: '🎬', href: '/videos' },
       { label: 'Build on Inaya', icon: '⚙️', href: '/build' },
     ],
   },
@@ -3451,41 +3453,6 @@ export default function Home() {
     planned:     { label: "Planned",     emoji: "⏳", text: "text-sky-400",     border: "border-sky-400/30",     tint: "bg-sky-400/[0.03]",     badge: "bg-sky-400/10 border-sky-400/30 text-sky-400",           bullet: "○", item: "text-[#8a96ab]" },
     future:      { label: "Future",      emoji: "🔮", text: "text-violet-400",  border: "border-violet-400/30",  tint: "bg-violet-400/[0.03]",  badge: "bg-violet-400/10 border-violet-400/30 text-violet-400", bullet: "◇", item: "text-[#8a96ab]" },
   };
-
-  // ========================================================
-  // 🎬 PRODUCT & DEMO VIDEO REGISTRY
-  // ========================================================
-  const productDemoVideos = [
-    { title: "Business Workspace ERP Demo (4 min)", desc: "HR, sales and CRM, invoicing, inventory, tasks and encrypted documents in the desktop-style ERP. Shareable page: inayanetwork.com/business/demo", src: "/videos/inaya-business-workspace-erp-demo.mp4" },
-    { title: "Website Walkthrough (75s)", desc: "Quick tour of the Inaya Network web app — encryption, sharding, and on-chain custody in action.", src: "/videos/inaya-website-demo.mp4" },
-    { title: "Mobile App Demo", desc: "The Inaya mobile app — wallet connect, upload, download, and staking on the go.", src: "/videos/inaya-mobile-demo.mp4" },
-    { title: "Card Payment Flow Demo", desc: "No-wallet card checkout — Corporate Reserve and Pay-As-You-Go, powered by Stripe.", src: "/videos/inaya-card-payment-demo.mp4" },
-  ];
-
-  // ========================================================
-  // 📚 OFFICIAL DOCUMENTS & RESOURCES REGISTRY
-  // ========================================================
-  const documentsList = [
-    { title: "The Inaya Protocol — Whitepaper", desc: "Technical & economic whitepaper covering the custody architecture and tokenomics.", href: "/documents/inaya-whitepaper.pdf", icon: "📄" },
-    { title: "Strategic Business Model & Financial Architecture", desc: "Pay-as-you-go pricing, Corporate Reserve plans, TVL engine, and the verified token allocation matrix.", href: "/documents/inaya-business-model.pdf", icon: "📊" },
-    { title: "The Node Operator Manifesto", desc: "Commission tiers, uptime requirements, and onboarding steps for hardware/storage node operators.", href: "/documents/inaya-operator-manifesto.pdf", icon: "🖥️" },
-    { title: "Institutional & Enterprise FAQs", desc: "Compliance-oriented FAQ prepared for institutional and enterprise reviewers.", href: "/documents/inaya-institutional-faqs.pdf", icon: "🏛️" },
-    { title: "General User & Community FAQs", desc: "Plain-language FAQ for everyday users, builders, and grant applicants.", href: "/documents/inaya-community-faqs.pdf", icon: "💬" },
-    { title: "Inaya Custody SDK — Developer Guide", desc: "Integration guide and API reference for @inaya-network/custody-sdk.", href: "/documents/inaya-sdk-guide.pdf", icon: "🛠️" },
-    { title: "Inaya Network — Company Profile", desc: "Official corporate profile covering the executive summary, core architecture, leadership team, and strategic roadmap.", href: "/documents/inaya-company-profile.pdf", icon: "🏢" },
-    { title: "Enterprise Revenue & Node Reward Architecture", desc: "Executive deck covering the RevenueRouter settlement flow, CorporateEscrow vesting, Proof-of-Storage-gated reward authorization, and Swarm Reserve SLA tier emissions.", href: "/documents/inaya-enterprise-revenue-node-reward-architecture.pdf", icon: "⚙️" },
-    { title: "Go-To-Market Strategy", desc: "Institutional GTM strategy covering market opportunity, customer segmentation, product-led growth, developer acquisition, and the 24-month execution roadmap.", href: "/documents/inaya-gtm-strategy.pdf", icon: "🚀" },
-    { title: "Executive Summary", desc: "One-page investor overview of the mission, problem, solution, market opportunity, and traction to date.", href: "/documents/inaya-executive-summary.pdf", icon: "📋" },
-    { title: "The Inaya Ecosystem, End to End", desc: "The shape of the whole system — storage, node operators, the web dApp, Business Workspace, the AI layer, and every product added since, each labeled by what is proven versus what is not yet verified.", href: "/documents/inaya-ecosystem-overview.pdf", icon: "🗺️" },
-    { title: "The Complete Inaya Network Guide", desc: "A step-by-step walkthrough of every feature across the web dApp, Business Workspace, mobile, desktop, and developer tools — what it is, why to use it, and exactly how.", href: "/documents/inaya-complete-feature-guide.pdf", icon: "📘" },
-    { title: "Business Workspace: The SaaS Engine", desc: "The Business Workspace's own business model and product economics, distinct from the protocol-level pricing above.", href: "/documents/inaya-saas-business-model.pdf", icon: "🗂️" },
-    { title: "Pilot Guide — Multi-Cloud Storage (AWS S3 & Azure Blob)", desc: "A step-by-step guide for pilot IT/ops teams: use your existing AWS CLI, Azure tooling, and SDKs against Inaya's real S3- and Azure-compatible endpoints.", href: "/documents/inaya-pilot-guide-multicloud-storage.pdf", icon: "☁️" },
-    { title: "Pilot Guide — Google Cloud Storage Compatibility", desc: "A step-by-step guide for pilot IT/ops teams: use Inaya's real Google Cloud Storage-compatible XML API with your existing HMAC credentials and tools.", href: "/documents/inaya-pilot-guide-google-cloud-storage.pdf", icon: "☁️" },
-    { title: "Pilot Guide — Advanced Storage Capabilities", desc: "A step-by-step guide for pilot admins: scoped access credentials, version history, compliance-grade locked retention, legal hold, and automated lifecycle policies.", href: "/documents/inaya-pilot-guide-advanced-storage-capabilities.pdf", icon: "🔐" },
-    { title: "Pilot Guide — Migrating Existing Cloud Data", desc: "A step-by-step guide for pilot IT/ops teams: move data from AWS S3, Azure Blob Storage, or Google Cloud Storage into Inaya with the migration agent.", href: "/documents/inaya-pilot-guide-data-migration.pdf", icon: "📦" },
-    { title: "Pilot Guide — Mainframe & Legacy Data Access Virtualization", desc: "A step-by-step guide for pilot IT/ops teams: connect a legacy or relational data source and query it live with standard SQL, a real JDBC driver, a real ODBC driver, or the REST API.", href: "/documents/inaya-pilot-guide-mainframe-legacy-data-access.pdf", icon: "🖥️" },
-    { title: "Desktop Apps — Download & Release Notes", desc: "Windows, Mac and Linux desktop apps for the Inaya Network dApp, the Business Workspace and node operators, with WalletConnect wallet support and auto-updates.", href: "/download", icon: "💻", linkLabel: "GO TO DOWNLOAD PAGE →" },
-  ];
 
   // ========================================================
   // 📧 CONTACT DIRECTORY & SOCIAL CHANNELS
@@ -7679,56 +7646,12 @@ export default function Home() {
               </div>
 
               <div className="bg-[#090d16]/80 border border-white/5 rounded-2xl p-6 backdrop-blur-md">
-                <h3 className="text-base font-bold text-white mb-4">🎬 PRODUCT &amp; DEMO</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {productDemoVideos.map((demo) => (
-                    <div key={demo.src} className="bg-black/20 border border-white/5 rounded-xl overflow-hidden">
-                      <video controls preload="metadata" playsInline className="w-full aspect-video bg-black block">
-                        <source src={demo.src} type="video/mp4" />
-                      </video>
-                      <div className="p-4">
-                        <div className="text-sm font-bold text-white">{demo.title}</div>
-                        <p className="text-[13px] text-[#8a96ab] font-mono mt-1 leading-relaxed">{demo.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-[#090d16]/80 border border-white/5 rounded-2xl p-6 backdrop-blur-md">
-                <h3 className="text-base font-bold text-white mb-4">📚 OFFICIAL DOCUMENTS &amp; RESOURCES</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {documentsList.map((doc) => (
-                    <a
-                      key={doc.href}
-                      href={doc.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group bg-black/20 border border-white/5 hover:border-[#00f2fe]/50 p-4 rounded-xl flex items-start gap-3 transition-all hover:bg-white/[0.02]"
-                    >
-                      <span className="text-xl leading-none mt-0.5">{doc.icon}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-bold text-white group-hover:text-[#00f2fe] transition-colors">
-                          {doc.title}
-                        </div>
-                        <p className="text-[13px] text-[#8a96ab] font-mono mt-1 leading-relaxed">
-                          {doc.desc}
-                        </p>
-                        <span className="inline-block mt-2 text-[12px] font-mono font-bold text-[#00f2fe]">
-                          {doc.linkLabel || "VIEW / DOWNLOAD PDF →"}
-                        </span>
-                      </div>
-                    </a>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-[#090d16]/80 border border-white/5 rounded-2xl p-6 backdrop-blur-md">
-                <h3 className="text-base font-bold text-white mb-4">🌐 LIVE NETWORKS INTERFACE ENDPOINTS</h3>
-                <div className="flex flex-col sm:flex-row gap-4 font-mono text-xs text-[#00f2fe]">
-                  {socialLinksList.map((social) => (
-                    <a key={social.href} href={social.href} target="_blank" rel="noreferrer" className="bg-black/20 p-4 rounded-xl border border-white/5 flex-1 text-center hover:border-[#00f2fe] transition-all py-3 block">{social.label} {social.icon}</a>
-                  ))}
+                <h3 className="text-base font-bold text-white mb-2">📚 Documents, videos and contacts</h3>
+                <p className="text-[13px] text-[#8a96ab] font-mono leading-relaxed mb-4">Guides, investor documents, the whitepaper and demo videos now have their own pages. Email addresses and our public channels are on Contact Us.</p>
+                <div className="flex flex-wrap gap-3">
+                  <a href="/documents" className="text-xs font-mono font-bold text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-4 py-2 rounded-full hover:brightness-110 transition">📚 Documents →</a>
+                  <a href="/videos" className="text-xs font-mono font-bold text-[#e2e8f0] bg-white/5 border border-white/10 px-4 py-2 rounded-full hover:border-[#00f2fe]/50 transition">🎬 Demo videos →</a>
+                  <button type="button" onClick={() => setCurrentPage('Contact Us')} className="text-xs font-mono font-bold text-[#e2e8f0] bg-white/5 border border-white/10 px-4 py-2 rounded-full hover:border-[#00f2fe]/50 transition">✉️ Contact Us →</button>
                 </div>
               </div>
 

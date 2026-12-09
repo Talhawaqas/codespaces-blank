@@ -35,6 +35,8 @@ export default function sitemap() {
     { path: "/about", priority: 0.8, changeFrequency: "monthly" },
     { path: "/whitepaper", priority: 0.8, changeFrequency: "monthly" },
     { path: "/faq", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/documents", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/videos", priority: 0.6, changeFrequency: "monthly" },
     { path: "/security", priority: 0.8, changeFrequency: "weekly" },
     { path: "/trust", priority: 0.7, changeFrequency: "monthly" },
     { path: "/stats", priority: 0.6, changeFrequency: "daily" },
