@@ -8,14 +8,16 @@ Part 1, Getting Started: Create your company, choose a package and find your way
 
 For: Everyone
 
-Inaya Business OS is one system for your whole business: the office (accounts, staff, stock and buying), the shop counter (point of sale) and online selling. You use it in your web browser, in the desktop app for Windows or Linux, or on Android. You do not need any special computer skills: if you can use email and a web browser, you can use Inaya.
+Inaya Business OS is one system for your whole business: the office (accounts, staff, stock and buying), the shop counter (point of sale) and online selling. You use it in your web browser, in the desktop app for Windows, Mac or Linux, or on Android. You do not need any special computer skills: if you can use email and a web browser, you can use Inaya.
 
-| Package | Users | Storage | USD a month | PKR a month (Pakistan) |
-| --- | --- | --- | --- | --- |
-| Starter | 2 | 250 GB | $7.99 | PKR 8,000 |
-| Professional | 5 | 1 TB | $39 | PKR 20,000 |
-| Business | 10 | 5 TB | $199 | PKR 30,000 |
-| Enterprise | 25 | 10 TB | $799 | PKR 60,000 |
+| Package | Users | Storage | USD a month | EUR a month | GBP a month | PKR a month (Pakistan) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Starter | 2 | 250 GB | $7.99 | €7.99 | £6.99 | PKR 8,000 |
+| Professional | 5 | 1 TB | $39 | €39 | £35 | PKR 20,000 |
+| Business | 10 | 5 TB | $199 | €199 | £169 | PKR 30,000 |
+| Enterprise | 25 | 10 TB | $799 | €799 | £699 | PKR 60,000 |
+
+The pricing page shows your own currency: euros in Europe, pounds in the UK, rupees in Pakistan and US dollars everywhere else. Prices exclude VAT.
 
 **Create your company**
 
@@ -28,9 +30,9 @@ Inaya Business OS is one system for your whole business: the office (accounts, s
 **Choose your package**
 
 1. A new company first sees the package screen. Press "Request activation" on the package you want.
-2. Give us your name, phone or WhatsApp number, and how you will pay (NayaPay or bank transfer), then press "Send request".
+2. Give us your name, phone or WhatsApp number, and how you will pay (bank transfer, or NayaPay for US dollar and rupee packages), then press "Send request".
 3. Our team contacts you within one working day and emails an invoice.
-4. Pay using the invoice number as the reference. We switch your package on as soon as the payment arrives and email you.
+4. Pay using the invoice number as the reference. Larger invoices also include a card payment link. We switch your package on as soon as the payment arrives and email you.
 
 **Sign in next time**
 
@@ -43,7 +45,9 @@ Inaya Business OS is one system for your whole business: the office (accounts, s
 
 > On Professional you can add single Business features as add-ons: appointments, email campaigns, Inaya Connect (WhatsApp), a client portal, a custom domain, API access or extra storage. Choose them on the request form or later in Billing. Prices are in the Billing section of this guide.
 
-> In Pakistan, packages are invoiced in PKR with a one-time setup fee (PKR 10,000 for Starter, PKR 25,000 for the others). Yearly billing costs 10 months instead of 12.
+> Every package has a one-time setup fee: $99 / €99 / £89 for Starter, $299 / €299 / £259 for Professional, $599 / €599 / £519 for Business and $1,499 / €1,499 / £1,299 for Enterprise. In Pakistan it is PKR 10,000 for Starter and PKR 25,000 for the others. Yearly billing costs 10 months instead of 12.
+
+> Paying by card: card payments have a minimum amount, so a small monthly package such as Starter is paid by card a few months at a time. The request form tells you how many.
 
 > Inaya Commerce (the shop counter and online selling) is an extra: Commerce Starter on Professional ($49 / PKR 8,000 a month), the Commerce add-on on Business ($79 / PKR 12,000), and it is included in Enterprise.
 
@@ -51,7 +55,17 @@ Inaya Business OS is one system for your whole business: the office (accounts, s
 
 For: Everyone
 
-The top row of big buttons takes you to each part of the business: Home, Sales, Purchasing, Inventory, Accounting, People, Documents, Workplace, Reports and Admin. When you open one, its menu appears on the left. The path at the top (for example Admin > Storage and IT > Cloud Backup) always tells you where you are.
+Inaya has two layouts. Both have exactly the same features; choose the one you like under your name (top right) > Appearance, and change it at any time.
+
+**Standard layout (the website's default)**
+
+1. The first time you open your company, Inaya asks "What will you mainly use Inaya for?" (running your business, finance and invoicing, secure files and sharing, or IT and security). Choose one and press Continue. This keeps the menu on the left short, with the right tools in it. Press "Skip for now" if you are not sure.
+2. The menu on the left holds your main tools and the ones you pinned. Everything else is in "All apps" at the bottom of the menu.
+3. The buttons along the top switch between Light, Dark and Neon, open Help and this guide, and switch to ERP mode.
+
+**ERP mode (the desktop app's default)**
+
+The top row of big buttons takes you to each part of the business: Home, Sales, Purchasing, Inventory, Accounting, People, Documents, Workplace, Reports and Admin. When you open one, its menu appears on the left. The path at the top (for example Admin > Storage and IT > Cloud Backup) always tells you where you are. This guide's pictures show ERP mode.
 
 **Everyday controls**
 
@@ -86,6 +100,12 @@ Sales is where you keep your customers, deals and sales orders, and where you fi
 2. Turn on loyalty points, create gift cards, or set up an offer (for example 10% off a category for a week).
 3. Points, gift cards and offers are used automatically at the shop counter.
 
+**Appointments and calendar sync**
+
+1. Open Sales > Customer growth > Appointments to set up your booking page, team calendars and reminders.
+2. To see appointments in your own calendar, press "Google / Outlook sync" under Calendar sync and sign in to your Google or Microsoft account.
+3. Sync works both ways: Inaya appointments appear in your calendar, and time you block in your calendar stops double bookings in Inaya.
+
 ## 4. Inventory and Purchasing (Part 2: Back Office)
 
 For: Store keepers, buyers, managers
@@ -102,6 +122,17 @@ Inventory keeps every product and how many you have in each branch or warehouse.
 
 1. Transfers: move stock from one branch to another. It leaves one branch and arrives at the other only when received.
 2. Counts: count the shelf, type what you found, and approve the difference.
+
+**What you can promise (Availability)**
+
+1. Open Inventory > Stock > Availability. For every product and branch it shows what is on hand, what is held back, what is already promised to customers, and what you can still promise ("Available to promise").
+2. Stock that is damaged, expired, waiting for a quality check or already promised is not offered at the till or in your online store, so you never sell something you cannot deliver.
+
+**Quality checks (Professional, Business and Enterprise)**
+
+1. Open Inventory > Quality. New deliveries that need checking wait under Inspections; stock on hold is under Holds.
+2. Pass or fail each check. Passed stock becomes available; failed stock stays on hold until you return or dispose of it.
+3. Set which products and suppliers need checks under Policies & settings.
 
 **Buy from a supplier**
 
@@ -191,6 +222,13 @@ Keep company documents in one safe place, organised by department and project. F
 
 1. Send a document for review. The approver approves or rejects it under Home > Approvals.
 2. To share outside the company, create a secure link with an end date. You can cancel it at any time.
+
+**File documents automatically**
+
+1. Open Workplace > Automations and create a rule, for example "when a document named Invoice is uploaded, tag it 'invoice' and move it to the Accounts project".
+2. The rule moves the document with all its versions and records every move. A rule can only do what the person who made it is allowed to do.
+
+> Deleted documents: when you delete a document, its stored copy is removed for good 30 days later.
 
 ## 9. Workplace: Tasks, Chat and Help (Part 2: Back Office)
 
@@ -348,9 +386,47 @@ If the internet goes down, your till can keep selling cash sales. The sales are 
 
 > Do not close the shift while offline sales are still waiting: the till will remind you.
 
+## 15. Restaurants and Cafés (Part 3: Front Office)
+
+For: Restaurant owners, managers, hosts and kitchen staff
+
+Companies set up as hospitality get Hospitality OS: reservations, tables, waitlist, guests, the menu and recipes, the kitchen screen, stock, staff and daily checklists. Find it on the Hospitality OS button.
+
+**Set up once (manager)**
+
+1. Open Hospitality OS > Settings, then "Add a location". Type its name, time zone, currency and opening hours.
+2. Under "Tables & seating", add your areas (for example Main hall, Patio) and tables with how many guests each one seats.
+3. Under "This location", choose the Stock location where its ingredients are kept, so dishes take ingredients off stock.
+4. Open Menu & recipes and add your menu, categories and dishes. "Recipe" lists the ingredients of one portion.
+
+**Sizes, extras and choices**
+
+1. In Menu & recipes, press Edit on a dish and scroll to "Options (sizes, add-ons, preparation)".
+2. Add a group (for example "Spice level"), tick "Guest must choose" if it is required, and add each choice with any extra price.
+
+**Reservations, waitlist and deposits**
+
+1. Reservations shows the day's bookings; press "New reservation" for a phone booking. Floor & tables shows which tables are free, seated or booked next.
+2. Waitlist: add walk-in guests. Inaya estimates how long they will wait from how long similar parties really waited at your restaurant in the last 30 days, and tells you when a suitable table is free.
+3. Card deposits: under Settings > This location > Reservation policy, set "Card deposit per guest" and "Deposit from party of" (for example 1,000 per guest for parties of 8 or more). Guests pay when they book, straight into your own Stripe or Safepay account (set up in your Online Store's payments).
+
+**Order from the table**
+
+1. In Settings > Tables & seating, press "Ordering QR" on a table. Print the QR code and put it on the table.
+2. Guests scan it with their phone, see your live menu with allergens, choose sizes and extras, and send the order. No app or sign-in is needed.
+3. The order goes straight to the kitchen. Guests pay at the till as usual. Prices always come from your menu, never from the guest's phone. "New link" replaces a code; "Turn off" stops it.
+
+**The kitchen screen**
+
+1. Open Hospitality OS > Kitchen on a screen in the kitchen. Every order from the till and the tables appears, oldest first.
+2. Cooks press Start, Ready and Served. Orders turn amber after 10 minutes and red after 20. Cancelling needs a reason.
+3. When a dish linked to a recipe is sold, one portion of its ingredients leaves stock automatically, and the real food cost is recorded.
+
+> Staff meetings: managers can schedule team meetings next to shifts under Operations, so the rota and meetings never clash.
+
 Part 4, Online Selling: WooCommerce and Shopify: Your own web store, and your WooCommerce or Shopify store, on the same stock and books as your shop.
 
-## 15. Commerce: Online Selling, Shopify and WooCommerce (Part 4: Online Selling: WooCommerce and Shopify)
+## 16. Commerce: Online Selling, Shopify and WooCommerce (Part 4: Online Selling: WooCommerce and Shopify)
 
 For: Shop owners, online sales staff
 
@@ -386,7 +462,7 @@ Sell online from the same products, stock and books as your shop. You can have y
 
 Part 5, IT Services: Sign-in and security, ransomware protection, backups, network storage, integrations (Power BI, Claude and ChatGPT, payroll and tax), company settings, add-ons, users and help.
 
-## 16. IT and Security (Part 5: IT Services)
+## 17. IT and Security (Part 5: IT Services)
 
 For: IT staff, owners and admins
 
@@ -434,17 +510,21 @@ Admin holds the IT and security tools. Most small businesses only need a few of 
 1. Open Admin > Storage and IT > Sovereign NAS.
 2. Type a name and the appliance's address (IP), then press "Register & check health".
 3. Create shared folders for staff, with snapshots, backup and protection against changes.
+4. Company sign-in: staff can sign in to the shared folders with their normal Windows (Active Directory) or LDAP accounts, and you can give access to whole company groups.
+5. Second office copy: under Replication, pair a second NAS in another office. Inaya copies the shares there and checks every copy. Cloud Targets also backs up to Microsoft Azure.
 
 **S3-compatible storage and databases**
 
 1. S3-Compatible Storage: press "+ New S3 credential" to use Inaya storage from tools such as the AWS command line or rclone.
-2. Databases: create a managed database for your own systems, where your Inaya setup includes it.
+2. Databases: create a managed database for your own systems, where your Inaya setup includes it. You can add read copies in another region and see live health figures.
+3. Your own storage: in Storage Control Plane, chosen folders (buckets) can be kept on your company's own S3-compatible storage instead of Inaya's, for example to meet data-location rules. Snapshots restore or copy in seconds.
+4. Old systems (banks, insurers, governments): Data Sources reads Adabas databases, IBM VSAM / IMS files and OpenVMS data with ordinary SQL, without changing the old system.
 
 > Some tools belong to particular packages: the Admin Dashboard, organization-wide policies, audit logs, device and session management, client portals, custom domains and API keys are in Business and Enterprise; SSO, custom retention, compliance readiness and customer-managed keys are in Enterprise. If your package does not include a tool, Inaya tells you which package does.
 
 > Integrations, Webhooks and API Keys (under Admin) connect Inaya to your other software. Only give API keys to people you trust, and cancel them when no longer needed.
 
-## 17. Integrations: Power BI, AI Assistants, Payroll and Tax (Part 5: IT Services)
+## 18. Integrations: Power BI, AI Assistants, Payroll and Tax (Part 5: IT Services)
 
 For: Owners, admins and finance
 
@@ -479,12 +559,16 @@ Connect the tools your company already uses. Each one sees only what the signed-
 2. Employment Hero: paste an API key from My Account > Generate API Key and press Connect. Pay runs sync every night; staff are matched by email; press Check vs books, then Post to books.
 3. UK VAT: enter your VAT number and press Sign in with HMRC, then Sync with HMRC. Prepare a draft for exactly HMRC's period, press Request filing approval, and a second person presses Approve and file.
 
+**What assistants can read**
+
+Assistants can read sales, stock, finance, payroll, online orders, support tickets, timesheets, automations, loyalty, e-signatures and WhatsApp chats (replies are drafts only: a person always sends them). They can also explain why something happened and answer "what if" questions, for example "what if this supplier is two weeks late?".
+
 **Microsoft Power BI**
 
 1. Open Admin > Integrations > Microsoft Power BI and download the Inaya connector and starter report.
 2. In Power BI Desktop choose Get data > Inaya Business OS, sign in and approve. For cloud refresh, add the connector to your on-premises data gateway.
 
-## 18. Company Settings, Users and Billing (Part 5: IT Services)
+## 19. Company Settings, Users and Billing (Part 5: IT Services)
 
 For: Owners and admins
 
@@ -529,7 +613,7 @@ Set up your company once, then add your team.
 1. Open Admin > Company setup > Billing to see your package, add extra users or change package.
 2. Owners and admins can download all the company's data as a file from Billing at any time.
 
-## 19. Getting Help (Part 5: IT Services)
+## 20. Getting Help (Part 5: IT Services)
 
 For: Everyone
 
