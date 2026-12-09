@@ -51,7 +51,7 @@ export default function DocsShell({ children }) {
             <div className="flex items-center gap-6 min-w-0">
               <Link href="/docs" className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white shrink-0">
                 <span className="inline-block h-6 w-6 rounded bg-gradient-to-br from-[#0B63E5] to-[#5AA9FF]" aria-hidden="true" />
-                <span>Inaya Docs</span>
+                <span>Inaya Developer Docs</span>
               </Link>
               <nav className="hidden md:flex items-center gap-5 text-sm text-slate-600 dark:text-slate-300 min-w-0">
                 {NAV_LINKS.map((l) => (
@@ -86,7 +86,7 @@ export default function DocsShell({ children }) {
         <main>{children}</main>
         <footer className="border-t border-slate-200 dark:border-slate-800 mt-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 text-sm text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row justify-between gap-3">
-            <div>© Inaya Network — Official Documentation</div>
+            <div>© Inaya Network — Developer Documentation</div>
             <div className="flex gap-4">
               <Link href="/" className="hover:text-slate-900 dark:hover:text-white">Main site</Link>
               <Link href="/build" className="hover:text-slate-900 dark:hover:text-white">Build</Link>

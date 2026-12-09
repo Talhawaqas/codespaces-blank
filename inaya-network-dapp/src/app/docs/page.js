@@ -3,10 +3,11 @@ import { loadAllDocs } from "../../lib/docsContent.js";
 import { SDK_PACKAGES } from "../../lib/docsSdkReference.js";
 import { CLI_TOOLS } from "../../lib/docsCliReference.js";
 import StatusBadge from "../../components/docs/StatusBadge.js";
+import SdkKit from "../../components/docs/SdkKit.js";
 
 export const metadata = {
   alternates: { canonical: "/docs" },
-  title: "Inaya Documentation",
+  title: "Inaya Developer Documentation",
   description: "Search Inaya documentation — product guides, API reference, SDK reference, and CLI reference for the whole Inaya Network platform.",
 };
 
@@ -24,7 +25,7 @@ export default function DocsHomePage() {
     <div>
       <section className="border-b border-slate-200 dark:border-slate-800">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 py-16 text-center">
-          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">Official Inaya Documentation</h1>
+          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight">Inaya Developer Documentation</h1>
           <p className="mt-3 text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">
             Product guides, API reference, SDK reference, and CLI reference for the whole Inaya Network platform — built directly from the real, shipped implementation.
           </p>
@@ -63,6 +64,10 @@ export default function DocsHomePage() {
           ))}
         </div>
       </section>
+
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 pb-12">
+        <SdkKit />
+      </div>
 
       <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-16 grid lg:grid-cols-2 gap-10">
         <div>

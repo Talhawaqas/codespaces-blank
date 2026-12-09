@@ -2108,7 +2108,7 @@ const NAV_GROUPS = [
       { label: 'White Paper', icon: '📘' },
       { label: 'Business Model', icon: '📄' },
       { label: 'FAQ', icon: '❓', href: '/faq' },
-      { label: 'Documentation', icon: '📚', href: '/docs' },
+      { label: 'Developer Documentation', icon: '📚', href: '/docs' },
       { label: 'Documents', icon: '🗂️', href: '/documents' },
       { label: 'Demo Videos', icon: '🎬', href: '/videos' },
       { label: 'Build on Inaya', icon: '⚙️', href: '/build' },
@@ -7501,12 +7501,9 @@ export default function Home() {
                 <div className="flex items-center gap-2 mb-3">
                   <span className="text-[12px] uppercase tracking-widest text-[#c9a24d] font-bold bg-[#c9a24d]/10 border border-[#c9a24d]/30 rounded-full px-3 py-1">📣 Announcement</span>
                 </div>
-                <h3 className="text-lg font-extrabold text-white tracking-wide mb-3">Developer SDK — Now Available. Mobile App Launched Today!</h3>
+                <h3 className="text-lg font-extrabold text-white tracking-wide mb-3">Inaya Mobile App — Alpha Available</h3>
                 <p className="text-sm text-[#94a3b8] font-mono leading-relaxed mb-4">
-                  The <code className="text-[#00f2fe]">@inaya-network/custody-sdk</code> developer SDK is live now — build against Inaya's encryption, sharding, and on-chain custody layer directly. The Inaya Mobile app's alpha build is available to download below, with a premium new interface in active development ahead of full public release.
-                </p>
-                <p className="text-sm text-[#94a3b8] font-mono leading-relaxed mb-4">
-                  Inaya's Developer Platform delivers a complete ecosystem for building next-generation decentralized storage applications. Beyond a traditional SDK, it includes an official TypeScript SDK, React package, command-line tools, project scaffolding with create-inaya-dapp, live Storybook, production-ready templates, and extensive documentation. Developers have access to a comprehensive API supporting secure file uploads, deletion, renaming, moving, sharing, folder management, retry logic, upload progress callbacks, event listeners, advanced error handling, and strong TypeScript typings. Combined with client-side AES-256 encryption, binary sharding, immutable blockchain metadata, and open-source components, the platform enables teams to rapidly build scalable, secure, and enterprise-ready Web3 applications without having to implement the underlying decentralized storage infrastructure themselves.
+                  The Inaya Mobile app's alpha build is available to download below, with a premium new interface in active development ahead of full public release. Building on Inaya? The developer SDK kit is in the <a href="/docs" className="text-[#00f2fe] hover:underline">Developer Documentation</a>.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-3">
 
@@ -7527,18 +7524,7 @@ export default function Home() {
                     🍎 iPhone app — coming to the App Store, March 2027
                   </span>
 
-                  <a
-                    href="https://github.com/Talhawaqas/custody-sdk"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-6 py-3 bg-white/5 border border-white/10 text-white font-black text-xs rounded-xl text-center hover:bg-white/10 active:scale-95 transition-all"
-                  >
-                    👨‍💻 View Developer SDK on GitHub
-                  </a>
                 </div>
-                <p className="text-[12px] text-slate-500 mt-3 font-mono">
-                  SDK access is currently by invite — contact us for collaborator access.
-                </p>
               </div>
 
               <div className="bg-[#090d16]/80 border border-[#00f2fe]/20 rounded-2xl p-6 backdrop-blur-md shadow-xl space-y-4">

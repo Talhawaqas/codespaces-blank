@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SDK_PACKAGES } from "../../../lib/docsSdkReference.js";
 import Breadcrumbs from "../../../components/docs/Breadcrumbs.js";
 import StatusBadge from "../../../components/docs/StatusBadge.js";
+import SdkKit from "../../../components/docs/SdkKit.js";
 
 export const metadata = {
   alternates: { canonical: "/docs/sdk" },
@@ -15,6 +16,7 @@ export default function SdkIndexPage() {
       <Breadcrumbs items={[{ label: "Docs", href: "/docs" }, { label: "SDK Reference" }]} />
       <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">SDK Reference</h1>
       <p className="text-slate-500 dark:text-slate-400 mb-6">{SDK_PACKAGES.length} packages, all confirmed published and live on the public npm registry. See also the <a href="/docs/cli" className="text-[#0B63E5] dark:text-[#5AA9FF] hover:underline">CLI Reference</a> for command-line tools.</p>
+      <div className="mb-8"><SdkKit /></div>
       <div className="grid sm:grid-cols-2 gap-4">
         {SDK_PACKAGES.map((pkg) => (
           <Link
