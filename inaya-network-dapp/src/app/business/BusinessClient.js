@@ -950,6 +950,34 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
         </div>
       </div>
 
+      {/* MEET THE TEAM -- founder-supplied brand video (12 Dec 2026). Loads nothing until played. */}
+      <section aria-labelledby="team-video-heading" className="mt-14 rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] p-5 sm:p-6" id="team">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-center">
+          <div className="lg:col-span-3">
+            <video
+              className="w-full rounded-xl border border-[var(--inaya-border)] bg-black aspect-video"
+              src="/videos/inaya-team-build-with-purpose.mp4"
+              poster="/videos/inaya-team-build-with-purpose-poster.jpg"
+              controls
+              playsInline
+              preload="none"
+              aria-describedby="team-video-desc"
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <p className="text-[11px] font-bold tracking-[0.16em] uppercase text-[var(--inaya-accent)] mb-1">Meet the team</p>
+            <h2 id="team-video-heading" className="text-xl sm:text-2xl font-extrabold text-[var(--inaya-text-primary)] leading-tight mb-2">
+              Built with purpose. Built for real work.
+            </h2>
+            <p id="team-video-desc" className="text-sm text-[var(--inaya-text-muted)] leading-relaxed mb-3">
+              Behind Inaya Business OS is a small team with one job: making the system you run your business on simpler, safer and more useful every week. Meet Talha, Yakub, Fibha and Umer, the people who build it, improve it and answer when you write to us.
+            </p>
+            <p className="text-sm font-semibold text-[var(--inaya-text-primary)]">One team. One vision. Real utility over attention.</p>
+            <a href="mailto:contact@inayanetwork.com" className="inline-block mt-3 text-sm font-semibold text-[var(--inaya-accent)] hover:underline">Talk to the team →</a>
+          </div>
+        </div>
+      </section>
+
       {/* RESOURCES */}
       <div className="mt-6 mb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <a
