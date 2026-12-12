@@ -273,7 +273,7 @@ export default function OsHomeView({ onNavigate }) {
             {!loaded ? "Checking what needs you…" : attentionCount > 0 ? `${attentionCount} thing${attentionCount === 1 ? "" : "s"} need${attentionCount === 1 ? "s" : ""} you today.` : "Nothing needs you right now."}
           </span>
         </div>
-        {!loaded ? null : attentionCount === 0 ? (
+        {!loaded ? <div aria-hidden="true" className="px-5 pb-4 h-9" /> : attentionCount === 0 ? (
           <p className="px-5 pb-4 text-[13px] text-[var(--inaya-text-muted)]">No overdue invoices or tasks, and nothing is low on stock.</p>
         ) : (
           <ul className="divide-y divide-[var(--inaya-border)] border-t border-[var(--inaya-border)]">
@@ -298,7 +298,10 @@ export default function OsHomeView({ onNavigate }) {
           { done: (invoiceCount || 0) > 0, title: "Create your first invoice", hint: "About two minutes", view: "finance" },
         ];
         const doneCount = steps.filter((x) => x.done).length;
-        if (!dashboard || doneCount === steps.length) return null;
+        // While the counts load, hold the checklist's space (heights measured at phone, tablet and desktop widths) so the sections
+        // below do not jump when it appears (layout shift on the home screen measured 0.20 before this; the "good" limit is 0.1).
+        if (!dashboard) return <div aria-hidden="true" className="rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] animate-pulse motion-reduce:animate-none h-[420px] sm:h-[244px] lg:h-[192px]" />;
+        if (doneCount === steps.length) return null;
         return (
           <section aria-labelledby="setup-title" className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-5 space-y-3">
             <div className="flex flex-wrap items-center gap-3">

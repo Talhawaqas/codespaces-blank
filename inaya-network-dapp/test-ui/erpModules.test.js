@@ -179,7 +179,7 @@ describe("every tabbed screen gives its tabs to the task panel", () => {
     "ConnectView",
     "admin/ComplianceReadinessView", "gateway/GatewayView", "governance/GovernanceView", "AiSecurityView", "BookkeeperView",
     "DeviceProtectionView", "DocumentAutomationView", "GrowthView", "WorkforceView", "IdeasView", "EnterpriseHardeningView", "ExecutiveDashboardView", "FinancialView",
-    "GovernmentView", "HealthView", "IdentityView", "InfrastructureView", "IntegrationsView", "LegalView", "NasManagementView",
+    "GovernmentView", "HealthView", "IdentityView", "InfrastructureView", "IntegrationsView", "LegalView", "NasManagementView", "PayrollView",
     "RegulatedView", "SecurityResilienceView", "StorageManagerView", "SupportView", "WorkflowsView",
   ];
   const src = (f) => read(`src/components/business/${f}.js`);

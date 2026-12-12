@@ -91,3 +91,64 @@ describe("receipt print fallback CSS", () => {
     expect(css).toMatch(/body\.inaya-print-receipt #pos-receipt, body\.inaya-print-receipt #pos-receipt \* \{ visibility: visible !important; \}/);
   });
 });
+
+// ---- Gap fixes, 12 Dec: update notice, staged-rollout switch, tablet CSS ----
+import { render, screen, act, fireEvent } from "@testing-library/react";
+import AppUpdateNotice, { setAppBusy } from "../src/components/business/AppUpdateNotice";
+
+describe("update notice (never forces a reload)", () => {
+  const versions = (...vs) => { let i = 0; global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ version: vs[Math.min(i++, vs.length - 1)] }) })); };
+  const resume = async () => { await act(async () => { Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); await new Promise((r) => setTimeout(r, 0)); }); };
+  afterEach(() => { setAppBusy("pos-cart", false); delete global.fetch; });
+  test("same release: nothing shown", async () => {
+    versions("abc", "abc"); render(<AppUpdateNotice />); await resume();
+    expect(screen.queryByText(/new version/)).toBeNull();
+  });
+  test("new release after resume: offers Reload", async () => {
+    versions("abc", "def"); render(<AppUpdateNotice />); await resume();
+    expect(screen.getByText("A new version of Inaya is ready.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload" }).disabled).toBe(false);
+  });
+  test("a sale in progress: Reload waits until it is finished", async () => {
+    versions("abc", "def"); render(<AppUpdateNotice />); act(() => setAppBusy("pos-cart", true)); await resume();
+    expect(screen.getByText(/Finish the current sale/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload" }).disabled).toBe(true);
+    act(() => setAppBusy("pos-cart", false));
+    expect(screen.getByRole("button", { name: "Reload" }).disabled).toBe(false);
+  });
+  test("a screen from an older release fails to load: the notice appears instead of a blank screen", async () => {
+    versions("dev"); render(<AppUpdateNotice />);
+    await act(async () => { const e = new Event("unhandledrejection"); e.reason = new Error("ChunkLoadError: Loading chunk 123 failed."); window.dispatchEvent(e); });
+    expect(screen.getByText(/new version/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(screen.queryByText(/new version/)).toBeNull();
+  });
+});
+
+describe("staged-rollout switch NEXT_PUBLIC_INAYA_PWA=off", () => {
+  test("removes only the Business app worker, never the offline till's worker", async () => {
+    const old = process.env.NEXT_PUBLIC_INAYA_PWA; process.env.NEXT_PUBLIC_INAYA_PWA = "off";
+    const biz = { active: { scriptURL: "https://x/business-sw.js" }, unregister: jest.fn() };
+    const till = { active: { scriptURL: "https://x/pos-offline-sw.js" }, unregister: jest.fn() };
+    const register = jest.fn();
+    Object.defineProperty(navigator, "serviceWorker", { value: { register, getRegistrations: async () => [biz, till] }, configurable: true });
+    let mod; jest.isolateModules(() => { mod = require("../src/components/business/InstallAppHint"); });
+    expect(mod.PWA_ENABLED).toBe(false);
+    mod.registerBusinessWorker(); await new Promise((r) => setTimeout(r, 0));
+    expect(register).not.toHaveBeenCalled(); expect(biz.unregister).toHaveBeenCalled(); expect(till.unregister).not.toHaveBeenCalled();
+    process.env.NEXT_PUBLIC_INAYA_PWA = old; delete navigator.serviceWorker;
+  });
+});
+
+describe("tablet layout CSS", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8");
+  test("tab rows scroll inside themselves instead of widening the page", () => {
+    expect(css).toMatch(/\.bw main \{ min-width: 0; \}/);
+    expect(css).toMatch(/\[role="tablist"\]\):not\(\[class~="flex-wrap"\]\) \{\s*max-width: 100%; overflow-x: auto;/);
+  });
+  test("touch screens get larger targets for header switches, radios and toggles", () => {
+    const coarse = css.split("@media (pointer: coarse)").slice(1).join(" ");
+    expect(coarse).toMatch(/aria-label="Theme"\] > button \{ min-height: 40px/);
+    expect(coarse).toMatch(/input\[type="radio"\]/); expect(coarse).toMatch(/button\[role="switch"\] \{ min-height: 32px/);
+  });
+});

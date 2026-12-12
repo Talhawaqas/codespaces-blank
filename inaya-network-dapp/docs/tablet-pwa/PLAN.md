@@ -35,6 +35,13 @@ IDs follow the SOW phases. Severity: P0 blocks tablet launch, P1 should ship, P2
 | E2 | Persistent storage, durability warning | Not requested | `storageDurability()` requests `navigator.storage.persist()`; till shows a note when the browser only gives best-effort storage | Done |
 | E3 | Never silently clear unsynced sales | Remote device wipe deleted the offline queue without trying to send it | `sendOfflineSalesBeforeWipe()` sends pending sales before a wipe | Done; final policy for sales that still cannot be sent is a founder decision |
 | G1 | No sensitive data in caches | Verified: neither worker caches API answers or documents | — | Verified by code review |
+| C5 | Safe update lifecycle | A tablet left open for days kept the old release; a screen from an old release could fail to load | `AppUpdateNotice.js`: checks `/api/health?v=1` on resume and every 30 min, offers Reload (never forced), waits while a sale is open or offline sales are pending (`setAppBusy`), and shows the same notice on a stale-chunk load error | Done (tests) |
+| D2 | No double submissions on touch | Pay button relied on a React state flag; two fast taps could send twice (server idempotency already prevented a second record) | Ref guard in `PayDialog.complete` | Done |
+| E4 | Bounded retry with jitter | Fixed 20 s retry forever | Backoff 20 s → 5 min after failures, ±25 % jitter; resume, reconnect and Sync now still immediate; "Last sent" time and Try again on errors | Done |
+| E5 | Sign-out with unsent offline sales | Sign-out did not mention them | Sends them first; if still unsent, asks before signing out. They are never deleted and send next time the till opens on that device | Done |
+| B4 | Touch targets in shared chrome | Theme switch 23 px, breadcrumb 17 px, radios 13 px, switches 28 px | `@media (pointer: coarse)` sizes in `globals.css` | Done |
+| B5 | Tab rows widening the page | Inventory +309 px at 1024; same pattern in many screens | Segmented tab rows and `role=tablist` scroll inside themselves; `main` gets `min-width: 0` | Done (all screens via one rule) |
+| I1 | Staged rollout switch | None | `NEXT_PUBLIC_INAYA_PWA=off`: no manifest, no install hint, Business worker removed; the offline till worker and its saved sales are untouched | Done (test) |
 
 ## Founder decisions (reserved)
 

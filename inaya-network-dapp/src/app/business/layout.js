@@ -21,7 +21,7 @@ export const metadata = {
   alternates: { canonical: "/business" },
   // Tablet/PWA SOW, Phase C: installable web app (Add to Home Screen on iPad, Install on Android/desktop Chrome).
   // The manifest's scope is /business only, so the rest of the site is unaffected.
-  manifest: "/business.webmanifest",
+  manifest: process.env.NEXT_PUBLIC_INAYA_PWA === "off" ? undefined : "/business.webmanifest", // NEXT_PUBLIC_INAYA_PWA=off: staged-rollout switch
   applicationName: "Inaya Business OS",
   appleWebApp: { capable: true, title: "Inaya OS", statusBarStyle: "default" },
   icons: { apple: [{ url: "/pwa/business-apple-180.png", sizes: "180x180", type: "image/png" }] },

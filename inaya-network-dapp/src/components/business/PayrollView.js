@@ -4,6 +4,7 @@
 // Loans, Settings (country rules to review and confirm). MyPayslips (exported below) is every employee's own page:
 // view, Download PDF, and their payslip password + WhatsApp number for protected PDFs.
 import { useCallback, useEffect, useState } from "react";
+import { useErpSection } from "./erp/ErpNavContext";
 
 async function api(path, options) {
   const res = await fetch(path, { credentials: "include", ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -22,7 +23,8 @@ const label = (p) => `${MONTHS[Number(String(p).slice(5, 7)) - 1]} ${String(p).s
 const STATUS = { DRAFT: "Draft", SUBMITTED: "Waiting for approval", APPROVED: "Approved", PAYING: "Paying", PAID: "Paid", CANCELLED: "Cancelled" };
 
 export default function PayrollView({ orgId }) {
-  const [tab, setTab] = useState("runs"); const [err, setErr] = useState(""); const [blocked, setBlocked] = useState("");
+  // Tabs go to the shared task panel in ERP mode (like every other tabbed screen); the row below is the classic-mode view of them.
+  const [tab, setTab] = useErpSection("runs", [["runs", "Payroll runs"], ["employees", "Employees' pay"], ["loans", "Loans & advances"], ["settings", "Settings"]]); const [err, setErr] = useState(""); const [blocked, setBlocked] = useState("");
   const [settings, setSettings] = useState(undefined);
   const loadSettings = useCallback(async () => { try { setSettings((await api(`/api/orgs/payroll/settings?orgId=${orgId}`)).settings); } catch (e) { if (e.code === "PLAN_UPGRADE_REQUIRED" || /package|plan/i.test(e.message)) setBlocked(e.message); else setErr(e.message); } }, [orgId]);
   useEffect(() => { loadSettings(); }, [loadSettings]);
@@ -32,7 +34,7 @@ export default function PayrollView({ orgId }) {
   const tabs = [["runs", "Payroll runs"], ["employees", "Employees' pay"], ["loans", "Loans & advances"], ["settings", needsSetup ? "Settings (start here)" : "Settings"]];
   return (
     <div className="space-y-4 max-w-5xl">
-      <div className="flex flex-wrap gap-2">{tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={tab === k ? primary : ghost}>{l}</button>)}</div>
+      <div className="flex flex-wrap gap-2" data-erp-tabs>{tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={tab === k ? primary : ghost}>{l}</button>)}</div>
       {needsSetup && tab !== "settings" && <p className="text-sm text-amber-500">Choose your country and confirm its payroll rules in Settings before the first payroll run.</p>}
       {err && <p className="text-sm text-red-400">{err}</p>}
       {tab === "runs" && <Runs orgId={orgId} settings={settings} />}

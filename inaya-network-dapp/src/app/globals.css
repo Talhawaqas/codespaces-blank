@@ -567,3 +567,7 @@ html[data-theme="white"]:not([data-erp-theme]) .bw main :is([class~="bg-white/5"
   .bw [role="group"][aria-label="Theme"] > button { min-height: 40px; min-width: 44px; }
   .bw header nav[aria-label="Breadcrumb"] button, .bw header nav[aria-label="Breadcrumb"] a { padding-block: 12px; margin-block: -12px; }
 }
+@media (pointer: coarse) {
+  .bw main input[type="radio"], .bw main input[type="checkbox"] { width: 20px; height: 20px; }
+  .bw main button[role="switch"] { min-height: 32px; }
+}

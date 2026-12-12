@@ -25,8 +25,17 @@ export function isAppleTouch() {
   return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
 }
 
+/** Staged rollout switch (Tablet/PWA SOW, Phase I): NEXT_PUBLIC_INAYA_PWA=off hides the install hint and removes the Business app
+ *  worker. It never touches the offline till's own worker or its saved sales (scope /business/pos-offline), so turning the
+ *  tablet app off cannot strand offline transactions. */
+export const PWA_ENABLED = process.env.NEXT_PUBLIC_INAYA_PWA !== "off";
+
 export function registerBusinessWorker() {
   if (typeof navigator === "undefined" || !navigator.serviceWorker || inDesktopApp()) return;
+  if (!PWA_ENABLED) {
+    navigator.serviceWorker.getRegistrations?.().then((rs) => rs.forEach((r) => { if (r.active?.scriptURL?.endsWith("/business-sw.js")) r.unregister(); })).catch(() => {});
+    return;
+  }
   navigator.serviceWorker.register("/business-sw.js", { scope: "/business" }).catch(() => { /* not available (private mode, http): the app still works */ });
 }
 
@@ -52,7 +61,7 @@ export default function InstallAppHint() {
   }, []);
 
   const dismiss = () => { setShow(false); try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* storage blocked */ } };
-  if (!show || (!apple && !prompt)) return null;
+  if (!PWA_ENABLED || !show || (!apple && !prompt)) return null;
 
   return (
     <div role="region" aria-label="Install Inaya Business OS" className="fixed z-[60] left-3 right-3 sm:left-auto sm:right-4 sm:w-[380px] rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] shadow-xl p-4 text-sm text-[var(--inaya-text-primary)]" style={{ bottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>

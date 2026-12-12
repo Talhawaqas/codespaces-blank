@@ -27,6 +27,7 @@
 // the app already uses, nothing here is placeholder content.
 
 import InstallAppHint from "../../components/business/InstallAppHint";
+import AppUpdateNotice from "../../components/business/AppUpdateNotice";
 import { COMMERCE_PRICING } from "../../lib/commercePricing";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
@@ -292,6 +293,13 @@ export default function BusinessPage({ initialSignedOut = false }) {
   }, [session, selectedOrgId]);
 
   async function handleLogout() {
+    // Tablet/PWA SOW, Phase E: try to send offline till sales first; never sign out silently over sales that have not reached the server.
+    // Unsent sales are NOT deleted: they stay encrypted on this device and send the next time this company's till is opened here.
+    try {
+      const { sendOfflineSalesBeforeWipe } = await import("../../components/business/endpoint/DevicesView");
+      let unsent = 0; for (const o of session?.orgs || []) unsent += (await sendOfflineSalesBeforeWipe(o.orgId)) || 0;
+      if (unsent > 0 && !window.confirm(`${unsent} offline sale${unsent === 1 ? " has" : "s have"} not reached Inaya yet (no connection).\n\nThey stay saved on this device and send automatically the next time someone from your company opens the till here. Sign out anyway?`)) return;
+    } catch { /* never block sign-out on this check */ }
     // Secure Chat: apply the organization's sign-out policy to this device's local chat data while the session still exists.
     await Promise.all((session?.orgs || []).map((o) => applyChatSignOutPolicy({ orgId: o.orgId, email: session.email })));
     await api("/api/orgs/logout", { method: "POST" });
@@ -1791,6 +1799,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   const overlays = (
     <>
       <InstallAppHint />
+      <AppUpdateNotice />
       {/* Hidden on the dedicated AI Assistant tab itself -- showing the
           floating bubble/panel on top of that full page would be redundant. */}
       {activeView !== "ai" && (

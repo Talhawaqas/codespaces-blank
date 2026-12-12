@@ -22,6 +22,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
 export async function GET(req) {
   const deep = new URL(req.url).searchParams.get("deep") === "1";
   if (!deep) {
+    // ?v=1: which release is serving (short commit id only), so an open tablet app can offer "Reload for the new version".
+    if (new URL(req.url).searchParams.get("v") === "1") {
+      const version = String(process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || "dev").slice(0, 12);
+      return NextResponse.json({ status: "ok", version }, { headers: NO_STORE });
+    }
     return NextResponse.json({ status: "ok", timestamp: new Date().toISOString() }, { headers: NO_STORE });
   }
 

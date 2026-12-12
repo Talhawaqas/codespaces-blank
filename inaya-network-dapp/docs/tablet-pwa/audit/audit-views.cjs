@@ -17,7 +17,9 @@ const SESSION = { authenticated: true, email: 'owner@example.test', orgs: [{ org
     let ctx;
     try {
       ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: false });
-      await ctx.route('**/api/**', (r) => {
+      // REAL=1 + COOKIE_NAME/COOKIE_VALUE: a real session on the TEST database (no fixtures).
+      if (process.env.COOKIE_VALUE) await ctx.addCookies([{ name: process.env.COOKIE_NAME, value: process.env.COOKIE_VALUE, url: BASE }]);
+      if (!process.env.COOKIE_VALUE) await ctx.route('**/api/**', (r) => {
         const u = new URL(r.request().url());
         if (u.pathname === '/api/orgs/session') return r.fulfill({ json: SESSION });
         if (u.pathname === '/api/whoami') return r.fulfill({ json: { email: SESSION.email } });
@@ -36,7 +38,7 @@ const SESSION = { authenticated: true, email: 'owner@example.test', orgs: [{ org
         const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
         const clipped = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') return true; } return false; };
         const offRight = [...document.querySelectorAll('main *, [role=main] *')].filter((el) => vis(el) && el.getBoundingClientRect().right > vw + 2 && !clipped(el));
-        const small = [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, [role=button], [role=tab]')].filter((el) => { if (!vis(el)) return false; const r = el.getBoundingClientRect(); return (r.height < 32 || r.width < 32) && r.top < innerHeight * 3; });
+        const small = [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, [role=button], [role=tab]')].filter((el) => { if (!vis(el)) return false; const r = (el.matches('input') && el.closest('label') ? el.closest('label') : el).getBoundingClientRect(); return (r.height < 32 || r.width < 32) && r.top < innerHeight * 3; });
         const unnamed = [...document.querySelectorAll('button, [role=button]')].filter((el) => vis(el) && !(el.getAttribute('aria-label') || el.textContent.trim() || el.title));
         const mainLeft = Math.round(document.querySelector('header')?.getBoundingClientRect().left || 0); const crash = /Something went wrong|Application error|Unhandled Runtime Error/i.test(document.body.innerText);
         return { pageOverflow: doc.scrollWidth - vw, offRight: offRight.length, offSample: offRight.slice(0, 3).map((e) => (e.tagName + '.' + String(e.className).split(' ').slice(0, 3).join('.')).slice(0, 80)), small: small.length, smallSample: small.slice(0, 3).map((e) => (e.textContent.trim() || e.getAttribute('aria-label') || e.tagName).slice(0, 30)), unnamed: unnamed.length, crash, mainLeft, title: (document.querySelector('h1,h2')?.textContent || '').slice(0, 50) };

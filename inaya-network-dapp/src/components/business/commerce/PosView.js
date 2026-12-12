@@ -8,6 +8,7 @@
 // Touch-friendly controls; keyboard: F2 search, F4 customer, F8 park, F9 pay, Esc closes dialogs.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setAppBusy } from "../AppUpdateNotice";
 import dynamic from "next/dynamic";
 import { CameraScanner, cameraAvailable, usePhoneScanner, PhonePairDialog } from "./CameraScanner";
 const LabelsView = dynamic(() => import("./LabelsView"), { ssr: false });
@@ -66,6 +67,7 @@ export default function PosView({ orgId }) {
 function Register({ orgId, settings, role }) {
   const [products, setProducts] = useState(null); const [warehouses, setWarehouses] = useState([]); const [warehouseId, setWarehouseId] = useState("");
   const [q, setQ] = useState(""); const [category, setCategory] = useState(""); const [cart, setCart] = useState([]); const [orderDiscount, setOrderDiscount] = useState(null);
+  useEffect(() => { setAppBusy("pos-cart", cart.length > 0); return () => setAppBusy("pos-cart", false); }, [cart.length]); // the update notice waits for an open sale
   const [customer, setCustomer] = useState(null); const [notes, setNotes] = useState(""); const [coupons, setCoupons] = useState([]); const [redeemPoints, setRedeemPoints] = useState(0); const [priced, setPriced] = useState(null); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [dialog, setDialog] = useState(null); const [parkedId, setParkedId] = useState(null); const searchRef = useRef(null); const cartRef = useRef(null);
   const [registerId, setRegisterIdState] = useState(() => savedRegister(orgId));
@@ -287,11 +289,13 @@ function PayDialog({ orgId, settings, input, priced, onDone, onClose, customerCh
   const needsApproval = priced.approvals.length > 0;
   const askApproval = async () => { setErr(""); try { const r = await api("approvals", { orgId, method: "POST", body: { cart: input } }); setApproval({ id: r.approvalId, status: "PENDING", needed: r.needed }); } catch (e) { setErr(e.message); } };
   useEffect(() => { if (approval?.status !== "PENDING") return; const t = setInterval(() => api(`approvals/${approval.id}`, { orgId }).then((d) => setApproval((a) => ({ ...a, status: d.status, by: d.decidedBy }))).catch(() => {}), 3000); return () => clearInterval(t); }, [orgId, approval?.id, approval?.status]);
+  const completing = useRef(false); // a fast double tap on a touch screen must not send the sale twice (the idempotency key already stops a second record)
   const complete = async () => {
+    if (completing.current) return; completing.current = true;
     setBusy(true); setErr("");
     try { const r = await api("sales", { orgId, method: "POST", body: { ...input, idempotencyKey: keyRef.current, approvalId: approval?.status === "APPROVED" ? approval.id : undefined, tenders: tenders.filter((t) => Number(t.amount) > 0).map((t) => ({ method: t.method, amount: Number(t.amount), ...(t.method === "GIFT_CARD" ? { code: t.reference } : { reference: t.reference || undefined }) })) } }); onDone(r.sale, r.giftCards || []); }
     catch (e) { setErr(e.message); if (e.code === "NETWORK") { setLost(true); return; } if (e.code !== "APPROVAL_REQUIRED" && e.code !== "APPROVAL_INVALID" && e.status >= 400 && e.status < 500 && e.code !== "UNDERPAID" && e.code !== "OVERPAID") keyRef.current = newKey(); }
-    finally { setBusy(false); }
+    finally { setBusy(false); completing.current = false; }
   };
   return <Modal title={`Payment · ${money(total, settings.currency)}`} onClose={onClose}>
     {lost && <div role="alert" className="mb-3 p-2 rounded-lg border border-amber-500 text-sm"><p className="font-semibold">The connection dropped while saving this sale.</p><p>It may or may not have reached the server. Retrying is safe: the same sale can never be recorded twice.</p>

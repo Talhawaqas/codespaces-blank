@@ -5,6 +5,7 @@
 // device), and sends the offline queue as soon as the connection is back. OfflineRegister: the cash-only register used
 // while offline. OfflineReview: the supervisor/manager list of offline sales the server would not record, or wants checked.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setAppBusy } from "../AppUpdateNotice";
 import { priceOfflineCart, settleOfflineCash } from "../../../lib/commerce/offlinePricing";
 import { offlineSupported, keepOfflinePageReady, storageDurability, savePack, loadPack, packProblem, queueOfflineSale, queueCount, syncQueue } from "../../../lib/commerce/offlineStore";
 import { inDesktopApp, loadPrintSettings, printSaleReceipt, openDrawer, canOpenDrawer } from "../../../lib/commerce/desktopPrint";
@@ -33,7 +34,7 @@ export function useOfflineTill({ orgId, registerId, shiftId, enabled }) {
   const supported = offlineSupported();
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
   const [pack, setPack] = useState(null); const [queued, setQueued] = useState(0); const [sync, setSync] = useState(null); const [packErr, setPackErr] = useState("");
-  const busy = useRef(false);
+  const busy = useRef(false); const fails = useRef(0);
   const goOffline = useCallback(() => setOnline(false), []);
   // the browser's own online/offline events, plus a probe while we think we're offline (Wi-Fi can be "up" with no internet)
   useEffect(() => { const on = () => setOnline(true); const off = () => setOnline(false); window.addEventListener("online", on); window.addEventListener("offline", off); return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); }; }, []);
@@ -67,11 +68,17 @@ export function useOfflineTill({ orgId, registerId, shiftId, enabled }) {
     try { // keep going while the server makes progress (a long outage can leave hundreds of sales)
       let total = { sent: 0, recorded: 0, rejected: 0, rejections: [] }; let r;
       for (let round = 0; round < 40; round++) { r = await syncQueue(orgId, (body) => post("offline/sync", orgId, body)); total = { sent: total.sent + r.sent, recorded: total.recorded + r.recorded, rejected: total.rejected + r.rejected, rejections: [...total.rejections, ...(r.rejections || [])] }; setQueued(r.left); if (!r.sent || !r.left) break; }
-      if (total.sent) setSync({ at: new Date(), ...total, left: r.left }); await reloadLocal(); }
-    catch (e) { if (e.code === "NETWORK") setOnline(false); else setSync({ at: new Date(), error: e.message }); }
+      if (total.sent) setSync({ at: new Date(), ...total, left: r.left }); await reloadLocal(); fails.current = 0; }
+    catch (e) { fails.current += 1; if (e.code === "NETWORK") setOnline(false); else setSync({ at: new Date(), error: e.message }); }
     finally { busy.current = false; }
   }, [supported, orgId, reloadLocal]);
-  useEffect(() => { if (!online) return undefined; syncNow(); const t = setInterval(syncNow, SYNC_MS); return () => clearInterval(t); }, [online, syncNow]);
+  // Tablet/PWA SOW, Phase E: after a failure, wait longer each time (20 s, 40 s, 80 s ... up to 5 min) with random jitter, so a
+  // server problem is not hammered by every till at once. Resume, reconnect and "Sync now" still send at once.
+  useEffect(() => {
+    if (!online) return undefined; let t; let stop = false;
+    const loop = async () => { await syncNow(); if (stop) return; const base = Math.min(SYNC_MS * 2 ** fails.current, 5 * 60 * 1000); t = setTimeout(loop, base * (0.75 + Math.random() * 0.5)); };
+    loop(); return () => { stop = true; clearTimeout(t); };
+  }, [online, syncNow]);
   // Tablet/PWA SOW, Phase E: tablets suspend background pages, so sync as soon as the till comes back to the foreground or
   // the browser reports the connection is back, instead of waiting for the next timer.
   useEffect(() => {
@@ -81,6 +88,7 @@ export function useOfflineTill({ orgId, registerId, shiftId, enabled }) {
   }, [syncNow]);
   // whether the browser promised to keep offline sales on this device (see storageDurability)
   const [durability, setDurability] = useState("unknown");
+  useEffect(() => { setAppBusy("offline-queue", queued > 0); return () => setAppBusy("offline-queue", false); }, [queued]);
   useEffect(() => { if (enabled && supported) storageDurability().then(setDurability); }, [enabled, supported]);
   return { supported, online, goOffline, pack, problem: packProblem(pack), packErr, queued, sync, syncNow, reloadLocal, refreshPack, durability };
 }
@@ -93,9 +101,9 @@ export function OfflineBar({ till, settings }) {
     <b>Offline.</b><span>{till.problem ? till.problem : "Selling cash only at shelf prices. Sales are saved on this computer and sync when the connection is back."}</span>
     {till.queued > 0 && <span className="ml-auto font-semibold">{till.queued} sale{till.queued === 1 ? "" : "s"} waiting to sync</span>}
   </div>;
-  if (till.queued > 0) return <div role="status" className="lg:col-span-2 p-2 rounded-xl border border-[var(--inaya-border)] text-sm flex items-center gap-2"><span>Syncing {till.queued} offline sale{till.queued === 1 ? "" : "s"}…</span><button className={`${btn} ml-auto`} onClick={till.syncNow}>Sync now</button></div>;
+  if (till.queued > 0) return <div role="status" className="lg:col-span-2 p-2 rounded-xl border border-[var(--inaya-border)] text-sm flex items-center gap-2"><span>Syncing {till.queued} offline sale{till.queued === 1 ? "" : "s"}…{till.sync?.at && !till.sync.error ? <span className={muted}> Last sent {till.sync.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.</span> : null}</span><button className={`${btn} ml-auto`} onClick={till.syncNow}>Sync now</button></div>;
   if (till.sync?.rejected) return <div role="alert" className="lg:col-span-2 p-2 rounded-xl border border-red-500 text-sm">{till.sync.rejected} offline sale{till.sync.rejected === 1 ? " was" : "s were"} not recorded and {till.sync.rejected === 1 ? "has" : "have"} gone to the manager (Offline review).</div>;
-  if (till.sync?.error) return <div role="alert" className="lg:col-span-2 p-2 rounded-xl border border-red-500 text-sm">Offline sales could not sync: {till.sync.error}</div>;
+  if (till.sync?.error) return <div role="alert" className="lg:col-span-2 p-2 rounded-xl border border-red-500 text-sm flex flex-wrap items-center gap-2"><span>Offline sales could not sync: {till.sync.error}</span><button className={`${btn} ml-auto`} onClick={till.syncNow}>Try again</button></div>;
   if (enabled && till.durability === "best-effort") return <div className={`lg:col-span-2 text-xs ${muted}`}>This browser has not promised to keep offline sales if the device runs low on storage. Sync before closing for the day, and on iPad add Inaya to the Home Screen (Share, then Add to Home Screen) for the most reliable offline till.</div>;
   if (till.packErr && settings.offlineSelling?.enabled) return <div className={`lg:col-span-2 text-xs ${muted}`}>Offline selling not ready on this till: {till.packErr}</div>;
   return null;
