@@ -124,13 +124,13 @@ function Register({ orgId, settings, role }) {
   }, [cart.length, priced]);
 
   if (offlineReady) return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
       <OfflineBar till={till} settings={settings} />
       <OfflineRegister key={till.pack.packId} orgId={orgId} registerId={registerId} pack={till.pack} initial={input.lines} pendingKey={pendingKey} onQueued={() => { setPendingKey(null); clearSale(); till.reloadLocal(); }} onBusy={setOfflineBusy} />
     </div>
   );
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px]">
       <OfflineBar till={till} settings={settings} />
       <ShiftBar orgId={orgId} settings={settings} role={role} warehouseId={warehouseId} registerId={registerId} setRegisterId={setRegisterId} onShift={setShiftId} queued={till.queued} />
       <div className={`${card} p-3 space-y-3`}>
@@ -143,7 +143,7 @@ function Register({ orgId, settings, role }) {
         {categories.length > 0 && <div className="flex flex-wrap gap-2">{["", ...categories].map((c) => <button key={c || "all"} className={category === c ? primary : btn} onClick={() => setCategory(c)}>{c || "All"}</button>)}</div>}
         {msg && <p className="text-sm text-amber-600" role="status">{msg}</p>}
         {!products ? <p className={muted}>Loading products…</p> : !products.length ? <p className={muted}>No sellable products yet. Add products in Inventory.</p> : (
-          <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(140px,1fr))]">
+          <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(112px,1fr))]">
             {visible.map((group) => group.length > 1 ? (
               <button key={group[0].variantGroupId} className={`${card} p-3 text-left min-h-[84px] hover:border-[var(--inaya-accent)]`} onClick={() => setDialog({ type: "variant", group })}>
                 <p className="font-semibold text-sm">{group[0].variantGroupName || group[0].name}</p><p className={`text-xs ${muted}`}>{group.length} options</p>
@@ -169,12 +169,12 @@ function Register({ orgId, settings, role }) {
           <ul className="divide-y divide-[var(--inaya-border)] max-h-[48vh] overflow-auto">
             {cart.map((l, i) => { const pl = priced?.lines?.[i]; return (
               <li key={i} className="py-2">
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 min-w-0"><p className="font-semibold text-sm truncate">{l.name}</p><p className={`text-xs ${muted}`}>{pl ? `${money(pl.unitPrice, settings.currency)} × ${l.quantity}${pl.priceSource === "override" ? " · price changed" : pl.priceSource === "customer" ? " · customer price" : pl.priceSource === "price_list" ? " · price list" : ""}` : l.sku}</p></div>
-                  <button className={btn} aria-label="One less" onClick={() => setLine(i, { quantity: l.quantity - 1 })}>−</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex-1 min-w-[9rem]"><p className="font-semibold text-sm break-words">{l.name}</p><p className={`text-xs ${muted}`}>{pl ? `${money(pl.unitPrice, settings.currency)} × ${l.quantity}${pl.priceSource === "override" ? " · price changed" : pl.priceSource === "customer" ? " · customer price" : pl.priceSource === "price_list" ? " · price list" : ""}` : l.sku}</p></div>
+                  <div className="flex items-center gap-2 ml-auto"><button className={btn} aria-label="One less" onClick={() => setLine(i, { quantity: l.quantity - 1 })}>−</button>
                   <input aria-label="Quantity" className={`${field} !w-16 text-center`} inputMode="decimal" value={l.quantity} onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v >= 0) setLine(i, { quantity: v }); }} />
                   <button className={btn} aria-label="One more" onClick={() => setLine(i, { quantity: l.quantity + 1 })}>+</button>
-                  <button className={btn} aria-label="Line options" onClick={() => setDialog({ type: "line", i })}>⋯</button>
+                  <button className={btn} aria-label="Line options" onClick={() => setDialog({ type: "line", i })}>⋯</button></div>
                 </div>
                 {pl && <p className="text-right text-sm font-semibold">{pl.lineDiscount + pl.orderDiscountShare > 0 && <span className="text-emerald-600 mr-2">−{money(pl.lineDiscount + pl.orderDiscountShare, settings.currency)}</span>}{money(pl.total, settings.currency)}</p>}
                 {l.note && <p className={`text-xs ${muted}`}>Note: {l.note}</p>}

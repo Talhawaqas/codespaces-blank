@@ -79,7 +79,7 @@ async function computeOrgSnapshot({ orgId, membership, email }) {
       ? { confirmedThreats24h: platformSecurity.confirmedThreatsCount, scope: "platform-wide" }
       : null,
     scopeNotes:
-      "platformSecurity is a platform-wide signal, not filtered to this org — security.js has no org linkage today. Backup health is likewise omitted here (asset-owner is a wallet, not an org) and is instead a real, org-independent signal on the wallet-scoped snapshot.",
+      "Security alerts count threats seen across all of Inaya, not only your company. File backup health is shown on your wallet's own page.",
   };
 }
 
@@ -140,7 +140,7 @@ async function computeWalletSnapshot({ walletAddress }) {
     },
     scopeNotes:
       validStatuses.length === 0
-        ? "No files found for this wallet, or backup status wasn't reachable — backup signal omitted rather than shown as falsely healthy."
+        ? "No files found for this wallet, or backup status could not be checked, so backup health is not shown rather than shown as healthy."
         : `Backup health checked across up to ${MAX_ASSETS_CHECKED} most-recent assets.`,
   };
 }

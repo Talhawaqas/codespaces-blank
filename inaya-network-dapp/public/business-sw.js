@@ -13,7 +13,7 @@ const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 <title>Offline - Inaya Business OS</title><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0f141a;color:#e2e8f0;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
 main{max-width:440px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{color:#94a3b8;line-height:1.5;margin:0 0 16px}
-a,button{display:inline-block;min-height:44px;padding:12px 18px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none;margin:4px;border:0;cursor:pointer}
+a,button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;vertical-align:middle;min-height:44px;padding:12px 18px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none;margin:4px;border:0;cursor:pointer}
 .p{background:#22d3ee;color:#0f141a}.s{background:transparent;color:#e2e8f0;border:1px solid #334155}</style></head>
 <body><main><h1>You're offline</h1><p>Inaya Business OS needs a connection for this page. If offline selling is turned on for your till, you can keep selling cash sales on the offline till: they sync when the connection is back.</p>
 <a class="p" href="/business/pos-offline">Open the offline till</a><button class="s" onclick="location.reload()">Try again</button></main></body></html>`;

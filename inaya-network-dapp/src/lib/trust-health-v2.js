@@ -47,7 +47,7 @@ async function computeSecurityDimension() {
     score: stats.confirmedThreatsCount > 0 ? 0.6 : 1,
     status,
     contributingFactors: [`${stats.confirmedThreatsCount} confirmed threat(s) in the last 24h (platform-wide signal).`],
-    scopeNotes: "Platform-wide signal, not filtered to this org — security.js has no org linkage today.",
+    scopeNotes: "Counts threats seen across all of Inaya, not only your company.",
     remediationLinks: [{ label: "Security", view: "security" }],
   };
 }

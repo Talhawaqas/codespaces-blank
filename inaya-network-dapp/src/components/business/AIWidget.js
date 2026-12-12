@@ -49,6 +49,9 @@ export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskC
   // a panel opening by itself interrupts people mid-task in a desktop ERP.
   useEffect(() => {
     if (typeof window === "undefined" || !autoOpen) return;
+    // Tablet/PWA SOW: never on touch screens. On a tablet the panel covers half the screen (half the till on Point of Sale),
+    // and a shared till starts a new session every shift. The assistant button stays one tap away.
+    if (window.matchMedia?.("(pointer: coarse)").matches) return;
     if (sessionStorage.getItem("inaya_business_ai_auto_opened")) return;
     const timer = setTimeout(() => {
       setIsOpen(true);
@@ -120,13 +123,20 @@ export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskC
 
   // Voice turns render through the exact same message-bubble list text
   // uses -- no separate transcript UI.
+  const [coarse, setCoarse] = useState(false);
+  useEffect(() => { setCoarse(!!window.matchMedia?.("(pointer: coarse)").matches); }, []);
+
   const handleVoiceTranscriptEntry = useCallback((entry) => {
     setMessages((prev) => [...prev, { role: entry.role, content: entry.text }]);
   }, []);
 
   if (!isOpen) {
+    // On a touch tablet the floating button sits on top of the till's Pay
+    // button, so the till hides it; the assistant is one tap away everywhere else.
+    if (currentView === "pos" && coarse) return null;
     return (
       <button
+        aria-label="Open assistant"
         onClick={() => setIsOpen(true)}
         className="fixed bottom-5 right-5 z-[9998] w-14 h-14 rounded-full bg-gradient-to-r from-violet-400 to-[#00f2fe] text-[#060913] shadow-[0_0_25px_rgba(167,139,250,0.35)] flex items-center justify-center text-2xl active:scale-95 transition-transform hover:brightness-110"
         title="Ask the Business AI Assistant"

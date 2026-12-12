@@ -152,3 +152,19 @@ describe("tablet layout CSS", () => {
     expect(coarse).toMatch(/input\[type="radio"\]/); expect(coarse).toMatch(/button\[role="switch"\] \{ min-height: 32px/);
   });
 });
+
+import AIWidget from "../src/components/business/AIWidget";
+describe("assistant button on a touch tablet", () => {
+  const withPointer = (coarse) => { window.matchMedia = (q) => ({ matches: coarse && /coarse/.test(q), media: q, addEventListener() {}, removeEventListener() {} }); };
+  test("hidden on the till, so it never covers Pay", async () => {
+    withPointer(true); render(<AIWidget orgId="o1" currentView="pos" autoOpen={false} />);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: "Open assistant" })).toBeNull();
+  });
+  test("shown on other screens, and on the till with a mouse", async () => {
+    withPointer(true); const a = render(<AIWidget orgId="o1" currentView="finance" autoOpen={false} />);
+    await act(async () => {}); expect(screen.getByRole("button", { name: "Open assistant" })).toBeTruthy(); a.unmount();
+    withPointer(false); render(<AIWidget orgId="o1" currentView="pos" autoOpen={false} />);
+    await act(async () => {}); expect(screen.getByRole("button", { name: "Open assistant" })).toBeTruthy();
+  });
+});

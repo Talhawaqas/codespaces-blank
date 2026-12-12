@@ -63,3 +63,16 @@ Real session, production build, 89 screens. See `audit/results/`. Summary in the
 
 ### Performance (lab, not field)
 `audit/perf-lab.cjs`: Chromium 1024×768 touch, CPU 4× slower, 10 Mbit/s, 40 ms. Results in `audit/perf-lab-results.json` and REPORT.md.
+
+### Final pass (12 Dec, evening)
+| Area | Change |
+|---|---|
+| Layout | Inputs, textareas and button-styled links 40 px on touch; tables scroll inside their box on phones and split screen (sr-only header label no longer escapes it) |
+| Till | Landscape iPad shows 2–3 product columns (cart 320 px at lg, 380 px at xl); cart lines wrap instead of cutting product names; assistant button hidden on the till on touch screens (it covered Pay) and no longer auto-opens on touch screens |
+| Offline screen | "Open the offline till" button no longer stretches tall |
+| Home | Developer wording in Trust & Health replaced with plain customer wording |
+| A11y | Voice switch, Send, approvals-email switch labelled |
+| Tests | 2 assistant tests; UI suite 188/188; trust-health 4/4 |
+
+Final audit (production build, real session): 89 screens × 768×1024, 1024×768, 320×768 = 267 checks, **0 issues** (`audit/results/final0-2.json`). Re-check after the last till change: Till, Home, Finance, Inventory × 4 sizes, 0 issues (`final-pos.json`).
+Customer guide PDF with screenshots: inaya-ops `Inaya Business OS/Inaya-Tablet-and-Installed-App-Customer-Guide.pdf`. Final report: `REPORT.md`.

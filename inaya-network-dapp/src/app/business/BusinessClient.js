@@ -1236,6 +1236,7 @@ function VoiceAiSettings({ orgId, aiPolicy, onChanged }) {
           disabled={saving}
           role="switch"
           aria-checked={voiceEnabled}
+          aria-label="Voice assistant"
           className={`shrink-0 w-12 h-7 rounded-full relative transition-colors disabled:opacity-40 ${voiceEnabled ? "bg-[#00f2fe]" : "bg-white/10"}`}
         >
           <span className={`absolute top-1 w-5 h-5 rounded-full bg-black transition-transform ${voiceEnabled ? "translate-x-6" : "translate-x-1"}`} />
@@ -2307,6 +2308,7 @@ function AIAssistantView({ orgId, currentView, guidedTask, onGuidedTaskChange, v
         <button
           onClick={() => send()}
           disabled={sending || !input.trim()}
+          aria-label="Send"
           className="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-r from-[#00f2fe] to-[#4facfe] flex items-center justify-center disabled:opacity-40"
         >
           <Icon path={ICONS.send} className="w-4 h-4 text-black" />
@@ -3181,7 +3183,7 @@ function BillingView({ orgId, canManage }) {
         <div>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--inaya-text-muted)]">Change plan</h3>
-            <a href="/business/pricing" target="_blank" rel="noopener noreferrer" className="text-[12px] font-bold text-[#00f2fe]">
+            <a href="/business/pricing" target="_blank" rel="noopener noreferrer" className="text-[12px] font-bold text-[#00f2fe] inline-flex items-center min-h-[40px]">
               Full pricing page ↗
             </a>
           </div>
@@ -3327,6 +3329,9 @@ function TeamView({ orgId, email }) {
             <button
               onClick={() => handleToggleNotify(!ownMembership.notifyOnApprovals)}
               disabled={savingNotifyPref}
+              role="switch"
+              aria-checked={!!ownMembership.notifyOnApprovals}
+              aria-label="Email me about approvals"
               className={`shrink-0 relative w-10 h-6 rounded-full transition-colors disabled:opacity-40 ${ownMembership.notifyOnApprovals ? "bg-[#00f2fe]/60" : "bg-[var(--inaya-overlay-10)]"}`}
             >
               <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-transform ${ownMembership.notifyOnApprovals ? "translate-x-[18px]" : "translate-x-0.5"}`} />

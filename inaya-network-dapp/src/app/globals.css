@@ -568,7 +568,7 @@ html[data-theme="white"]:not([data-erp-theme]) .bw main :is([class~="bg-white/5"
   .bw header nav[aria-label="Breadcrumb"] button, .bw header nav[aria-label="Breadcrumb"] a { padding-block: 12px; margin-block: -12px; }
 }
 @media (pointer: coarse) {
-  .bw main input[type="radio"], .bw main input[type="checkbox"] { width: 20px; height: 20px; }
+  .bw main input[type="radio"], .bw main input[type="checkbox"] { width: 24px; height: 24px; }
   .bw main button[role="switch"] { min-height: 32px; }
 }
 /* Touch screens (tablets, phones): every button and button-styled link in a screen is at least 40 px, close to the 44 px
@@ -579,4 +579,16 @@ html[data-theme="white"]:not([data-erp-theme]) .bw main :is([class~="bg-white/5"
   .bw main a:is([class~="inline-flex"], [class~="inline-block"], [class~="flex"]):is([class*="px-"], [class*="rounded"]) { min-height: 40px; }
   /* button-styled links written without a display class are inline, where min-height does nothing: make them inline-flex */
   .bw main a:is([class*="px-"], [class*="rounded"]):not(:is([class~="block"], [class~="flex"], [class~="grid"], [class~="inline-block"], [class~="inline-flex"], [class~="hidden"], [class~="contents"])) { display: inline-flex; align-items: center; min-height: 40px; }
+}
+/* Narrow widths (iPad split view, Slide Over, phones): a wide table scrolls sideways inside its own box instead of widening
+   the page, and grid cards may shrink below their content's natural width. Wider screens are unchanged (no clipped menus). */
+@media (max-width: 767px) {
+  .bw main :has(> table) { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .bw main [class~="grid"] > * { min-width: 0; }
+}
+/* Screen-reader-only labels inside table cells are absolutely positioned; anchor them to the table so they stay inside a
+   scrolling table box instead of widening the whole page (seen at 320 px on Inventory). */
+.bw main table { position: relative; }
+@media (pointer: coarse) {
+  .bw main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]), .bw main textarea { min-height: 40px; }
 }
