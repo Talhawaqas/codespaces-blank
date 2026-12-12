@@ -1,0 +1,833 @@
+[
+ {
+  "vp": "600x960",
+  "view": "legal",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Legal OS",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "financial",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Financial OS",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "education",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Education OS",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "security",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Account Security",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "resilienceTesting",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Resilience Testing",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "aiActions",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "AI Action Requests",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "support",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "Export CSV"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Customer Support",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "ideas",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "databases",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "identity",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "whatIf",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "What-If Studio",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "complianceEvidence",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 2,
+  "smallSample": [
+   "Download JSON",
+   "Download PDF"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Compliance Evidence",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "activity",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Activity",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "apiKeys",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "API Keys",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "aiAssistants",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 42,
+  "smallSample": [
+   "INPUT",
+   "INPUT",
+   "INPUT"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "AI Assistants",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "storageControlPlane",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Storage Control Plane",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "nas",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Sovereign NAS",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "sqlConsole",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "SQL Console",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "executive",
+  "load": "FAIL page.waitForTimeout: Target page, context or browser has been closed"
+ },
+ {
+  "vp": "600x960",
+  "view": "cloudBackup",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cl"
+ },
+ {
+  "vp": "600x960",
+  "view": "ai",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "600x960",
+  "view": "settings",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "768x1024",
+  "view": "legal",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=le"
+ },
+ {
+  "vp": "768x1024",
+  "view": "financial",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "768x1024",
+  "view": "education",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ed"
+ },
+ {
+  "vp": "768x1024",
+  "view": "security",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "768x1024",
+  "view": "resilienceTesting",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "768x1024",
+  "view": "aiActions",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "768x1024",
+  "view": "support",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=su"
+ },
+ {
+  "vp": "768x1024",
+  "view": "ideas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "768x1024",
+  "view": "databases",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "768x1024",
+  "view": "identity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "768x1024",
+  "view": "whatIf",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "768x1024",
+  "view": "complianceEvidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "768x1024",
+  "view": "activity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ac"
+ },
+ {
+  "vp": "768x1024",
+  "view": "apiKeys",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "768x1024",
+  "view": "aiAssistants",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "768x1024",
+  "view": "storageControlPlane",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "768x1024",
+  "view": "nas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=na"
+ },
+ {
+  "vp": "768x1024",
+  "view": "sqlConsole",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sq"
+ },
+ {
+  "vp": "768x1024",
+  "view": "executive",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ex"
+ },
+ {
+  "vp": "768x1024",
+  "view": "cloudBackup",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cl"
+ },
+ {
+  "vp": "768x1024",
+  "view": "ai",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "768x1024",
+  "view": "settings",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "834x1194",
+  "view": "legal",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=le"
+ },
+ {
+  "vp": "834x1194",
+  "view": "financial",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "834x1194",
+  "view": "education",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ed"
+ },
+ {
+  "vp": "834x1194",
+  "view": "security",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "834x1194",
+  "view": "resilienceTesting",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "834x1194",
+  "view": "aiActions",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "834x1194",
+  "view": "support",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=su"
+ },
+ {
+  "vp": "834x1194",
+  "view": "ideas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "834x1194",
+  "view": "databases",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "834x1194",
+  "view": "identity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "834x1194",
+  "view": "whatIf",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "834x1194",
+  "view": "complianceEvidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "834x1194",
+  "view": "activity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ac"
+ },
+ {
+  "vp": "834x1194",
+  "view": "apiKeys",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "834x1194",
+  "view": "aiAssistants",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "834x1194",
+  "view": "storageControlPlane",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "834x1194",
+  "view": "nas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=na"
+ },
+ {
+  "vp": "834x1194",
+  "view": "sqlConsole",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sq"
+ },
+ {
+  "vp": "834x1194",
+  "view": "executive",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ex"
+ },
+ {
+  "vp": "834x1194",
+  "view": "cloudBackup",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cl"
+ },
+ {
+  "vp": "834x1194",
+  "view": "ai",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "834x1194",
+  "view": "settings",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "1024x768",
+  "view": "legal",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=le"
+ },
+ {
+  "vp": "1024x768",
+  "view": "financial",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "1024x768",
+  "view": "education",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ed"
+ },
+ {
+  "vp": "1024x768",
+  "view": "security",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "1024x768",
+  "view": "resilienceTesting",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "1024x768",
+  "view": "aiActions",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1024x768",
+  "view": "support",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=su"
+ },
+ {
+  "vp": "1024x768",
+  "view": "ideas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "1024x768",
+  "view": "databases",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "1024x768",
+  "view": "identity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "1024x768",
+  "view": "whatIf",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "1024x768",
+  "view": "complianceEvidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "1024x768",
+  "view": "activity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ac"
+ },
+ {
+  "vp": "1024x768",
+  "view": "apiKeys",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1024x768",
+  "view": "aiAssistants",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1024x768",
+  "view": "storageControlPlane",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "1024x768",
+  "view": "nas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=na"
+ },
+ {
+  "vp": "1024x768",
+  "view": "sqlConsole",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sq"
+ },
+ {
+  "vp": "1024x768",
+  "view": "executive",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ex"
+ },
+ {
+  "vp": "1024x768",
+  "view": "cloudBackup",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cl"
+ },
+ {
+  "vp": "1024x768",
+  "view": "ai",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1024x768",
+  "view": "settings",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "1194x834",
+  "view": "legal",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=le"
+ },
+ {
+  "vp": "1194x834",
+  "view": "financial",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "1194x834",
+  "view": "education",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ed"
+ },
+ {
+  "vp": "1194x834",
+  "view": "security",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "1194x834",
+  "view": "resilienceTesting",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "1194x834",
+  "view": "aiActions",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1194x834",
+  "view": "support",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=su"
+ },
+ {
+  "vp": "1194x834",
+  "view": "ideas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "1194x834",
+  "view": "databases",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "1194x834",
+  "view": "identity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "1194x834",
+  "view": "whatIf",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "1194x834",
+  "view": "complianceEvidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "1194x834",
+  "view": "activity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ac"
+ },
+ {
+  "vp": "1194x834",
+  "view": "apiKeys",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1194x834",
+  "view": "aiAssistants",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1194x834",
+  "view": "storageControlPlane",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "1194x834",
+  "view": "nas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=na"
+ },
+ {
+  "vp": "1194x834",
+  "view": "sqlConsole",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sq"
+ },
+ {
+  "vp": "1194x834",
+  "view": "executive",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ex"
+ },
+ {
+  "vp": "1194x834",
+  "view": "cloudBackup",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cl"
+ },
+ {
+  "vp": "1194x834",
+  "view": "ai",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1194x834",
+  "view": "settings",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "320x768",
+  "view": "legal",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=le"
+ },
+ {
+  "vp": "320x768",
+  "view": "financial",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "320x768",
+  "view": "education",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ed"
+ },
+ {
+  "vp": "320x768",
+  "view": "security",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ },
+ {
+  "vp": "320x768",
+  "view": "resilienceTesting",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "320x768",
+  "view": "aiActions",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "320x768",
+  "view": "support",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=su"
+ },
+ {
+  "vp": "320x768",
+  "view": "ideas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "320x768",
+  "view": "databases",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "320x768",
+  "view": "identity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=id"
+ },
+ {
+  "vp": "320x768",
+  "view": "whatIf",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "320x768",
+  "view": "complianceEvidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "320x768",
+  "view": "activity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ac"
+ },
+ {
+  "vp": "320x768",
+  "view": "apiKeys",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "320x768",
+  "view": "aiAssistants",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "320x768",
+  "view": "storageControlPlane",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "320x768",
+  "view": "nas",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=na"
+ },
+ {
+  "vp": "320x768",
+  "view": "sqlConsole",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sq"
+ },
+ {
+  "vp": "320x768",
+  "view": "executive",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ex"
+ },
+ {
+  "vp": "320x768",
+  "view": "cloudBackup",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cl"
+ },
+ {
+  "vp": "320x768",
+  "view": "ai",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "320x768",
+  "view": "settings",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=se"
+ }
+]

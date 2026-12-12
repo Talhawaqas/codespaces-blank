@@ -1,0 +1,62 @@
+[
+ {
+  "vp": "1024x768",
+  "view": "pos",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 256,
+  "title": "Point of Sale",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "view": "inventory",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 10,
+  "smallSample": [
+   "Got it",
+   "Open",
+   "Open"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 256,
+  "title": "Inventory",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "view": "brief",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 256,
+  "title": "Business Brief",
+  "errors": []
+ },
+ {
+  "vp": "1024x768",
+  "view": "settings",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 2,
+  "crash": false,
+  "mainLeft": 256,
+  "title": "Settings",
+  "errors": []
+ }
+]

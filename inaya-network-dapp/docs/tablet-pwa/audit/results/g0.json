@@ -1,0 +1,877 @@
+[
+ {
+  "vp": "600x960",
+  "view": "osHome",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "Hide"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Home",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "brief",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Business Brief",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "chat",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Secure Chat",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "notes",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Secure Notes",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "webhooks",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Webhooks",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "complianceReadiness",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Compliance Readiness",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "deviceProtection",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Device Protection",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "ransomware",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Ransomware Signals",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "fileRequests",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "File Requests",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "portalRequests",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Customer Requests",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "projects",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Projects",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "tasks",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Tasks",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "appointments",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Appointments",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "manageOrders",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Manage Orders",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "procurement",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Procurement",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "pos",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Point of Sale",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "online",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "bookkeeper",
+  "load": "FAIL page.waitForTimeout: Target page, context or browser has been closed"
+ },
+ {
+  "vp": "600x960",
+  "view": "hr",
+  "load": "FAIL browser.newContext: Target page, context or browser has been closed\nBrowser logs"
+ },
+ {
+  "vp": "600x960",
+  "view": "payroll",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "600x960",
+  "view": "sign",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=si"
+ },
+ {
+  "vp": "600x960",
+  "view": "storageManager",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "600x960",
+  "view": "health",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "600x960",
+  "view": "regulated",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "768x1024",
+  "view": "osHome",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=os"
+ },
+ {
+  "vp": "768x1024",
+  "view": "brief",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=br"
+ },
+ {
+  "vp": "768x1024",
+  "view": "chat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ch"
+ },
+ {
+  "vp": "768x1024",
+  "view": "notes",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=no"
+ },
+ {
+  "vp": "768x1024",
+  "view": "webhooks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=we"
+ },
+ {
+  "vp": "768x1024",
+  "view": "complianceReadiness",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "768x1024",
+  "view": "deviceProtection",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "768x1024",
+  "view": "ransomware",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ra"
+ },
+ {
+  "vp": "768x1024",
+  "view": "fileRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "768x1024",
+  "view": "portalRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "768x1024",
+  "view": "projects",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "768x1024",
+  "view": "tasks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ta"
+ },
+ {
+  "vp": "768x1024",
+  "view": "appointments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "768x1024",
+  "view": "manageOrders",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ma"
+ },
+ {
+  "vp": "768x1024",
+  "view": "procurement",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "768x1024",
+  "view": "pos",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "768x1024",
+  "view": "online",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=on"
+ },
+ {
+  "vp": "768x1024",
+  "view": "bookkeeper",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bo"
+ },
+ {
+  "vp": "768x1024",
+  "view": "hr",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=hr"
+ },
+ {
+  "vp": "768x1024",
+  "view": "payroll",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "768x1024",
+  "view": "sign",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=si"
+ },
+ {
+  "vp": "768x1024",
+  "view": "storageManager",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "768x1024",
+  "view": "health",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "768x1024",
+  "view": "regulated",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "834x1194",
+  "view": "osHome",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=os"
+ },
+ {
+  "vp": "834x1194",
+  "view": "brief",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=br"
+ },
+ {
+  "vp": "834x1194",
+  "view": "chat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ch"
+ },
+ {
+  "vp": "834x1194",
+  "view": "notes",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=no"
+ },
+ {
+  "vp": "834x1194",
+  "view": "webhooks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=we"
+ },
+ {
+  "vp": "834x1194",
+  "view": "complianceReadiness",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "834x1194",
+  "view": "deviceProtection",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "834x1194",
+  "view": "ransomware",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ra"
+ },
+ {
+  "vp": "834x1194",
+  "view": "fileRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "834x1194",
+  "view": "portalRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "834x1194",
+  "view": "projects",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "834x1194",
+  "view": "tasks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ta"
+ },
+ {
+  "vp": "834x1194",
+  "view": "appointments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "834x1194",
+  "view": "manageOrders",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ma"
+ },
+ {
+  "vp": "834x1194",
+  "view": "procurement",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "834x1194",
+  "view": "pos",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "834x1194",
+  "view": "online",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=on"
+ },
+ {
+  "vp": "834x1194",
+  "view": "bookkeeper",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bo"
+ },
+ {
+  "vp": "834x1194",
+  "view": "hr",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=hr"
+ },
+ {
+  "vp": "834x1194",
+  "view": "payroll",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "834x1194",
+  "view": "sign",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=si"
+ },
+ {
+  "vp": "834x1194",
+  "view": "storageManager",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "834x1194",
+  "view": "health",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "834x1194",
+  "view": "regulated",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "1024x768",
+  "view": "osHome",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=os"
+ },
+ {
+  "vp": "1024x768",
+  "view": "brief",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=br"
+ },
+ {
+  "vp": "1024x768",
+  "view": "chat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ch"
+ },
+ {
+  "vp": "1024x768",
+  "view": "notes",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=no"
+ },
+ {
+  "vp": "1024x768",
+  "view": "webhooks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=we"
+ },
+ {
+  "vp": "1024x768",
+  "view": "complianceReadiness",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "1024x768",
+  "view": "deviceProtection",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "1024x768",
+  "view": "ransomware",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ra"
+ },
+ {
+  "vp": "1024x768",
+  "view": "fileRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "1024x768",
+  "view": "portalRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "1024x768",
+  "view": "projects",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "1024x768",
+  "view": "tasks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ta"
+ },
+ {
+  "vp": "1024x768",
+  "view": "appointments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1024x768",
+  "view": "manageOrders",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ma"
+ },
+ {
+  "vp": "1024x768",
+  "view": "procurement",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "1024x768",
+  "view": "pos",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "1024x768",
+  "view": "online",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=on"
+ },
+ {
+  "vp": "1024x768",
+  "view": "bookkeeper",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bo"
+ },
+ {
+  "vp": "1024x768",
+  "view": "hr",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=hr"
+ },
+ {
+  "vp": "1024x768",
+  "view": "payroll",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "1024x768",
+  "view": "sign",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=si"
+ },
+ {
+  "vp": "1024x768",
+  "view": "storageManager",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "1024x768",
+  "view": "health",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "1024x768",
+  "view": "regulated",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "1194x834",
+  "view": "osHome",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=os"
+ },
+ {
+  "vp": "1194x834",
+  "view": "brief",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=br"
+ },
+ {
+  "vp": "1194x834",
+  "view": "chat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ch"
+ },
+ {
+  "vp": "1194x834",
+  "view": "notes",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=no"
+ },
+ {
+  "vp": "1194x834",
+  "view": "webhooks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=we"
+ },
+ {
+  "vp": "1194x834",
+  "view": "complianceReadiness",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "1194x834",
+  "view": "deviceProtection",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "1194x834",
+  "view": "ransomware",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ra"
+ },
+ {
+  "vp": "1194x834",
+  "view": "fileRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "1194x834",
+  "view": "portalRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "1194x834",
+  "view": "projects",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "1194x834",
+  "view": "tasks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ta"
+ },
+ {
+  "vp": "1194x834",
+  "view": "appointments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1194x834",
+  "view": "manageOrders",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ma"
+ },
+ {
+  "vp": "1194x834",
+  "view": "procurement",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "1194x834",
+  "view": "pos",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "1194x834",
+  "view": "online",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=on"
+ },
+ {
+  "vp": "1194x834",
+  "view": "bookkeeper",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bo"
+ },
+ {
+  "vp": "1194x834",
+  "view": "hr",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=hr"
+ },
+ {
+  "vp": "1194x834",
+  "view": "payroll",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "1194x834",
+  "view": "sign",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=si"
+ },
+ {
+  "vp": "1194x834",
+  "view": "storageManager",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "1194x834",
+  "view": "health",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "1194x834",
+  "view": "regulated",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "320x768",
+  "view": "osHome",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=os"
+ },
+ {
+  "vp": "320x768",
+  "view": "brief",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=br"
+ },
+ {
+  "vp": "320x768",
+  "view": "chat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ch"
+ },
+ {
+  "vp": "320x768",
+  "view": "notes",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=no"
+ },
+ {
+  "vp": "320x768",
+  "view": "webhooks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=we"
+ },
+ {
+  "vp": "320x768",
+  "view": "complianceReadiness",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=co"
+ },
+ {
+  "vp": "320x768",
+  "view": "deviceProtection",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "320x768",
+  "view": "ransomware",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ra"
+ },
+ {
+  "vp": "320x768",
+  "view": "fileRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "320x768",
+  "view": "portalRequests",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "320x768",
+  "view": "projects",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "320x768",
+  "view": "tasks",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ta"
+ },
+ {
+  "vp": "320x768",
+  "view": "appointments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "320x768",
+  "view": "manageOrders",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ma"
+ },
+ {
+  "vp": "320x768",
+  "view": "procurement",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pr"
+ },
+ {
+  "vp": "320x768",
+  "view": "pos",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "320x768",
+  "view": "online",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=on"
+ },
+ {
+  "vp": "320x768",
+  "view": "bookkeeper",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bo"
+ },
+ {
+  "vp": "320x768",
+  "view": "hr",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=hr"
+ },
+ {
+  "vp": "320x768",
+  "view": "payroll",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "320x768",
+  "view": "sign",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=si"
+ },
+ {
+  "vp": "320x768",
+  "view": "storageManager",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=st"
+ },
+ {
+  "vp": "320x768",
+  "view": "health",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "320x768",
+  "view": "regulated",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ }
+]

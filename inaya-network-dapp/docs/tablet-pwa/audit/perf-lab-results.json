@@ -1,0 +1,66 @@
+[
+ {
+  "view": "pos",
+  "run": 1,
+  "readyMs": 2234,
+  "lcpMs": 1908,
+  "cls": 0.003,
+  "slowestInteractionMs": 168
+ },
+ {
+  "view": "pos",
+  "run": 2,
+  "readyMs": 6519,
+  "lcpMs": 3916,
+  "cls": 0.029,
+  "slowestInteractionMs": 176
+ },
+ {
+  "view": "inventory",
+  "run": 1,
+  "readyMs": 2450,
+  "lcpMs": 7764,
+  "cls": 0.059,
+  "slowestInteractionMs": 152
+ },
+ {
+  "view": "inventory",
+  "run": 2,
+  "readyMs": 2419,
+  "lcpMs": 6804,
+  "cls": 0.059,
+  "slowestInteractionMs": 104
+ },
+ {
+  "view": "osHome",
+  "run": 1,
+  "readyMs": 2409,
+  "lcpMs": 2728,
+  "cls": 0.006,
+  "slowestInteractionMs": 168
+ },
+ {
+  "view": "osHome",
+  "run": 2,
+  "readyMs": 2673,
+  "lcpMs": 2544,
+  "cls": 0.006,
+  "slowestInteractionMs": 104
+ },
+ {
+  "view": "finance",
+  "run": 1,
+  "readyMs": 1985,
+  "lcpMs": 2092,
+  "cls": 0.001,
+  "slowestInteractionMs": 80
+ },
+ {
+  "view": "finance",
+  "run": 2,
+  "readyMs": 2223,
+  "lcpMs": 2040,
+  "cls": 0.001,
+  "slowestInteractionMs": 72
+ }
+]

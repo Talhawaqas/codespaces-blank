@@ -1,0 +1,776 @@
+[
+ {
+  "vp": "600x960",
+  "view": "government",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Government OS",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "hospitality",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Hospitality OS",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "resilience",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Security & Resilience Controls",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "approvals",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "✕"
+  ],
+  "unnamed": 1,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Approvals",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "workflows",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Automations",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "help",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Help & Support",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "docIntelligence",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "mlStudio",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "evidence",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Evidence",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "auditTrail",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 2,
+  "smallSample": [
+   "Export JSON",
+   "Export CSV"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Audit Trail",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "trustRelationships",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Cross-Org Trust",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "integrations",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 2,
+  "smallSample": [
+   "Okta",
+   "EDR"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Integrations",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "powerBi",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "INPUT"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Microsoft Power BI",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "payrollTax",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Payroll & Tax Providers",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "dataSources",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Data Sources",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "aiSecurity",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "AI Security",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "s3Compat",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "INPUT"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "S3-Compatible Storage",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "dataRooms",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Data Rooms",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "enterpriseHardening",
+  "load": "FAIL page.waitForTimeout: Target page, context or browser has been closed"
+ },
+ {
+  "vp": "600x960",
+  "view": "billing",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bi"
+ },
+ {
+  "vp": "768x1024",
+  "view": "government",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "768x1024",
+  "view": "hospitality",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ho"
+ },
+ {
+  "vp": "768x1024",
+  "view": "resilience",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "768x1024",
+  "view": "approvals",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "768x1024",
+  "view": "workflows",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "768x1024",
+  "view": "help",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "768x1024",
+  "view": "docIntelligence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "768x1024",
+  "view": "mlStudio",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ml"
+ },
+ {
+  "vp": "768x1024",
+  "view": "evidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ev"
+ },
+ {
+  "vp": "768x1024",
+  "view": "auditTrail",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=au"
+ },
+ {
+  "vp": "768x1024",
+  "view": "trustRelationships",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=tr"
+ },
+ {
+  "vp": "768x1024",
+  "view": "integrations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "768x1024",
+  "view": "powerBi",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "768x1024",
+  "view": "payrollTax",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "768x1024",
+  "view": "dataSources",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "768x1024",
+  "view": "aiSecurity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "768x1024",
+  "view": "s3Compat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=s3"
+ },
+ {
+  "vp": "768x1024",
+  "view": "dataRooms",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "768x1024",
+  "view": "enterpriseHardening",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=en"
+ },
+ {
+  "vp": "768x1024",
+  "view": "billing",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bi"
+ },
+ {
+  "vp": "834x1194",
+  "view": "government",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "834x1194",
+  "view": "hospitality",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ho"
+ },
+ {
+  "vp": "834x1194",
+  "view": "resilience",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "834x1194",
+  "view": "approvals",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "834x1194",
+  "view": "workflows",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "834x1194",
+  "view": "help",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "834x1194",
+  "view": "docIntelligence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "834x1194",
+  "view": "mlStudio",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ml"
+ },
+ {
+  "vp": "834x1194",
+  "view": "evidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ev"
+ },
+ {
+  "vp": "834x1194",
+  "view": "auditTrail",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=au"
+ },
+ {
+  "vp": "834x1194",
+  "view": "trustRelationships",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=tr"
+ },
+ {
+  "vp": "834x1194",
+  "view": "integrations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "834x1194",
+  "view": "powerBi",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "834x1194",
+  "view": "payrollTax",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "834x1194",
+  "view": "dataSources",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "834x1194",
+  "view": "aiSecurity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "834x1194",
+  "view": "s3Compat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=s3"
+ },
+ {
+  "vp": "834x1194",
+  "view": "dataRooms",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "834x1194",
+  "view": "enterpriseHardening",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=en"
+ },
+ {
+  "vp": "834x1194",
+  "view": "billing",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bi"
+ },
+ {
+  "vp": "1024x768",
+  "view": "government",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "1024x768",
+  "view": "hospitality",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ho"
+ },
+ {
+  "vp": "1024x768",
+  "view": "resilience",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "1024x768",
+  "view": "approvals",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1024x768",
+  "view": "workflows",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "1024x768",
+  "view": "help",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "1024x768",
+  "view": "docIntelligence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "1024x768",
+  "view": "mlStudio",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ml"
+ },
+ {
+  "vp": "1024x768",
+  "view": "evidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ev"
+ },
+ {
+  "vp": "1024x768",
+  "view": "auditTrail",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=au"
+ },
+ {
+  "vp": "1024x768",
+  "view": "trustRelationships",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=tr"
+ },
+ {
+  "vp": "1024x768",
+  "view": "integrations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1024x768",
+  "view": "powerBi",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "1024x768",
+  "view": "payrollTax",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "1024x768",
+  "view": "dataSources",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "1024x768",
+  "view": "aiSecurity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1024x768",
+  "view": "s3Compat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=s3"
+ },
+ {
+  "vp": "1024x768",
+  "view": "dataRooms",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "1024x768",
+  "view": "enterpriseHardening",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=en"
+ },
+ {
+  "vp": "1024x768",
+  "view": "billing",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bi"
+ },
+ {
+  "vp": "1194x834",
+  "view": "government",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "1194x834",
+  "view": "hospitality",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ho"
+ },
+ {
+  "vp": "1194x834",
+  "view": "resilience",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "1194x834",
+  "view": "approvals",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1194x834",
+  "view": "workflows",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "1194x834",
+  "view": "help",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "1194x834",
+  "view": "docIntelligence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "1194x834",
+  "view": "mlStudio",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ml"
+ },
+ {
+  "vp": "1194x834",
+  "view": "evidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ev"
+ },
+ {
+  "vp": "1194x834",
+  "view": "auditTrail",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=au"
+ },
+ {
+  "vp": "1194x834",
+  "view": "trustRelationships",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=tr"
+ },
+ {
+  "vp": "1194x834",
+  "view": "integrations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1194x834",
+  "view": "powerBi",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "1194x834",
+  "view": "payrollTax",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "1194x834",
+  "view": "dataSources",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "1194x834",
+  "view": "aiSecurity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "1194x834",
+  "view": "s3Compat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=s3"
+ },
+ {
+  "vp": "1194x834",
+  "view": "dataRooms",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "1194x834",
+  "view": "enterpriseHardening",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=en"
+ },
+ {
+  "vp": "1194x834",
+  "view": "billing",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bi"
+ },
+ {
+  "vp": "320x768",
+  "view": "government",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "320x768",
+  "view": "hospitality",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ho"
+ },
+ {
+  "vp": "320x768",
+  "view": "resilience",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=re"
+ },
+ {
+  "vp": "320x768",
+  "view": "approvals",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "320x768",
+  "view": "workflows",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "320x768",
+  "view": "help",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=he"
+ },
+ {
+  "vp": "320x768",
+  "view": "docIntelligence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "320x768",
+  "view": "mlStudio",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ml"
+ },
+ {
+  "vp": "320x768",
+  "view": "evidence",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ev"
+ },
+ {
+  "vp": "320x768",
+  "view": "auditTrail",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=au"
+ },
+ {
+  "vp": "320x768",
+  "view": "trustRelationships",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=tr"
+ },
+ {
+  "vp": "320x768",
+  "view": "integrations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "320x768",
+  "view": "powerBi",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=po"
+ },
+ {
+  "vp": "320x768",
+  "view": "payrollTax",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=pa"
+ },
+ {
+  "vp": "320x768",
+  "view": "dataSources",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "320x768",
+  "view": "aiSecurity",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ai"
+ },
+ {
+  "vp": "320x768",
+  "view": "s3Compat",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=s3"
+ },
+ {
+  "vp": "320x768",
+  "view": "dataRooms",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=da"
+ },
+ {
+  "vp": "320x768",
+  "view": "enterpriseHardening",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=en"
+ },
+ {
+  "vp": "320x768",
+  "view": "billing",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=bi"
+ }
+]

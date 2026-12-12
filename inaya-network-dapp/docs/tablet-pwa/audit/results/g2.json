@@ -1,0 +1,860 @@
+[
+ {
+  "vp": "600x960",
+  "view": "appearance",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Appearance",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "insights",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "↓ Export CSV"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Business Insights",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "whatChanged",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "What Changed?",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "meet",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Inaya Meet",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "adminDashboard",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Admin Dashboard",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "governance",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Governance",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "gateway",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Sovereign Gateway",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "infrastructure",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Infrastructure",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "shares",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Shares",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "office",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "Download the add-in manifest"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Microsoft 365 and Outlook",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "departments",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Departments",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "documents",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Documents",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "crm",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "CRM",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "campaigns",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Email Campaigns",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "inayaConnect",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Inaya Connect",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "inventory",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 1,
+  "smallSample": [
+   "Got it"
+  ],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Inventory",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "growth",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Customer Growth",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "finance",
+  "pageOverflow": 0,
+  "offRight": 0,
+  "offSample": [],
+  "small": 0,
+  "smallSample": [],
+  "unnamed": 0,
+  "crash": false,
+  "mainLeft": 0,
+  "title": "Finance",
+  "errors": []
+ },
+ {
+  "vp": "600x960",
+  "view": "documentAutomation",
+  "load": "FAIL locator.click: Target page, context or browser has been closed\nCall log:\n\u001b[2m  -"
+ },
+ {
+  "vp": "600x960",
+  "view": "workforce",
+  "load": "FAIL browser.newContext: Target page, context or browser has been closed"
+ },
+ {
+  "vp": "600x960",
+  "view": "myPayslips",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=my"
+ },
+ {
+  "vp": "600x960",
+  "view": "escrow",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=es"
+ },
+ {
+  "vp": "600x960",
+  "view": "attestations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=at"
+ },
+ {
+  "vp": "768x1024",
+  "view": "appearance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "768x1024",
+  "view": "insights",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "768x1024",
+  "view": "whatChanged",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "768x1024",
+  "view": "meet",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=me"
+ },
+ {
+  "vp": "768x1024",
+  "view": "adminDashboard",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ad"
+ },
+ {
+  "vp": "768x1024",
+  "view": "governance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "768x1024",
+  "view": "gateway",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ga"
+ },
+ {
+  "vp": "768x1024",
+  "view": "infrastructure",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "768x1024",
+  "view": "shares",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sh"
+ },
+ {
+  "vp": "768x1024",
+  "view": "office",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=of"
+ },
+ {
+  "vp": "768x1024",
+  "view": "departments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "768x1024",
+  "view": "documents",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "768x1024",
+  "view": "crm",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cr"
+ },
+ {
+  "vp": "768x1024",
+  "view": "campaigns",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ca"
+ },
+ {
+  "vp": "768x1024",
+  "view": "inayaConnect",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "768x1024",
+  "view": "inventory",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "768x1024",
+  "view": "growth",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=gr"
+ },
+ {
+  "vp": "768x1024",
+  "view": "finance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "768x1024",
+  "view": "documentAutomation",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "768x1024",
+  "view": "workforce",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "768x1024",
+  "view": "myPayslips",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=my"
+ },
+ {
+  "vp": "768x1024",
+  "view": "escrow",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=es"
+ },
+ {
+  "vp": "768x1024",
+  "view": "attestations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=at"
+ },
+ {
+  "vp": "834x1194",
+  "view": "appearance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "834x1194",
+  "view": "insights",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "834x1194",
+  "view": "whatChanged",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "834x1194",
+  "view": "meet",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=me"
+ },
+ {
+  "vp": "834x1194",
+  "view": "adminDashboard",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ad"
+ },
+ {
+  "vp": "834x1194",
+  "view": "governance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "834x1194",
+  "view": "gateway",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ga"
+ },
+ {
+  "vp": "834x1194",
+  "view": "infrastructure",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "834x1194",
+  "view": "shares",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sh"
+ },
+ {
+  "vp": "834x1194",
+  "view": "office",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=of"
+ },
+ {
+  "vp": "834x1194",
+  "view": "departments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "834x1194",
+  "view": "documents",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "834x1194",
+  "view": "crm",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cr"
+ },
+ {
+  "vp": "834x1194",
+  "view": "campaigns",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ca"
+ },
+ {
+  "vp": "834x1194",
+  "view": "inayaConnect",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "834x1194",
+  "view": "inventory",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "834x1194",
+  "view": "growth",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=gr"
+ },
+ {
+  "vp": "834x1194",
+  "view": "finance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "834x1194",
+  "view": "documentAutomation",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "834x1194",
+  "view": "workforce",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "834x1194",
+  "view": "myPayslips",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=my"
+ },
+ {
+  "vp": "834x1194",
+  "view": "escrow",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=es"
+ },
+ {
+  "vp": "834x1194",
+  "view": "attestations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=at"
+ },
+ {
+  "vp": "1024x768",
+  "view": "appearance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1024x768",
+  "view": "insights",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1024x768",
+  "view": "whatChanged",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "1024x768",
+  "view": "meet",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=me"
+ },
+ {
+  "vp": "1024x768",
+  "view": "adminDashboard",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ad"
+ },
+ {
+  "vp": "1024x768",
+  "view": "governance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "1024x768",
+  "view": "gateway",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ga"
+ },
+ {
+  "vp": "1024x768",
+  "view": "infrastructure",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1024x768",
+  "view": "shares",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sh"
+ },
+ {
+  "vp": "1024x768",
+  "view": "office",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=of"
+ },
+ {
+  "vp": "1024x768",
+  "view": "departments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "1024x768",
+  "view": "documents",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "1024x768",
+  "view": "crm",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cr"
+ },
+ {
+  "vp": "1024x768",
+  "view": "campaigns",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ca"
+ },
+ {
+  "vp": "1024x768",
+  "view": "inayaConnect",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1024x768",
+  "view": "inventory",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1024x768",
+  "view": "growth",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=gr"
+ },
+ {
+  "vp": "1024x768",
+  "view": "finance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "1024x768",
+  "view": "documentAutomation",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "1024x768",
+  "view": "workforce",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "1024x768",
+  "view": "myPayslips",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=my"
+ },
+ {
+  "vp": "1024x768",
+  "view": "escrow",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=es"
+ },
+ {
+  "vp": "1024x768",
+  "view": "attestations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=at"
+ },
+ {
+  "vp": "1194x834",
+  "view": "appearance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "1194x834",
+  "view": "insights",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1194x834",
+  "view": "whatChanged",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "1194x834",
+  "view": "meet",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=me"
+ },
+ {
+  "vp": "1194x834",
+  "view": "adminDashboard",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ad"
+ },
+ {
+  "vp": "1194x834",
+  "view": "governance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "1194x834",
+  "view": "gateway",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ga"
+ },
+ {
+  "vp": "1194x834",
+  "view": "infrastructure",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1194x834",
+  "view": "shares",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sh"
+ },
+ {
+  "vp": "1194x834",
+  "view": "office",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=of"
+ },
+ {
+  "vp": "1194x834",
+  "view": "departments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "1194x834",
+  "view": "documents",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "1194x834",
+  "view": "crm",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cr"
+ },
+ {
+  "vp": "1194x834",
+  "view": "campaigns",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ca"
+ },
+ {
+  "vp": "1194x834",
+  "view": "inayaConnect",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1194x834",
+  "view": "inventory",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "1194x834",
+  "view": "growth",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=gr"
+ },
+ {
+  "vp": "1194x834",
+  "view": "finance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "1194x834",
+  "view": "documentAutomation",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "1194x834",
+  "view": "workforce",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "1194x834",
+  "view": "myPayslips",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=my"
+ },
+ {
+  "vp": "1194x834",
+  "view": "escrow",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=es"
+ },
+ {
+  "vp": "1194x834",
+  "view": "attestations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=at"
+ },
+ {
+  "vp": "320x768",
+  "view": "appearance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ap"
+ },
+ {
+  "vp": "320x768",
+  "view": "insights",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "320x768",
+  "view": "whatChanged",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wh"
+ },
+ {
+  "vp": "320x768",
+  "view": "meet",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=me"
+ },
+ {
+  "vp": "320x768",
+  "view": "adminDashboard",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ad"
+ },
+ {
+  "vp": "320x768",
+  "view": "governance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=go"
+ },
+ {
+  "vp": "320x768",
+  "view": "gateway",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ga"
+ },
+ {
+  "vp": "320x768",
+  "view": "infrastructure",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "320x768",
+  "view": "shares",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=sh"
+ },
+ {
+  "vp": "320x768",
+  "view": "office",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=of"
+ },
+ {
+  "vp": "320x768",
+  "view": "departments",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=de"
+ },
+ {
+  "vp": "320x768",
+  "view": "documents",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "320x768",
+  "view": "crm",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=cr"
+ },
+ {
+  "vp": "320x768",
+  "view": "campaigns",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=ca"
+ },
+ {
+  "vp": "320x768",
+  "view": "inayaConnect",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "320x768",
+  "view": "inventory",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=in"
+ },
+ {
+  "vp": "320x768",
+  "view": "growth",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=gr"
+ },
+ {
+  "vp": "320x768",
+  "view": "finance",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=fi"
+ },
+ {
+  "vp": "320x768",
+  "view": "documentAutomation",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=do"
+ },
+ {
+  "vp": "320x768",
+  "view": "workforce",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=wo"
+ },
+ {
+  "vp": "320x768",
+  "view": "myPayslips",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=my"
+ },
+ {
+  "vp": "320x768",
+  "view": "escrow",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=es"
+ },
+ {
+  "vp": "320x768",
+  "view": "attestations",
+  "load": "FAIL page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3001/business?view=at"
+ }
+]
