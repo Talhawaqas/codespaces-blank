@@ -1,0 +1,156 @@
+// src/lib/freePlanTransition.js -- Free-plan transition (SOW, 11 Dec 2026): who is still on free access, why, and how
+// active they are. Read-only: nothing here changes a company, a license or a payment.
+//
+// Sources of truth (read, never copied):
+//   orgs                -- plan, requiresPlanSelection, noPlanConfirmedAt, planGrandfatheredAt, pilotModulesAt,
+//                          billingRegion, ownerEmail, createdAt, transitionExempt (admin-set, see setTransitionExempt)
+//   org_subscriptions   -- the License Manager license (licenseId, licenseStatus, deadlines, lastPaymentAt) or, for an
+//                          older card checkout, the Stripe subscription status (active / trialing / past_due / ...)
+//   billing_requests    -- activation requests (kind absent, status pending/active/declined) and the license ledger
+//   org_members         -- people per company;  org_activity -- recorded business actions (the activity signal)
+//
+// The population is computed at the moment of the call. Nothing is cached and no company count or list is stored.
+import { getOrgCollections } from "./orgs.js";
+import { connectToDatabase } from "./mongodb.js";
+import { effectiveState } from "./licensing/state.js";
+
+export const FREE_ACCESS_ENDS = "2026-12-31"; // last free day (SOW); paid packages from 2027-01-01
+export const ACTIVITY_WINDOW_DAYS = { recent: 30, any: 90 };
+export const ACTIVE_MIN_ACTIONS_30D = 10;
+export const HIGH_TOUCH = { members: 5, actions90d: 500, plans: ["business", "enterprise"] };
+
+// Internal / test accounts: Inaya's own domain and reserved test domains (RFC 2606/6761). Anything else that looks
+// internal is NOT guessed: the founder marks it exempt in the admin report (setTransitionExempt), which is audited.
+const INTERNAL_DOMAINS = ["inayanetwork.com"];
+const TEST_DOMAIN_RE = /\.(test|example|invalid|localhost)$|^example\.(com|org|net)$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const domainOf = (email) => String(email || "").toLowerCase().split("@")[1] || "";
+const ms = (v) => (v ? new Date(v).getTime() : null);
+
+/**
+ * Pure. Classifies one company. Returns { category, reasons[] } where category is one of
+ *   paid      -- a confirmed paid package is in force (license with a confirmed payment, or a paid card subscription)
+ *   lapsed    -- had a paid license that is now suspended/cancelled/expired: License Manager rules apply, not this campaign
+ *   internal  -- Inaya's own or a test-domain account
+ *   exempt    -- marked exempt by an admin, or kept active by an admin override without a payment
+ *   review    -- needs a person: payment in progress, unreconciled request, past-due card, missing/invalid contact
+ *   eligible  -- free / trial / no package, subject to the 31 Dec 2026 end of free access
+ */
+export function classifyCompany({ org, sub = null, pendingRequests = 0 }, now = new Date()) {
+  const reasons = [];
+  const email = String(org?.ownerEmail || "").trim().toLowerCase();
+  const dom = domainOf(email);
+  if (INTERNAL_DOMAINS.includes(dom) || TEST_DOMAIN_RE.test(dom)) return { category: "internal", reasons: ["internal_or_test_domain"] };
+  if (org?.transitionExempt?.at) return { category: "exempt", reasons: ["admin_exempt"] };
+
+  if (sub?.licenseId) {
+    const eff = effectiveState(sub, now);
+    if (["active", "grace_period"].includes(eff.state) && sub.lastPaymentAt) return { category: "paid", reasons: [`license_${eff.state}`] };
+    if (eff.state === "admin_override") return sub.lastPaymentAt ? { category: "paid", reasons: ["license_admin_override"] } : { category: "exempt", reasons: ["admin_override_without_payment"] };
+    if (["suspended", "cancelled", "expired"].includes(eff.state) && sub.lastPaymentAt) return { category: "lapsed", reasons: [`license_${eff.state}`] };
+    if (eff.state === "pending_activation") reasons.push("license_awaiting_first_payment");
+  } else if (sub?.status) {
+    if (sub.status === "active") return { category: "paid", reasons: ["card_subscription_active"] };
+    if (sub.status === "past_due") reasons.push("card_subscription_past_due");
+    if (sub.status === "trialing") reasons.push("card_trial");
+  }
+  if (pendingRequests > 0) reasons.push("activation_request_pending");
+  if (!email) reasons.push("missing_contact_email");
+  else if (!EMAIL_RE.test(email)) reasons.push("invalid_contact_email");
+
+  const needsPerson = reasons.some((r) => ["license_awaiting_first_payment", "card_subscription_past_due", "activation_request_pending", "missing_contact_email", "invalid_contact_email"].includes(r));
+  if (!org?.plan) reasons.push(org?.noPlanConfirmedAt ? "continued_without_package" : org?.requiresPlanSelection ? "package_not_chosen" : "legacy_no_package");
+  else if (!reasons.includes("card_trial")) reasons.push("package_chosen_not_paid");
+  return { category: needsPerson ? "review" : "eligible", reasons };
+}
+
+/**
+ * Pure. Activity segment for a company that is eligible or in review. Thresholds are the exported constants above, so
+ * the report states exactly why a company is in a segment. `actions30d` / `actions90d` count recorded business actions
+ * (org_activity); sign-ins and page views are deliberately not counted.
+ */
+export function segmentOf({ category, members = 0, actions30d = 0, actions90d = 0, plan = null }) {
+  if (category === "review") return { segment: "needs_review", reason: "see category reasons" };
+  if (members >= HIGH_TOUCH.members) return { segment: "high_touch", reason: `${members} people (${HIGH_TOUCH.members}+)` };
+  if (actions90d >= HIGH_TOUCH.actions90d) return { segment: "high_touch", reason: `${actions90d} actions in 90 days (${HIGH_TOUCH.actions90d}+)` };
+  if (HIGH_TOUCH.plans.includes(plan)) return { segment: "high_touch", reason: `chose ${plan}` };
+  if (actions30d >= ACTIVE_MIN_ACTIONS_30D) return { segment: "active", reason: `${actions30d} actions in 30 days (${ACTIVE_MIN_ACTIONS_30D}+)` };
+  if (actions90d > 0) return { segment: "occasional", reason: `${actions90d} actions in 90 days` };
+  return { segment: "not_activated", reason: "no recorded business actions in 90 days" };
+}
+
+/**
+ * Builds the company-level report from the live database. `since` (ISO date, optional) flags companies created after
+ * an earlier count. `orgIds` (optional) limits the scan, for tests only. Read-only.
+ */
+export async function buildTransitionReport({ now = new Date(), since = null, orgIds = null } = {}) {
+  const { orgs, orgMembers, orgActivity } = await getOrgCollections();
+  const { db } = await connectToDatabase();
+  const q = orgIds ? { _id: { $in: orgIds } } : {};
+  const all = await orgs.find(q, { projection: { name: 1, ownerEmail: 1, plan: 1, requiresPlanSelection: 1, noPlanConfirmedAt: 1, planGrandfatheredAt: 1, pilotModulesAt: 1, billingRegion: 1, createdAt: 1, transitionExempt: 1, freePlanTransition: 1 } }).toArray();
+  const ids = all.map((o) => o._id);
+  const [subs, pend, members, act30, act90] = await Promise.all([
+    db.collection("org_subscriptions").find({ orgId: { $in: ids } }).toArray(),
+    db.collection("billing_requests").aggregate([{ $match: { orgId: { $in: ids }, kind: { $exists: false }, status: "pending" } }, { $group: { _id: "$orgId", n: { $sum: 1 } } }]).toArray(),
+    orgMembers.aggregate([{ $match: { orgId: { $in: ids } } }, { $group: { _id: "$orgId", n: { $sum: 1 } } }]).toArray(),
+    orgActivity.aggregate([{ $match: { orgId: { $in: ids }, timestamp: { $gte: new Date(now - ACTIVITY_WINDOW_DAYS.recent * 864e5).toISOString() } } }, { $group: { _id: "$orgId", n: { $sum: 1 } } }]).toArray(),
+    orgActivity.aggregate([{ $match: { orgId: { $in: ids }, timestamp: { $gte: new Date(now - ACTIVITY_WINDOW_DAYS.any * 864e5).toISOString() } } }, { $group: { _id: "$orgId", n: { $sum: 1 }, last: { $max: "$timestamp" } } }]).toArray(),
+  ]);
+  const by = (rows) => new Map(rows.map((r) => [String(r._id ?? r.orgId), r]));
+  const subM = new Map(subs.map((s) => [String(s.orgId), s])), pendM = by(pend), memM = by(members), a30 = by(act30), a90 = by(act90);
+  const lastAll = await orgActivity.aggregate([{ $match: { orgId: { $in: ids } } }, { $group: { _id: "$orgId", last: { $max: "$timestamp" } } }]).toArray();
+  const lastM = by(lastAll);
+
+  const emailCount = new Map();
+  for (const o of all) { const e = String(o.ownerEmail || "").trim().toLowerCase(); if (e) emailCount.set(e, (emailCount.get(e) || 0) + 1); }
+
+  const rows = all.map((org) => {
+    const id = String(org._id);
+    const { category, reasons } = classifyCompany({ org, sub: subM.get(id) || null, pendingRequests: pendM.get(id)?.n || 0 }, now);
+    const m = memM.get(id)?.n || 0, n30 = a30.get(id)?.n || 0, n90 = a90.get(id)?.n || 0;
+    const email = String(org.ownerEmail || "").trim().toLowerCase();
+    const dup = email && emailCount.get(email) > 1;
+    const seg = ["eligible", "review"].includes(category) ? segmentOf({ category, members: m, actions30d: n30, actions90d: n90, plan: org.plan || null }) : null;
+    return {
+      orgId: id, name: org.name || "", contactEmail: email || null, category, reasons: dup ? [...reasons, "shared_contact_email"] : reasons,
+      segment: seg?.segment || null, segmentReason: seg?.reason || null, members: m, actions30d: n30, actions90d: n90,
+      lastActivityAt: lastM.get(id)?.last || null, plan: org.plan || null, billingRegion: org.billingRegion || null,
+      createdAt: org.createdAt || null, newSinceLastReview: !!(since && org.createdAt && ms(org.createdAt) > ms(since)),
+      notices: org.freePlanTransition?.notices || {},
+    };
+  });
+  const count = (k, v) => rows.filter((r) => r[k] === v).length;
+  return {
+    generatedAt: new Date(now).toISOString(), freeAccessEnds: FREE_ACCESS_ENDS, since,
+    rules: { internalDomains: INTERNAL_DOMAINS, activeMinActions30d: ACTIVE_MIN_ACTIONS_30D, highTouch: HIGH_TOUCH, windows: ACTIVITY_WINDOW_DAYS },
+    totals: {
+      companies: rows.length, eligible: count("category", "eligible"), review: count("category", "review"), paid: count("category", "paid"),
+      lapsed: count("category", "lapsed"), internal: count("category", "internal"), exempt: count("category", "exempt"),
+      newSinceLastReview: rows.filter((r) => r.newSinceLastReview && ["eligible", "review"].includes(r.category)).length,
+      sharedContactEmail: rows.filter((r) => r.reasons.includes("shared_contact_email")).length,
+      bySegment: Object.fromEntries(["active", "occasional", "not_activated", "high_touch", "needs_review"].map((s) => [s, count("segment", s)])),
+    },
+    rows,
+  };
+}
+
+/** CSV of the report (formula-injection safe: cells starting with = + - @ are prefixed with '). */
+export function reportCsv(report) {
+  const cols = ["orgId", "name", "contactEmail", "category", "reasons", "segment", "segmentReason", "members", "actions30d", "actions90d", "lastActivityAt", "plan", "billingRegion", "createdAt", "newSinceLastReview"];
+  const cell = (v) => { let s = Array.isArray(v) ? v.join(" ") : String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return [`# generated ${report.generatedAt}`, cols.join(","), ...report.rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
+}
+
+/** Admin: mark (or clear) a company as exempt from the transition, with a reason. Audited. */
+export async function setTransitionExempt({ orgId, exempt, reason, actor }) {
+  const { orgs } = await getOrgCollections();
+  const { toObjectId } = await import("./orgs.js");
+  const { logOrgActivity } = await import("./org-activity-log.js");
+  const why = String(reason || "").trim().slice(0, 300);
+  if (exempt && !why) return { error: "A reason is required.", status: 400 };
+  const r = await orgs.updateOne({ _id: toObjectId(orgId) }, exempt ? { $set: { transitionExempt: { at: new Date().toISOString(), by: actor, reason: why } } } : { $unset: { transitionExempt: "" } });
+  if (!r.matchedCount) return { error: "Company not found.", status: 404 };
+  await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail: actor, action: exempt ? "TRANSITION_EXEMPT_SET" : "TRANSITION_EXEMPT_CLEARED", previousState: null, newState: null, metadata: { reason: why || null } }).catch(() => {});
+  return { ok: true };
+}
