@@ -37,7 +37,7 @@ export default function OfficeIntegrationView({ orgId, canSeeAll }) {
       <div className={`${card} p-3 space-y-1`}>
         <b>Outlook add-in</b>
         <p className={muted}>Install the add-in for your team from the Microsoft 365 admin center (Settings, Integrated apps, Upload custom apps) with this file, or sideload it for a trial. If Inaya runs on your own address, replace the address inside the file first.</p>
-        <a className="underline" href="/outlook/manifest.xml" download>Download the add-in manifest</a>
+        <a className="underline inline-flex items-center min-h-[40px]" href="/outlook/manifest.xml" download>Download the add-in manifest</a>
         <p className={muted}>Then, when writing an e-mail, choose Secure link, find the file, and insert. The link expires, follows your sharing policy, and any password is kept out of the message. Attachments are not converted automatically: upload the file to Inaya first.</p>
       </div>
       <div className={`${card} p-3`}>

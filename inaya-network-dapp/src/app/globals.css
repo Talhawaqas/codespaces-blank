@@ -571,3 +571,12 @@ html[data-theme="white"]:not([data-erp-theme]) .bw main :is([class~="bg-white/5"
   .bw main input[type="radio"], .bw main input[type="checkbox"] { width: 20px; height: 20px; }
   .bw main button[role="switch"] { min-height: 32px; }
 }
+/* Touch screens (tablets, phones): every button and button-styled link in a screen is at least 40 px, close to the 44 px
+   guidance, without changing anything for mouse users. Links inside running text are left alone (WCAG 2.5.8 inline exception). */
+@media (pointer: coarse) {
+  .bw main :is(button, [role="button"], [role="tab"], select):not([role="switch"]) { min-height: 40px; }
+  .bw main :is(button, [role="button"]):not([role="switch"]) { min-width: 40px; }
+  .bw main a:is([class~="inline-flex"], [class~="inline-block"], [class~="flex"]):is([class*="px-"], [class*="rounded"]) { min-height: 40px; }
+  /* button-styled links written without a display class are inline, where min-height does nothing: make them inline-flex */
+  .bw main a:is([class*="px-"], [class*="rounded"]):not(:is([class~="block"], [class~="flex"], [class~="grid"], [class~="inline-block"], [class~="inline-flex"], [class~="hidden"], [class~="contents"])) { display: inline-flex; align-items: center; min-height: 40px; }
+}

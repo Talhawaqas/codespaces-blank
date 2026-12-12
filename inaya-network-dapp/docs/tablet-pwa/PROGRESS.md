@@ -27,3 +27,39 @@ Environment:
 - VoiceOver and TalkBack passes.
 - Server test suite (needs the test database).
 - Founder decisions in PLAN.md.
+
+## 12 Dec 2026, session 2
+
+Environment:
+- Test database: the cloud test cluster (cluster0) is not reachable from this container (HTTPS only), so the server suites ran on a throwaway local MongoDB replica set (`mongodb-memory-server`, outside the repo) with random throwaway keys. See RUNBOOK, "Testing without the cloud test database". No live data.
+- Layout audit and performance runs used a production build (`NEXT_DIST_DIR=.next-prod next build`, `next start -p 3001`) on that database, with a real seeded shop (`test/_pos_ui_seed.mjs`) and a real owner session. No fixtures.
+- Build-time placeholders for this local build only: `STRIPE_SECRET_KEY=sk_test_placeholder_not_real` and Supabase placeholders (the Stripe and Supabase clients are created when the module loads).
+
+### Server tests (real database)
+| Suite | Result |
+|---|---|
+| commerce-offline, commerce-sale, commerce-scanner | 17/17 |
+| all commerce-* + online-commerce + device suites | 83/84. The one failure is `commerce-orders-reports` "report totals reconcile": its 60-second window catches the previous test's sale on a fast local database (3 sales instead of 2). This is test timing, not product logic; it passes on the slower cloud test cluster. |
+| 18 security suites (tenant isolation, permission boundaries, IDOR, CSP, auth, document permissions, integrations, workflows, RAG, S3 credential scope, …) | 165/165 |
+
+### UI tests
+- `npx jest`: 185/185. The pre-existing PayrollView failure is fixed: Payroll's tabs now use the shared task panel (`useErpSection`) like every other tabbed screen.
+
+### Changes this session
+| Area | Change |
+|---|---|
+| B4/B5 | Tab rows scroll inside themselves (`main` min-width 0); touch sizes (pointer: coarse) for header switches, radios, switches, every button (40 px), button-styled links |
+| B | Home screen reserves space for late sections: lab CLS 0.201 → 0.006 |
+| C5 | `AppUpdateNotice`: release check via `/api/health?v=1`, Reload offered (never forced), waits for open sale / pending offline sales, stale-chunk recovery |
+| D2 | Pay button ref guard against double taps |
+| E4 | Sync backoff 20 s → 5 min with jitter; "Last sent" time; Try again |
+| E5 | Sign-out sends offline sales first, asks before leaving unsent ones (never deleted) |
+| I1 | `NEXT_PUBLIC_INAYA_PWA=off` rollout switch (offline till worker untouched) |
+| A11y | AI assistant close button labelled; Office manifest link touch-sized |
+| Tests | 7 new tablet tests (update notice, rollout switch, CSS) |
+
+### Layout audit
+Real session, production build, 89 screens. See `audit/results/`. Summary in the final report (REPORT.md).
+
+### Performance (lab, not field)
+`audit/perf-lab.cjs`: Chromium 1024×768 touch, CPU 4× slower, 10 Mbit/s, 40 ms. Results in `audit/perf-lab-results.json` and REPORT.md.

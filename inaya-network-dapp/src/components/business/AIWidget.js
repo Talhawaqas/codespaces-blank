@@ -146,7 +146,7 @@ export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskC
             <div className="text-[11px] text-[#8a96ab] font-mono">Grounded in your org's real data</div>
           </div>
         </div>
-        <button onClick={() => setIsOpen(false)} className="text-[#8a96ab] hover:text-[var(--inaya-text-primary)] font-mono text-sm shrink-0 px-1">✕</button>
+        <button onClick={() => setIsOpen(false)} aria-label="Close assistant" className="text-[#8a96ab] hover:text-[var(--inaya-text-primary)] font-mono text-sm shrink-0 px-1 min-w-[40px] min-h-[40px]">✕</button>
       </div>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 pb-6 space-y-3 overscroll-contain">

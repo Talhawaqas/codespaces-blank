@@ -62,7 +62,7 @@ If your company has **offline selling** turned on, the till keeps working for **
 **How sales are kept**
 - Sales are saved encrypted on the tablet and sent to Inaya as soon as the connection is back, or as soon as you reopen the app.
 - Each sale is recorded exactly once, even if it is sent more than once.
-- The till shows how many sales are waiting to sync.
+- The till shows how many sales are waiting to sync and when sales were last sent. If sending fails, tap **Try again**.
 
 **Before going offline**
 - Open Point of Sale once while online, with a shift open. This downloads the offline price list and keeps the offline till page on the tablet.
@@ -83,8 +83,12 @@ If your company has **offline selling** turned on, the till keeps working for **
 
 ## Shared tablets
 
-- Each cashier signs in with their own account. Sign out at the end of the shift; waiting offline sales stay on the tablet and sync later.
+- Each cashier signs in with their own account. Sign out at the end of the shift; waiting offline sales stay on the tablet and sync later. If sales are still waiting when you sign out, Inaya tries to send them first and tells you if it couldn't.
 - If a tablet is lost, an administrator can sign it out and wipe its Inaya data from **Device Protection** (in All apps). Before wiping, the tablet first tries to send any waiting offline sales.
+
+## Updates
+
+When a new version of Inaya is released, the installed app shows **A new version of Inaya is ready** with a **Reload** button. It never reloads by itself. If a sale is in progress or offline sales are still sending, finish first; the Reload button waits until then.
 
 ## Notifications
 
