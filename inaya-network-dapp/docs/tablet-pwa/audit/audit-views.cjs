@@ -10,24 +10,32 @@ const ORG = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const SESSION = { authenticated: true, email: 'owner@example.test', orgs: [{ orgId: ORG, orgName: 'Fixture Retail Co', role: 'owner', adminRoles: [], departmentIds: [], plan: 'enterprise', requiresPlanSelection: false, vertical: process.env.VERTICAL || 'general', manageOrders: true, inayaConnect: true, opsRole: null, accessScope: null }] };
 (async () => {
   const navKeys = process.argv.slice(2).length ? process.argv.slice(2) : (await import(path.resolve(__dirname, '../../../src/lib/navigation/navItems.js'))).NAV_ITEMS.map((i) => i.key);
-  const b = await chromium.launch(); const rows = [];
-  for (const [w, h] of VIEWPORTS) {
-    const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: false });
-    await ctx.route('**/api/**', (r) => {
-      const u = new URL(r.request().url());
-      if (u.pathname === '/api/orgs/session') return r.fulfill({ json: SESSION });
-      if (u.pathname === '/api/whoami') return r.fulfill({ json: { email: SESSION.email } });
-      return r.fulfill({ status: 200, json: { ok: true, items: [], list: [], data: [], results: [], rows: [], features: [], plans: [], orgs: [] } });
-    });
-    const page = await ctx.newPage(); let errs = [];
-    page.on('pageerror', (e) => errs.push(String(e.message).slice(0, 160)));
-    for (const v of navKeys) {
-      errs = [];
-      try { await page.goto(`${BASE}/business?view=${v}`, { waitUntil: 'domcontentloaded', timeout: 120000 }); await page.locator('header nav[aria-label=Breadcrumb], button[aria-label="Open menu"]').first().waitFor({ state: 'attached', timeout: 15000 }).catch(() => {}); await page.waitForTimeout(Number(process.env.WAIT || 1500)); const sk = page.getByRole('button', { name: 'Skip for now' }); if (await sk.isVisible().catch(() => false)) { await sk.click(); await page.waitForTimeout(400); } } catch (e) { rows.push({ vp: `${w}x${h}`, view: v, load: 'FAIL ' + e.message.slice(0, 80) }); continue; }
-      const m = await page.evaluate(() => {
+  let b = await chromium.launch(); const rows = [];
+  const save = () => fs.writeFileSync(path.join(OUT, process.env.OUTNAME || 'views.json'), JSON.stringify(rows, null, 1));
+  for (const [w, h] of VIEWPORTS) for (const v of navKeys) {
+    if (!b.isConnected()) b = await chromium.launch();
+    let ctx;
+    try {
+      ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: false });
+      await ctx.route('**/api/**', (r) => {
+        const u = new URL(r.request().url());
+        if (u.pathname === '/api/orgs/session') return r.fulfill({ json: SESSION });
+        if (u.pathname === '/api/whoami') return r.fulfill({ json: { email: SESSION.email } });
+        return r.fulfill({ status: 200, json: { ok: true, items: [], list: [], data: [], results: [], rows: [], features: [], plans: [], orgs: [] } });
+      });
+      await ctx.addInitScript(() => { try { localStorage.setItem('inaya_install_hint_dismissed', '1'); } catch {} });
+      const page = await ctx.newPage(); const errs = [];
+      page.on('pageerror', (e) => errs.push(String(e.message).slice(0, 160)));
+      await page.goto(`${BASE}/business?view=${v}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+      await page.locator('header nav[aria-label=Breadcrumb], button[aria-label="Open menu"]').first().waitFor({ state: 'attached', timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(Number(process.env.WAIT || 1500));
+      const sk = page.getByRole('button', { name: 'Skip for now' });
+      if (await sk.isVisible().catch(() => false)) { await sk.click(); await page.waitForTimeout(400); }
+        const m = await page.evaluate(() => {
         const vw = window.innerWidth; const doc = document.documentElement;
         const vis = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
-        const offRight = [...document.querySelectorAll('main *, [role=main] *')].filter((el) => vis(el) && el.getBoundingClientRect().right > vw + 2 && !el.closest('[style*="overflow"], .overflow-x-auto, .overflow-auto, .overflow-hidden, .overflow-x-hidden'));
+        const clipped = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') return true; } return false; };
+        const offRight = [...document.querySelectorAll('main *, [role=main] *')].filter((el) => vis(el) && el.getBoundingClientRect().right > vw + 2 && !clipped(el));
         const small = [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, [role=button], [role=tab]')].filter((el) => { if (!vis(el)) return false; const r = el.getBoundingClientRect(); return (r.height < 32 || r.width < 32) && r.top < innerHeight * 3; });
         const unnamed = [...document.querySelectorAll('button, [role=button]')].filter((el) => vis(el) && !(el.getAttribute('aria-label') || el.textContent.trim() || el.title));
         const mainLeft = Math.round(document.querySelector('header')?.getBoundingClientRect().left || 0); const crash = /Something went wrong|Application error|Unhandled Runtime Error/i.test(document.body.innerText);
@@ -35,11 +43,9 @@ const SESSION = { authenticated: true, email: 'owner@example.test', orgs: [{ org
       });
       rows.push({ vp: `${w}x${h}`, view: v, ...m, errors: errs.filter((x) => !/Hydration/.test(x)).slice(0, 2) });
       if (process.env.SHOTS) await page.screenshot({ path: path.join(OUT, `${v}_${w}x${h}.png`) });
-      process.stdout.write('.');
-    }
-    await ctx.close();
+    } catch (e) { rows.push({ vp: `${w}x${h}`, view: v, load: 'FAIL ' + String(e.message).slice(0, 80) }); }
+    await ctx?.close().catch(() => {}); save(); process.stdout.write('.');
   }
-  await b.close();
-  fs.writeFileSync(path.join(OUT, process.env.OUTNAME || 'views.json'), JSON.stringify(rows, null, 1));
+  await b.close().catch(() => {}); save();
   console.log('\nrows', rows.length);
 })();

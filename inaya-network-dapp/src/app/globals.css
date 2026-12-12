@@ -552,3 +552,18 @@ html[data-theme="white"]:not([data-erp-theme]) .bw main :is([class~="bg-white/5"
   body.inaya-print-receipt #pos-receipt, body.inaya-print-receipt #pos-receipt * { visibility: visible !important; }
   body.inaya-print-receipt #pos-receipt { position: absolute; left: 0; top: 0; width: 72mm; margin: 0; font: 12px/1.4 ui-monospace, Consolas, monospace; color: #000; background: #fff; }
 }
+/* Tablet/PWA SOW, Phase C: on tablet widths a row of screen tabs scrolls sideways inside itself instead of pushing the
+   whole page wider than the screen. Applies to every segmented tab row (flex + rounded box + p-1) and role=tablist. */
+.bw main { min-width: 0; }
+.bw main :is([class~="flex"][class~="rounded-xl"][class~="p-1"], [class~="flex"][class~="rounded-lg"][class~="p-1"], [role="tablist"]):not([class~="flex-wrap"]) {
+  max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+.bw main :is([class~="flex"][class~="rounded-xl"][class~="p-1"], [class~="flex"][class~="rounded-lg"][class~="p-1"], [role="tablist"]):not([class~="flex-wrap"]) > :is(button, a) { flex-shrink: 0; white-space: nowrap; }
+@media (pointer: coarse) {
+  .bw main :is([class~="flex"][class~="rounded-xl"][class~="p-1"], [role="tablist"]) > :is(button, a) { min-height: 40px; }
+}
+/* Touch screens: bigger hit areas for the theme switch and breadcrumb links in the workspace header (no visual change on mouse). */
+@media (pointer: coarse) {
+  .bw [role="group"][aria-label="Theme"] > button { min-height: 40px; min-width: 44px; }
+  .bw header nav[aria-label="Breadcrumb"] button, .bw header nav[aria-label="Breadcrumb"] a { padding-block: 12px; margin-block: -12px; }
+}
