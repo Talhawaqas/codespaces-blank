@@ -362,10 +362,15 @@ export function printReceipt(r) {
   if (layout === "A4" || layout === "A5") {
     const el0 = document.getElementById("pos-receipt");
     const html = r?.lines && r?.totals ? fullPageReceiptHtml(r, layout) : el0 ? fullPageFromMarkup(el0.innerHTML, r?.saleNumber || "Receipt", layout) : null; if (!html) return;
-    const w0 = window.open("", "_blank", layout === "A5" ? "width=620,height=820" : "width=820,height=1000"); if (!w0) return;
+    const w0 = window.open("", "_blank", layout === "A5" ? "width=620,height=820" : "width=820,height=1000"); if (!w0) { if (el0) { document.body.classList.add("inaya-print-receipt"); const done = () => { document.body.classList.remove("inaya-print-receipt"); window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000); } return; }
     w0.document.write(html); w0.document.close(); w0.focus(); setTimeout(() => w0.print(), 150); return;
   }
-  const el = document.getElementById("pos-receipt"); const w = window.open("", "_blank", "width=380,height=640"); if (!w || !el) return;
+  const el = document.getElementById("pos-receipt"); if (!el) return;
+  // Tablet/PWA SOW, Phase D: an installed iPad/iPhone web app can't print from a pop-up window, and a blocked pop-up gives
+  // nothing to print. Then print the receipt from this page instead (globals.css: body.inaya-print-receipt).
+  const standaloneApple = typeof window !== "undefined" && (window.navigator.standalone || (window.matchMedia?.("(display-mode: standalone)").matches && /iPad|iPhone|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  const w = standaloneApple ? null : window.open("", "_blank", "width=380,height=640");
+  if (!w) { document.body.classList.add("inaya-print-receipt"); const done = () => { document.body.classList.remove("inaya-print-receipt"); window.removeEventListener("afterprint", done); }; window.addEventListener("afterprint", done); window.print(); setTimeout(done, 60000); return; }
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${r.saleNumber}</title><style>body{font:12px/1.4 ui-monospace,Consolas,monospace;margin:8px;width:72mm} .flex{display:flex} .justify-between{justify-content:space-between} .text-center{text-align:center} .font-bold{font-weight:700} hr{border:0;border-top:1px dashed #000} p{margin:2px 0}</style></head><body>${el.innerHTML}</body></html>`);
   w.document.close(); w.focus(); w.print();
 }

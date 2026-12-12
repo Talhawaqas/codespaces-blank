@@ -32,6 +32,19 @@ export async function wipeLocalAppData() {
   try { for (const k of await caches.keys()) await caches.delete(k); } catch { /* ignore */ }
 }
 
+/** Tablet/PWA SOW, Phase E: before a remote wipe, send this company's offline till sales that are still waiting, so a wipe
+ *  never throws away sales the server could have recorded. Best effort (no connection = nothing sent); the server's
+ *  idempotency makes a repeat send harmless. Returns how many offline sales were still unsent, or null if unknown. */
+export async function sendOfflineSalesBeforeWipe(orgId) {
+  try {
+    const { syncQueue, queueCount } = await import("../../../lib/commerce/offlineStore");
+    if (!(await queueCount(orgId))) return 0;
+    const post = async (body) => { const r = await fetch("/api/orgs/commerce/offline/sync", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, ...body }) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || String(r.status)); return d; };
+    for (let round = 0; round < 40; round++) { const r = await syncQueue(orgId, post); if (!r.left || !r.sent) break; }
+    return await queueCount(orgId);
+  } catch { return null; }
+}
+
 export function DeviceCheckIn({ orgId }) {
   const flags = useOrgFeatureFlags(orgId); const [blocked, setBlocked] = useState("");
   useEffect(() => {
@@ -43,9 +56,9 @@ export function DeviceCheckIn({ orgId }) {
         const b = describeBrowser();
         const r = await j("/api/orgs/devices/heartbeat", { method: "POST", body: JSON.stringify({ orgId, deviceId, platform: "web", name: b.name, osVersion: b.osVersion, appVersion: "web", encryption: { webcrypto: !!globalThis.crypto?.subtle, secureStorage: false }, cache: { items: 0, bytes: usage }, acks }) });
         const done = [];
-        for (const c of r.commands || []) { if (c.type === "wipe_cache") { await wipeLocalAppData(); done.push(c.id); } else if (c.type === "sign_out" || c.type === "reauth") { await j("/api/orgs/devices/heartbeat", { method: "POST", body: JSON.stringify({ orgId, deviceId, platform: "web", acks: [c.id] }) }).catch(() => {}); await signOut(); return; } else done.push(c.id); }
+        for (const c of r.commands || []) { if (c.type === "wipe_cache") { await sendOfflineSalesBeforeWipe(orgId); await wipeLocalAppData(); done.push(c.id); } else if (c.type === "sign_out" || c.type === "reauth") { await j("/api/orgs/devices/heartbeat", { method: "POST", body: JSON.stringify({ orgId, deviceId, platform: "web", acks: [c.id] }) }).catch(() => {}); await signOut(); return; } else done.push(c.id); }
         if (done.length && !stop) await beat(done);
-      } catch (e) { if (e.data?.code === "DEVICE_BLOCKED") { setBlocked(e.message); await wipeLocalAppData(); setTimeout(signOut, 2500); } }
+      } catch (e) { if (e.data?.code === "DEVICE_BLOCKED") { setBlocked(e.message); await sendOfflineSalesBeforeWipe(orgId); await wipeLocalAppData(); setTimeout(signOut, 2500); } }
     };
     beat(); const t = setInterval(() => beat(), 5 * 60_000); return () => { stop = true; clearInterval(t); };
   }, [orgId, flags.FEATURE_DEVICE_CONTROL]);

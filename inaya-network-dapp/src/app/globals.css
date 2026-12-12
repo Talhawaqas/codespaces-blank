@@ -540,3 +540,15 @@ html[data-theme="white"]:not([data-erp-theme]) .bw main :is([class~="bg-white/5"
    capitalise the first letter so it reads "Draft", not "draft". */
 .bw main [class~="uppercase"]::first-letter { text-transform: uppercase; }
 .bw main span[class~="uppercase"] { display: inline-block; }
+
+/* Tablet/PWA SOW, Phase B: installed web app (viewport-fit=cover) keeps content clear of the home indicator and
+   rounded corners, and the workspace uses the real visible height when the browser bars or keyboard come and go. */
+.bw { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+@supports (min-height: 100dvh) { .bw.min-h-screen { min-height: 100dvh; } }
+.bw { -webkit-tap-highlight-color: transparent; }
+/* In-page receipt printing (installed iPad app / blocked pop-up): only the receipt goes to the printer. */
+@media print {
+  body.inaya-print-receipt * { visibility: hidden !important; }
+  body.inaya-print-receipt #pos-receipt, body.inaya-print-receipt #pos-receipt * { visibility: visible !important; }
+  body.inaya-print-receipt #pos-receipt { position: absolute; left: 0; top: 0; width: 72mm; margin: 0; font: 12px/1.4 ui-monospace, Consolas, monospace; color: #000; background: #fff; }
+}

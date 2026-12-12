@@ -55,8 +55,20 @@ export async function keepOfflinePageReady() {
   try { const reg = await navigator.serviceWorker.register("/pos-offline-sw.js", { scope: "/business/pos-offline" }); (reg.active || reg.waiting || reg.installing)?.postMessage?.("warm"); return true; } catch { return false; }
 }
 
+/** Tablet/PWA SOW, Phase E: asks the browser to keep this site's storage (so offline sales are not evicted under storage
+ *  pressure) and reports the result: "persistent", "best-effort" (the browser may clear it, e.g. Safari after weeks
+ *  unused) or "unknown" (no Storage API). Never promises immunity: the till page shows the warning for "best-effort". */
+export async function storageDurability() {
+  try {
+    const s = typeof navigator !== "undefined" ? navigator.storage : null; if (!s?.persisted) return "unknown";
+    if (await s.persisted()) return "persistent";
+    return (s.persist && (await s.persist())) ? "persistent" : "best-effort";
+  } catch { return "unknown"; }
+}
+
 export async function savePack(orgId, pack) {
   rememberTill(orgId, pack.registerId);
+  storageDurability(); // ask once while online, the first time the till downloads its offline price list
   return withLock(`inaya-pos-pack-${orgId}-${pack.registerId}`, async () => {
     const old = await getSecure(packKey(orgId, pack.registerId));
     // keep the old pack's counter only if it is the same pack; a new pack starts at 1 with its own prefix

@@ -6,7 +6,7 @@
 // while offline. OfflineReview: the supervisor/manager list of offline sales the server would not record, or wants checked.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { priceOfflineCart, settleOfflineCash } from "../../../lib/commerce/offlinePricing";
-import { offlineSupported, keepOfflinePageReady, savePack, loadPack, packProblem, queueOfflineSale, queueCount, syncQueue } from "../../../lib/commerce/offlineStore";
+import { offlineSupported, keepOfflinePageReady, storageDurability, savePack, loadPack, packProblem, queueOfflineSale, queueCount, syncQueue } from "../../../lib/commerce/offlineStore";
 import { inDesktopApp, loadPrintSettings, printSaleReceipt, openDrawer, canOpenDrawer } from "../../../lib/commerce/desktopPrint";
 import { fullPageReceiptHtml } from "../../../lib/commerce/receiptLayout";
 import { CameraScanner, cameraAvailable } from "./CameraScanner";
@@ -72,7 +72,17 @@ export function useOfflineTill({ orgId, registerId, shiftId, enabled }) {
     finally { busy.current = false; }
   }, [supported, orgId, reloadLocal]);
   useEffect(() => { if (!online) return undefined; syncNow(); const t = setInterval(syncNow, SYNC_MS); return () => clearInterval(t); }, [online, syncNow]);
-  return { supported, online, goOffline, pack, problem: packProblem(pack), packErr, queued, sync, syncNow, reloadLocal, refreshPack };
+  // Tablet/PWA SOW, Phase E: tablets suspend background pages, so sync as soon as the till comes back to the foreground or
+  // the browser reports the connection is back, instead of waiting for the next timer.
+  useEffect(() => {
+    const kick = () => { if (document.visibilityState === "visible") syncNow(); };
+    window.addEventListener("online", kick); document.addEventListener("visibilitychange", kick);
+    return () => { window.removeEventListener("online", kick); document.removeEventListener("visibilitychange", kick); };
+  }, [syncNow]);
+  // whether the browser promised to keep offline sales on this device (see storageDurability)
+  const [durability, setDurability] = useState("unknown");
+  useEffect(() => { if (enabled && supported) storageDurability().then(setDurability); }, [enabled, supported]);
+  return { supported, online, goOffline, pack, problem: packProblem(pack), packErr, queued, sync, syncNow, reloadLocal, refreshPack, durability };
 }
 
 /** The bar shown above the register: offline state, queue, last sync. */
@@ -86,6 +96,7 @@ export function OfflineBar({ till, settings }) {
   if (till.queued > 0) return <div role="status" className="lg:col-span-2 p-2 rounded-xl border border-[var(--inaya-border)] text-sm flex items-center gap-2"><span>Syncing {till.queued} offline sale{till.queued === 1 ? "" : "s"}…</span><button className={`${btn} ml-auto`} onClick={till.syncNow}>Sync now</button></div>;
   if (till.sync?.rejected) return <div role="alert" className="lg:col-span-2 p-2 rounded-xl border border-red-500 text-sm">{till.sync.rejected} offline sale{till.sync.rejected === 1 ? " was" : "s were"} not recorded and {till.sync.rejected === 1 ? "has" : "have"} gone to the manager (Offline review).</div>;
   if (till.sync?.error) return <div role="alert" className="lg:col-span-2 p-2 rounded-xl border border-red-500 text-sm">Offline sales could not sync: {till.sync.error}</div>;
+  if (enabled && till.durability === "best-effort") return <div className={`lg:col-span-2 text-xs ${muted}`}>This browser has not promised to keep offline sales if the device runs low on storage. Sync before closing for the day, and on iPad add Inaya to the Home Screen (Share, then Add to Home Screen) for the most reliable offline till.</div>;
   if (till.packErr && settings.offlineSelling?.enabled) return <div className={`lg:col-span-2 text-xs ${muted}`}>Offline selling not ready on this till: {till.packErr}</div>;
   return null;
 }

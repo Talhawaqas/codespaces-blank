@@ -26,6 +26,7 @@
 // shown is real data through the same permission resolution the rest of
 // the app already uses, nothing here is placeholder content.
 
+import InstallAppHint from "../../components/business/InstallAppHint";
 import { COMMERCE_PRICING } from "../../lib/commercePricing";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
@@ -1240,10 +1241,13 @@ function VoiceAiSettings({ orgId, aiPolicy, onChanged }) {
 function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, navLoading = false, mobileOpen, onCloseMobile, membership, pins = [] }) {
   return (
     <>
-      {mobileOpen && <div onClick={onCloseMobile} className="fixed inset-0 bg-black/60 z-40 md:hidden" />}
+      {/* Tablet/PWA SOW, Phase B: the menu is pinned from 1024 px (landscape tablets, desktops); below that (portrait tablets,
+          split view, phones) it is a drawer, so the page gets the full width. */}
+      {mobileOpen && <div onClick={onCloseMobile} aria-hidden="true" className="fixed inset-0 bg-black/60 z-40 lg:hidden" />}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-50 w-64 shrink-0 bg-[var(--inaya-surface)] border-r border-[var(--inaya-border)] flex flex-col transition-transform duration-200 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        aria-label="Workspace menu"
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 max-w-[85vw] shrink-0 bg-[var(--inaya-surface)] border-r border-[var(--inaya-border)] flex flex-col transition-transform duration-200 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="px-5 py-6 border-b border-[var(--inaya-overlay-5)]">
@@ -1383,6 +1387,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   const [erpRequest, setErpRequest] = useState(null);
   const [erpSections, setErpSections] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // The menu drawer (portrait tablets, phones) closes with Escape, as a dialog does.
+  useEffect(() => { if (!mobileNavOpen) return undefined; const k = (e) => { if (e.key === "Escape") setMobileNavOpen(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [mobileNavOpen]);
 
   // AI-Powered Business OS SOW — one guided task at a time, lifted
   // here so both the compact AIWidget dock and the full-page AI Assistant
@@ -1784,6 +1790,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   // Floating helpers shown over either layout.
   const overlays = (
     <>
+      <InstallAppHint />
       {/* Hidden on the dedicated AI Assistant tab itself -- showing the
           floating bubble/panel on top of that full page would be redundant. */}
       {activeView !== "ai" && (
@@ -1864,7 +1871,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       <div className="flex-1 min-w-0">
         <header className="sticky top-0 z-30 bg-[var(--inaya-bg)]/90 backdrop-blur border-b border-[var(--inaya-border)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <button onClick={() => setMobileNavOpen(true)} className="md:hidden text-[var(--inaya-text-primary)] p-1">
+            <button onClick={() => setMobileNavOpen(true)} aria-label="Open menu" aria-expanded={mobileNavOpen} className="lg:hidden text-[var(--inaya-text-primary)] min-w-[44px] min-h-[44px] -ml-2 inline-flex items-center justify-center rounded-lg">
               <Icon path={<path d="M4 6h16M4 12h16M4 18h16" />} />
             </button>
             <div className="min-w-0">
