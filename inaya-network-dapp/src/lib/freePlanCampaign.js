@@ -179,7 +179,7 @@ export async function sendBatch({ stage, limit = MAX_BATCH, actor, now = new Dat
     const msg = renderNotice({ stage, segment: r.segment, companyName: r.name, billingRegion: r.billingRegion, policy });
     const res = await send({ to: r.email, subject: msg.subject, text: msg.text, html: msg.html, replyTo: SUPPORT }).catch((e) => ({ sent: false, reason: e.message }));
     if (res?.sent) {
-      await orgs.updateOne({ _id: toObjectId(r.orgId) }, { $set: { [`${path}.sentAt`]: new Date().toISOString() } });
+      await orgs.updateOne({ _id: toObjectId(r.orgId) }, { $set: { [`${path}.sentAt`]: new Date().toISOString(), ...(res.id ? { [`${path}.providerId`]: res.id } : {}) } });
       out.sent++; out.results.push({ orgId: r.orgId, result: "sent" });
     } else {
       // Release the claim so the company can be retried after the cause is fixed; record the failure.
@@ -190,6 +190,31 @@ export async function sendBatch({ stage, limit = MAX_BATCH, actor, now = new Dat
   }
   await audit({ type: "batch", stage, actor, sent: out.sent, failed: out.failed, skipped: out.skipped });
   return out;
+}
+
+/**
+ * Delivery events from the mail provider (the same signed Resend webhook as marketing email) for transition notices.
+ * Delivered / bounced / complained is recorded on the notice; a permanent bounce or a complaint suppresses the company,
+ * so no later stage is sent to that address. Returns { ignored: true } when the email is not a transition notice.
+ */
+export async function handleTransitionEmailEvent(event) {
+  const type = event?.type; const id = event?.data?.email_id;
+  if (!type || !id) return { ignored: true };
+  const { orgs } = await cols();
+  const stage = Object.keys(STAGES);
+  const org = await orgs.findOne({ $or: stage.map((s) => ({ [`freePlanTransition.notices.${s}.providerId`]: id })) }, { projection: { "freePlanTransition.notices": 1 } });
+  if (!org) return { ignored: true };
+  const st = stage.find((s) => org.freePlanTransition?.notices?.[s]?.providerId === id);
+  const path = `freePlanTransition.notices.${st}`; const at = new Date().toISOString();
+  if (type === "email.delivered") await orgs.updateOne({ _id: org._id }, { $set: { [`${path}.deliveredAt`]: at } });
+  else if (type === "email.bounced") {
+    const bt = String(event.data?.bounce?.type || "");
+    await orgs.updateOne({ _id: org._id }, { $set: { [`${path}.bouncedAt`]: at, [`${path}.bounceType`]: bt.slice(0, 40) || null } });
+    if (!/transient|temporary|soft/i.test(bt)) await orgs.updateOne({ _id: org._id, "freePlanTransition.notices.suppressed": { $exists: false } }, { $set: { "freePlanTransition.notices.suppressed": { reason: "bounced", at, by: "provider" } } });
+  } else if (type === "email.complained") {
+    await orgs.updateOne({ _id: org._id }, { $set: { [`${path}.complainedAt`]: at, "freePlanTransition.notices.suppressed": { reason: "complained", at, by: "provider" } } });
+  } else return { ignored: true };
+  return { ok: true, stage: st };
 }
 
 export { FREE_ACCESS_ENDS };

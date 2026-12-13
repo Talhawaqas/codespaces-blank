@@ -17,7 +17,9 @@ export async function POST(req) {
     const ok = verifySvix({ id: req.headers.get("svix-id"), timestamp: req.headers.get("svix-timestamp"), signature: req.headers.get("svix-signature"), rawBody: raw, secret });
     if (!ok) return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
     let event; try { event = JSON.parse(raw); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
-    const r = await handleProviderEvent(event);
+    let r = await handleProviderEvent(event);
+    // Not a tenant marketing send: it may be a free-plan transition notice (src/lib/freePlanCampaign.js).
+    if (r?.ignored) r = await (await import("../../../../lib/freePlanCampaign.js")).handleTransitionEmailEvent(event);
     return NextResponse.json(r);
   } catch (err) {
     console.error("resend marketing webhook failed:", err?.message);

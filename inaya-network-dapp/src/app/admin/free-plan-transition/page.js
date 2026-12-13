@@ -37,6 +37,13 @@ export default function FreePlanTransitionPage() {
     try { await api("/api/admin/free-plan-transition", { orgId: r.orgId, exempt: on, reason }); await load(); } catch (e) { setErr(e.message); }
   }
 
+  async function noPay(r) {
+    const reason = window.prompt(`Why is ${r.name} not paying? One of: price, not_using_yet, missing_feature, payment_method, needs_more_time, closed_business, other`);
+    if (!reason) return;
+    const note = window.prompt("Short note (optional):") || "";
+    try { await api("/api/admin/free-plan-transition", { action: "non_conversion", orgId: r.orgId, reason: reason.trim(), note }); await load(); } catch (e) { setErr(e.message); }
+  }
+
   const t = rep?.totals;
   return (
     <div className="space-y-6">
@@ -53,6 +60,7 @@ export default function FreePlanTransitionPage() {
           <Card label="Shared contact email" value={t.sharedContactEmail} />
         </div>
       )}
+      {t?.funnel && <p className="text-[#cbd5e1] text-[13px]">Conversion since 13 Dec: <b className="text-white">{t.funnel.convertedSinceStart}</b> paid and activated · {t.funnel.convertedAfterNotice} of {t.funnel.noticed} who got a notice · {t.funnel.stillUnpaid} still unpaid. Rate {t.funnel.conversionRate ?? "—"}% (of {t.funnel.conversionRateDenominator}). Package requests {t.funnel.packageSelections} (not conversions) · pending admin action {t.funnel.pendingActivations}. Counts only verified payments with an active package.{Object.keys(t.funnel.nonConversionReasons || {}).length > 0 && ` Reasons for not paying: ${Object.entries(t.funnel.nonConversionReasons).map(([k, v]) => `${k} ${v}`).join(", ")}.`}</p>}
       {t && <p className="text-[#cbd5e1] text-[13px]">Segments: {Object.entries(t.bySegment).map(([k, v]) => `${SEG[k]} ${v}`).join(" · ")}{since ? ` · New since ${since}: ${t.newSinceLastReview}` : ""}</p>}
 
       <div className="flex flex-wrap gap-2 items-end">
@@ -66,7 +74,7 @@ export default function FreePlanTransitionPage() {
 
       <div className="overflow-x-auto bg-[#090d16]/80 border border-white/5 rounded-xl">
         <table className="w-full text-[12px] text-[#cbd5e1]">
-          <thead className="text-[#94a3b8] text-left"><tr>{["Company", "Contact", "Category", "Why", "Segment", "People", "Actions 30/90 d", "Last activity", "Notices", ""].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+          <thead className="text-[#94a3b8] text-left"><tr>{["Company", "Contact", "Category", "Why", "Segment", "People", "Actions 30/90 d", "Last activity", "Notices", "Package / payment", ""].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
           <tbody>{rows.slice(0, 500).map((r) => (
             <tr key={r.orgId} className="border-t border-white/5">
               <td className="p-2 text-white">{r.name}{r.newSinceLastReview && <span className="ml-1 text-[10px] text-sky-300">new</span>}</td>
@@ -77,7 +85,8 @@ export default function FreePlanTransitionPage() {
               <td className="p-2">{r.members}</td><td className="p-2">{r.actions30d} / {r.actions90d}</td>
               <td className="p-2">{r.lastActivityAt ? r.lastActivityAt.slice(0, 10) : "—"}</td>
               <td className="p-2">{["s1", "s2", "s3", "s4"].filter((s) => r.notices?.[s]?.sentAt).join(" ") || (r.notices?.suppressed ? "suppressed" : "—")}</td>
-              <td className="p-2">{["eligible", "review", "exempt"].includes(r.category) && <button className={ghost} onClick={() => exempt(r)}>{r.category === "exempt" ? "Clear exemption" : "Exempt"}</button>}</td>
+              <td className="p-2">{r.packageRequested ? `${r.packageRequested.planId} requested (${r.packageRequested.currency}, ${r.packageRequested.paymentMethod === "nayapay" ? "NayaPay" : "bank"})` : r.licenseStatus ? `${r.licensePlan || ""} ${r.licenseStatus}` : "—"}{r.paidAt && <span className="block text-emerald-300">paid {r.paidAt.slice(0, 10)}</span>}{r.pendingAdminAction && <span className="block text-amber-300">{r.pendingAdminAction === "confirm_first_payment" ? "confirm first payment" : "activate or decline request"}</span>}{r.nonConversionReason && <span className="block text-[#94a3b8]">not paying: {r.nonConversionReason.reason}</span>}</td>
+              <td className="p-2 space-x-1 whitespace-nowrap">{["eligible", "review", "exempt"].includes(r.category) && <button className={ghost} onClick={() => exempt(r)}>{r.category === "exempt" ? "Clear exemption" : "Exempt"}</button>}{["eligible", "review"].includes(r.category) && <button className={ghost} onClick={() => noPay(r)}>Reason</button>}</td>
             </tr>
           ))}</tbody>
         </table>

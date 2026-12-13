@@ -38,6 +38,7 @@ export const JUSTIFIED = {
   "analytics/v1/datasets/[name]": "Power BI Analytics API: requireAnalyticsToken (src/lib/analytics/oauth.js) runs connectEligibility -> companyMayOperate on every request.",
   "mcp": "Inaya AI Gateway MCP endpoint: resolveBearer (src/lib/mcp/oauth.js) runs gatewayEligibility -> companyMayOperate on every request.",
   "sales/[[...path]]": "Inaya Sales Partner Portal: Inaya's own sales programme, not customer company data; partnerFromRequest (src/lib/salesPortal/core.js) requires an active sales-partner record on every call.",
+  "ops/[[...path]]": "Inaya Finance & Sales Operations portal: Inaya's own finance and sales work, not a customer company's data; opsContext (src/lib/opsPortal/core.js) admits only the Inaya owner/admin or the named finance preparer on every call.",
   "partners/[[...path]]": "Inaya Sales Partner management console: managerFromRequest requires owner/admin/sales or finance role in Inaya's own company on every call.",
   "mcp/oauth/consent": "AI Gateway consent for the signed-in person; approve() runs gatewayEligibility (licence, package, policy); no company data.",
   "analytics/oauth/token": "Power BI OAuth token endpoint: issues/refreshes only after connectEligibility (licence, Enterprise, membership); no company data.",

@@ -99,3 +99,20 @@ test("an expired approval cannot send", async () => {
   await C.approveStage({ ...opts({ stage: "s3" }), expectedCount: d.count, now: past });
   assert.match((await C.sendBatch(opts({ stage: "s3" }))).error, /expired/);
 });
+
+test("provider events: delivered recorded, soft bounce keeps sending, hard bounce or complaint suppresses", async () => {
+  const sentAt = new Date().toISOString();
+  const X = await company("X", { freePlanTransition: { notices: { s1: { sentAt, providerId: `pid-x-${RUN}` } } } });
+  const Y = await company("Y", { freePlanTransition: { notices: { s1: { sentAt, providerId: `pid-y-${RUN}` } } } });
+  assert.equal((await C.handleTransitionEmailEvent({ type: "email.bounced", data: { email_id: `nope-${RUN}` } })).ignored, true);
+  await C.handleTransitionEmailEvent({ type: "email.delivered", data: { email_id: `pid-x-${RUN}` } });
+  await C.handleTransitionEmailEvent({ type: "email.bounced", data: { email_id: `pid-x-${RUN}`, bounce: { type: "Transient" } } });
+  let x = await c.orgs.findOne({ _id: X });
+  assert.ok(x.freePlanTransition.notices.s1.deliveredAt); assert.equal(x.freePlanTransition.notices.suppressed, undefined);
+  await C.handleTransitionEmailEvent({ type: "email.bounced", data: { email_id: `pid-x-${RUN}`, bounce: { type: "Permanent" } } });
+  await C.handleTransitionEmailEvent({ type: "email.complained", data: { email_id: `pid-y-${RUN}` } });
+  x = await c.orgs.findOne({ _id: X }); const y = await c.orgs.findOne({ _id: Y });
+  assert.equal(x.freePlanTransition.notices.suppressed.reason, "bounced"); assert.equal(y.freePlanTransition.notices.suppressed.reason, "complained");
+  const d = await C.dryRun({ stage: "s2", orgIds: made });
+  assert.ok(!d.recipients.some((r) => [String(X), String(Y)].includes(r.orgId)));
+});

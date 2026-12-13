@@ -40,7 +40,8 @@ export async function sendEmail({ to, subject, html, text, headers, replyTo, att
       console.error(`sendEmail: Resend API returned ${res.status} for ${to}`);
       return { sent: false, reason: "provider_error" };
     }
-    return { sent: true };
+    const data = await res.json().catch(() => ({}));
+    return { sent: true, id: typeof data?.id === "string" ? data.id : null };
   } catch (err) {
     console.error("sendEmail: request to Resend failed:", err.message);
     return { sent: false, reason: "network_error" };

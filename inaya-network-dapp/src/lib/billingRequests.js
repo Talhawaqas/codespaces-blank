@@ -277,6 +277,19 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
   const reqDoc = await col.findOne({ _id: toObjectId(requestId) });
   if (!reqDoc) return { error: "Request not found.", status: 404 };
   if (reqDoc.status !== "pending") return { error: `This request is already ${reqDoc.status}.`, status: 409 };
+  const method0 = reqDoc.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
+  const givenRef = String(paymentReference || "").trim().slice(0, 120);
+  // A bank or NayaPay reference can only pay for one package. Checked before anything is written, so a mistyped
+  // reference leaves no half-done license or stray payment behind.
+  if (givenRef) {
+    const { ledger } = await (await import("./licensing/service.js")).licenseCollections();
+    const dup = await ledger.findOne({ kind: "license_payment", method: method0, reference: givenRef, paymentStatus: { $in: ["pending", "confirmed"] } }, { projection: { orgId: 1 } });
+    if (dup) return { error: `Payment reference ${givenRef} has already been recorded${String(dup.orgId) === String(reqDoc.orgId) ? " for this company" : " for another company"}. Check the reference.`, status: 409, code: "DUPLICATE_REFERENCE" };
+  }
+  // Claim the request so two clicks (or two admins) cannot activate it twice.
+  const claimed = await col.findOneAndUpdate({ _id: reqDoc._id, status: "pending" }, { $set: { status: "activating", activatingAt: new Date().toISOString() } });
+  if (!claimed) return { error: "This request is already being activated.", status: 409 };
+  const release = () => col.updateOne({ _id: reqDoc._id, status: "activating" }, { $set: { status: "pending" }, $unset: { activatingAt: "" } }).catch(() => {});
 
   // Since 17 Nov 2026 (License Manager SOW) activation goes through the company license: a license is assigned (or,
   // for a company that already has one, renewed) with this payment recorded and confirmed, so every package has one
@@ -298,8 +311,15 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
       await L.changeSubscription({ orgId: String(reqDoc.orgId), planId: reqDoc.planId, billingCycle: cycle, amount: perPeriod, applyAt: "now", reason: `Activation request ${reqDoc._id}`, actor: adminLabel });
     }
     const pay = await L.recordPayment({ orgId: String(reqDoc.orgId), amount: perPeriod * periods, currency, method, reference, periods, note: `Activation request ${reqDoc._id}`, actor: adminLabel });
-    ({ license } = await L.confirmPayment({ orgId: String(reqDoc.orgId), paymentId: pay.paymentId, actor: adminLabel }));
+    try {
+      ({ license } = await L.confirmPayment({ orgId: String(reqDoc.orgId), paymentId: pay.paymentId, actor: adminLabel }));
+    } catch (err) {
+      // Do not leave an unconfirmed payment behind: a retry records a fresh one.
+      await L.rejectPayment({ orgId: String(reqDoc.orgId), paymentId: pay.paymentId, reason: `Activation failed: ${err.message}`.slice(0, 200), actor: adminLabel }).catch(() => {});
+      throw err;
+    }
   } catch (err) {
+    await release();
     return { error: err.message, status: err.status || 500 };
   }
   const now = new Date();

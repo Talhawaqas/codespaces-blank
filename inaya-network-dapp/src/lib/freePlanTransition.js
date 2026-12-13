@@ -84,6 +84,25 @@ export function segmentOf({ category, members = 0, actions30d = 0, actions90d = 
  * Builds the company-level report from the live database. `since` (ISO date, optional) flags companies created after
  * an earlier count. `orgIds` (optional) limits the scan, for tests only. Read-only.
  */
+export const CAMPAIGN_START = "2026-12-13";
+const firstNoticeAt = (r) => Object.values(r.notices || {}).map((n) => n?.sentAt).filter(Boolean).sort()[0] || null;
+export function funnelOf(rows) {
+  const noticed = rows.filter((r) => firstNoticeAt(r));
+  const paidSince = (r) => r.category === "paid" && r.paidAt && ms(r.paidAt) >= ms(CAMPAIGN_START);
+  return {
+    noticed: noticed.length,
+    convertedSinceStart: rows.filter(paidSince).length,
+    packageSelections: rows.filter((r) => r.packageRequested).length,
+    pendingActivations: rows.filter((r) => r.pendingAdminAction).length,
+    // Denominator: companies that were subject to the transition at any point = still unpaid + converted since the start.
+    conversionRate: (() => { const conv = rows.filter(paidSince).length, den = conv + rows.filter((r) => ["eligible", "review"].includes(r.category)).length; return den ? Math.round((conv / den) * 1000) / 10 : null; })(),
+    conversionRateDenominator: "converted since 13 Dec + companies still eligible or in review",
+    nonConversionReasons: rows.reduce((m, r) => { if (r.nonConversionReason?.reason) m[r.nonConversionReason.reason] = (m[r.nonConversionReason.reason] || 0) + 1; return m; }, {}),
+    convertedAfterNotice: noticed.filter((r) => paidSince(r) && ms(r.paidAt) >= ms(firstNoticeAt(r))).length,
+    stillUnpaid: rows.filter((r) => ["eligible", "review"].includes(r.category)).length,
+  };
+}
+
 export async function buildTransitionReport({ now = new Date(), since = null, orgIds = null } = {}) {
   const { orgs, orgMembers, orgActivity } = await getOrgCollections();
   const { db } = await connectToDatabase();
@@ -92,7 +111,7 @@ export async function buildTransitionReport({ now = new Date(), since = null, or
   const ids = all.map((o) => o._id);
   const [subs, pend, members, act30, act90] = await Promise.all([
     db.collection("org_subscriptions").find({ orgId: { $in: ids } }).toArray(),
-    db.collection("billing_requests").aggregate([{ $match: { orgId: { $in: ids }, kind: { $exists: false }, status: "pending" } }, { $group: { _id: "$orgId", n: { $sum: 1 } } }]).toArray(),
+    db.collection("billing_requests").aggregate([{ $match: { orgId: { $in: ids }, kind: { $exists: false }, status: { $in: ["pending", "activating"] } } }, { $sort: { requestedAt: -1 } }, { $group: { _id: "$orgId", n: { $sum: 1 }, planId: { $first: "$planId" }, currency: { $first: "$currency" }, paymentMethod: { $first: "$paymentMethod" }, requestedAt: { $first: "$requestedAt" }, status: { $first: "$status" } } }]).toArray(),
     orgMembers.aggregate([{ $match: { orgId: { $in: ids } } }, { $group: { _id: "$orgId", n: { $sum: 1 } } }]).toArray(),
     orgActivity.aggregate([{ $match: { orgId: { $in: ids }, timestamp: { $gte: new Date(now - ACTIVITY_WINDOW_DAYS.recent * 864e5).toISOString() } } }, { $group: { _id: "$orgId", n: { $sum: 1 } } }]).toArray(),
     orgActivity.aggregate([{ $match: { orgId: { $in: ids }, timestamp: { $gte: new Date(now - ACTIVITY_WINDOW_DAYS.any * 864e5).toISOString() } } }, { $group: { _id: "$orgId", n: { $sum: 1 }, last: { $max: "$timestamp" } } }]).toArray(),
@@ -118,6 +137,12 @@ export async function buildTransitionReport({ now = new Date(), since = null, or
       lastActivityAt: lastM.get(id)?.last || null, plan: org.plan || null, billingRegion: org.billingRegion || null,
       createdAt: org.createdAt || null, newSinceLastReview: !!(since && org.createdAt && ms(org.createdAt) > ms(since)),
       notices: org.freePlanTransition?.notices || {},
+      paidAt: category === "paid" ? (subM.get(id)?.lastPaymentAt || null) : null,
+      // What the company asked for and where it stands (SOW Phase F). A request is a selection, never a conversion.
+      packageRequested: pendM.get(id) ? { planId: pendM.get(id).planId || null, currency: pendM.get(id).currency || "PKR", paymentMethod: pendM.get(id).paymentMethod || "bank_transfer", requestedAt: pendM.get(id).requestedAt || null, status: pendM.get(id).status } : null,
+      licenseStatus: subM.get(id)?.licenseStatus || subM.get(id)?.status || null, licensePlan: subM.get(id)?.planId || null, licenseCurrency: subM.get(id)?.currency || null,
+      pendingAdminAction: pendM.get(id) ? "activate_or_decline_request" : (subM.get(id)?.licenseStatus === "pending_activation" ? "confirm_first_payment" : null),
+      nonConversionReason: org.freePlanTransition?.nonConversion || null,
     };
   });
   const count = (k, v) => rows.filter((r) => r[k] === v).length;
@@ -129,6 +154,9 @@ export async function buildTransitionReport({ now = new Date(), since = null, or
       lapsed: count("category", "lapsed"), internal: count("category", "internal"), exempt: count("category", "exempt"),
       newSinceLastReview: rows.filter((r) => r.newSinceLastReview && ["eligible", "review"].includes(r.category)).length,
       sharedContactEmail: rows.filter((r) => r.reasons.includes("shared_contact_email")).length,
+      // Conversion (SOW Phase F): a company counts as converted only with a verified payment and an activated package
+      // (category "paid", which needs a confirmed payment or an active card subscription) dated on or after the start.
+      funnel: funnelOf(rows),
       bySegment: Object.fromEntries(["active", "occasional", "not_activated", "high_touch", "needs_review"].map((s) => [s, count("segment", s)])),
     },
     rows,
@@ -137,9 +165,11 @@ export async function buildTransitionReport({ now = new Date(), since = null, or
 
 /** CSV of the report (formula-injection safe: cells starting with = + - @ are prefixed with '). */
 export function reportCsv(report) {
-  const cols = ["orgId", "name", "contactEmail", "category", "reasons", "segment", "segmentReason", "members", "actions30d", "actions90d", "lastActivityAt", "plan", "billingRegion", "createdAt", "newSinceLastReview"];
+  const cols = ["orgId", "name", "contactEmail", "category", "reasons", "segment", "segmentReason", "members", "actions30d", "actions90d", "lastActivityAt", "plan", "billingRegion", "createdAt", "newSinceLastReview", "requestedPlan", "requestedCurrency", "paymentMethod", "licenseStatus", "paidAt", "pendingAdminAction", "lastNoticeStage", "lastNoticeAt", "suppressed", "nonConversionReason"];
+  const flat = (r) => { const sent = Object.entries(r.notices || {}).filter(([k, n]) => /^s\d$/.test(k) && n?.sentAt).sort((a, b) => String(a[1].sentAt).localeCompare(String(b[1].sentAt))).pop();
+    return { ...r, requestedPlan: r.packageRequested?.planId, requestedCurrency: r.packageRequested?.currency, paymentMethod: r.packageRequested?.paymentMethod, lastNoticeStage: sent?.[0], lastNoticeAt: sent?.[1].sentAt, suppressed: r.notices?.suppressed ? "yes" : "", nonConversionReason: r.nonConversionReason ? `${r.nonConversionReason.reason}${r.nonConversionReason.note ? `: ${r.nonConversionReason.note}` : ""}` : "" }; };
   const cell = (v) => { let s = Array.isArray(v) ? v.join(" ") : String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  return [`# generated ${report.generatedAt}`, cols.join(","), ...report.rows.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
+  return [`# generated ${report.generatedAt}`, cols.join(","), ...report.rows.map(flat).map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
 }
 
 /** Admin: mark (or clear) a company as exempt from the transition, with a reason. Audited. */
@@ -152,5 +182,19 @@ export async function setTransitionExempt({ orgId, exempt, reason, actor }) {
   const r = await orgs.updateOne({ _id: toObjectId(orgId) }, exempt ? { $set: { transitionExempt: { at: new Date().toISOString(), by: actor, reason: why } } } : { $unset: { transitionExempt: "" } });
   if (!r.matchedCount) return { error: "Company not found.", status: 404 };
   await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail: actor, action: exempt ? "TRANSITION_EXEMPT_SET" : "TRANSITION_EXEMPT_CLEARED", previousState: null, newState: null, metadata: { reason: why || null } }).catch(() => {});
+  return { ok: true };
+}
+
+/** Reasons a company gives for not paying (voluntary, recorded by support). Fixed list so the report can count them. */
+export const NON_CONVERSION_REASONS = ["price", "not_using_yet", "missing_feature", "payment_method", "needs_more_time", "closed_business", "other"];
+export async function recordNonConversion({ orgId, reason, note = "", actor }) {
+  if (!NON_CONVERSION_REASONS.includes(reason)) return { error: `reason must be one of ${NON_CONVERSION_REASONS.join(", ")}.`, status: 400 };
+  const { orgs } = await getOrgCollections();
+  const { toObjectId } = await import("./orgs.js");
+  const { logOrgActivity } = await import("./org-activity-log.js");
+  const value = { reason, note: String(note || "").trim().slice(0, 300), at: new Date().toISOString(), by: actor };
+  const r = await orgs.updateOne({ _id: toObjectId(orgId) }, { $set: { "freePlanTransition.nonConversion": value } });
+  if (!r.matchedCount) return { error: "Company not found.", status: 404 };
+  await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail: actor, action: "TRANSITION_NON_CONVERSION_RECORDED", previousState: null, newState: reason, metadata: { note: value.note || null } }).catch(() => {});
   return { ok: true };
 }
