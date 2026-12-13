@@ -5,7 +5,7 @@ import { updateSettings } from "../src/lib/support/settings.js";
 
 await setup();
 const D = await makeSupportOrg("vsui", { settings: { signup: "open" } });
-await updateSettings({ orgId: D.oid, patch: { visual: { enabled: true, aiEnabled: true } }, actorEmail: D.owner.email });
+await updateSettings({ orgId: D.oid, patch: { visual: { enabled: true, aiEnabled: true, videoEnabled: true } }, actorEmail: D.owner.email });
 const now = new Date().toISOString();
 const cust = (await c.orgs.insertOne({ name: "Gamma Traders", plan: "business", createdAt: now })).insertedId; created.orgIds.push(cust);
 const owner = `vsui-${RUN}-owner@example.com`;

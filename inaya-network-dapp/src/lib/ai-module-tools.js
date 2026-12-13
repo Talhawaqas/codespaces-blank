@@ -1,0 +1,130 @@
+// src/lib/ai-module-tools.js -- Business AI: read-only tools for the modules the business chat could not yet see
+// (owner request 13 Dec 2026: "the Inaya Business AI covers all modules"). Each tool calls the module's own service
+// and that module's own access check, so the assistant never sees more than the person could open on screen.
+// Nothing here writes, sends or approves anything.
+import { Type } from "@google/genai";
+
+const asOf = () => ({ asOf: new Date().toISOString(), source: "Inaya Business OS (live)" });
+const denied = (msg) => ({ error: msg, status: 403 });
+async function guard(fn) {
+  try { const r = await fn(); return r && r.error ? { error: r.error, ...(r.status ? { status: r.status } : {}) } : { ...r, ...asOf() }; }
+  catch (e) { return { error: e.message || "Not available.", ...(e.status ? { status: e.status } : {}) }; }
+}
+const countBy = (rows, f) => rows.reduce((m, r) => { const k = f(r) || "UNKNOWN"; m[k] = (m[k] || 0) + 1; return m; }, {});
+
+const IMPL = {
+  /** Customer growth: repeat customers going quiet, and unusual sales patterns. Commerce supervisors. */
+  async customer_growth(args, { orgId, membership }) {
+    return guard(async () => {
+      const G = await import("./growth/assistant.js");
+      if (args.view === "unusual") { const u = await G.unusualPatterns({ orgId, membership }); return u?.error ? u : { unusual: u }; }
+      const r = await G.atRiskCustomers({ orgId, membership, limit: Math.min(Number(args.limit) || 10, 25) });
+      if (r?.error) return r;
+      return { atRisk: r.customers.map(({ name, purchases, spend, usualGapDays, silentDays, why, suggestion }) => ({ name, purchases, spend, usualGapDays, silentDays, why, suggestion })), rule: r.rule };
+    });
+  },
+
+  /** Supplier payments (escrow): status counts and open milestones. Escrow access only. */
+  async supplier_payments(args, { orgId, membership }) {
+    return guard(async () => {
+      const { canAccessEscrow } = await import("./orgs.js");
+      if (!canAccessEscrow(membership)) return denied("You don't have supplier-payment (escrow) access.");
+      const { listEscrows } = await import("./escrow-workflow.js");
+      const rows = await listEscrows({ orgId });
+      const open = rows.filter((e) => !["RELEASED", "CANCELLED", "COMPLETED", "REFUNDED"].includes(e.status));
+      return {
+        total: rows.length, byStatus: countBy(rows, (e) => e.status),
+        open: open.slice(0, 15).map((e) => ({ id: String(e._id), currency: e.currency, totalAmount: e.totalAmount, status: e.status, expiresAt: e.expiresAt || null,
+          milestonesPending: (e.milestones || []).filter((m) => m.status !== "RELEASED").length, disputes: (e.disputes || []).length })),
+      };
+    });
+  },
+
+  /** Production: open production orders the person's departments may see, and material shortfalls. */
+  async production(args, { orgId, membership }) {
+    return guard(async () => {
+      const { getOrgCollections, toObjectId, canAccessDepartment } = await import("./orgs.js");
+      const P = await import("./production.js");
+      const { productionOrders } = await getOrgCollections();
+      const orders = (await productionOrders.find({ orgId: toObjectId(orgId), deletedAt: null }).sort({ createdAt: -1 }).limit(500).toArray()).filter((o) => canAccessDepartment(membership, o.departmentId));
+      const names = await P.productionNames(orgId, orders);
+      const list = orders.map((o) => P.serializeProductionOrder(o, names));
+      const plan = await P.materialsPlan({ orgId, membership });
+      return { byStatus: countBy(list, (o) => o.status), recent: list.slice(0, 15).map((o) => ({ orderNumber: o.orderNumber, product: o.productName, quantity: o.quantity, status: o.status, dueDate: o.dueDate || null })),
+        shortages: plan.slice(0, 15).map((s) => ({ product: s.productName, sku: s.sku, short: s.short, unit: s.unit, orders: s.orders })) };
+    });
+  },
+
+  /** Stock control: stock movements (transfers, counts, adjustments, receipts) for a period. Uses the Analytics dataset access. */
+  async stock_movements(args, { orgId, membership }) {
+    return guard(async () => {
+      const { readDataset } = await import("./analytics/datasets.js");
+      const to = args.to ? new Date(args.to) : new Date(); const from = args.from ? new Date(args.from) : new Date(to.getTime() - 7 * 86400000);
+      const page = await readDataset({ orgId, membership, name: "stock_movements", query: { from: from.toISOString(), to: to.toISOString(), limit: 5000 } });
+      const rows = page.rows || [];
+      return { from: from.toISOString(), to: to.toISOString(), movements: rows.length, truncated: !!page.next, byType: countBy(rows, (r) => r.type || r.reason || r.kind) };
+    });
+  },
+
+  /** Time, rota and commissions: hours, shifts and commission for managers; own commission for staff. */
+  async workforce(args, { orgId, membership }) {
+    return guard(async () => {
+      if (args.view === "commissions") {
+        const { commissionSummary } = await import("./workforce/commissions.js");
+        return await commissionSummary({ orgId, membership, month: args.month });
+      }
+      const { workforceReport } = await import("./workforce/analytics.js");
+      return await workforceReport({ orgId, membership, from: args.from, to: args.to });
+    });
+  },
+
+  /** Storage and IT: storage use, nodes and policies. Storage access only. */
+  async storage_it(args, { orgId, membership }) {
+    return guard(async () => {
+      const { canAccessStorage } = await import("./orgs.js");
+      if (!canAccessStorage(membership)) return denied("You don't have storage and IT access.");
+      const { getOrgStorageOverview } = await import("./storage-manager.js");
+      return { overview: await getOrgStorageOverview(orgId) };
+    });
+  },
+
+  /** Integrations: which connections are set up, their status, last sync and errors. Managers only. */
+  async integrations(args, { orgId, membership }) {
+    return guard(async () => {
+      const { canManageOrg } = await import("./orgs.js");
+      if (!canManageOrg(membership)) return denied("Only owners and admins can see integrations.");
+      const { getOrgIntegrations } = await import("./integrations.js");
+      const all = await getOrgIntegrations(orgId);
+      const set = all.filter((i) => i.status !== "NOT_CONFIGURED");
+      return { configured: set.map((i) => ({ provider: i.name || i.id, status: i.status, lastSyncAt: i.lastSyncAt, errorCount: i.errorCount })), available: all.length };
+    });
+  },
+
+  /** Customization Studio: whether a draft is waiting, what is live and recent versions. Owners and admins. */
+  async studio(args, { orgId, membership }) {
+    return guard(async () => {
+      const { getStudio } = await import("./customization/studio.js");
+      const s = await getStudio({ orgId, membership });
+      return { draftWaiting: !!s.draft, publishedVersion: s.published?.version ?? null, history: s.history.slice(0, 5).map((h) => ({ version: h.version, at: h.at, note: h.note })),
+        howToPublish: "Save draft & preview first; Publish turns on once a draft is saved and makes it live for everyone." };
+    });
+  },
+};
+
+export const MODULE_TOOL_DECLARATIONS = [
+  { name: "customer_growth", description: "Customer growth: repeat customers who have gone quiet (with why and a suggested action), or unusual sales patterns. Needs commerce supervisor access. Suggests only; sends nothing.",
+    parameters: { type: Type.OBJECT, properties: { view: { type: Type.STRING, enum: ["at_risk", "unusual"] }, limit: { type: Type.INTEGER, description: "Max customers, default 10." } } } },
+  { name: "supplier_payments", description: "Supplier payments (escrow): counts by status and open payments with pending milestones and disputes. Needs supplier-payment access.", parameters: { type: Type.OBJECT, properties: {} } },
+  { name: "production", description: "Production: production orders by status, recent orders and material shortfalls for open orders. Only the caller's departments.", parameters: { type: Type.OBJECT, properties: {} } },
+  { name: "stock_movements", description: "Stock control: stock movements (transfers, counts, adjustments, receipts) in a period, default the last 7 days, grouped by type.",
+    parameters: { type: Type.OBJECT, properties: { from: { type: Type.STRING, description: "ISO date." }, to: { type: Type.STRING, description: "ISO date." } } } },
+  { name: "workforce", description: "Time, rota and commissions. view 'hours' (default): managers' report of hours, shifts and sales per person for a period. view 'commissions': a month's commission (managers see their branches, staff see their own).",
+    parameters: { type: Type.OBJECT, properties: { view: { type: Type.STRING, enum: ["hours", "commissions"] }, from: { type: Type.STRING }, to: { type: Type.STRING }, month: { type: Type.STRING, description: "YYYY-MM for commissions." } } } },
+  { name: "storage_it", description: "Storage and IT: storage used, storage nodes and storage policies. Needs storage access.", parameters: { type: Type.OBJECT, properties: {} } },
+  { name: "integrations", description: "Integrations the company has set up (accounting, payroll, shop platforms and others): status, last sync and error counts. Owners and admins.", parameters: { type: Type.OBJECT, properties: {} } },
+  { name: "studio", description: "Customization Studio: whether a draft is waiting to be published, the live version and recent versions. Owners and admins.", parameters: { type: Type.OBJECT, properties: {} } },
+];
+
+export async function runModuleTool(name, args, ctx) { const f = IMPL[name]; return f ? f(args || {}, ctx) : { error: `Unknown tool: ${name}` }; }
+
+export const MODULE_TOOL_INSTRUCTION = `You ALSO have module tools (prefixed mod_) for the rest of Inaya Business OS: mod_customer_growth (quiet repeat customers, unusual patterns), mod_supplier_payments (escrow), mod_production (production orders, shortfalls), mod_stock_movements (stock control), mod_workforce (time, rota, commissions), mod_storage_it, mod_integrations and mod_studio (Customization Studio). They only read; each applies that module's own access rules, so if a tool says the person lacks access, tell them which access they need instead of guessing.`;
