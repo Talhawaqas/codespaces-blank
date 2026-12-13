@@ -134,7 +134,7 @@ export default function SupportAgentPanel({ orgId, open, onClose }) {
             {limits && (
               <>
                 <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-                <button type="button" onClick={() => fileRef.current?.click()} aria-label="Add a screenshot" title="Add a screenshot (or paste / drop one)" className="px-3 py-2 rounded-xl text-sm border border-[var(--inaya-overlay-15)] text-[var(--inaya-text-primary)]">📎</button>
+                <button type="button" onClick={() => fileRef.current?.click()} aria-label="Add a screenshot" title="Add a screenshot (or paste / drop one)" className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl text-2xl leading-none font-light border border-[var(--inaya-overlay-15)] text-[var(--inaya-text-primary)]"><span aria-hidden="true">+</span></button>
               </>
             )}
             <input

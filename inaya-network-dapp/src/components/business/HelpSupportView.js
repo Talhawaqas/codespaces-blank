@@ -59,7 +59,7 @@ export default function HelpSupportView({ orgId }) {
           {limits && (
             <div className="space-y-2">
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-              <button type="button" className="rounded border border-white/10 px-3 py-1.5 text-xs" onClick={() => fileRef.current?.click()}>Add screenshots (optional)</button>
+              <button type="button" className="rounded border border-white/10 px-3 py-1.5 text-xs" onClick={() => fileRef.current?.click()}><span aria-hidden="true" className="mr-1 text-sm font-semibold">+</span>Add screenshots (optional)</button>
               <ScreenshotTray shots={shots} />
               <p className="text-[11px] text-[var(--inaya-text-muted)]">Up to {limits.maxImagesPerMessage} PNG, JPEG or WebP images. Only the Inaya support team sees them. {PRIVACY_WARNING}</p>
               {notice && <p className="text-[11px] text-red-400" role="alert">{notice}</p>}
