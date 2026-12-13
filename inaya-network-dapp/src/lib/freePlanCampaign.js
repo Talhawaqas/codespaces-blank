@@ -33,7 +33,7 @@ export const SEND_GAP_MS = 600; // Resend default limit is 2 requests per second
  * What happens after 31 Dec. Founder decision, 13 Dec 2026: "Restrict from 1 Jan" (enforced in licensing/gate.js).
  * Set to null to block every send again.
  */
-export const AFTER_FREE_ACCESS = "From 1 January 2027, until a package is paid for, your workspace will be limited to Billing, Support and downloading your company data. Nothing is deleted: everything comes back as soon as your package is active.";
+export const AFTER_FREE_ACCESS = "From 1 January 2027, until a package is paid for, your workspace will be limited to Billing, Help & Support and downloading your company data. Nothing is deleted: everything comes back as soon as your package is active.";
 
 const SUPPORT = "contact@inayanetwork.com";
 const origin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://www.inayanetwork.com").replace(/\/$/, "");
@@ -49,9 +49,9 @@ export function packagePrices(billingRegion) {
 
 const PAY = {
   PKR: "NayaPay or a local bank transfer in PKR.",
-  USD: "Bank transfer in USD (local transfer details are shown on the Billing page).",
-  EUR: "Bank transfer in EUR (local transfer details are shown on the Billing page).",
-  GBP: "Bank transfer in GBP (local transfer details are shown on the Billing page).",
+  USD: "bank transfer in USD (local transfer details are shown on the Billing page).",
+  EUR: "bank transfer in EUR (local transfer details are shown on the Billing page).",
+  GBP: "bank transfer in GBP (local transfer details are shown on the Billing page).",
 };
 
 const INTRO = {

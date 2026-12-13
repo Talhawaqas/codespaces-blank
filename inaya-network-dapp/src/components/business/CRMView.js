@@ -23,6 +23,7 @@ import RecordRow, { RecordList, RecordRows } from "./ui/RecordRow";
 import RecordSharingPanel from "./RecordSharingPanel";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import SalesOrdersTab from "./SalesOrdersTab";
+import { useTerms } from "../../lib/customization/client";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -92,6 +93,7 @@ export default function CRMView({ orgId, canManage, email }) {
 // CONTACTS
 // ============================================================
 function ContactsTab({ orgId, departments, focusContactId, onFocusHandled }) {
+  const t = useTerms(); // Customization Studio: the company's word for "customer"
   const [contacts, setContacts] = useState(null);
   const [typeFilter, setTypeFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -128,7 +130,7 @@ function ContactsTab({ orgId, departments, focusContactId, onFocusHandled }) {
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">All types</option>
           <option value="LEAD">Leads</option>
-          <option value="CUSTOMER">Customers</option>
+          <option value="CUSTOMER">{t("customer", "Customers", { plural: true })}</option>
         </select>
         <button onClick={() => setShowCreate(true)} className="ml-auto text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3.5 py-2 rounded-lg">+ New contact</button>
       </div>
@@ -188,6 +190,7 @@ function cleanAddress(a) {
 }
 
 function CreateContactModal({ orgId, departments, onClose, onCreated }) {
+  const t = useTerms(); // Customization Studio: the company's word for "customer"
   const [departmentId, setDepartmentId] = useState("");
   const [type, setType] = useState("LEAD");
   const [name, setName] = useState("");
@@ -229,7 +232,7 @@ function CreateContactModal({ orgId, departments, onClose, onCreated }) {
         <FormField label="Type" htmlFor="contact-type">
           <select id="contact-type" value={type} onChange={(e) => setType(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
             <option value="LEAD">Lead</option>
-            <option value="CUSTOMER">Customer</option>
+            <option value="CUSTOMER">{t("customer", "Customer")}</option>
           </select>
         </FormField>
         <FormField label="Name" htmlFor="contact-name" required>
@@ -258,6 +261,7 @@ function CreateContactModal({ orgId, departments, onClose, onCreated }) {
 }
 
 function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
+  const t = useTerms(); // Customization Studio: the company's word for "customer"
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -320,7 +324,7 @@ function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
         )}
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button onClick={toggleType} disabled={saving} className="text-[11px] font-bold uppercase px-3 py-2 rounded-md bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10 disabled:opacity-40">
-          {saving ? "…" : contact.type === "LEAD" ? "Convert to Customer" : "Revert to Lead"}
+          {saving ? "…" : contact.type === "LEAD" ? `Convert to ${t("customer", "Customer")}` : "Revert to Lead"}
         </button>
         <ContactActivityPanel orgId={orgId} contact={contact} />
       </div>

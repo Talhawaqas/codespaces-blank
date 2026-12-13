@@ -19,6 +19,7 @@ import { TileIcon } from "./tileIcons";
 import { useCountUp } from "../../hooks/useCountUp";
 import { Icon, ICONS } from "./ui/icons";
 import { formatCurrency } from "../../lib/format";
+import { useBrand, termsFor, widgetOn, moduleHidden } from "../../lib/customization/client";
 
 async function api(path, opts) {
   const res = await fetch(path, opts);
@@ -196,6 +197,7 @@ function AttentionRow({ tone, kind, text, action, onClick }) {
 
 export default function OsHomeView({ onNavigate }) {
   const { orgId, can } = useOrg();
+  const brand = useBrand(); const t = termsFor(brand); // Customization Studio: the company's own words and Home cards
   const [dashboard, setDashboard] = useState(null);
   const [trust, setTrust] = useState(null);
   const [trustError, setTrustError] = useState("");
@@ -278,13 +280,13 @@ export default function OsHomeView({ onNavigate }) {
         ) : (
           <ul className="divide-y divide-[var(--inaya-border)] border-t border-[var(--inaya-border)]">
             {overdueInvoices?.length > 0 && (
-              <AttentionRow tone="danger" kind="Overdue" text={`${overdueInvoices.length} overdue invoice${overdueInvoices.length === 1 ? "" : "s"} · ${formatCurrency(overdueInvoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0), overdueInvoices[0]?.currency)}`} action="Open invoices" onClick={() => onNavigate("finance")} />
+              <AttentionRow tone="danger" kind="Overdue" text={`${overdueInvoices.length} overdue ${overdueInvoices.length === 1 ? t("invoice", "invoice", { lower: true }) : t("invoice", "invoices", { plural: true, lower: true })} · ${formatCurrency(overdueInvoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0), overdueInvoices[0]?.currency)}`} action="Open invoices" onClick={() => onNavigate("finance")} />
             )}
             {overdueTasks?.length > 0 && (
               <AttentionRow tone="danger" kind="Tasks" text={`${overdueTasks.length} overdue task${overdueTasks.length === 1 ? "" : "s"}`} action="Open tasks" onClick={() => onNavigate("tasks")} />
             )}
             {lowStockProducts?.length > 0 && (
-              <AttentionRow tone="warning" kind="Low stock" text={`${lowStockProducts.length} product${lowStockProducts.length === 1 ? "" : "s"} low on stock`} action="Reorder" onClick={() => onNavigate("inventory")} />
+              <AttentionRow tone="warning" kind="Low stock" text={`${lowStockProducts.length} ${lowStockProducts.length === 1 ? t("product", "product", { lower: true }) : t("product", "products", { plural: true, lower: true })} low on stock`} action="Reorder" onClick={() => onNavigate("inventory")} />
             )}
           </ul>
         )}
@@ -332,13 +334,13 @@ export default function OsHomeView({ onNavigate }) {
         <p className="text-xs font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-3">Quick Actions</p>
         <div className="flex flex-wrap gap-2">
           {[
-            ["finance", "+ Invoice"],
+            ["finance", `+ ${t("invoice", "Invoice")}`],
             ["procurement", "+ Purchase Order"],
-            ["crm", "+ Customer"],
+            ["crm", `+ ${t("customer", "Customer")}`],
             ["tasks", "+ Task"],
             ["documents", "+ Upload Document"],
             ["finance", "+ Expense"],
-          ].map(([view, label], i) => (
+          ].filter(([view]) => !moduleHidden(brand, view)).map(([view, label], i) => (
             <button key={i} onClick={() => onNavigate(view)} className="text-[12px] font-bold text-[var(--inaya-text-primary)] bg-white/5 hover:bg-white/10 border border-white/10 rounded-full px-3.5 py-2">
               {label}
             </button>
@@ -351,12 +353,12 @@ export default function OsHomeView({ onNavigate }) {
         <OsAssistantWidget orgId={orgId} />
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {widgetOn(brand, "kpis") && <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Tile label="Departments" value={dashboard?.counts?.departments} onClick={() => onNavigate("departments")} />
         <Tile label="Projects" value={dashboard?.counts?.projects} onClick={() => onNavigate("projects")} />
         <Tile label="Documents" value={dashboard?.counts?.documents} onClick={() => onNavigate("documents")} />
         <Tile label="Pending approvals" value={dashboard?.pendingApprovals?.length} onClick={() => onNavigate("approvals")} trend={trends?.pendingApprovals} />
-      </div>
+      </div>}
 
       <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-4">
         <div className="flex items-center justify-between mb-2">

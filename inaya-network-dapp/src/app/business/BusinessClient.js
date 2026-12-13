@@ -109,7 +109,7 @@ const NotesView = dynamic(() => import("../../components/business/notes/NotesVie
 const AdminRolesPanel = dynamic(() => import("../../components/business/AdminRolesPanel"), { ssr: false, loading: () => null });
 import { hasAdminRole } from "../../lib/orgGates";
 import { NAV_ITEMS, GROUP_LABELS, isNavItemVisible } from "../../lib/navigation/navItems";
-import { useWorkspaceBrand, brandCss, brandNavItems, clearBrandCache } from "../../lib/customization/client";
+import { useWorkspaceBrand, brandCss, brandNavItems, clearBrandCache, BrandContext } from "../../lib/customization/client";
 import { viewUrl, breadcrumbs } from "../../lib/business-nav.js";
 import { sidebarSections, labelFor, readNavPrefs, writeNavPrefs, defaultPins, EXTRA_DESCRIPTIONS } from "../../lib/navigation/launcher.js";
 import AppLauncherView from "../../components/business/AppLauncherView";
@@ -1656,7 +1656,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   );
   // Every screen, shared by both layouts: ERP mode frames exactly the same components.
   const pageContent = (
-    <ErpNavContext.Provider value={erpNav}>
+    <BrandContext.Provider value={brandEff}><ErpNavContext.Provider value={erpNav}>
       <OfflineBanner />
       <StepUpPrompt />
       <LicenseBanner orgId={orgId} status={licenseStatus} onOpenBilling={() => navigate("billing")} />
@@ -1816,7 +1816,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
           <TeamView orgId={orgId} email={email} />
         </div>
       )}
-    </ErpNavContext.Provider>
+    </ErpNavContext.Provider></BrandContext.Provider>
   );
 
   // A bad or stale ?view= link falls back to OS Home instead of a blank page.

@@ -32,8 +32,8 @@ iPad/Android) · production-approved · released.
 | §3.2 Custom domains | Existing (Settings → Branding); not changed |
 | §3.2 Tenant-specific PWA name/icon | Not yet (the manifest is shared; documented limitation) |
 | §3.3 Acceptance: two tenants + branch, no leakage, draft/publish/rollback/reset, downgrade, contrast, long names, invalid uploads | Automated + browser pass done; physical tablet check pending |
-| §4 Dashboards and navigation | Hidden modules and names **done**; dashboard card defaults stored, **not yet applied** to OS Home |
-| §5 Custom fields, terminology | Terminology **stored and resolved** (edition → company); applied in the preview, **not yet across every screen**. Custom fields: Phase D |
+| §4 Dashboards and navigation | Hidden modules and names **done**; own menu item and search entry (13 Dec). Home: the key-numbers row follows the kit, quick actions for hidden modules are dropped. Other card choices are stored; those cards do not exist on Home yet |
+| §5 Custom fields, terminology | Terminology **stored and resolved** (edition → company); **applied** on Home (quick actions, overdue invoices, low-stock line) and Customers (type filter, form, convert button), browser-verified; other screens still to do. Custom fields: Phase D |
 | §6 Workflows, §7 Reports/templates, §8 AI | Phases E–F (existing engines to be configured) |
 | §9 Billing and entitlements | Two gates added; **no price changes**. The SOW's add-on prices are proposals only |
 | §10 Security | Owner/admin only for changes, any member reads the published kit, tenant-scoped storage, audited, sanitized CSS |

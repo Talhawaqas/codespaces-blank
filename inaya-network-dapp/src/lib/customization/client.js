@@ -6,7 +6,7 @@
 // server error) the workspace keeps Inaya's own look: customization never blocks work, the till included.
 // CSS is generated only from values the server validated (#rrggbb colours, allowlisted font stacks).
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const KEY = (orgId) => `inaya_brand:${orgId}`;
 export const PERSONAL_KEY = "inaya_brand_personal"; // this person's own mode / density on this device
@@ -58,3 +58,25 @@ export function brandNavItems(items, eff) {
 
 /** The company's word for a canonical term ("customer" -> "Patient"), falling back to `fallback`. */
 export const term = (eff, key, fallback) => eff?.terminology?.[key] || fallback;
+
+/** The published kit for the screens under it (Business Workspace pages). null = Inaya's defaults. */
+export const BrandContext = createContext(null);
+export const useBrand = () => useContext(BrandContext);
+const pluralOf = (w) => (/(s|x|z|ch|sh)$/i.test(w) ? `${w}es` : /[^aeiou]y$/i.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`);
+/**
+ * Pure. Returns t(key, fallback, { plural, lower }): the company's word for a term, else the fallback.
+ * The fallback is always the screen's existing wording, so with no kit nothing on screen changes.
+ */
+export function termsFor(eff) {
+  return (key, fallback, { plural = false, lower = false } = {}) => {
+    const own = eff?.terminology?.[key];
+    let w = own ? (plural ? pluralOf(own) : own) : fallback;
+    if (own && lower) w = w.charAt(0).toLowerCase() + w.slice(1);
+    return w;
+  };
+}
+export const useTerms = () => termsFor(useContext(BrandContext));
+/** Pure. Is this Home card switched on? With no kit (or no choice saved) every card shows, as before. */
+export const widgetOn = (eff, id) => { const w = eff?.workspace?.dashboardWidgets; return !Array.isArray(w) || w.includes(id); };
+/** Pure. Is this module hidden from everyone's menu by the kit? */
+export const moduleHidden = (eff, key) => (eff?.workspace?.hiddenModules || []).includes(key);
