@@ -353,7 +353,7 @@ export async function runVisualRetention({ now = Date.now(), orgIds = null, getS
 
 // ------------------------------------------------------------------------------------------- official help images (VS-03, VS-05)
 function helpView(a) {
-  return { id: String(a._id), articleId: a.articleId ? String(a.articleId) : null, state: a.state, version: a.version || 1, replacesId: a.replacesId ? String(a.replacesId) : null, filename: a.filename, width: a.width, height: a.height, meta: a.meta, author: a.uploadedBy?.email, reviewer: a.reviewerEmail || null, publishedAt: a.publishedAt || null, createdAt: a.createdAt };
+  return { id: String(a._id), articleId: a.articleId ? String(a.articleId) : null, state: a.state, version: a.version || 1, replacesId: a.replacesId ? String(a.replacesId) : null, filename: a.filename, width: a.width, height: a.height, meta: a.meta, author: a.uploadedBy?.email, reviewer: a.reviewerEmail || null, reviewNote: a.reviewNote || null, publishedAt: a.publishedAt || null, createdAt: a.createdAt };
 }
 function cleanMeta(m = {}) {
   const s = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").trim().slice(0, n);

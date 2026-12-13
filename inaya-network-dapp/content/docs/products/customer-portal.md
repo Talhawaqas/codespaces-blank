@@ -9,7 +9,7 @@ audience: [business-admin, support-manager, support-agent, it-admin, auditor]
 status: live
 version: current
 tags: [support, tickets, customer portal, sla, knowledge base, ai assistant, ideas, csat, webhooks, api]
-lastVerifiedAt: 2026-12-13
+lastVerifiedAt: "2026-12-13"
 relatedDocs: [business-workspace, ai-business-operations-manager, security-layer]
 ---
 

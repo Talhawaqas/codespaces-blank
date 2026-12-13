@@ -21,6 +21,7 @@ const SECTIONS = [
   ["/admin", "Enterprise Dashboard"],
   ["/admin/licenses", "License Manager"],
   ["/admin/free-plan-transition", "Free-plan transition"],
+  ["/admin/cleanup", "Cleanup (storage, test companies)"],
   ["/admin/billing", "Billing & invoices"],
   ["/admin/leads", "Leads (outreach)"],
   ["/admin/dataroom", "Data Room"],

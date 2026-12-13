@@ -6,6 +6,7 @@ import { useState } from "react";
 import EmptyState from "../../EmptyState";
 import { useLoad, useAction, Card, Note, Err, Btn, Input, Select, Pill, Table, fmtTime } from "../nas/ui";
 import { q, post } from "./helpers";
+import HelpPictures from "./HelpPictures";
 
 const area = "mt-1 w-full rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm";
 
@@ -76,6 +77,7 @@ function ArticleEditor({ orgId, id, has, onClose }) {
           <Note>You cannot approve an article you wrote unless you are an organization owner or admin.</Note>
         </Card>
       )}
+      {id && has("manage_kb") && <HelpPictures orgId={orgId} articleId={id} />}
       {id && has("manage_kb") && <Btn small danger onClick={() => act.run(() => post(orgId, `kb/${id}/archive`, { restore: a?.status === "ARCHIVED" }), a?.status === "ARCHIVED" ? "Restore this article?" : "Archive this article? Customers will no longer see it.")}>{a?.status === "ARCHIVED" ? "Restore" : "Archive"}</Btn>}
       {one.data?.versions?.length > 0 && <Card title="Versions"><ul className="space-y-1 text-xs">{one.data.versions.map((v) => <li key={v.version}>v{v.version} · {v.status} · {v.author}{v.reviewer ? ` · reviewed by ${v.reviewer}` : ""} · {fmtTime(v.publishedAt || v.createdAt)}</li>)}</ul></Card>}
     </div>

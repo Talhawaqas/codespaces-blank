@@ -89,3 +89,12 @@ test("every content/docs markdown file parses with gray-matter without throwing 
     assert.doesNotThrow(() => matter(fs.readFileSync(file, "utf8")), `${file} has malformed YAML frontmatter`);
   }
 });
+
+// 13 Dec 2026: an unquoted `lastVerifiedAt: 2026-12-13` is read as a Date and breaks the page render (and the deploy).
+test("date fields in frontmatter are quoted strings, not dates", () => {
+  for (const doc of loadAllDocs()) {
+    for (const k of ["lastVerifiedAt", "updatedAt", "publishedAt"]) {
+      if (doc[k] !== undefined && doc[k] !== null) assert.equal(typeof doc[k], "string", `${doc.slug}: ${k} must be quoted`);
+    }
+  }
+});
