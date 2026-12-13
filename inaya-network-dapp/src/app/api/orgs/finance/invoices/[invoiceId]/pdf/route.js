@@ -66,13 +66,22 @@ export async function GET(req, { params }) {
         <td class="num">${fmtMoney(item.quantity * item.unitPrice, invoice.currency)}</td>
       </tr>`).join("");
 
+    // Logo and colour: Document settings first, otherwise the company's published Customization Studio kit.
+    const brand = await (async () => {
+      const kit = await (await import("../../../../../../../lib/branding/branding.js")).documentBrand(orgId);
+      try {
+        const bp = (await (await import("../../../../../../../lib/documentAutomation/settings.js")).getDocumentSettings(orgId)).billingProfile || {};
+        const own = bp.logo?.dataBase64 && /^image\/(png|jpeg|webp)$/.test(bp.logo.contentType || "") ? `data:${bp.logo.contentType};base64,${bp.logo.dataBase64}` : null;
+        return { logoDataUrl: own || kit.logoDataUrl, accent: /^#[0-9a-fA-F]{6}$/.test(bp.brandColor || "") ? bp.brandColor : kit.accent };
+      } catch { return kit; }
+    })();
     const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Invoice ${escapeHtml(invoice.invoiceNumber)}</title>
 <style>
   body { font-family: -apple-system, Arial, sans-serif; color: #0f172a; margin: 0; padding: 40px; }
   .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 24px; }
   .toolbar button { font: inherit; font-weight: 700; font-size: 12px; padding: 10px 16px; border-radius: 8px; border: none; background: #00b3bd; color: white; cursor: pointer; }
-  header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 16px; margin-bottom: 24px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid ${brand.accent || "#0f172a"}; padding-bottom: 16px; margin-bottom: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   .muted { color: #64748b; font-size: 12px; }
   .parties { display: flex; justify-content: space-between; margin-bottom: 24px; }
@@ -83,14 +92,14 @@ export async function GET(req, { params }) {
   .num { text-align: right; }
   .totals { margin-left: auto; width: 260px; }
   .totals div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
-  .totals .grand { font-weight: 700; font-size: 16px; border-top: 2px solid #0f172a; margin-top: 6px; padding-top: 8px; }
+  .totals .grand { font-weight: 700; font-size: 16px; border-top: 2px solid ${brand.accent || "#0f172a"}; margin-top: 6px; padding-top: 8px; }
   .status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #e2e8f0; }
   @media print { .toolbar { display: none; } body { padding: 0; } }
 </style></head>
 <body>
   <div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>
   <header>
-    <div><h1>${escapeHtml(org?.name || "Invoice")}</h1><p class="muted">Invoice</p></div>
+    <div>${brand.logoDataUrl ? `<img src="${brand.logoDataUrl}" alt="" style="max-height:56px;max-width:200px;object-fit:contain;margin-bottom:6px;display:block">` : ""}<h1 style="color:${brand.accent || "#0f172a"}">${escapeHtml(org?.name || "Invoice")}</h1><p class="muted">Invoice</p></div>
     <div style="text-align:right">
       <p class="muted">Invoice #</p><p><strong>${escapeHtml(invoice.invoiceNumber)}</strong></p>
     </div>

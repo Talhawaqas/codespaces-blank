@@ -22,7 +22,9 @@ async function branding(orgId) {
   try {
     const { getDocumentSettings, addressLines } = await import("../documentAutomation/settings.js");
     const s = await getDocumentSettings(orgId); const b = s.billingProfile || {};
-    return { legalName: b.legalName || null, address: b.address ? addressLines(b.address) : [], taxId: b.taxId || null, taxLabel: b.taxLabel || "Tax no.", phone: b.phone || null, website: b.website || null, email: b.email || null, brandColor: b.brandColor || "#0a5f6e", logo: b.logo?.dataBase64 ? Buffer.from(b.logo.dataBase64, "base64") : null };
+    // Document settings first; otherwise the published Customization Studio kit.
+    const kit = (!b.logo?.dataBase64 || !b.brandColor) ? await (await import("../branding/branding.js")).documentBrand(orgId) : null;
+    return { legalName: b.legalName || null, address: b.address ? addressLines(b.address) : [], taxId: b.taxId || null, taxLabel: b.taxLabel || "Tax no.", phone: b.phone || null, website: b.website || null, email: b.email || null, brandColor: b.brandColor || kit?.accent || "#0a5f6e", logo: b.logo?.dataBase64 ? Buffer.from(b.logo.dataBase64, "base64") : (kit?.logo || null) };
   } catch { return { address: [], brandColor: "#0a5f6e", logo: null }; }
 }
 

@@ -175,3 +175,15 @@ test("old Branding logo and colour: carried into a Studio draft once; links and 
   assert.equal(brandFromKit(null).logo, null);
   await c.db.collection("org_branding").deleteMany({ orgId: new ObjectId(B2) });
 });
+
+test("documents: the published kit's logo and colour are the company's document brand", async () => {
+  const D = await mk("Docs");
+  const { documentBrand } = await import("../src/lib/branding/branding.js");
+  assert.deepEqual(await documentBrand(D), { logo: null, logoDataUrl: null, accent: null, displayName: null });
+  const { ref } = await S.uploadAsset({ ...ctx(D), kind: "logo", dataUrl: BLUE });
+  const { draft } = await S.saveDraft({ ...ctx(D), config: { brand: { displayName: "Docs Co", accent: "#1a7f37", logoLight: ref } } });
+  const before = await documentBrand(D); assert.equal(before.logo, null, "a draft never reaches documents");
+  await S.publishDraft({ ...ctx(D), rev: draft.rev });
+  const b = await documentBrand(D);
+  assert.ok(Buffer.isBuffer(b.logo) && b.logo.length > 0); assert.equal(b.logoDataUrl, BLUE); assert.equal(b.accent, "#1a7f37"); assert.equal(b.displayName, "Docs Co");
+});

@@ -71,6 +71,20 @@ export function brandFromKit(row) {
   };
 }
 
+/**
+ * The company's brand for its own documents (invoices, quotes, receipts, reports): the published Customization Studio
+ * kit, else the old Branding fields. Callers apply it only where Document settings set no logo / colour of their own.
+ * Returns { logo: Buffer | null, logoDataUrl, accent, displayName }. Never throws: a failure means "no brand".
+ */
+export async function documentBrand(orgId) {
+  try {
+    const row = await (await col()).findOne({ orgId: toObjectId(orgId) }, { projection: { logo: 1, favicon: 1, accent: 1, studio: 1 } });
+    const k = brandFromKit(row);
+    const m = /^data:image\/(?:png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(k.logo || "");
+    return { logo: m ? Buffer.from(m[1], "base64") : null, logoDataUrl: m ? k.logo : null, accent: k.accent || null, displayName: k.displayName || null };
+  } catch { return { logo: null, logoDataUrl: null, accent: null, displayName: null }; }
+}
+
 /** What an external visitor may see of an organization's branding. Safe to return from public endpoints. */
 export async function publicBranding(orgId) {
   try {

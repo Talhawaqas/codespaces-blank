@@ -168,10 +168,12 @@ export function buildView({ renderInput, calc, number, version, documentId, crea
 }
 
 export async function renderStage({ doc, renderInput, calc, stage, approval, isPreview = false }) {
-  const logo = renderInput.org.hasLogo ? await getBillingLogo(doc.orgId).catch(() => null) : null;
+  // Document settings' own logo / colour first; otherwise the company's published Customization Studio kit.
+  const kit = (!renderInput.org.hasLogo || !renderInput.org.brandColor) ? await (await import("../branding/branding.js")).documentBrand(doc.orgId) : null;
+  const logo = renderInput.org.hasLogo ? await getBillingLogo(doc.orgId).catch(() => null) : (kit?.logo || null);
   const view = buildView({ renderInput, calc, number: doc.documentNumber, version: doc.documentVersion, documentId: doc._id, createdAt: doc.createdAt, approval, stage, isPreview, contentFingerprint: doc.contentFingerprint });
   const overrides = { pageSize: doc.pageSize };
-  if (renderInput.org.brandColor) overrides.accentColor = renderInput.org.brandColor;
+  if (renderInput.org.brandColor || kit?.accent) overrides.accentColor = renderInput.org.brandColor || kit.accent;
   if (renderInput.margins) overrides.margins = renderInput.margins;
   return renderDocumentPdf({ spec: doc.templateSpec, view, locale: doc.locale, assets: { logo }, overrides });
 }
