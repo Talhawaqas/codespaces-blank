@@ -17,6 +17,7 @@ import EmptyState from "../EmptyState";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import { BomsTab, ProductionTab } from "./ProductionViews";
 import { AvailabilityTab, QualityTab, TransfersTab, CountsTab, ReplenishTab, SuppliersCatalogTab, ProductStockSettings } from "./StockControlViews";
+import { CustomFieldsSection } from "./CustomFields";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -522,6 +523,7 @@ function ProductDetailModal({ orgId, product, onClose, onChanged }) {
             ))}
           </div>
         )}
+        <CustomFieldsSection orgId={orgId} entity="product" recordId={product.id} />
       </div>
     </Modal>
   );

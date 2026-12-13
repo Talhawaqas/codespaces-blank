@@ -13,6 +13,7 @@ import EmptyState from "../EmptyState";
 import Modal from "./ui/Modal";
 import StatusBadge from "./ui/StatusBadge";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
+import { CustomFieldsSection } from "./CustomFields";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -283,6 +284,7 @@ function OrderDetailModal({ orgId, order, onClose, onChanged }) {
           <button disabled={!!busy || retReason.trim().length < 3 || !ret.some((x) => Number(x.quantity) > 0)} onClick={() => act("return", { reason: retReason, lines: ret.map((x, i) => ({ lineIndex: i, quantity: Number(x.quantity), disposition: x.disposition })).filter((x) => x.quantity > 0) })} className="w-full py-2 rounded-xl text-[11px] font-bold uppercase bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">Record return</button>
         </div>}
         {order.history?.length > 0 && <details className="text-[11px] text-[var(--inaya-text-muted)]"><summary className="cursor-pointer">History</summary>{order.history.map((h, i) => <p key={i}>{new Date(h.at).toLocaleString()} · {String(h.to).toLowerCase().replaceAll("_", " ")} · {h.by}</p>)}</details>}
+        <CustomFieldsSection orgId={orgId} entity="order" recordId={order.id} />
       </div>
     </Modal>
   );

@@ -16,6 +16,7 @@ import EmptyState from "../EmptyState";
 import { uploadDocumentFile, abandonChunkedUpload } from "../viewer/documentFiles";
 import ConfirmButton from "./ConfirmButton";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
+import { CustomFieldsSection } from "./CustomFields";
 
 const DESTRUCTIVE_ACTIONS = new Set(["terminate", "reject", "cancel"]);
 
@@ -284,6 +285,7 @@ function EmployeeDetailModal({ orgId, email, employee, employees = [], onClose, 
             <button disabled={uploading || !file || !passkey} className="w-full py-1.5 rounded-lg text-[11px] font-bold uppercase bg-white/10 text-[var(--inaya-text-primary)] disabled:opacity-40">{uploading ? "Uploading…" : "Upload document"}</button>
           </form>
         </div>
+        <CustomFieldsSection orgId={orgId} entity="employee" recordId={employee.id} />
       </div>
     </Modal>
   );

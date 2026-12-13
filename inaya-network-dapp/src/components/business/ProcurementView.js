@@ -16,6 +16,7 @@ import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import { computePoTotals } from "../../lib/purchase-order-totals.js";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import { PoControls } from "./StockControlViews";
+import { CustomFieldsSection } from "./CustomFields";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -166,6 +167,7 @@ function SupplierScorecardModal({ orgId, supplier, onClose }) {
             <p className="text-[11px] text-[#8a96ab]">Computed only from this supplier&apos;s real purchase orders in departments you can access. On-time needs an expected delivery date on the order.</p>
           </>
         )}
+        <CustomFieldsSection orgId={orgId} entity="supplier" recordId={supplier.id} />
       </div>
     </Modal>
   );

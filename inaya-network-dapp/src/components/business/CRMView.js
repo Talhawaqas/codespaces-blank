@@ -24,6 +24,7 @@ import RecordSharingPanel from "./RecordSharingPanel";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import SalesOrdersTab from "./SalesOrdersTab";
 import { useTerms } from "../../lib/customization/client";
+import { CustomFieldsSection } from "./CustomFields";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -326,6 +327,7 @@ function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
         <button onClick={toggleType} disabled={saving} className="text-[11px] font-bold uppercase px-3 py-2 rounded-md bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10 disabled:opacity-40">
           {saving ? "…" : contact.type === "LEAD" ? `Convert to ${t("customer", "Customer")}` : "Revert to Lead"}
         </button>
+        <CustomFieldsSection orgId={orgId} entity="customer" recordId={contact.id} />
         <ContactActivityPanel orgId={orgId} contact={contact} />
       </div>
     </Modal>

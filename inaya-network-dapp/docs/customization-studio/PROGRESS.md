@@ -33,7 +33,7 @@ iPad/Android) · production-approved · released.
 | §3.2 Tenant-specific PWA name/icon | Not yet (the manifest is shared; documented limitation) |
 | §3.3 Acceptance: two tenants + branch, no leakage, draft/publish/rollback/reset, downgrade, contrast, long names, invalid uploads | Automated + browser pass done; physical tablet check pending |
 | §4 Dashboards and navigation | Hidden modules and names **done**; own menu item and search entry (13 Dec). Home: the key-numbers row follows the kit, quick actions for hidden modules are dropped. Other card choices are stored; those cards do not exist on Home yet |
-| §5 Custom fields, terminology | Terminology **stored and resolved** (edition → company); **applied** on Home (quick actions, overdue invoices, low-stock line) and Customers (type filter, form, convert button), browser-verified; other screens still to do. Custom fields: Phase D |
+| §5 Custom fields, terminology | Terminology **stored and resolved** (edition → company); **applied** on Home (quick actions, overdue invoices, low-stock line) and Customers (type filter, form, convert button), browser-verified; other screens still to do. **Custom fields implemented, automated-tested and browser-verified locally** (see §5b) |
 | §6 Workflows, §7 Reports/templates, §8 AI | Phases E–F (existing engines to be configured) |
 | §9 Billing and entitlements | Two gates added; **no price changes**. The SOW's add-on prices are proposals only |
 | §10 Security | Owner/admin only for changes, any member reads the published kit, tenant-scoped storage, audited, sanitized CSS |
@@ -74,11 +74,37 @@ iPad/Android) · production-approved · released.
   a saved draft shows in the preview only. No page errors.
 - Regression: UI 192/192, plan-capabilities, license-route-coverage, free-plan suites pass; production build passes.
 
+## 5b. Later increments (13 Dec)
+
+- **Studio replaces the old Branding logo/colour** (founder decision): one-time carry-over of the old logo, icon and
+  accent into a Studio draft (`carryOverLegacyBranding`); links, sign-in pages and emails use the published kit
+  (`brandFromKit` in branding.js), falling back to the old fields. Old panel keeps sign-in background, texts and domain.
+- **Brand on documents**: `documentBrand(orgId)` gives the published logo and accent to Document Automation renders,
+  POS receipts and the printable finance invoice when Document settings have none. Drafts never reach documents.
+- **Custom fields (Phase D)**: `src/lib/customization/fields.js`, `/api/orgs/customization/fields`,
+  `src/components/business/CustomFields.js` (Studio → Fields tab; "More details" on customer, supplier, product,
+  employee and sales-order screens).
+  - Definitions on `org_branding.fields` (outside the brand config, so rollback/reset never hides data); values on the
+    existing records as `customFields` (no new collection).
+  - Types: text, number, date, yes/no, choice list, link to a customer/supplier/product/employee of the same company.
+    Required, default, help text, order, managers-only visibility, searchable.
+  - Keys and types are permanent; fields are archived, never deleted; choices in use cannot be removed. Archived values
+    still show (read-only) and export.
+  - Access: department access as on the lists; employee fields HR managers only (the employee can read their own);
+    managers-only fields invisible to others. Audit logs keys only (values may be personal data).
+  - CSV export of values (owner/admin) with formula injection neutralised.
+  - Limits: 40 active / 60 total per record type, 50 choices. These are technical limits, the same on every package:
+    plan-based quotas need an owner decision (SOW §9, not invented here).
+  - Evidence: `test/customization-fields.test.mjs` 6/6; customization-studio and license-route-coverage pass; UI 195/195;
+    production build passes; browser pass (define fields, fill on a customer, member cannot see the managers-only field
+    or export, other company refused, 0 page errors).
+  - Not yet: custom fields in list columns, report builder and record import files (Phase E reporting).
+
 ## 6. Next increments
 
 1. Apply terminology and dashboard cards across screens; brand colours in ERP layout.
-2. Phase D: typed custom fields on customers, suppliers, products, employees, orders.
-3. Phase E: brand kit on invoices, receipts, quotes and reports (existing document templates).
+2. Done 13 Dec: custom fields (see §5b).
+3. Done 13 Dec: brand kit on invoices, receipts and generated documents (see §5b). Report templates: Phase E.
 4. Phase F: workflow and AI configuration on the existing engines.
 5. Phase G: tenant PWA name/icon audit, custom-domain lifecycle check.
 6. Phase H: physical iPad and Android check, migration rehearsal, release checklist.

@@ -6,6 +6,7 @@
 // Everything is validated on the server (src/lib/customization/studio.js); this screen never renders customer text as HTML.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWorkspaceBrand, brandCss } from "../../../lib/customization/client";
+import { CustomFieldsEditor } from "../CustomFields";
 
 const muted = "text-[var(--inaya-text-muted)]";
 const field = "w-full bg-[var(--inaya-input)] border border-[var(--inaya-overlay-15)] rounded-lg px-2.5 py-2 text-[13px] text-[var(--inaya-text-primary)] min-h-[40px]";
@@ -96,7 +97,7 @@ export default function CustomizationStudio({ orgId, onPublished }) {
       {warn.map((w) => <p key={w} className="text-[var(--inaya-warning)] text-[13px]">{w}</p>)}
 
       <div role="tablist" aria-label="Studio sections" className="flex flex-wrap gap-1 border-b border-[var(--inaya-overlay-10)]">
-        {[["brand", "Brand identity"], ["workspace", "Workspace"], ["words", "Words"], ["branches", "Branches"], ["history", "History"]].map(([k, l]) => (
+        {[["brand", "Brand identity"], ["workspace", "Workspace"], ["words", "Words"], ["fields", "Fields"], ["branches", "Branches"], ["history", "History"]].map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[40px] px-3 text-[13px] font-semibold border-b-2 -mb-px ${tab === k ? "border-[var(--inaya-accent)] text-[var(--inaya-text-primary)]" : `border-transparent ${muted}`}`}>{l}</button>
         ))}
       </div>
@@ -173,6 +174,8 @@ export default function CustomizationStudio({ orgId, onPublished }) {
         </div>
       )}
 
+      {tab === "fields" && <CustomFieldsEditor orgId={orgId} />}
+
       {tab === "branches" && (
         !st?.entitlements?.branchBranding ? <p className={`text-[13px] ${muted}`}>Branch brand kits (a branch's own name, colour and logo) are part of the Business and Enterprise packages.</p> : (
           <div className="space-y-3">
@@ -194,7 +197,7 @@ export default function CustomizationStudio({ orgId, onPublished }) {
         </ol>
       )}
 
-      {tab !== "history" && tab !== "branches" && (
+      {tab !== "history" && tab !== "branches" && tab !== "fields" && (
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--inaya-overlay-10)] pt-3">
           <button className={btn} onClick={saveDraft} disabled={busy}>Save draft &amp; preview</button>
           <input aria-label="Note for this version (optional)" className={`${field} max-w-xs`} maxLength={120} placeholder="Note for this version (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -204,7 +207,7 @@ export default function CustomizationStudio({ orgId, onPublished }) {
         </div>
       )}
 
-      {preview && st?.draft && <StudioPreview eff={preview} />}
+      {preview && st?.draft && tab !== "fields" && <StudioPreview eff={preview} />}
     </section>
   );
 }
