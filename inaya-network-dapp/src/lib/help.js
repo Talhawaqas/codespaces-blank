@@ -30,7 +30,8 @@ export async function getSupportDesk() {
 /** What the UI needs to know: is there a desk, and where is its portal. No secrets, no organization id. */
 export async function getHelpConfig() {
   const desk = await getSupportDesk();
-  return { enabled: !!desk, portalPath: desk?.portalPath || null };
+  const { publicLimits } = await import("./support/visual.js");
+  return { enabled: !!desk, portalPath: desk?.portalPath || null, visual: desk ? publicLimits(desk.settings) : { enabled: false, aiEnabled: false } };
 }
 
 const clean = (s, max) => String(s ?? "").replace(/\u0000/g, "").trim().slice(0, max);
@@ -39,7 +40,7 @@ const clean = (s, max) => String(s ?? "").replace(/\u0000/g, "").trim().slice(0,
  * Files a ticket for a signed-in user. `session.email` is the verified identity (never a client-supplied address). `customerOrgId` is optional context
  * and is honored ONLY if that user is an active member of it.
  */
-export async function createHelpTicket({ session, subject, description, type, category, customerOrgId, page, idempotencyKey }) {
+export async function createHelpTicket({ session, subject, description, type, category, customerOrgId, page, idempotencyKey, attachmentIds = [] }) {
   const desk = await getSupportDesk();
   if (!desk) return { error: "Inaya support is not available right now. Please try again later.", status: 503, reasonCode: "NOT_CONFIGURED" };
   const subj = clean(subject, MAX_SUBJECT).replace(/\s+/g, " "); const desc = clean(description, MAX_BODY);
@@ -63,22 +64,29 @@ export async function createHelpTicket({ session, subject, description, type, ca
     customFields: {}, tags: ["inaya-app", ...(customerOrganization ? [`org:${customerOrganization.name}`.slice(0, 60)] : [])],
   });
   if (r.error) return { error: r.error, status: r.status || 400 };
-  if (!r.duplicate) await notifySupportMailbox({ number: r.ticket.number, subject: subj, description: desc, email: session.email, customerOrganization, page });
-  return { ticketNumber: r.ticket.number, duplicate: !!r.duplicate, portalPath: desk.portalPath, customerOrganization: customerOrganization?.name || null, page: page ? clean(page, 200) : null };
+  // screenshots the person shared (Visual Support): linked to the ticket, never copied, never emailed
+  let screenshots = null;
+  if (Array.isArray(attachmentIds) && attachmentIds.length) {
+    const { linkVisualsToTicket, visualEnabled } = await import("./support/visual.js");
+    if (visualEnabled(desk.settings)) { try { screenshots = await linkVisualsToTicket({ deskOrgId: desk.orgId, ids: attachmentIds, email: session.email, ticketId: r.ticket._id, ticketNumber: r.ticket.number }); } catch (err) { console.error("help: linking screenshots failed:", err?.message); screenshots = { linked: 0, requested: attachmentIds.length }; } }
+    else screenshots = { linked: 0, requested: attachmentIds.length };
+  }
+  if (!r.duplicate) await notifySupportMailbox({ number: r.ticket.number, subject: subj, description: desc, email: session.email, customerOrganization, page, screenshots: screenshots?.linked || 0 });
+  return { ticketNumber: r.ticket.number, duplicate: !!r.duplicate, portalPath: desk.portalPath, customerOrganization: customerOrganization?.name || null, page: page ? clean(page, 200) : null, ...(screenshots ? { screenshots } : {}) };
 }
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Email copy of a new ticket to the configured support mailbox. Best effort: the ticket already exists, so a mail failure never fails the request. */
-export async function notifySupportMailbox({ number, subject, description, email, customerOrganization, page }) {
+export async function notifySupportMailbox({ number, subject, description, email, customerOrganization, page, screenshots = 0 }) {
   const to = process.env.INAYA_SUPPORT_NOTIFY_EMAIL;
   if (!to || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) return { sent: false, reason: "not_configured" };
-  const lines = [`Ticket ${number}`, `From: ${email}`, ...(customerOrganization ? [`Organization: ${customerOrganization.name}`] : []), ...(page ? [`Page: ${page}`] : [])];
+  const lines = [`Ticket ${number}`, `From: ${email}`, ...(customerOrganization ? [`Organization: ${customerOrganization.name}`] : []), ...(page ? [`Page: ${page}`] : []), ...(screenshots ? [`Screenshots: ${screenshots} (view them on the ticket in the support desk; they are not attached to this email)`] : [])];
   try {
     return await sendEmail({
       to, replyTo: email, subject: `[Support ${number}] ${subject}`.slice(0, 220),
       text: `${lines.join("\n")}\n\n${description}\n\nReply to this email to answer the requester directly.`,
-      html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px"><p><b>Ticket ${esc(number)}</b><br>From: ${esc(email)}${customerOrganization ? `<br>Organization: ${esc(customerOrganization.name)}` : ""}${page ? `<br>Page: ${esc(page)}` : ""}</p><pre style="white-space:pre-wrap;font:inherit">${esc(description)}</pre><p style="color:#5d6b7a">Reply to this email to answer the requester directly.</p></div>`,
+      html: `<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px"><p><b>Ticket ${esc(number)}</b><br>From: ${esc(email)}${customerOrganization ? `<br>Organization: ${esc(customerOrganization.name)}` : ""}${page ? `<br>Page: ${esc(page)}` : ""}${screenshots ? `<br>Screenshots: ${Number(screenshots)} (view them on the ticket in the support desk)` : ""}</p><pre style="white-space:pre-wrap;font:inherit">${esc(description)}</pre><p style="color:#5d6b7a">Reply to this email to answer the requester directly.</p></div>`,
     });
   } catch (err) { console.error("help: support mailbox notification failed:", err?.message || err); return { sent: false, reason: "error" }; }
 }

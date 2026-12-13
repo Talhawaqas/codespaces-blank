@@ -21,7 +21,7 @@ export async function POST(req) {
     if (!body || typeof body !== "object" || Array.isArray(body)) body = {};
     try { await checkRateLimit({ action: "help:ticket", key: session.email, max: 5, windowMs: 60 * 60 * 1000 }); }
     catch { return NextResponse.json({ error: "You have sent several requests recently. Please wait a little before sending another." }, { status: 429, headers: H }); }
-    const r = await createHelpTicket({ session, subject: body.subject, description: body.description, type: body.type, category: body.category, customerOrgId: body.orgId, page: body.page, idempotencyKey: body.idempotencyKey });
+    const r = await createHelpTicket({ session, subject: body.subject, description: body.description, type: body.type, category: body.category, customerOrgId: body.orgId, page: body.page, idempotencyKey: body.idempotencyKey, attachmentIds: Array.isArray(body.attachmentIds) ? body.attachmentIds.slice(0, 5) : [] });
     if (r.error) return NextResponse.json({ error: r.error, ...(r.reasonCode ? { reasonCode: r.reasonCode } : {}) }, { status: r.status || 400, headers: H });
     return NextResponse.json(r, { status: r.duplicate ? 200 : 201, headers: H });
   } catch (err) {

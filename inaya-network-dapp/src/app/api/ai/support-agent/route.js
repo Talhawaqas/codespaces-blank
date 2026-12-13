@@ -12,6 +12,8 @@ import { ensureOrgIndexes, requireMembership, canManageOrg, getOrgCollections, t
 import { SUPPORT_TOOL_DECLARATIONS, supportSystemInstruction, buildSupportContext, runSupportTool } from "../../../../lib/supportAgent.js";
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { checkInputSecurity, validateOutput } from "../../../../lib/aiSecurity/gateway.js";
+import { getSupportDesk } from "../../../../lib/help.js";
+import { visualEnabled, ownVisual, analyzeVisual, observationsForAgent } from "../../../../lib/support/visual.js";
 
 export const maxDuration = 90;
 const MAX_TOOL_ROUNDS = 6;
@@ -58,7 +60,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, ctx) {
 
 export async function POST(req) {
   try {
-    const { orgId, messages } = await req.json();
+    const { orgId, messages, conversationId, platform } = await req.json();
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!Array.isArray(messages) || messages.length === 0) return NextResponse.json({ error: "messages array is required." }, { status: 400 });
 
@@ -77,8 +79,31 @@ export async function POST(req) {
     const { orgs } = await getOrgCollections();
     const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { name: 1 } });
     const ctx = await buildSupportContext({ orgId, membership: auth.membership, email: auth.session.email });
+    ctx.conversationId = typeof conversationId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(conversationId) ? conversationId : null;
+    ctx.platform = ["web", "mobile", "tablet", "desktop"].includes(platform) ? platform : null;
+    const desk = await getSupportDesk().catch(() => null);
+    ctx.desk = desk;
     const systemInstruction = supportSystemInstruction({ orgName: org?.name, email: auth.session.email, role: auth.membership.role, isManager: canManageOrg(auth.membership) });
     const contents = messages.slice(-12).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content || "").slice(0, 2000) }] }));
+
+    // Screenshots (Visual Support). Only the caller's own, only when the desk has the feature on. The AI reads an
+    // image only with the customer's recorded consent; what it reads is added as clearly labelled untrusted evidence.
+    if (desk && visualEnabled(desk.settings)) {
+      const idsOf = (m) => (Array.isArray(m?.attachmentIds) ? m.attachmentIds.filter((x) => /^[0-9a-f]{24}$/i.test(String(x))).map(String) : []);
+      const all = [...new Set(messages.filter((m) => m.role !== "assistant").flatMap(idsOf))].slice(0, 10);
+      const mine = [];
+      for (const id of all) if (await ownVisual({ deskOrgId: desk.orgId, id, email: auth.session.email })) mine.push(id);
+      ctx.visualIds = mine;
+      const latestMsg = [...messages].reverse().find((m) => m.role !== "assistant");
+      const latestIds = idsOf(latestMsg).filter((id) => mine.includes(id)).slice(0, desk.settings.visual.maxImagesPerMessage);
+      if (latestIds.length) {
+        const results = [];
+        for (const id of latestIds) results.push(await analyzeVisual({ deskOrgId: desk.orgId, settings: desk.settings, id, email: auth.session.email, question: String(latest).slice(0, 300) }).catch(() => ({ status: "UNAVAILABLE" })));
+        const evidence = observationsForAgent(results);
+        const last = contents[contents.length - 1];
+        if (evidence && last?.role === "user") last.parts.push({ text: evidence });
+      }
+    }
 
     let text = "";
     try {
@@ -96,7 +121,7 @@ export async function POST(req) {
     }
     if (!text) text = "Sorry, I couldn't work that out. Could you describe the problem in a bit more detail? I can also pass it to the Inaya team.";
     const validated = await validateOutput({ orgId, actorEmail: auth.session.email, requestId: security.requestId, surface: "support-agent", outputText: text });
-    return NextResponse.json({ reply: validated.text });
+    return NextResponse.json({ reply: validated.text, ...(ctx.helpImages?.length ? { images: ctx.helpImages } : {}) });
   } catch (err) {
     console.error("support-agent failed:", err);
     return NextResponse.json({ error: BUSY }, { status: 502 });

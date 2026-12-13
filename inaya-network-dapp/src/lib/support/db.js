@@ -75,6 +75,8 @@ export async function ensureSupportIndexes() {
     c.supportViews.createIndex({ orgId: 1, ownerEmail: 1 }),
     c.supportMacros.createIndex({ orgId: 1, name: 1 }, { unique: true }),
     c.supportAttachments.createIndex({ orgId: 1, ticketId: 1 }),
+    c.supportAttachments.createIndex({ kind: 1, state: 1, expiresAt: 1 }, { partialFilterExpression: { kind: { $exists: true } } }),
+    c.supportAttachments.createIndex({ orgId: 1, kind: 1, articleId: 1, state: 1 }, { partialFilterExpression: { kind: { $exists: true } } }),
     c.supportCustomerNotifications.createIndex({ orgId: 1, portalUserId: 1, createdAt: -1 }),
     c.supportCustomerNotifications.createIndex({ orgId: 1, dedupeKey: 1 }, { unique: true }),
     c.supportRequests.createIndex({ orgId: 1, key: 1 }, { unique: true }),

@@ -1,0 +1,42 @@
+# AI Visual Support: progress
+
+Status words: **implemented** (code exists) · **automated-tested** (passes tests on a test database) ·
+**browser-checked** (driven in a real browser against a local production build) · **released** (on
+www.inayanetwork.com) · **enabled** (switched on for Inaya's desk; needs founder approval).
+
+## Phase 1 (screenshots): increment 1, 13 Dec 2026
+
+| Requirement | What exists | Status |
+|---|---|---|
+| VS-01 composer: `? Help` panel | Attach button, paste, drag and drop, phone photo picker, preview, remove, retry, cancel, upload progress, privacy warning, "cover private details" step (black boxes painted on the device) | implemented · automated-tested · browser-checked |
+| VS-01 composer: Help & Support form | Same composer; screenshots go to the team only (no AI) | implemented · browser-checked |
+| VS-01 limits | PNG/JPEG/WebP, 10 MB per image, 5 per message, 25 MB total, quotas per person; all configurable per desk (`settings.visual`), maximums enforced by the server | implemented · automated-tested |
+| VS-02 consent | Sharing with support and letting the AI read are separate choices. The AI choice is off by default and shows the provider, purpose and retention. Consent is recorded per image (provider, policy version, time) and can be revoked. An outdated notice is refused | implemented · automated-tested |
+| VS-02 analysis | Gemini through the existing AI security gateway. The image text is untrusted: lines that try to give instructions are dropped and flagged, observed facts are kept apart from guesses, and images showing sensitive data are not used. The reading is cached so the image is sent only once | implemented · automated-tested (scripted provider) · **not live-checked** |
+| VS-03 help images to customers | `find_help_images` tool for the support agent: only images that are PUBLISHED, on articles that are published for customers, filtered by module, platform and role. Shown under the reply with alt text, caption and a link to the article. No match means text steps plus a knowledge-gap flag | implemented · automated-tested |
+| VS-04 ticket evidence | Screenshots are moved onto the ticket, not copied. One ticket per conversation on retry. The AI reading is added as a labelled summary. Staff preview needs the same permission as the ticket, and every view is audited. The customer sees their own screenshots in the portal. The email copy carries only a count, never files or links. If linking fails, the customer and staff are told | implemented · automated-tested · browser-checked (staff preview) |
+| VS-05 help image admin | Upload, alt text (required), caption, module, locale, UI version (required to publish), platform, roles, editions, annotation boxes. Draft → review → publish → archive; the author cannot approve their own image; a replacement version archives the old one when published | implemented (API) · automated-tested · **admin screen not built yet** |
+| Security | Real file type checked from the bytes; decode limits; re-encoded with metadata removed; malware scan; encrypted private storage; no SVG/HTML/GIF; nosniff; audit holds ids only | implemented · automated-tested |
+| Retention | Unsent screenshots deleted after 24 h; ticket screenshots deleted 90 days after closure; legal hold respected; runs in the support worker | implemented · automated-tested |
+| Switches | `settings.visual.enabled`, `settings.visual.aiEnabled`, platform kill switches `INAYA_VISUAL_SUPPORT_OFF=1` and `INAYA_VISUAL_AI_OFF=1`. Everything is off by default | implemented · automated-tested |
+
+Acceptance tests covered by `test/visual-support.test.mjs` (18 tests) and `test-ui/SupportAgentPanelVisual.test.jsx`
+(3 tests): A01, A02, A03, A04, A05, A06, A07, A09, A10, A11, A12, A13, A14, A15, A16, A35. A08 (owner fix with
+confirmation) is unchanged code, covered by the existing support-agent tests. A17 (accessibility) is partly covered:
+the controls are labelled and work with the keyboard, and the panel works at phone width. The cover-up drawing needs
+a pointer; a person who cannot draw can send the image uncovered or remove it. A screen-reader pass has not been done.
+
+## Not done yet (Phase 1)
+
+- Staff screen for help images (the API is done) and seeding the initial help images (account setup, invitations,
+  package payment, POS shift, offline selling, inventory, Shopify/WooCommerce, passkeys, ticket escalation). These
+  must be taken from the released UI and reviewed by the product owner.
+- Screenshots in the customer portal chat and in portal ticket replies. Replies already accept any file, but there is
+  no image composer there yet.
+- A live check of the AI reading with the real provider, on a test account, after the founder approves the provider
+  and the consent wording.
+- Metrics dashboard (upload success, analysis latency, AI cost, escalation rate).
+
+## Phase 2 and Phase 3
+
+Not started. Video and live screen sharing need their own privacy, cost and threat-model approvals (SOW §7–§8).

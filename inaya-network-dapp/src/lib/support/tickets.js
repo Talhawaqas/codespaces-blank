@@ -483,7 +483,7 @@ export async function getTicketForAgent({ orgId, settings, membership, email, ti
 }
 
 export const messageView = (m) => ({ id: String(m._id), visibility: m.visibility, kind: m.kind, author: { type: m.author?.type, email: m.author?.email || null, name: m.author?.name || null }, body: m.body, attachments: (m.attachments || []).map(String), createdAt: m.createdAt, initial: !!m.initial, viaEmail: !!m.viaEmail, aiGenerated: !!m.aiGenerated });
-export const attachmentView = (a) => ({ id: String(a._id), filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes, visibility: a.visibility, messageId: a.messageId ? String(a.messageId) : null, uploadedBy: a.uploadedBy?.type, createdAt: a.createdAt, scan: a.scan?.status });
+export const attachmentView = (a) => ({ id: String(a._id), filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes, visibility: a.visibility, messageId: a.messageId ? String(a.messageId) : null, uploadedBy: a.uploadedBy?.type, createdAt: a.createdAt, scan: a.scan?.status, ...(a.kind ? { kind: a.kind, state: a.state || null, preview: !!a.sanitized && !!a.storage, aiAnalyzed: a.analysis?.status === "OK" } : {}) });
 
 export async function markRead({ orgId, ticketId, email }) {
   const { supportTickets } = await getSupportCollections();
@@ -548,7 +548,7 @@ export async function getTicketForCustomer({ orgId, user, ticketId, settings }) 
     canReply: (isRequester || collab?.canReply) && t.status !== "CLOSED" && t.status !== "CANCELLED", canReopen: isRequester && (t.status === "SOLVED" || (t.status === "CLOSED" && Date.now() - Date.parse(t.closedAt || t.updatedAt) < settings.reopenWindowDays * 86400000)), canShare: isRequester,
     mergedInto: t.mergedInto ? (await supportTickets.findOne({ _id: t.mergedInto }, { projection: { number: 1 } }))?.number || null : null,
     messages: msgs.map((m) => ({ id: String(m._id), from: m.author?.type === "customer" ? (m.author.email === me ? "you" : "colleague") : m.author?.type === "system" ? "system" : "support", authorName: m.author?.type === "customer" ? (m.author.name || null) : m.author?.type === "system" ? null : "Support team", body: m.body, at: m.createdAt, attachments: (m.attachments || []).map(String), aiGenerated: false })),
-    attachments: atts.map((a) => ({ id: String(a._id), filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes, messageId: a.messageId ? String(a.messageId) : null })),
+    attachments: atts.map((a) => ({ id: String(a._id), filename: a.filename, contentType: a.contentType, sizeBytes: a.sizeBytes, messageId: a.messageId ? String(a.messageId) : null, ...(a.kind ? { state: a.state || null } : {}) })),
     timeline: events.map((e) => ({ at: e.createdAt, type: e.type, to: e.data?.to ? customerStatus(e.data.to) : null })).filter((e) => e.to || ["ticket.solved", "ticket.reopened", "ticket.closed"].includes(e.type)),
     collaborators: isRequester ? (t.collaborators || []).map((c) => ({ email: c.email, canReply: !!c.canReply })) : undefined,
     satisfaction: csat ? { score: csat.score, comment: csat.comment || null } : null, canRate: settings.csat.enabled && ["SOLVED", "CLOSED"].includes(t.status) && !csat && isRequester,

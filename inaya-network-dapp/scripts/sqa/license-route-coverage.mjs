@@ -22,6 +22,9 @@ const API = path.join(ROOT, "src", "app", "api");
 export const JUSTIFIED = {
   "help/ticket": "Help & Support to Inaya: must stay open for a suspended company (SOW 9.2 'Contact support').",
   "help/config": "Help & Support configuration (no company data).",
+  "help/visual": "Visual Support: a signed-in user shares a screenshot with Inaya's own support desk; part of 'Contact support', which stays open for a suspended company (SOW 9.2).",
+  "help/visual/[id]": "Visual Support: the uploader's own screenshot preview/removal on Inaya's desk; no company data of the customer's organization.",
+  "help/visual/[id]/consent": "Visual Support: the uploader's AI-consent choice for their own screenshot on Inaya's desk.",
   "orgs/session": "Sign-in state and the company list: needed to reach Billing and export while restricted.",
   "orgs/logout": "Signing out.",
   "orgs/login/request": "Requesting a sign-in link (no company data).",

@@ -48,9 +48,10 @@ test("setup: Inaya's support desk, a user's own organization, and two signed-in 
 
 test("config: public, reports the portal path, and never the organization id", async () => {
   const body = await (await configGet()).json();
-  assert.deepEqual(body, { enabled: true, portalPath: `/portal/help${RUN}desk` });
+  assert.deepEqual({ enabled: body.enabled, portalPath: body.portalPath }, { enabled: true, portalPath: `/portal/help${RUN}desk` });
+  assert.equal(body.visual.enabled, false, "screenshots are off until the desk turns them on"); assert.ok(!JSON.stringify(body).includes(String(deskId)), "no organization id");
   const saved = process.env.INAYA_SUPPORT_ORG_ID; delete process.env.INAYA_SUPPORT_ORG_ID;
-  assert.deepEqual(await (await configGet()).json(), { enabled: false, portalPath: null });
+  assert.deepEqual(await (await configGet()).json(), { enabled: false, portalPath: null, visual: { enabled: false, aiEnabled: false } });
   process.env.INAYA_SUPPORT_ORG_ID = saved;
 });
 

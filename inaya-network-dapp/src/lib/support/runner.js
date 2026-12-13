@@ -9,6 +9,7 @@ import { processSlaTick } from "./slaTick.js";
 import { processDeliveries } from "./webhooks.js";
 import { retryPendingTriage } from "./ai.js";
 import { runRetention } from "./retention.js";
+import { runVisualRetention } from "./visual.js";
 import { ensureSupportIndexes } from "./db.js";
 
 export async function runSupportWorker({ now = Date.now() } = {}) {
@@ -19,5 +20,6 @@ export async function runSupportWorker({ now = Date.now() } = {}) {
   await step("triage", () => retryPendingTriage({ now }));
   await step("webhooks", () => processDeliveries({}));
   await step("retention", () => runRetention({ now }));
+  await step("visualRetention", () => runVisualRetention({ now }));
   return out;
 }

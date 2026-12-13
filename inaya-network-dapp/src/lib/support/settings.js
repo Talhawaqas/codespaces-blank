@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS = {
   retention: { ticketDays: 1095, chatDays: 90, attachmentDays: 1095, ideaDays: 1095 },
   rate: { ticketsPerHour: 10, repliesPerHour: 30, chatPerHour: 60, apiPerMinute: 120, loginPerHour: 8 },
   attachments: { maxBytes: 25 * 1024 * 1024, maxPerMessage: 5 },
+  // AI Visual Support SOW (Dec 2026): screenshots in support conversations and official help images. Off until the desk turns it on.
+  visual: { enabled: false, aiEnabled: false, maxImageBytes: 10 * 1024 * 1024, maxImagesPerMessage: 5, maxTotalBytes: 25 * 1024 * 1024, pendingHours: 24, evidenceDaysAfterClose: 90, uploadsPerHour: 30, aiPerUserPerDay: 20, aiPerDeskPerDay: 300 },
   scan: { mode: "static" }, // "static": built-in inspection (+ any engine the platform has configured); "engine_required": refuse files when no antivirus engine answers
   sso: { enabled: false, issuer: "", clientId: "", label: "Company sign-in", allowedDomains: [], requireVerifiedEmail: true },
   customerTiers: ["STANDARD", "PRIORITY", "ENTERPRISE"],
@@ -98,6 +100,16 @@ export async function updateSettings({ orgId, patch, actorEmail }) {
   for (const [k, v] of Object.entries(next.rate)) if (!Number.isFinite(v) || v < 1 || v > 100000) errors.push(`rate.${k} must be between 1 and 100000.`);
   if (!(next.attachments.maxBytes >= 1024 && next.attachments.maxBytes <= 25 * 1024 * 1024)) errors.push("attachments.maxBytes must be between 1 KB and 25 MB.");
   if (!["static", "engine_required"].includes(next.scan.mode)) errors.push("scan.mode must be static or engine_required.");
+  if (p.visual) {
+    const v = next.visual; const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+    if (typeof v.enabled !== "boolean" || typeof v.aiEnabled !== "boolean") errors.push("visual.enabled and visual.aiEnabled must be true or false.");
+    if (!int(v.maxImageBytes, 102400, 10 * 1024 * 1024)) errors.push("visual.maxImageBytes must be between 100 KB and 10 MB.");
+    if (!int(v.maxImagesPerMessage, 1, 5)) errors.push("visual.maxImagesPerMessage must be 1-5.");
+    if (!int(v.maxTotalBytes, v.maxImageBytes, 25 * 1024 * 1024)) errors.push("visual.maxTotalBytes must be at least one image and at most 25 MB.");
+    if (!int(v.pendingHours, 1, 168)) errors.push("visual.pendingHours must be 1-168.");
+    if (!int(v.evidenceDaysAfterClose, 1, 3650)) errors.push("visual.evidenceDaysAfterClose must be 1-3650.");
+    for (const k of ["uploadsPerHour", "aiPerUserPerDay", "aiPerDeskPerDay"]) if (!int(v[k], 0, 100000)) errors.push(`visual.${k} must be 0-100000.`);
+  }
   if (p.sso) {
     const so = next.sso;
     if (so.enabled && !(typeof so.issuer === "string" && /^https:\/\//i.test(so.issuer) || (so.issuer && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(so.issuer) && localTestHostsAllowed()))) errors.push("sso.issuer must be the https address of your identity provider.");
