@@ -110,6 +110,15 @@ iPad/Android) · production-approved · released.
 - Evidence: UI 199/199, production build passes, browser pass (company A cards and ERP colour #c85014 with its name;
   company B unchanged; 0 page errors).
 
+- **Phase F (13 Dec)**: workflows reuse the existing Automations engine (the Studio links to it). AI personalization:
+  `ai: { tone, notes }` in the kit; `personalizationText` + `aiPersonalization` in studio.js append style preferences
+  after every platform rule in the business chat, OS chat and voice assistant; published kit only; notes fenced as data
+  and refused when the prompt-injection detector flags them. `test/customization-ai.test.mjs` 4/4; AI suites 47/47.
+- **Phase G (13 Dec)**: installed-app manifest per company on its verified custom domain (`src/lib/branding/manifest.js`,
+  `/api/public/workspace-manifest`, `/api/public/workspace-icon`, middleware rewrite). Main domain unchanged.
+- **Release checklist**: `docs/customization-studio/RELEASE_CHECKLIST.md` (device gates, owner decision on package
+  limits, rollback, support notes, known limitations).
+
 ## 6. Next increments
 
 1. Apply terminology and dashboard cards across screens; brand colours in ERP layout.

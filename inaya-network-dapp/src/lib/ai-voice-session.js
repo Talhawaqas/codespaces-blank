@@ -28,6 +28,7 @@ import { GoogleGenAI } from "@google/genai";
 import { getOrgCollections } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { buildBusinessContext, BUSINESS_TOOL_DECLARATIONS, businessSystemInstruction } from "./ai-business-tools.js";
+import { aiPersonalization, personalizationText } from "./customization/studio.js";
 
 // The SDK's own bundled Live.connect() JSDoc example uses
 // "gemini-live-2.5-flash-preview" for the Gemini Developer API path --
@@ -117,6 +118,7 @@ export async function buildVoiceLiveConfig({ orgId, membership, email, org, curr
     orgName: org.name,
     role: membership.role,
     isManager: membership.role === "owner" || membership.role === "admin",
+    personalization: personalizationText(await aiPersonalization(orgId)), // Customization Studio: style only, after every rule
   });
 
   // Voice-specific addendum, appended rather than forking the whole

@@ -1796,7 +1796,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       )}
       {activeView === "billing" && canManage && <div className="space-y-6"><LicenseCard orgId={orgId} /><BillingView orgId={orgId} canManage={canManage} /></div>}
       {activeView === "appearance" && <AppearancePanel />}
-      {activeView === "studio" && canManage && <CustomizationStudio orgId={orgId} onPublished={() => setBrandReload((x) => x + 1)} />}
+      {activeView === "studio" && canManage && <CustomizationStudio orgId={orgId} onNavigate={navigate} onPublished={() => setBrandReload((x) => x + 1)} />}
       {activeView === "settings" && canManage && (
         <div className="space-y-6">
           <div className="bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">

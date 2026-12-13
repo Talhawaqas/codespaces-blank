@@ -13,6 +13,7 @@ export async function GET(req) {
   const host = new URL(req.url).searchParams.get("host") || "";
   try {
     const w = await workspaceForHost(host);
+    if (w) delete w.icon; // the icon is served by /api/public/workspace-manifest's icon route, not inlined here
     return NextResponse.json(w ? { workspace: true, ...w } : { workspace: false }, { headers: { "Cache-Control": "public, max-age=60" } });
   } catch (err) {
     console.error("public/workspace-domain failed:", err?.name);

@@ -209,7 +209,7 @@ export async function runOsTool(name, args, ctx) {
  *  and confuse the model about what it can actually call. The behavioral
  *  constraints that matter (grounding-only, no speculation, respects real
  *  permissions) are restated in prose instead of copied verbatim. */
-export function osSystemInstruction({ scope, orgName, role, isManager }) {
+export function osSystemInstruction({ scope, orgName, role, isManager, personalization = "" }) {
   if (scope === "org") {
     return businessSystemInstruction({ orgName, role, isManager }) +
       `\n\nYou ALSO have get_attention_items (no prefix) — a single cross-module query for "what needs my attention today"/"what's pending for me" requests. It already merges AI action requests awaiting this person's approval, their overdue tasks, and documents pending review, each already filtered to what they're personally authorized to see — never call several list_* tools to try to build this yourself, and never add anything to its results that it didn't return.` +
@@ -231,7 +231,7 @@ export function osSystemInstruction({ scope, orgName, role, isManager }) {
 You ALSO have operations tools (prefixed ops_): ops_sales_summary (point-of-sale sales by branch/day/product/cashier for a period), ops_stock_levels (stock on hand, low stock), ops_work_orders (Manage Orders work and repair orders, overdue, unassigned) and ops_payroll_summary (latest payroll run totals, liabilities, exceptions, change from last month; payroll staff only). Use them for sales, stock, work-order and payroll questions; quote the period, currency and as-of time they return, and never invent figures.` +
       `
 
-You ALSO have payroll & tax provider tools (prefixed pt_): connected providers (Employment Hero, HMRC VAT), provider pay runs and their reconciliation with Inaya's books, sync exceptions, HMRC VAT periods and liabilities, VAT return drafts and filing status. pt_draft_vat_return only prepares a draft; pt_propose_vat_filing only asks for approval: never say a return was filed unless vat_return_status shows an HMRC receipt.`;
+You ALSO have payroll & tax provider tools (prefixed pt_): connected providers (Employment Hero, HMRC VAT), provider pay runs and their reconciliation with Inaya's books, sync exceptions, HMRC VAT periods and liabilities, VAT return drafts and filing status. pt_draft_vat_return only prepares a draft; pt_propose_vat_filing only asks for approval: never say a return was filed unless vat_return_status shows an HMRC receipt.` + (personalization || "");
   }
   return `You are the Inaya OS Assistant for a connected wallet — you help with general questions about how Inaya works (via search_docs, Inaya's indexed documentation) and this wallet's own security status (via the security_ tools: recent events, threat lookups, reputation detail).
 

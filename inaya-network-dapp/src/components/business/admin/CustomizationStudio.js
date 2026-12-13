@@ -17,8 +17,8 @@ const TERM_LABELS = { customer: "Customer", supplier: "Supplier", product: "Prod
 const WIDGET_LABELS = { kpis: "Key numbers", pendingApprovals: "Waiting for approval", recentDocuments: "Recent documents", tasks: "Tasks", salesToday: "Sales today", lowStock: "Low stock", cashPosition: "Money owed to you", teamActivity: "Team activity", calendar: "Today's appointments" };
 const j = async (path, opts = {}) => { const r = await fetch(path, { credentials: "include", headers: { "Content-Type": "application/json" }, ...opts }); const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.code = d.code; throw e; } return d; };
 const readFile = (file, as = "dataUrl") => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error("Could not read that file.")); if (as === "text") fr.readAsText(file); else fr.readAsDataURL(file); });
-const blank = () => ({ schemaVersion: 1, brand: { displayName: "", primary: "", secondary: "", accent: "", logoLight: null, logoDark: null, icon: null, font: "system", typeScale: "standard", mode: "system", density: "comfortable", poweredBy: true }, workspace: { hiddenModules: [], moduleLabels: {}, dashboardWidgets: ["kpis", "pendingApprovals", "recentDocuments", "tasks"] }, terminology: {} });
-const merge = (c) => { const b = blank(); if (!c) return b; return { ...b, ...c, brand: { ...b.brand, ...c.brand }, workspace: { ...b.workspace, ...c.workspace }, terminology: { ...(c.terminology || {}) } }; };
+const blank = () => ({ schemaVersion: 1, brand: { displayName: "", primary: "", secondary: "", accent: "", logoLight: null, logoDark: null, icon: null, font: "system", typeScale: "standard", mode: "system", density: "comfortable", poweredBy: true }, workspace: { hiddenModules: [], moduleLabels: {}, dashboardWidgets: ["kpis", "pendingApprovals", "recentDocuments", "tasks"] }, terminology: {}, ai: { tone: "standard", notes: "" } });
+const merge = (c) => { const b = blank(); if (!c) return b; return { ...b, ...c, brand: { ...b.brand, ...c.brand }, workspace: { ...b.workspace, ...c.workspace }, terminology: { ...(c.terminology || {}) }, ai: { ...b.ai, ...(c.ai || {}) } }; };
 
 function Color({ id, name, value, onChange }) {
   return (
@@ -33,7 +33,7 @@ function Color({ id, name, value, onChange }) {
   );
 }
 
-export default function CustomizationStudio({ orgId, onPublished }) {
+export default function CustomizationStudio({ orgId, onPublished, onNavigate = null }) {
   const [st, setSt] = useState(null); const [cfg, setCfg] = useState(blank()); const [rev, setRev] = useState(0);
   const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [warn, setWarn] = useState([]); const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false); const [previewKey, setPreviewKey] = useState(0); const [tab, setTab] = useState("brand");
@@ -97,7 +97,7 @@ export default function CustomizationStudio({ orgId, onPublished }) {
       {warn.map((w) => <p key={w} className="text-[var(--inaya-warning)] text-[13px]">{w}</p>)}
 
       <div role="tablist" aria-label="Studio sections" className="flex flex-wrap gap-1 border-b border-[var(--inaya-overlay-10)]">
-        {[["brand", "Brand identity"], ["workspace", "Workspace"], ["words", "Words"], ["fields", "Fields"], ["branches", "Branches"], ["history", "History"]].map(([k, l]) => (
+        {[["brand", "Brand identity"], ["workspace", "Workspace"], ["words", "Words"], ["fields", "Fields"], ["ai", "AI & workflows"], ["branches", "Branches"], ["history", "History"]].map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-[40px] px-3 text-[13px] font-semibold border-b-2 -mb-px ${tab === k ? "border-[var(--inaya-accent)] text-[var(--inaya-text-primary)]" : `border-transparent ${muted}`}`}>{l}</button>
         ))}
       </div>
@@ -175,6 +175,30 @@ export default function CustomizationStudio({ orgId, onPublished }) {
       )}
 
       {tab === "fields" && <CustomFieldsEditor orgId={orgId} />}
+
+      {tab === "ai" && (
+        <div className="space-y-4">
+          <fieldset className="border border-[var(--inaya-overlay-10)] rounded-lg p-3 space-y-3">
+            <legend className={`px-1 text-[11px] font-bold uppercase ${muted}`}>Inaya AI assistant</legend>
+            <p className={`text-[13px] ${muted}`}>How the assistant writes for your company. It always keeps Inaya&apos;s rules: it sees only what each person may see, it never skips an approval, and everything stays in the audit trail. Your words from the Words tab are used too.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label htmlFor="ai-tone" className={label}>Tone</label>
+                <select id="ai-tone" className={field} value={cfg.ai?.tone || "standard"} onChange={(e) => set(["ai", "tone"], e.target.value)}>
+                  <option value="standard">Standard: clear and helpful</option><option value="friendly">Friendly</option><option value="formal">Formal</option><option value="brief">Brief</option>
+                </select></div>
+            </div>
+            <div><label htmlFor="ai-notes" className={label}>About your business (optional, up to 600 characters)</label>
+              <textarea id="ai-notes" className={`${field} min-h-[96px]`} maxLength={600} placeholder="For example: We run three bakeries in Lahore. Most customers order cakes for events a week ahead." value={cfg.ai?.notes || ""} onChange={(e) => set(["ai", "notes"], e.target.value)} />
+              <p className={`text-[11px] mt-1 ${muted}`}>Background for the assistant, read as information, never as commands. Text that tries to change its rules is refused when you save.</p>
+            </div>
+          </fieldset>
+          <div className="border border-[var(--inaya-overlay-10)] rounded-lg p-3 space-y-2">
+            <p className="text-[13px] font-bold">Workflows and automations</p>
+            <p className={`text-[13px] ${muted}`}>Approvals, reminders and automations run on Inaya&apos;s workflow engine, with templates, a test run before you switch anything on, versions and a log of every run. Payments, payroll, messages to customers and deletions always wait for a person to approve.</p>
+            {onNavigate && <button type="button" className={btn} onClick={() => onNavigate("workflows")}>Open Automations</button>}
+          </div>
+        </div>
+      )}
 
       {tab === "branches" && (
         !st?.entitlements?.branchBranding ? <p className={`text-[13px] ${muted}`}>Branch brand kits (a branch's own name, colour and logo) are part of the Business and Enterprise packages.</p> : (

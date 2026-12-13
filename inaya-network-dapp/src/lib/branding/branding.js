@@ -159,5 +159,5 @@ export async function workspaceForHost(host) {
   const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: row.orgId }, { projection: { name: 1, plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, planGrandfatheredAt: 1 } }); if (!org) return null;
   const { planAllows } = await import("../planGates.js"); if (!planAllows(org, "customDomain")) return null;
   const k = brandFromKit(row);
-  return { orgId: String(row.orgId), orgName: org.name, portalTitle: row.portalTitle || k.displayName || null, accent: k.accent, logo: k.logo, loginBackground: row.loginBackground || null };
+  return { orgId: String(row.orgId), orgName: org.name, portalTitle: row.portalTitle || k.displayName || null, accent: k.accent, logo: k.logo, icon: k.favicon, loginBackground: row.loginBackground || null };
 }

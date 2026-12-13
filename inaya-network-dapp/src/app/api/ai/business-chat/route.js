@@ -28,6 +28,7 @@ import { ensureOrgIndexes, requireMembership, canManageOrg, getOrgCollections, t
 import { buildBusinessContext, runBusinessTool, BUSINESS_TOOL_DECLARATIONS, businessSystemInstruction } from "../../../../lib/ai-business-tools.js";
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { checkInputSecurity, validateOutput } from "../../../../lib/aiSecurity/gateway.js";
+import { aiPersonalization, personalizationText } from "../../../../lib/customization/studio.js";
 
 const MAX_TOOL_ROUNDS = 5;
 // The first fix attempt here (a between-round budget check alone) turned
@@ -190,6 +191,7 @@ export async function POST(req) {
       orgName: org.name,
       role: auth.membership.role,
       isManager: canManageOrg(auth.membership),
+      personalization: personalizationText(await aiPersonalization(orgId)), // Customization Studio: style only, after every rule
     });
 
     // Same trimming discipline as /api/ai/chat — cap history length and

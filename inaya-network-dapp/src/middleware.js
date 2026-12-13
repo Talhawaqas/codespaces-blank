@@ -108,6 +108,8 @@ async function workspaceHostRewrite(req, rawPath, azureBase) {
   }
   if (!hit.workspace) return null;
   if (rawPath === "/") { const url = req.nextUrl.clone(); url.pathname = "/business"; return NextResponse.rewrite(url); }
+  // Customization Studio: on its own domain, the installed app carries the company's name, colour and icon.
+  if (rawPath === "/business.webmanifest") { const url = req.nextUrl.clone(); url.pathname = "/api/public/workspace-manifest"; return NextResponse.rewrite(url); }
   return NextResponse.next();
 }
 

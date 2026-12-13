@@ -22,6 +22,7 @@ import { ensureOrgIndexes, requireMembership, canManageOrg, getOrgCollections, t
 import { buildOsContext, runOsTool, getOsToolDeclarations, osSystemInstruction } from "../../../../lib/ai-os-router.js";
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { guardAiInput, guardAiOutput } from "../../../../lib/aiSecurity/routeGuard.js";
+import { aiPersonalization, personalizationText } from "../../../../lib/customization/studio.js";
 
 const MAX_TOOL_ROUNDS = 5;
 const CALL_TIMEOUT_MS = 15_000;
@@ -135,6 +136,7 @@ export async function POST(req) {
       orgName: org.name,
       role: auth.membership.role,
       isManager: canManageOrg(auth.membership),
+      personalization: personalizationText(await aiPersonalization(orgId)), // Customization Studio: style only, after every rule
     });
 
     const contents = messages.slice(-10).map((m) => ({
