@@ -18,7 +18,7 @@ Status words: **implemented** (code exists) · **automated-tested** (passes test
 | Admin page /admin/free-plan-transition with CSV | implemented · released (needs the founder to open it once to see real counts) |
 | Email templates, 4 stages × 4 segments, PKR/USD/EUR/GBP prices from the price tables | implemented · automated-tested · **copy not approved** |
 | Campaign controls: paused by default, typed-count approval for one stage, 24 h expiry, 25 per batch, pause/resume, re-check before each email, atomic claim (no double send), shared-email de-duplication, suppression | implemented · automated-tested · released (paused) |
-| Bounce / complaint suppression from the mail provider | implemented · automated-tested · **not live-verified** (depends on the Resend webhook being set up for this account; see 4) |
+| Bounce / complaint suppression from the mail provider | implemented · automated-tested · webhook delivery verified 13 Dec (suppression of a real notice bounce not yet observed) |
 | Activation: one activation per request, payment reference cannot be reused, no stray payment left when activation fails | implemented · automated-tested · sandbox-verified (PKR, USD, EUR, GBP) |
 | Confirmation email matches the license's paid-until date | automated-tested |
 | USD bank-transfer route | **live-verified by the founder** (earlier) |
@@ -72,9 +72,9 @@ Not covered by automation: a real email delivered to a real inbox; a real EUR/GB
    screen with the package picker. Not restricted: paid, exempt, internal/test, lapsed (license rules already apply), a
    company whose activation request is waiting for us, and a card trial. Exempting a company on the admin page lifts it
    (within 15 s). Emergency switch: set `FREE_ACCESS_RESTRICTION=off` in Vercel and redeploy. Nothing is deleted.
-2. **Bounce tracking**: the webhook signing secret is set in production. Still to confirm in the Resend dashboard that the
-   webhook to `/api/webhooks/resend-marketing` sends delivered, bounced and complained events. If it does not, notices still
-   send but bounces are not recorded automatically; support can suppress a company by hand.
+2. **Bounce tracking**: verified 13 Dec through the Resend connector. The webhook to `/api/webhooks/resend-marketing` is
+   enabled with delivered, bounced, complained and delivery-delayed events, and recent deliveries (including a bounce) were
+   accepted by the site.
 3. **Real counts** are only visible on the deployed admin page (the production database is not reachable from the build machine).
 4. First-line support owner is the founder (confirmed) until an Account Manager is hired.
 5. Card payments are single-use links created per request in /admin/billing; there is no self-serve card checkout.
