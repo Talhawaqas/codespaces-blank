@@ -40,3 +40,7 @@ a pointer; a person who cannot draw can send the image uncovered or remove it. A
 ## Phase 2 and Phase 3
 
 Not started. Video and live screen sharing need their own privacy, cost and threat-model approvals (SOW §7–§8).
+
+
+## 13 Dec 2026: enabled on Inaya's desk
+Founder approved provider, consent wording, retention and quotas. Production env `INAYA_VISUAL_SUPPORT_ON=1` and `INAYA_VISUAL_AI_ON=1` (Inaya's desk only). `INAYA_VISUAL_SUPPORT_OFF=1` / `INAYA_VISUAL_AI_OFF=1` still switch it off.

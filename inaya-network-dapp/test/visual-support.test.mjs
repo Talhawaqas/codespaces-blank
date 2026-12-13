@@ -280,3 +280,16 @@ test("A35: the platform kill switch turns everything off without touching text s
     const t = await createHelpTicket({ session: { email: custEmail }, subject: "Still works", description: "Text support with the switch off." }); assert.ok(t.ticketNumber);
   } finally { delete process.env.INAYA_VISUAL_SUPPORT_OFF; }
 });
+
+test("Founder switch: INAYA_VISUAL_SUPPORT_ON / INAYA_VISUAL_AI_ON turn the desk on; the kill switch still wins", async () => {
+  const cfgRoute = await route("cfg2", "../src/app/api/help/config/route.js");
+  await updateSettings({ orgId: D.oid, patch: { visual: { enabled: false, aiEnabled: false } }, actorEmail: D.owner.email });
+  process.env.INAYA_VISUAL_SUPPORT_ON = "1";
+  try {
+    let cfg = await (await cfgRoute.GET()).json(); assert.equal(cfg.visual.enabled, true); assert.equal(cfg.visual.aiEnabled, false);
+    process.env.INAYA_VISUAL_AI_ON = "1";
+    cfg = await (await cfgRoute.GET()).json(); assert.equal(cfg.visual.aiEnabled, true);
+    process.env.INAYA_VISUAL_SUPPORT_OFF = "1";
+    cfg = await (await cfgRoute.GET()).json(); assert.equal(cfg.visual.enabled, false);
+  } finally { delete process.env.INAYA_VISUAL_SUPPORT_ON; delete process.env.INAYA_VISUAL_AI_ON; delete process.env.INAYA_VISUAL_SUPPORT_OFF; }
+});
