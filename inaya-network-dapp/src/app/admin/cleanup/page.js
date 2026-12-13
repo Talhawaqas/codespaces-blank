@@ -65,7 +65,7 @@ function StorageSection() {
         <div className="overflow-x-auto bg-[#090d16]/80 border border-white/5 rounded-xl">
           <table className="w-full text-[12px] text-[#cbd5e1]">
             <thead className="text-[#94a3b8] text-left"><tr>{["What the files are", "Files", "Size", "Status"].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
-            <tbody>{rep.groups.map((g) => <tr key={g.group} className="border-t border-white/5"><td className="p-2 text-white">{g.group}</td><td className="p-2">{g.files}</td><td className="p-2 whitespace-nowrap">{mb(g.bytes)}</td><td className="p-2">{Object.entries(g.statuses).map(([k, v]) => `${SHORT[k]} ${v}`).join(" · ")}</td></tr>)}</tbody>
+            <tbody>{rep.groups.map((g) => <tr key={g.group} className="border-t border-white/5"><td className="p-2 text-white">{g.group}{g.examples?.length > 0 && <span className="block font-mono text-[10px] text-[#94a3b8] break-all">{g.examples.join(" · ")}</span>}</td><td className="p-2">{g.files}</td><td className="p-2 whitespace-nowrap">{mb(g.bytes)}</td><td className="p-2">{Object.entries(g.statuses).map(([k, v]) => `${SHORT[k]} ${v}`).join(" · ")}</td></tr>)}</tbody>
           </table>
         </div>
       )}

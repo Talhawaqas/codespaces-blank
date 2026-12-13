@@ -87,6 +87,7 @@ test("plain-words groups for every file name", () => {
   assert.equal(groupOf(`ws/${orgId}/${"c".repeat(24)}/a/1`), "Large-file pieces (Workspace)");
   assert.equal(groupOf("resilience_abc_1"), "Storage self-check copies");
   assert.equal(groupOf(`${"a".repeat(64)}_shard-1`), "Backup copies of uploads");
+  assert.equal(groupOf(`${"a".repeat(64)}_s1_recovered_1797161306123`), "Backup copies (recovered)");
   assert.equal(groupOf("report.pdf_1797161306123_0a1b2c3d"), "Uploads (Workspace and dApp)");
   assert.equal(groupOf("inaya-sign-r1.json"), "Signing certificates");
   assert.equal(groupOf("anything"), "Other");
@@ -111,4 +112,31 @@ test("bulk delete: exact count, real customers and the desk always kept", async 
   assert.equal(await db.collection("orgs").countDocuments({ _id: { $in: [real, desk] } }), 2);
   assert.equal(await db.collection("org_memberships").countDocuments({ orgId: real }), 1);
   await db.collection("orgs").deleteMany({ _id: { $in: [real, desk] } }); await db.collection("org_memberships").deleteMany({ orgId: real });
+});
+
+test("backup copies are matched to their file by fingerprint", async () => {
+  const db = (await connectToDatabase()).db;
+  const liveHash = "1".repeat(64), goneHash = "2".repeat(64), noneHash = "3".repeat(64);
+  const a = new ObjectId(), b = new ObjectId();
+  await db.collection("org_documents").insertMany([{ _id: a, orgId: realOrg, fileHash: liveHash }, { _id: b, orgId: realOrg, fileHash: goneHash, deletedAt: old }]);
+  const objects = [`${liveHash}_s1`, `${goneHash}_s1`, `${noneHash}_s2_recovered_1797161306123`].map((key) => ({ key, size: 1, lastModified: old }));
+  setCleanupBackendForTests({ list: async () => objects, remove: async () => ({ deleted: 0, failed: [] }) });
+  const st = Object.fromEntries((await storageReport()).rows.map((r) => [r.key, r.status]));
+  assert.deepEqual(Object.values(st), ["in_use", "unused", "unused"]);
+  setCleanupBackendForTests(null);
+  await db.collection("org_documents").deleteMany({ _id: { $in: [a, b] } });
+});
+
+test("files that can still come back are kept: wallet trash, legal hold, retention", async () => {
+  const db = (await connectToDatabase()).db;
+  const k1 = "s3-compat-wallet:0x1111111111111111111111111111111111111111:a.txt:x:alpha";
+  const held = new ObjectId(), kept = new ObjectId();
+  const k2 = `s3-compat:${realOrg}:h.txt:${held}:alpha`, k3 = `s3-compat:${realOrg}:r.txt:${kept}:alpha`;
+  const w = await db.collection("metadata_files").insertOne({ owner: "0x1111111111111111111111111111111111111111", fileHash: "w-" + held, cidAlpha: k1, deletedAt: old });
+  await db.collection("org_documents").insertMany([{ _id: held, orgId: realOrg, fileHash: `h-${held}`, cidAlpha: k2, deletedAt: old, legalHold: true }, { _id: kept, orgId: realOrg, fileHash: `h-${kept}`, cidAlpha: k3, deletedAt: old, retentionUntil: "2099-01-01T00:00:00.000Z" }]);
+  setCleanupBackendForTests({ list: async () => [k1, k2, k3].map((key) => ({ key, size: 1, lastModified: old })), remove: async () => ({ deleted: 0, failed: [] }) });
+  const st = (await storageReport()).rows.map((r) => r.status);
+  assert.deepEqual(st, ["in_use", "in_use", "in_use"]);
+  setCleanupBackendForTests(null);
+  await db.collection("metadata_files").deleteOne({ _id: w.insertedId }); await db.collection("org_documents").deleteMany({ _id: { $in: [held, kept] } });
 });

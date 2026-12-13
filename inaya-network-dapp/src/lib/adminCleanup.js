@@ -77,6 +77,8 @@ export function parseObjectKey(key) {
   if (m) return { kind: "piece", orgId: m[1], prefix: `ws/${m[1]}/${m[2]}/` };
   m = k.match(/^s3-compat:([0-9a-f]{24}):.*:([0-9a-f]{24}):(alpha|beta)$/);
   if (m) return { kind: "workspace", orgId: m[1], documentId: m[2] };
+  m = k.match(/^([0-9a-f]{64})_[^/]+$/i);
+  if (m) return { kind: "backup", fileHash: m[1].toLowerCase() };
   m = k.match(/^s3-compat-wallet:(0x[0-9a-fA-F]{40}):/);
   if (m) return { kind: "wallet", owner: m[1].toLowerCase() };
   return { kind: "other" };
@@ -91,8 +93,7 @@ export function groupOf(key) {
   if (k.startsWith("resilience_")) return "Storage self-check copies";
   if (k.startsWith("inaya-sign-")) return "Signing certificates";
   if (k.startsWith("inaya_backup_replica_")) return "Backup copies (unnamed)";
-  if (/_recovered_\d+$/.test(k)) return "Backup copies (recovered)";
-  if (/^[0-9a-f]{64}_[^/]+$/i.test(k)) return "Backup copies of uploads";
+  if (p.kind === "backup") return /_recovered_\d+$/.test(k) ? "Backup copies (recovered)" : "Backup copies of uploads";
   if (/_\d{13}_[0-9a-f]{8}$/.test(k)) return "Uploads (Workspace and dApp)";
   return "Other";
 }
@@ -116,15 +117,26 @@ async function referencesFor(objects) {
   const { db } = await connectToDatabase();
   const keys = objects.map((o) => o.key);
   const prefixes = [...new Set(objects.map((o) => o.parsed.prefix).filter(Boolean))];
-  const proj = { projection: { cidAlpha: 1, cidBeta: 1, "storage.prefix": 1, deletedAt: 1, storagePurgedAt: 1 } };
+  const proj = { projection: { cidAlpha: 1, cidBeta: 1, "storage.prefix": 1, deletedAt: 1, storagePurgedAt: 1, legalHold: 1, retentionUntil: 1 } };
   const [orgDocs, walletDocs] = await Promise.all([
     db.collection("org_documents").find({ $or: [{ cidAlpha: { $in: keys } }, { cidBeta: { $in: keys } }, ...(prefixes.length ? [{ "storage.prefix": { $in: prefixes } }] : [])] }, proj).toArray(),
     db.collection("metadata_files").find({ $or: [{ cidAlpha: { $in: keys } }, { cidBeta: { $in: keys } }, ...(prefixes.length ? [{ "storage.prefix": { $in: prefixes } }] : [])] }, proj).toArray(),
   ]);
+  const hashes = [...new Set(objects.map((o) => o.parsed.fileHash).filter(Boolean))];
+  const hashDocs = hashes.length ? [
+    ...(await db.collection("org_documents").find({ fileHash: { $in: hashes } }, { projection: { fileHash: 1, deletedAt: 1, storagePurgedAt: 1, legalHold: 1, retentionUntil: 1 } }).toArray()),
+    ...(await db.collection("metadata_files").find({ fileHash: { $in: hashes } }, { projection: { fileHash: 1, deletedAt: 1, storagePurgedAt: 1 } }).toArray()).map((d) => ({ ...d, __wallet: true })),
+  ] : [];
   const map = new Map();
-  const add = (ref, d) => { if (!ref) return; const r = map.get(ref) || { live: 0, deleted: 0 }; if (d.deletedAt || d.storagePurgedAt) r.deleted++; else r.live++; map.set(ref, r); };
-  for (const d of [...orgDocs, ...walletDocs]) { add(d.cidAlpha, d); add(d.cidBeta, d); add(d.storage?.prefix, d); }
-  return (o) => map.get(o.parsed.prefix || o.key) || { live: 0, deleted: 0 };
+  // A deleted record frees its file only when nothing can bring it back: a deleted Workspace file without a legal hold
+  // or an unexpired retention date. Deleted wallet files stay in the vault's trash and can be restored, so they keep it.
+  const now = new Date().toISOString();
+  const gone = (d, wallet) => !!d.storagePurgedAt || (!wallet && !!d.deletedAt && d.legalHold !== true && !(d.retentionUntil && String(d.retentionUntil) > now));
+  const add = (ref, d, wallet) => { if (!ref) return; const r = map.get(ref) || { live: 0, deleted: 0 }; if (gone(d, wallet)) r.deleted++; else r.live++; map.set(ref, r); };
+  for (const d of orgDocs) { add(d.cidAlpha, d, false); add(d.cidBeta, d, false); add(d.storage?.prefix, d, false); }
+  for (const d of walletDocs) { add(d.cidAlpha, d, true); add(d.cidBeta, d, true); add(d.storage?.prefix, d, true); }
+  for (const d of hashDocs) add(`hash:${String(d.fileHash).toLowerCase()}`, d, d.__wallet === true);
+  return (o) => map.get(o.parsed.fileHash ? `hash:${o.parsed.fileHash}` : o.parsed.prefix || o.key) || { live: 0, deleted: 0 };
 }
 
 /** Lists the bucket with a status per object. Pieces of one large file are grouped under their upload. */
@@ -136,7 +148,7 @@ export async function storageReport() {
     return { key: o.key, group: groupOf(o.key), size: o.size, lastModified: o.lastModified, kind: o.parsed.kind, orgId: o.parsed.orgId || null, status: decideStatus(o.parsed, refs, o.lastModified), deletedRecords: refs.deleted };
   });
   const count = (s) => rows.filter((r) => r.status === s).length;
-  const groups = {}; for (const r of rows) { const g = (groups[r.group] ||= { group: r.group, files: 0, bytes: 0, statuses: {} }); g.files++; g.bytes += r.size; g.statuses[r.status] = (g.statuses[r.status] || 0) + 1; }
+  const groups = {}; for (const r of rows) { const g = (groups[r.group] ||= { group: r.group, files: 0, bytes: 0, statuses: {} }); g.files++; g.bytes += r.size; g.statuses[r.status] = (g.statuses[r.status] || 0) + 1; if (r.status === "unchecked") { g.examples ||= []; if (g.examples.length < 3) g.examples.push(r.key.slice(0, 80)); } }
   let buckets = null; try { buckets = client().buckets ? await client().buckets() : null; } catch { buckets = null; }
   return {
     generatedAt: new Date().toISOString(), limit: FILEBASE_FREE_LIMIT, total: rows.length,
