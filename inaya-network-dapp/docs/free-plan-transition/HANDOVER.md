@@ -1,7 +1,9 @@
 # Free-plan transition: handover (Phase G and section 11)
 
 Status on 13 Dec 2026. **No customer has been emailed and no customer account has been changed.** The campaign is paused
-and *cannot* send until (1) the founder decides what happens on 1 January and (2) approves each stage with its exact count.
+and *cannot* send until the founder approves each stage with its exact count. Founder decisions (13 Dec 2026): restrict
+unpaid companies from 1 January; schedule 17 / 22 / 28 / 31 Dec; first-line support is the founder; white-label stays
+Enterprise only.
 
 Status words: **implemented** (code exists) · **automated-tested** (passes tests on the test database) · **sandbox-verified**
 (tested end to end with test data, not real money) · **live-verified** (proved in production with real money or real email) ·
@@ -23,7 +25,7 @@ Status words: **implemented** (code exists) · **automated-tested** (passes test
 | EUR, GBP and card-link routes | sandbox-verified only, **not live-verified** |
 | Conversion metrics (converted, rate with denominator, requests, pending actions, reasons for not paying) | implemented · automated-tested |
 | Support playbook and answers (Phase E) | written: docs/free-plan-transition/PLAYBOOK.md · first-line owner to be confirmed |
-| What happens on 1 January | **not implemented: founder decision needed** |
+| What happens on 1 January | implemented, automated-tested (`test/free-access-end.test.mjs`); takes effect 00:00 PKT 1 Jan 2027 |
 | Sending any notice | **not production-approved** |
 
 ## 2. How it works (code paths)
@@ -32,7 +34,7 @@ Status words: **implemented** (code exists) · **automated-tested** (passes test
   eligible), `segmentOf`, `buildTransitionReport` (live from orgs, org_subscriptions, billing_requests, org_members,
   org_activity), `funnelOf` (conversion), `reportCsv`, `setTransitionExempt`, `recordNonConversion`.
 - `src/lib/freePlanCampaign.js`: `renderNotice`, `dryRun`, `approveStage`, `sendBatch`, `setPaused`, `suppressCompany`,
-  `handleTransitionEmailEvent`. `AFTER_FREE_ACCESS` (null) is the one place for the 1 January sentence.
+  `handleTransitionEmailEvent`. `AFTER_FREE_ACCESS` holds the 1 January sentence (null blocks every send).
 - Data: no new collection. Per-company state lives on `orgs.freePlanTransition` (notices per stage with claimed / sent /
   delivered / bounced dates and the provider id, suppression, failure, reason for not paying) and `orgs.transitionExempt`.
   The campaign switch and its audit rows are in `billing_requests` (kind `transition_campaign` / `transition_campaign_event`).
@@ -64,19 +66,22 @@ Not covered by automation: a real email delivered to a real inbox; a real EUR/GB
 
 ## 4. Known limitations
 
-1. **1 January behaviour does not exist yet.** Companies without a package keep full access after 31 Dec until the founder
-   chooses: (a) restrict to Billing, Support and data download until paid; (b) move to Starter limits free; (c) 14 days'
-   grace, then (a). The emails and FAQ answer G stay blocked until then.
+1. **1 January** (founder: restrict). From 00:00 PKT on 1 Jan 2027 `src/lib/licensing/gate.js` treats a company that
+   classifies as eligible/review as restricted (state `free_access_ended`): Billing, license status, data export, document
+   download, the session and Help & Support stay open; everything else answers 403 and the Workspace shows the restricted
+   screen with the package picker. Not restricted: paid, exempt, internal/test, lapsed (license rules already apply), a
+   company whose activation request is waiting for us, and a card trial. Exempting a company on the admin page lifts it
+   (within 15 s). Emergency switch: set `FREE_ACCESS_RESTRICTION=off` in Vercel and redeploy. Nothing is deleted.
 2. **Bounce tracking**: the webhook signing secret is set in production. Still to confirm in the Resend dashboard that the
    webhook to `/api/webhooks/resend-marketing` sends delivered, bounced and complained events. If it does not, notices still
    send but bounces are not recorded automatically; support can suppress a company by hand.
 3. **Real counts** are only visible on the deployed admin page (the production database is not reachable from the build machine).
-4. First-line support owner is the founder until someone is named.
+4. First-line support owner is the founder (confirmed) until an Account Manager is hired.
 5. Card payments are single-use links created per request in /admin/billing; there is no self-serve card checkout.
 
-## 5. Proposed schedule (needs the founder's yes)
+## 5. Schedule (approved by the founder, 13 Dec 2026)
 
-The 15–17 Dec window in the brief is too close to approve the copy safely. Proposed, if the 1 January decision is made by 15 Dec:
+The exact email text is still approved on the admin page before each stage sends.
 
 | Stage | Send |
 |---|---|
@@ -104,7 +109,7 @@ admin page (checked before every single email).
 
 ## 8. Before anything is sent (release gate)
 
-1. Founder chooses (a), (b) or (c) for 1 January; it is written into `AFTER_FREE_ACCESS` and, if needed, built.
+1. ~~Founder chooses the 1 January behaviour~~ done: restrict (built and tested).
 2. Founder opens /admin/free-plan-transition, checks the real list, exempts anyone who should not get the notice.
 3. Founder approves the email text (previews on the same page) and the schedule above.
 4. Founder approves stage 1 by typing its exact count, then presses **Send next batch** (25 at a time).

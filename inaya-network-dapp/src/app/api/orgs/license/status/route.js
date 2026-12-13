@@ -8,6 +8,7 @@ import { canManageOrg, ensureOrgIndexes, requireMembership } from "../../../../.
 import { getLicense, publicLicenseView } from "../../../../../lib/licensing/service.js";
 import { STATE_LABELS } from "../../../../../lib/licensing/state.js";
 import { formatDeadline, remaining } from "../../../../../lib/licensing/dates.js";
+import { companyAccess, FREE_ACCESS_ENDED_STATE } from "../../../../../lib/licensing/gate.js";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,12 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const now = new Date();
+    const manager = canManageOrg(auth.membership);
+    // Free access ended (1 Jan 2027) and no package paid for: the Workspace shows the restricted screen with Billing.
+    const access = await companyAccess(orgId, now);
+    if (access.state === FREE_ACCESS_ENDED_STATE) return NextResponse.json({ license: { state: access.state, label: "Free access ended", access: "restricted", isManager: manager } });
     const v = publicLicenseView(await getLicense(orgId), now);
     if (!v) return NextResponse.json({ license: null });
-    const manager = canManageOrg(auth.membership);
     const base = { state: v.state, label: STATE_LABELS[v.state] || v.state, access: v.access, isManager: manager };
     if (!manager) return NextResponse.json({ license: base });
     const deadline = v.state === "grace_period" ? v.graceEndsAt : v.state === "active" ? v.paymentDueAt : v.deadline;

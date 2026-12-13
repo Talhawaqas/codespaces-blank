@@ -27,7 +27,7 @@ const label = "text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tr
 const btn = "px-3 py-2 rounded-lg text-[13px] font-bold disabled:opacity-40";
 const primary = `${btn} bg-[#00f2fe] text-black`;
 const ghost = `${btn} border border-[var(--inaya-overlay-10)] text-[var(--inaya-text-primary)]`;
-const TONE = { active: "text-emerald-400", admin_override: "text-emerald-400", grace_period: "text-amber-400", pending_activation: "text-sky-400", suspended: "text-red-400", cancelled: "text-[var(--inaya-text-muted)]", expired: "text-[var(--inaya-text-muted)]" };
+const TONE = { active: "text-emerald-400", admin_override: "text-emerald-400", grace_period: "text-amber-400", pending_activation: "text-sky-400", free_access_ended: "text-red-400", suspended: "text-red-400", cancelled: "text-[var(--inaya-text-muted)]", expired: "text-[var(--inaya-text-muted)]" };
 
 /** The license status for this company (any member; Owners/Admins also get the deadline). Refreshes every 5 minutes. */
 export function useLicenseStatus(orgId) {
@@ -190,7 +190,24 @@ function DocumentDownloads({ orgId }) {
 }
 
 /** Shown instead of the Workspace when the company's license is suspended, cancelled or expired. */
-export function RestrictedWorkspace({ orgId, status, orgName, onHelp }) {
+export function RestrictedWorkspace({ orgId, status, orgName, onHelp, billing = null }) {
+  // From 1 Jan 2027 a company that never paid for a package sees this (founder decision, 13 Dec 2026): pick and pay.
+  if (status?.state === "free_access_ended") {
+    return (
+      <div className="max-w-4xl mx-auto space-y-4">
+        <div className={card} role="alert">
+          <p className="text-[var(--inaya-text-primary)] text-xl font-extrabold">{orgName ? `${orgName}: ` : ""}free access has ended</p>
+          {status.isManager ? (
+            <p className="text-[14px] text-[var(--inaya-text-muted)] mt-2">Free access to Business OS ended on 31 December 2026. Choose a package and pay for it below to continue. Until then you can use Billing, contact support and download all your company data. Nothing has been deleted: everything comes back as soon as your package is active.</p>
+          ) : (
+            <p className="text-[14px] text-[var(--inaya-text-muted)] mt-2">Your company's Business OS access is paused until a package is paid for. Please contact your company's owner or admin. Nothing has been deleted.</p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2"><button className={ghost} onClick={onHelp}>Contact Inaya support</button></div>
+        </div>
+        {status.isManager && <>{billing}<DocumentDownloads orgId={orgId} /></>}
+      </div>
+    );
+  }
   const what = status?.state === "cancelled" ? "cancelled" : status?.state === "expired" ? "expired" : "suspended";
   return (
     <div className="max-w-4xl mx-auto space-y-4">

@@ -31,7 +31,7 @@ after(async () => {
 });
 
 test("starts paused; nothing can be approved or sent without the after-31-December policy", async () => {
-  assert.equal(C.AFTER_FREE_ACCESS, null, "policy is set by the founder, not by default");
+  assert.match(C.AFTER_FREE_ACCESS, /1 January 2027/, "founder decision (13 Dec 2026): restrict from 1 Jan");
   assert.equal((await C.approveStage({ ...opts(), policy: null, expectedCount: 1 })).status, 409);
   assert.equal((await C.sendBatch(opts())).status, 409, "paused / not approved");
   assert.equal(sent.length, 0);

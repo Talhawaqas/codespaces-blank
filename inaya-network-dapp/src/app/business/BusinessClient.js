@@ -1651,7 +1651,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   const restrictedContent = (
     <ErpNavContext.Provider value={erpNav}>
       <OfflineBanner />
-      {activeView === "help" ? <HelpSupportView orgId={orgId} /> : <RestrictedWorkspace orgId={orgId} status={licenseStatus} orgName={membership.orgName} onHelp={() => navigate("help")} />}
+      {activeView === "help" ? <HelpSupportView orgId={orgId} /> : <RestrictedWorkspace orgId={orgId} status={licenseStatus} orgName={membership.orgName} onHelp={() => navigate("help")} billing={canManage ? <BillingView orgId={orgId} canManage={canManage} /> : null} />}
     </ErpNavContext.Provider>
   );
   // Every screen, shared by both layouts: ERP mode frames exactly the same components.

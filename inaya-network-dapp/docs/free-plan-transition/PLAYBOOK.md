@@ -10,7 +10,7 @@ Replies go from contact@inayanetwork.com. Every reply below is a draft for a per
 
 | Role | Owner | Where they work |
 |---|---|---|
-| First-line customer questions | **Founder (Talha) until an Account Manager is hired** *(founder to confirm or name someone)* | contact@inayanetwork.com inbox, Customers folder |
+| First-line customer questions | **Founder (Talha) until an Account Manager is hired** (confirmed 13 Dec 2026) | contact@inayanetwork.com inbox, Customers folder |
 | Billing and payment issues | Founder | /admin/billing (requests, payment links, activation) and /admin/licenses |
 | Technical issues | Founder, with Claude Code for fixes | Support tickets, Vercel logs |
 | Exceptions and extra time | Founder only | /admin/free-plan-transition → **Exempt** (reason required, audited) |
@@ -69,9 +69,10 @@ sandbox but not yet live-verified: watch the first real payment of each closely.
 *(Internal: escalate to the founder the same day. Look the reference up in /admin/licenses; a reference already used for
 another company means a mistake on one side; never activate twice.)*
 
-**G. What happens if I do not choose a package by 31 December?**
-> **[FOUNDER TO CONFIRM — this answer depends on the decision about 1 January.]** Your data stays safe and you can download
-> it at any time from Billing → Download company data.
+**G. What happens if I do not choose a package by 31 December?** *(founder decision, 13 Dec 2026)*
+> From 1 January 2027, until a package is paid for, your workspace is limited to Billing, Help & Support and downloading
+> your company data. Nothing is deleted: everything comes back as soon as your package is active. You can choose and pay
+> from Billing at any time, including after 1 January.
 
 ## 4. Product walkthroughs
 
@@ -89,3 +90,7 @@ Definitions:
   A package request, an invoice or a payment link is **not** a conversion.
 - **Conversion rate** = converted ÷ (converted + companies still eligible or in review).
 - **Pending admin action** = a request waiting to be activated or declined, or a license waiting for its first payment.
+
+## White-label
+
+White-label (removing "Powered by Inaya Network") stays **Enterprise only** (founder, 13 Dec 2026). No new add-on price.

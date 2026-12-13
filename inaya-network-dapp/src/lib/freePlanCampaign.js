@@ -3,8 +3,8 @@
 // Safety model (SOW 5.3):
 //   * The campaign starts PAUSED. Nothing is sent until the admin approves ONE stage, typing the exact recipient count
 //     the dry run showed at that moment; an approval lasts 24 hours and covers that stage only.
-//   * The post-deadline policy sentence (AFTER_FREE_ACCESS) must be set by the founder; until then previews show a
-//     placeholder and sending is refused.
+//   * The post-deadline policy sentence (AFTER_FREE_ACCESS) is the founder's decision (set 13 Dec 2026); if it is
+//     null, previews show a placeholder and sending is refused.
 //   * Eligibility is re-checked at send time for every company (a company that paid since the dry run is skipped).
 //   * One email per company per stage, and one per address per stage (companies that share an owner email get one
 //     message), claimed atomically on the company record before sending, so a retry or a second click cannot double-send.
@@ -20,20 +20,20 @@ import { PK_PACKAGES } from "./pkPricing.js";
 
 export const CAMPAIGN_ID = "free-plan-transition-2026";
 export const STAGES = {
-  s1: { label: "Main reminder and package guidance", suggested: "15–17 Dec" },
-  s2: { label: "How to choose, pay and activate", suggested: "21–23 Dec" },
-  s3: { label: "Final advance reminder", suggested: "27–28 Dec" },
-  s4: { label: "Deadline notice", suggested: "30–31 Dec" },
+  s1: { label: "Main reminder and package guidance", suggested: "17 Dec" },
+  s2: { label: "How to choose, pay and activate", suggested: "22 Dec" },
+  s3: { label: "Final advance reminder", suggested: "28 Dec" },
+  s4: { label: "Deadline notice", suggested: "31 Dec, morning (PKT)" },
 };
 export const APPROVAL_TTL_MS = 24 * 3600 * 1000;
 export const MAX_BATCH = 25;
 export const SEND_GAP_MS = 600; // Resend default limit is 2 requests per second
 
 /**
- * What happens after 31 Dec, in the founder's words. NULL until decided: previews show a placeholder and nothing can
- * be sent. Set it here (one place) once decided.
+ * What happens after 31 Dec. Founder decision, 13 Dec 2026: "Restrict from 1 Jan" (enforced in licensing/gate.js).
+ * Set to null to block every send again.
  */
-export const AFTER_FREE_ACCESS = null;
+export const AFTER_FREE_ACCESS = "From 1 January 2027, until a package is paid for, your workspace will be limited to Billing, Support and downloading your company data. Nothing is deleted: everything comes back as soon as your package is active.";
 
 const SUPPORT = "contact@inayanetwork.com";
 const origin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://www.inayanetwork.com").replace(/\/$/, "");

@@ -14,13 +14,14 @@
 // Help & Support (/api/help/*) does not use requireMembership, so it is always reachable.
 
 import { effectiveState } from "./state.js";
-import { enforcementEnabled } from "./config.js";
+import { enforcementEnabled, BILLING_TZ_OFFSET_MINUTES } from "./config.js";
 
 const CACHE_MS = 15 * 1000;
 const cache = new Map(); // orgId -> { at, lic }
+const freeCache = new Map(); // orgId -> { at, restricted } (end of free access, below)
 
 /** Drops the cached license so a change (suspend, reactivate, payment) applies on this server at once. */
-export function invalidateLicenseCache(orgId) { cache.delete(String(orgId)); }
+export function invalidateLicenseCache(orgId) { cache.delete(String(orgId)); freeCache.delete(String(orgId)); }
 
 async function loadLicense(orgId) {
   const key = String(orgId);
@@ -37,10 +38,49 @@ async function loadLicense(orgId) {
   return value;
 }
 
+// End of free access (founder decision, 13 Dec 2026: "Restrict from 1 Jan"). From 00:00 on 1 January 2027, Pakistan
+// time, a company that has not paid for a package is restricted exactly like a suspended license: Billing, Help &
+// Support and the company data export stay open; nothing is deleted, and access returns once a package is paid for.
+// Who counts as unpaid is classifyCompany (src/lib/freePlanTransition.js): "eligible" or "review". Not restricted:
+// paid, exempt (admin exemption), internal/test, lapsed (the license rules already apply), a company whose payment
+// request is waiting for Inaya to activate it, and a card trial (a card is on file). Before that moment nothing changes.
+export const FREE_ACCESS_RESTRICT_FROM = new Date(Date.UTC(2027, 0, 1) - BILLING_TZ_OFFSET_MINUTES * 60 * 1000);
+export const FREE_ACCESS_ENDED_STATE = "free_access_ended";
+
+/** Drops the cached free-access decision (a payment, activation or exemption applies at once on this server). */
+export function invalidateFreeAccessCache(orgId) { freeCache.delete(String(orgId)); }
+
+export async function freeAccessEnded(orgId, now = new Date()) {
+  if (now < FREE_ACCESS_RESTRICT_FROM || String(process.env.FREE_ACCESS_RESTRICTION || "on").toLowerCase() === "off") return false;
+  const key = String(orgId);
+  const hit = freeCache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.restricted;
+  const { connectToDatabase } = await import("../mongodb.js");
+  const { ObjectId } = await import("mongodb");
+  const { classifyCompany } = await import("../freePlanTransition.js");
+  let oid; try { oid = new ObjectId(key); } catch { return false; }
+  const { db } = await connectToDatabase();
+  const org = await db.collection("orgs").findOne({ _id: oid }, { projection: { ownerEmail: 1, plan: 1, requiresPlanSelection: 1, noPlanConfirmedAt: 1, transitionExempt: 1 } });
+  let restricted = false;
+  if (org) {
+    const [sub, pendingRequests] = await Promise.all([
+      db.collection("org_subscriptions").findOne({ orgId: oid }),
+      db.collection("billing_requests").countDocuments({ orgId: oid, kind: { $exists: false }, status: { $in: ["pending", "activating"] } }),
+    ]);
+    const c = classifyCompany({ org, sub, pendingRequests }, now);
+    restricted = ["eligible", "review"].includes(c.category) && !c.reasons.includes("activation_request_pending") && !c.reasons.includes("card_trial");
+  }
+  freeCache.set(key, { at: Date.now(), restricted });
+  if (freeCache.size > 5000) freeCache.delete(freeCache.keys().next().value);
+  return restricted;
+}
+
 /** The effective license state of a company for access decisions (cached for 15 s per server). */
 export async function companyAccess(orgId, now = new Date()) {
   if (!enforcementEnabled()) return { state: "unenforced", access: "normal" };
-  return effectiveState(await loadLicense(orgId), now);
+  const lic = effectiveState(await loadLicense(orgId), now);
+  if (lic.access !== "restricted" && await freeAccessEnded(orgId, now)) return { state: FREE_ACCESS_ENDED_STATE, access: "restricted" };
+  return lic;
 }
 
 // Paths still open when the license is restricted. [pattern, methods, who]
@@ -61,6 +101,11 @@ export function isOpenWhenRestricted(pathname, method, isManager) {
 export const RESTRICTED_CODE = "LICENSE_RESTRICTED";
 
 function restrictedMessage(state, isManager) {
+  if (state === FREE_ACCESS_ENDED_STATE) {
+    return isManager
+      ? "Free access to Business OS ended on 31 December 2026. Choose and pay for a package in Billing to continue. Billing, Help & Support and your company data export are still available, and nothing has been deleted."
+      : "Your company's Business OS access is paused until a package is paid for. Please contact your company's owner or admin.";
+  }
   const what = state === "cancelled" ? "cancelled" : state === "expired" ? "expired" : "suspended";
   return isManager
     ? `Your company's Business OS license is ${what}. Billing, Help & Support and your company data export are still available.`
