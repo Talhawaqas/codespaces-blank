@@ -24,7 +24,7 @@ Status words: **implemented** (code exists) · **automated-tested** (passes test
 | USD bank-transfer route | **live-verified by the founder** (earlier) |
 | EUR, GBP and card-link routes | sandbox-verified only, **not live-verified** |
 | Conversion metrics (converted, rate with denominator, requests, pending actions, reasons for not paying) | implemented · automated-tested |
-| Support playbook and answers (Phase E) | written: docs/free-plan-transition/PLAYBOOK.md · first-line owner to be confirmed |
+| Support playbook and answers (Phase E) | written: docs/free-plan-transition/PLAYBOOK.md · first-line owner: the founder (confirmed) |
 | What happens on 1 January | implemented, automated-tested (`test/free-access-end.test.mjs`); takes effect 00:00 PKT 1 Jan 2027 |
 | Sending any notice | **not production-approved** |
 
