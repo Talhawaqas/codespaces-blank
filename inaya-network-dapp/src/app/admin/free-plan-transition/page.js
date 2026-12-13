@@ -124,11 +124,14 @@ function Campaign({ onChange }) {
           <div className="flex gap-2 flex-wrap">{["active", "occasional", "not_activated", "high_touch"].map((v) => <button key={v} className={variant === v ? primary : ghost} onClick={() => setVariant(v)}>{SEG[v]}</button>)}</div>
           {p && <div className="bg-black/30 rounded p-3"><p className="text-white text-[13px] font-bold">{p.subject}</p><pre className="whitespace-pre-wrap text-[12px] text-[#cbd5e1] mt-2 font-sans">{p.text}</pre></div>}
           <div className="flex flex-wrap gap-2 items-end">
-            <label className="text-[11px] text-[#94a3b8]">Type the recipient count to approve<br /><input className={input} value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" /></label>
+            <label className="text-[11px] text-[#94a3b8]">Type the recipient count to approve<br /><input className={input} value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="numeric" aria-label="Recipient count" /></label>
             <button className={primary} disabled={busy || !d.policySet || String(d.count) !== typed.trim() || d.count === 0} onClick={() => act({ action: "approve", expectedCount: Number(typed) })}>Approve {stage.toUpperCase()}</button>
             <button className={primary} disabled={busy || !approved} onClick={() => act({ action: "send", limit: 25 })}>Send next batch (25)</button>
             {d.campaign.status === "paused" ? <button className={ghost} disabled={busy} onClick={() => act({ action: "resume" })}>Resume</button> : <button className={danger} disabled={busy} onClick={() => act({ action: "pause" })}>Pause campaign</button>}
           </div>
+          {!approved && d.policySet && (d.count === 0
+            ? <p className="text-amber-300 text-[12px]">Nobody is due this stage right now, so there is nothing to approve.</p>
+            : String(d.count) !== typed.trim() && <p className="text-[#94a3b8] text-[12px]">To turn on Approve, type <b className="text-white">{d.count}</b> in the box above (the exact number of companies).</p>)}
         </>
       )}
     </section>
