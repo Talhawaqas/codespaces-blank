@@ -4,8 +4,9 @@ Date: 12 December 2026. Branch `main-8783hm`. Nothing is deployed to production 
 
 ## Verdict
 
-**GO for a pilot** (2–3 shops, 2 weeks) once one real iPad and one real Android tablet pass the device checklist in `RUNBOOK.md`.
-**NO-GO for general release** until that device check and the founder decisions in `PLAN.md` are done.
+**Released to production on 12 Dec 2026** with the founder's approval, after the founder checked it on a real Android device.
+**GO for a pilot** (2–3 shops, 2 weeks) on Android now; iPad shops once a real iPad passes the device checklist in `RUNBOOK.md`.
+**General release** after the pilot and the founder decisions in `PLAN.md`.
 
 The reason is simple. Every check that a computer can run here has passed. The checks that need a physical tablet, a receipt printer or a barcode scanner have not been run, and this report does not claim them.
 
@@ -86,14 +87,15 @@ Inventory is slow to finish because two one-time notices (stock-rules notice, fi
 
 | Item | Why |
 |---|---|
-| Real iPad / Android tablet test | No physical device available to this build machine |
+| Real Android device | Checked by the founder, 12 Dec 2026 |
+| Real iPad test | Not yet done |
 | VoiceOver / TalkBack | Same |
 | Named printer and scanner models | Same |
 | Safari engine (WebKit) run | Not installed here; device test covers it |
 
 ## Deployment
 
-Not deployed. Merging `main-8783hm` into `main` deploys to production and needs the founder's approval. Safe rollout: deploy with `NEXT_PUBLIC_INAYA_PWA=off`, turn it on for the pilot, watch the runbook signals for 2 weeks.
+Deployed 12 Dec 2026 (main = `1d0c5180`), founder-approved, with the tablet app on. If anything goes wrong, set `NEXT_PUBLIC_INAYA_PWA=off` and redeploy: the install parts turn off without touching saved offline sales.
 
 ## Main files changed
 
