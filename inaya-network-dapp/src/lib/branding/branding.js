@@ -56,11 +56,26 @@ export async function setBranding({ orgId, membership, actorEmail, input }) {
   await b.updateOne({ orgId: toObjectId(orgId) }, { $set: { ...v, updatedAt: nowIso(), updatedBy: actorEmail } }, { upsert: true });
   await logOrgActivity({ orgId, recordType: "BRANDING", recordId: new ObjectId(), actorEmail, action: "BRANDING_UPDATED", previousState: null, newState: null, metadata: { fields: Object.keys(v) } }).catch(() => {}); return adminView(await b.findOne({ orgId: toObjectId(orgId) }));
 }
+/**
+ * Logo, icon and accent from the published Customization Studio kit (founder decision, 13 Dec 2026: the Studio replaces
+ * the old logo and colour fields). Falls back to the old fields for a company that has not published a kit.
+ */
+export function brandFromKit(row) {
+  const pub = row?.studio?.published?.config?.brand; const assets = row?.studio?.assets || {};
+  const img = (ref) => (typeof ref === "string" && ref.startsWith("asset:") ? assets[ref.slice(6)]?.dataUrl || null : null);
+  return {
+    logo: img(pub?.logoLight) || img(pub?.logoDark) || row?.logo || null,
+    favicon: img(pub?.icon) || row?.favicon || null,
+    accent: pub?.accent || row?.accent || null,
+    displayName: pub?.displayName || null,
+  };
+}
+
 /** What an external visitor may see of an organization's branding. Safe to return from public endpoints. */
 export async function publicBranding(orgId) {
   try {
-    const b = await (await col()).findOne({ orgId: toObjectId(orgId) }); if (!b) return null;
-    return { portalTitle: b.portalTitle || null, accent: b.accent || null, logo: b.logo || null, favicon: b.favicon || null, loginBackground: b.loginBackground || null, supportUrl: b.supportUrl || null, terms: b.legal?.terms || null, privacy: b.legal?.privacy || null, footerText: b.email?.footerText || null };
+    const b = await (await col()).findOne({ orgId: toObjectId(orgId) }); if (!b) return null; const k = brandFromKit(b);
+    return { portalTitle: b.portalTitle || k.displayName || null, accent: k.accent, logo: k.logo, favicon: k.favicon, loginBackground: b.loginBackground || null, supportUrl: b.supportUrl || null, terms: b.legal?.terms || null, privacy: b.legal?.privacy || null, footerText: b.email?.footerText || null };
   } catch { return null; }
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -129,5 +144,6 @@ export async function workspaceForHost(host) {
   const row = await (await col()).findOne({ "customDomain.domain": h, "customDomain.status": "VERIFIED_DNS" }); if (!row) return null;
   const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: row.orgId }, { projection: { name: 1, plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, planGrandfatheredAt: 1 } }); if (!org) return null;
   const { planAllows } = await import("../planGates.js"); if (!planAllows(org, "customDomain")) return null;
-  return { orgId: String(row.orgId), orgName: org.name, portalTitle: row.portalTitle || null, accent: row.accent || null, logo: row.logo || null, loginBackground: row.loginBackground || null };
+  const k = brandFromKit(row);
+  return { orgId: String(row.orgId), orgName: org.name, portalTitle: row.portalTitle || k.displayName || null, accent: k.accent, logo: k.logo, loginBackground: row.loginBackground || null };
 }

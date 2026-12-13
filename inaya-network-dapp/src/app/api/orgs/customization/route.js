@@ -31,14 +31,14 @@ async function run(req, fn) {
   }
 }
 
-export const GET = (req) => run(req, ({ orgId, membership, url }) => {
+export const GET = (req) => run(req, ({ orgId, membership, actorEmail, url }) => {
   const view = url.searchParams.get("view");
   if (view === "effective") {
     const prefs = { mode: url.searchParams.get("mode") || undefined, density: url.searchParams.get("density") || undefined };
     return S.effectiveFor({ orgId, membership, branchId: url.searchParams.get("branchId"), prefs, preview: url.searchParams.get("preview") === "1" });
   }
   if (view === "export") return S.exportConfig({ orgId, membership, which: url.searchParams.get("which") === "draft" ? "draft" : "published" });
-  return S.getStudio({ orgId, membership });
+  return S.getStudio({ orgId, membership, actorEmail });
 });
 
 export const POST = (req) => run(req, ({ orgId, membership, actorEmail, body }) => {

@@ -28,10 +28,10 @@ export default function BrandingPanel({ orgId, canManage }) {
       <p className={`text-[12px] ${muted}`}>Shown on secure links, file-request pages, data rooms and emails. PNG, JPEG or WebP images only; text is always shown as plain text.</p>
       {err && <p className="text-red-400 text-[12px]" role="alert">{err}</p>}{msg && <p className="text-emerald-400 text-[12px]" role="status">{msg}</p>}
       {!b ? <p className={`text-[12px] ${muted}`}>Loading…</p> : <>
-        <div className="grid sm:grid-cols-3 gap-3">{pick("logo", "Logo")}{pick("favicon", "Favicon")}{pick("loginBackground", "Background")}</div>
+        <p className={`text-[12px] ${muted}`}>Your logo, icon and colour now come from the <b>Customization Studio</b> (top of Settings) and are used here too once published.</p>
+        <div className="grid sm:grid-cols-3 gap-3">{pick("loginBackground", "Sign-in background")}</div>
         <div className="grid sm:grid-cols-3 gap-2">
           <div><label className={`text-[11px] font-bold uppercase ${muted}`} htmlFor="br-title">Portal title</label><input id="br-title" className={field} defaultValue={b.portalTitle || ""} onBlur={(e) => e.target.value !== (b.portalTitle || "") && save({ portalTitle: e.target.value })} /></div>
-          <div><label className={`text-[11px] font-bold uppercase ${muted}`} htmlFor="br-accent">Accent colour</label><input id="br-accent" className={field} placeholder="#1a73e8" defaultValue={b.accent || ""} onBlur={(e) => e.target.value !== (b.accent || "") && save({ accent: e.target.value })} /></div>
           <div><label className={`text-[11px] font-bold uppercase ${muted}`} htmlFor="br-support">Support URL (https)</label><input id="br-support" className={field} defaultValue={b.supportUrl || ""} onBlur={(e) => e.target.value !== (b.supportUrl || "") && save({ supportUrl: e.target.value })} /></div>
         </div>
         <div className="grid sm:grid-cols-2 gap-2">

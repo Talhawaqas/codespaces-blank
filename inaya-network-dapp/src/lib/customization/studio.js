@@ -174,8 +174,34 @@ async function entitlementsOf(orgId) {
 }
 
 /** Admin view: draft, published, history (without configs), assets (ids only), branch kits, entitlements. */
-export async function getStudio({ orgId, membership }) {
+/**
+ * One-time carry-over (founder decision, 13 Dec 2026: the Studio replaces the old Branding logo and colour). If the
+ * company set a logo, icon or accent in the old Branding panel and has never used the Studio, those values become a
+ * Studio DRAFT the first time an owner/admin opens it. Nothing changes for anyone until they publish; the old values
+ * keep showing on links and emails until then (see branding.js publicBranding). Runs at most once per company.
+ */
+export async function carryOverLegacyBranding(orgId, actorEmail = null) {
+  const { b } = await col(); const oid = toObjectId(orgId);
+  const row = await b.findOne({ orgId: oid }, { projection: { logo: 1, favicon: 1, accent: 1, "studio.draft.rev": 1, "studio.published.version": 1, "studio.carriedOverAt": 1 } });
+  if (!row || row.studio?.draft || row.studio?.published || row.studio?.carriedOverAt || !(row.logo || row.favicon || row.accent)) return false;
+  const assets = {}; const brand = {};
+  for (const [field, kind, key] of [["logo", "logo", "logoLight"], ["favicon", "icon", "icon"]]) {
+    if (!row[field]) continue;
+    try { const clean = checkImage(row[field], ASSET_LIMITS[kind], kind); const id = createHash("sha256").update(clean).digest("hex"); assets[id] = { dataUrl: clean, kind, bytes: Buffer.byteLength(clean), at: nowIso(), by: actorEmail || "carry-over" }; brand[key] = `asset:${id}`; } catch { /* an image the Studio would refuse is left behind */ }
+  }
+  if (row.accent && /^#[0-9a-fA-F]{6}$/.test(row.accent)) brand.accent = row.accent.toLowerCase();
+  if (!Object.keys(brand).length) { await b.updateOne({ orgId: oid }, { $set: { "studio.carriedOverAt": nowIso() } }); return false; }
+  const { config } = validateConfig({ brand }, { knownAssets: new Set(Object.keys(assets)) });
+  const set = { "studio.draft": { config, rev: 1, baseVersion: 0, updatedAt: nowIso(), updatedBy: actorEmail || "carry-over", note: "Carried over from Settings → Branding" }, "studio.carriedOverAt": nowIso() };
+  for (const [id, a] of Object.entries(assets)) set[`studio.assets.${id}`] = a;
+  const r = await b.updateOne({ orgId: oid, "studio.draft": { $exists: false }, "studio.published": { $exists: false }, "studio.carriedOverAt": { $exists: false } }, { $set: set });
+  if (r.modifiedCount) await audit(orgId, actorEmail, "CUSTOMIZATION_LEGACY_CARRIED_OVER", { fields: Object.keys(brand) });
+  return !!r.modifiedCount;
+}
+
+export async function getStudio({ orgId, membership, actorEmail = null }) {
   mustManage(membership);
+  await carryOverLegacyBranding(orgId, actorEmail).catch(() => false);
   const s = await load(orgId); const { entitlements } = await entitlementsOf(orgId);
   return {
     draft: s.draft || null, published: s.published || null,

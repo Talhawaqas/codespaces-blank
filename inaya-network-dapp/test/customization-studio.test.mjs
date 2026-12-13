@@ -156,3 +156,22 @@ test("industry edition words and personal preferences: edition sets defaults, co
   assert.equal(e.brand.displayName, null); assert.deepEqual(e.workspace.hiddenModules, ["meet"]); assert.equal(e.workspace.moduleLabels.notes, "Clinic notes");
   await assert.rejects(S.saveDraft({ ...ctx(H, member), config: {} }), /owner or admin/);
 });
+
+test("old Branding logo and colour: carried into a Studio draft once; links and emails use the published kit first", async () => {
+  const B2 = await mk("Legacy");
+  const { publicBranding, brandFromKit } = await import("../src/lib/branding/branding.js");
+  await c.db.collection("org_branding").insertOne({ orgId: new ObjectId(B2), logo: RED, accent: "#1A73E8", portalTitle: "Legacy Portal" });
+  // before anything is published, visitors still see the old values
+  assert.equal((await publicBranding(B2)).accent, "#1A73E8");
+  const s = await S.getStudio(ctx(B2));
+  assert.equal(s.draft.config.brand.accent, "#1a73e8"); assert.ok(s.draft.config.brand.logoLight?.startsWith("asset:")); assert.equal(s.published, null);
+  // only once: discarding the draft does not bring it back
+  await S.discardDraft({ ...ctx(B2) }); assert.equal((await S.getStudio(ctx(B2))).draft, null);
+  // a published kit wins on public pages and emails
+  const { draft } = await S.saveDraft({ ...ctx(B2), config: { brand: { accent: "#c85014", logoLight: s.draft.config.brand.logoLight } } });
+  await S.publishDraft({ ...ctx(B2), rev: draft.rev });
+  const pub = await publicBranding(B2);
+  assert.equal(pub.accent, "#c85014"); assert.equal(pub.logo, RED); assert.equal(pub.portalTitle, "Legacy Portal");
+  assert.equal(brandFromKit(null).logo, null);
+  await c.db.collection("org_branding").deleteMany({ orgId: new ObjectId(B2) });
+});
