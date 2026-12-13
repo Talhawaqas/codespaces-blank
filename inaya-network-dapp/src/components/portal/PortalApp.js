@@ -220,7 +220,7 @@ function Ticket({ call, upload, id, cfg, go }) {
         {t.messages.map((m) => (
           <div key={m.id} className={`pt-msg ${m.from === "you" ? "me" : ""}`}><div className="pt-muted"><strong>{m.from === "you" ? "You" : m.authorName || (m.from === "support" ? "Support team" : m.from)}</strong> · {fmt(m.at)}</div>{m.body}
             {t.attachments.filter((x) => x.messageId === m.id).map((x) => <div key={x.id}><a href={`/api/portal/${cfg.slug || window.location.pathname.split("/")[2]}/attachments/${x.id}`}>📎 {x.filename}</a></div>)}</div>))}
-        {t.attachments.some((x) => !x.messageId && x.state !== "EXPIRED") && <div className="pt-msg me"><div className="pt-muted"><strong>Screenshots you shared</strong></div>{t.attachments.filter((x) => !x.messageId && x.state !== "EXPIRED").map((x) => <div key={x.id}><a href={`/api/portal/${cfg.slug || window.location.pathname.split("/")[2]}/attachments/${x.id}`}>📎 {x.filename}</a></div>)}</div>}
+        {t.attachments.some((x) => !x.messageId && x.state !== "EXPIRED") && <div className="pt-msg me"><div className="pt-muted"><strong>Screenshots and videos you shared</strong></div>{t.attachments.filter((x) => !x.messageId && x.state !== "EXPIRED").map((x) => <div key={x.id}><a href={`/api/portal/${cfg.slug || window.location.pathname.split("/")[2]}/attachments/${x.id}`}>📎 {x.filename}</a></div>)}</div>}
       </div>
       {t.canReply ? (
         <div className="pt-card"><h2>Add a reply</h2>

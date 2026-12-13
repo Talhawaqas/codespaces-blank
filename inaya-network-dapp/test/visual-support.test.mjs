@@ -213,7 +213,7 @@ test("escalation from the support agent links its screenshots and says so", asyn
   const r1 = await runSupportTool("escalate_to_team", { summary: "Cannot invite", details: "Tried twice." }, ctx);
   const r2 = await runSupportTool("escalate_to_team", { summary: "Still cannot invite", details: "Different words." }, ctx);
   assert.equal(r1.ticketNumber, r2.ticketNumber, "one ticket per conversation");
-  assert.match(r1.message, /1 screenshot\(s\) are attached/);
+  assert.match(r1.message, /1 screenshot\(s\) or video\(s\) are attached/);
 });
 
 test("A14: retention deletes unsent screenshots after the window and ticket screenshots after closure (legal hold kept)", async () => {
@@ -292,4 +292,127 @@ test("Founder switch: INAYA_VISUAL_SUPPORT_ON / INAYA_VISUAL_AI_ON turn the desk
     process.env.INAYA_VISUAL_SUPPORT_OFF = "1";
     cfg = await (await cfgRoute.GET()).json(); assert.equal(cfg.visual.enabled, false);
   } finally { delete process.env.INAYA_VISUAL_SUPPORT_ON; delete process.env.INAYA_VISUAL_AI_ON; delete process.env.INAYA_VISUAL_SUPPORT_OFF; }
+});
+
+// ------------------------------------------------------------------------------------------- Phase 2: videos
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as VV from "../src/lib/support/visualVideo.js";
+import { __setAiFileProvider } from "../src/lib/workflows/ai.js";
+
+let ffmpegOk = true; try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); } catch { ffmpegOk = false; }
+const vdir = mkdtempSync(join(tmpdir(), "vsvid-"));
+const makeVideo = (name, args) => { const p = join(vdir, name); execFileSync("ffmpeg", ["-y", "-v", "error", ...args, p]); return readFileSync(p); };
+const decodes = (buf, ext) => { const p = join(vdir, `check.${ext}`); writeFileSync(p, buf); try { execFileSync("ffmpeg", ["-v", "error", "-i", p, "-f", "null", "-"], { stdio: "pipe" }); return true; } catch { return false; } };
+const vreq = async (method, path, token, body, raw) => {
+  const m = path.endsWith("/video") ? await route("vstart", "../src/app/api/help/visual/video/route.js") : await route("vpart", "../src/app/api/help/visual/video/[id]/route.js");
+  const id = path.split("/video/")[1]?.split("?")[0];
+  const r = raw
+    ? new NextRequest(`http://localhost${path}`, { method, headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" }, body: raw })
+    : req(method, path, { token, body });
+  const res = await m[method](r, { params: Promise.resolve({ id }) });
+  return { status: res.status, body: await res.json() };
+};
+const sendVideo = async (token, buf, name = "clip.mp4") => {
+  const s = await vreq("POST", "/api/help/visual/video", token, { filename: name, sizeBytes: buf.length });
+  if (s.status !== 201) return s;
+  for (let i = 0; i < s.body.parts; i++) {
+    const p = await vreq("PUT", `/api/help/visual/video/${s.body.uploadId}?part=${i}`, token, null, buf.subarray(i * s.body.chunkBytes, (i + 1) * s.body.chunkBytes));
+    if (p.status !== 200) return p;
+  }
+  return vreq("POST", `/api/help/visual/video/${s.body.uploadId}`, token, {});
+};
+
+test("Video: off until the video switch is on; images keep working", { skip: !ffmpegOk && "ffmpeg not installed" }, async () => {
+  await enable({ videoEnabled: false });
+  const buf = makeVideo("off.mp4", ["-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=2", "-pix_fmt", "yuv420p"]);
+  const r = await sendVideo(custToken, buf); assert.equal(r.status, 403); assert.equal(r.body.reasonCode, "VIDEO_DISABLED");
+  const cfg = await (await (await route("cfgv", "../src/app/api/help/config/route.js")).GET()).json(); assert.equal(cfg.visual.video, null);
+  assert.equal((await upload(custToken, await png())).status, 201);
+});
+
+test("Video: sent in pieces, location metadata blanked, still plays, private to the uploader, read by the AI with consent", { skip: !ffmpegOk && "ffmpeg not installed" }, async () => {
+  await enable({ videoEnabled: true });
+  const cfg = await (await (await route("cfgv2", "../src/app/api/help/config/route.js")).GET()).json();
+  assert.equal(cfg.visual.video.maxSeconds, 60); assert.equal(cfg.visual.video.chunkBytes, 3 * 1024 * 1024);
+  // ~7 MB so it takes three pieces; GPS + device tags written into the file
+  const buf = makeVideo("gps.mov", ["-f", "lavfi", "-i", "color=c=gray:s=640x480:r=30:d=6,noise=alls=80:allf=t", "-f", "lavfi", "-i", "anoisesrc=d=6", "-c:v", "libx264", "-b:v", "9M", "-maxrate", "9M", "-bufsize", "9M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-metadata", "location=+40.7128-074.0060/", "-metadata", "make=TestPhoneMaker", "-metadata", "model=SecretModel9"]);
+  assert.ok(buf.includes(Buffer.from("+40.7128")), "fixture carries a location"); assert.ok(buf.length > 6 * 1024 * 1024, `fixture is ${buf.length} bytes`);
+  const r = await sendVideo(custToken, buf, "bug.mov");
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const a = r.body.attachment; assert.equal(a.mediaType, "video"); assert.equal(a.state, "PENDING"); assert.ok(a.durationSec >= 5.5 && a.durationSec <= 6.5, `duration ${a.durationSec}`);
+  const { ObjectId } = await import("mongodb");
+  const rec = await sc.supportAttachments.findOne({ _id: new ObjectId(a.id) });
+  assert.equal(rec.contentType, "video/quicktime"); assert.equal(rec.partKeys.length, 0); assert.equal(rec.scan.status, "CLEAN");
+  const stored = await V.readOwnVisual({ deskOrgId: D.oid, id: a.id, email: custEmail });
+  assert.equal(stored.buffer.length, buf.length, "same size: metadata blanked in place");
+  assert.ok(!stored.buffer.includes(Buffer.from("+40.7128")) && !stored.buffer.includes(Buffer.from("SecretModel9")), "location and device removed");
+  assert.ok(decodes(stored.buffer, "mov"), "the cleaned video still plays");
+  assert.equal(await V.readOwnVisual({ deskOrgId: D.oid, id: a.id, email: otherEmail }), null);
+  // no consent: nothing goes to the AI
+  calls.length = 0; const s = await settings();
+  assert.equal((await V.analyzeVisual({ deskOrgId: D.oid, settings: s, id: a.id, email: custEmail })).status, "NO_CONSENT"); assert.equal(calls.length, 0);
+  await V.setVisualConsent({ deskOrgId: D.oid, id: a.id, email: custEmail, grant: true, policyVersion: V.VISION_PROVIDER.policyVersion });
+  script = () => ({ readable: true, screen: "Team", errorText: "Invitation could not be sent", observed: ["0:02 clicks Invite", "0:04 red error 'Invitation could not be sent'"], inferred: ["the email address may be wrong"], sensitiveData: false, confidence: 0.85 });
+  const res = await V.analyzeVisual({ deskOrgId: D.oid, settings: s, id: a.id, email: custEmail, question: "why does invite fail" });
+  script = null;
+  assert.equal(res.status, "OK"); assert.equal(res.media, "video");
+  const sent = JSON.stringify(calls.at(-1)); assert.ok(sent.includes("video/quicktime") && sent.includes("inlineData"), "small video goes inline");
+  const ev = V.observationsForAgent([res]); assert.match(ev, /Video 1: OBSERVED/); assert.match(ev, /0:04 red error/);
+  // linked to a ticket like a screenshot
+  const t = await createHelpTicket({ session: { email: custEmail }, subject: "Invite broken", description: "See the video of the invite failing.", attachmentIds: [a.id] });
+  assert.equal(t.screenshots.linked, 1);
+});
+
+test("Video: refused when too long, not a video, a renamed image, or a piece is the wrong size", { skip: !ffmpegOk && "ffmpeg not installed" }, async () => {
+  await enable({ videoEnabled: true });
+  const long = makeVideo("long.mp4", ["-f", "lavfi", "-i", "testsrc=size=64x48:rate=5:duration=70", "-pix_fmt", "yuv420p"]);
+  const r1 = await sendVideo(custToken, long); assert.equal(r1.status, 400); assert.equal(r1.body.reasonCode, "TOO_LONG");
+  const fake = await png(); const r2 = await sendVideo(custToken, fake, "fake.mp4"); assert.equal(r2.status, 400); assert.equal(r2.body.reasonCode, "UNSUPPORTED_TYPE");
+  const s = await vreq("POST", "/api/help/visual/video", custToken, { filename: "x.mp4", sizeBytes: 5 * 1024 * 1024 });
+  const bad = await vreq("PUT", `/api/help/visual/video/${s.body.uploadId}?part=0`, custToken, null, Buffer.alloc(1000)); assert.equal(bad.status, 400);
+  assert.equal((await vreq("PUT", `/api/help/visual/video/${s.body.uploadId}?part=0`, otherToken, null, Buffer.alloc(3 * 1024 * 1024))).status, 404, "another person cannot add to it");
+  assert.equal((await vreq("POST", `/api/help/visual/video/${s.body.uploadId}`, custToken, {})).status, 409, "incomplete upload cannot finish");
+  const big = await vreq("POST", "/api/help/visual/video", custToken, { filename: "big.mp4", sizeBytes: 51 * 1024 * 1024 }); assert.equal(big.status, 413);
+  // an unfinished upload is cleaned up by retention after it expires
+  const later = Date.now() + 25 * 3600000; await V.runVisualRetention({ now: later, orgIds: [D.oid] });
+  const { ObjectId } = await import("mongodb");
+  assert.equal((await sc.supportAttachments.findOne({ _id: new ObjectId(s.body.uploadId) })).state, "EXPIRED");
+});
+
+test("Video: WebM is accepted; a large video goes through the provider's file service and is deleted after", { skip: !ffmpegOk && "ffmpeg not installed" }, async () => {
+  await enable({ videoEnabled: true });
+  const webm = makeVideo("w.webm", ["-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=3", "-c:v", "libvpx", "-b:v", "200k"]);
+  const r = await sendVideo(custToken, webm, "screen.webm"); assert.equal(r.status, 201, JSON.stringify(r.body)); assert.equal(r.body.attachment.contentType, "video/webm");
+  const s = await settings();
+  const id = r.body.attachment.id;
+  await V.setVisualConsent({ deskOrgId: D.oid, id, email: custEmail, grant: true, policyVersion: V.VISION_PROVIDER.policyVersion });
+  // force the file-service path for this check
+  const { ObjectId } = await import("mongodb");
+  const big = Buffer.concat([webm, Buffer.alloc(15 * 1024 * 1024)]);
+  const rec = await sc.supportAttachments.findOne({ _id: new ObjectId(id) });
+  const { storeSupportObject } = await import("../src/lib/support/attachments.js");
+  await storeSupportObject({ orgId: D.oid, key: rec.storage.key, buffer: big, contentType: "video/webm", actorEmail: custEmail });
+  await sc.supportAttachments.updateOne({ _id: rec._id }, { $set: { "storage.versionId": null } });
+  const fileCalls = [];
+  __setAiFileProvider(async ({ buffer, mimeType }, fn) => { fileCalls.push({ size: buffer.length, mimeType }); try { return await fn({ fileData: { fileUri: "files/test-1", mimeType } }); } finally { fileCalls.push("deleted"); } });
+  calls.length = 0;
+  script = () => ({ readable: true, observed: ["0:01 Settings page"], sensitiveData: false, confidence: 0.8 });
+  const res = await V.analyzeVisual({ deskOrgId: D.oid, settings: s, id, email: custEmail });
+  script = null; __setAiFileProvider(null);
+  assert.equal(res.status, "OK"); assert.equal(fileCalls[0].mimeType, "video/webm"); assert.equal(fileCalls.at(-1), "deleted");
+  assert.ok(JSON.stringify(calls.at(-1)).includes("files/test-1") && !JSON.stringify(calls.at(-1)).includes("inlineData"));
+});
+
+test("Video unit: MP4/MOV metadata boxes are blanked without moving media data", async () => {
+  const box = (type, payload) => { const b = Buffer.alloc(8 + payload.length); b.writeUInt32BE(b.length, 0); b.write(type, 4, "latin1"); payload.copy(b, 8); return b; };
+  const mvhd = Buffer.alloc(100); mvhd[0] = 0; mvhd.writeUInt32BE(1000, 12); mvhd.writeUInt32BE(5000, 16);
+  const file = Buffer.concat([box("ftyp", Buffer.from("isom\0\0\0\0isom")), box("moov", Buffer.concat([box("mvhd", mvhd), box("udta", box("©xyz", Buffer.from("+51.5-000.1/")))])), box("mdat", Buffer.from("MEDIA-BYTES"))]);
+  const out = VV.cleanIsoBmff(file);
+  assert.equal(out.durationSec, 5); assert.equal(out.buffer.length, file.length); assert.ok(!out.buffer.includes(Buffer.from("+51.5")));
+  assert.ok(out.buffer.includes(Buffer.from("MEDIA-BYTES"))); assert.equal(out.buffer.indexOf("MEDIA-BYTES"), file.indexOf("MEDIA-BYTES"));
+  assert.equal(VV.cleanIsoBmff(file.subarray(0, 40)).reasonCode, "CORRUPT");
+  assert.equal(VV.sniffVideo(Buffer.from("not a video at all")), null);
 });

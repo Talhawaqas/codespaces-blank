@@ -168,7 +168,9 @@ function TicketWorkspace({ orgId, ticketId, has, me, onClose, onOpen }) {
               <ul className="flex flex-wrap gap-3" aria-label="Ticket attachments">
                 {(d.attachments || []).filter((a) => !a.messageId).map((a) => (
                   <li key={a.id} className="text-xs">
-                    {a.preview
+                    {a.preview && String(a.contentType || "").startsWith("video/")
+                      ? <video src={`/api/orgs/support/visual/${a.id}?${q(orgId)}`} controls preload="metadata" aria-label={`Customer video ${a.filename}`} className="h-40 max-w-[300px] rounded border border-white/10 bg-black" />
+                      : a.preview
                       ? <a href={`/api/orgs/support/visual/${a.id}?${q(orgId)}`} target="_blank" rel="noreferrer" aria-label={`Open ${a.filename}`}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/api/orgs/support/visual/${a.id}?${q(orgId)}`} alt={`Customer screenshot ${a.filename}`} className="h-28 max-w-[220px] rounded border border-white/10 object-contain" loading="lazy" /></a>
                       : a.state === "EXPIRED" ? <span className="text-[var(--inaya-text-muted)]">{a.filename} (deleted by the retention policy)</span> : null}
                     {a.state !== "EXPIRED" && <a className="mt-1 block underline" href={`/api/orgs/support/attachments/${a.id}?${q(orgId)}`}>📎 {a.filename}</a>}

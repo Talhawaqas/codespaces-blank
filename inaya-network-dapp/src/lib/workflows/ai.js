@@ -35,6 +35,33 @@ const SEVERITIES = ["low", "medium", "high", "critical"];
 let providerOverride = null;
 /** Test seam: replaces the model call with a scripted function. Never set in production code. */
 export function __setAiProvider(fn) { providerOverride = fn; }
+let fileOverride = null;
+/** Test seam for withModelFile (tests never upload to the provider). */
+export function __setAiFileProvider(fn) { fileOverride = fn; }
+
+/**
+ * Uploads a large media file (e.g. a support video) to the provider's file service for ONE call, waits until it is
+ * ready, runs fn(part) with a fileData part, and deletes the file straight after (the provider also expires it).
+ */
+export async function withModelFile({ buffer, mimeType, timeoutMs = 45000 }, fn) {
+  if (fileOverride) return fileOverride({ buffer, mimeType }, fn);
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw Object.assign(new Error("The AI model is not configured on this server (GEMINI_API_KEY)."), { retryable: false, code: "AI_NOT_CONFIGURED" });
+  const ai = new GoogleGenAI({ apiKey: key });
+  let f = await withTimeout(ai.files.upload({ file: new Blob([buffer], { type: mimeType }), config: { mimeType } }), timeoutMs, "The AI file upload");
+  try {
+    const t0 = Date.now();
+    while (f.state === "PROCESSING") {
+      if (Date.now() - t0 > timeoutMs) throw Object.assign(new Error("The AI file service took too long."), { code: "TIMEOUT", retryable: true });
+      await new Promise((r) => setTimeout(r, 1500));
+      f = await ai.files.get({ name: f.name });
+    }
+    if (f.state === "FAILED") throw Object.assign(new Error("The AI file service could not process the file."), { code: "AI_ERROR" });
+    return await fn({ fileData: { fileUri: f.uri, mimeType: f.mimeType || mimeType } });
+  } finally {
+    ai.files.delete({ name: f.name }).catch(() => {});
+  }
+}
 
 export async function callModel({ model, system, contents, config, timeoutMs }) {
   if (providerOverride) return providerOverride({ model, system, contents, config });

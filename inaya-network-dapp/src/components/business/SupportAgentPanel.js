@@ -9,7 +9,7 @@
 // drop), and official help images come back under the assistant's reply. Text-only support is unchanged.
 
 import { useEffect, useRef, useState } from "react";
-import { useScreenshots, CoverUpDialog, ScreenshotTray, AiConsentChoice, PRIVACY_WARNING, grantConsent } from "../support/ScreenshotComposer.js";
+import { useScreenshots, CoverUpDialog, ScreenshotTray, AiConsentChoice, PRIVACY_WARNING, grantConsent, AttachMenu } from "../support/ScreenshotComposer.js";
 
 const GREETING = "Hi, I'm the Inaya support assistant. Tell me what's wrong or what you're trying to do, and I'll check your account and fix it if I can. If I can't, I'll pass it to the team.";
 const SUGGESTIONS = ["My company name is missing", "A teammate didn't get their invite", "How do I pay for a package?", "I can't see the modules I need"];
@@ -25,7 +25,6 @@ export default function SupportAgentPanel({ orgId, open, onClose }) {
   const [notice, setNotice] = useState("");
   const [dragging, setDragging] = useState(false);
   const convRef = useRef(newConversationId());
-  const fileRef = useRef(null);
   const endRef = useRef(null);
   const limits = config?.visual?.enabled ? config.visual : null;
   const shots = useScreenshots({ limits });
@@ -34,14 +33,20 @@ export default function SupportAgentPanel({ orgId, open, onClose }) {
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
   if (!open) return null;
 
-  const addFiles = (files) => { if (!limits) return; const { rejected } = shots.add(files, { orgId, surface: "help" }); setNotice(rejected.join(" ")); };
+  const addFiles = (files) => {
+    if (!limits) return;
+    const list = [...(files || [])]; const vids = list.filter((f) => f.type.startsWith("video/")); const imgs = list.filter((f) => !f.type.startsWith("video/"));
+    const { rejected } = shots.add(imgs, { orgId, surface: "help" }); setNotice(rejected.join(" "));
+    if (vids.length) addVideo(vids[0]);
+  };
+  const addVideo = async (file) => { if (!limits?.video) { setNotice("Videos can't be sent right now."); return; } const { rejected } = await shots.addVideo(file, { orgId, surface: "help" }); if (rejected.length) setNotice(rejected.join(" ")); };
   const onPaste = (e) => { const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/")); if (files.length && limits) { e.preventDefault(); addFiles(files); } };
 
   async function send(text) {
-    const content = String(text || "").trim() || (shots.readyIds.length ? "Here is a screenshot of the problem." : "");
+    const content = String(text || "").trim() || (shots.readyIds.length ? (shots.items.some((x) => x.kind === "video" && x.status === "ready") ? "Here is a video of the problem." : "Here is a screenshot of the problem.") : "");
     if (!content || busy || shots.busy) return;
     const ids = shots.readyIds;
-    const thumbs = shots.items.filter((x) => x.status === "ready").map((x) => x.url);
+    const thumbs = shots.items.filter((x) => x.status === "ready").map((x) => ({ url: x.url, video: x.kind === "video" }));
     if (ids.length && aiOk && limits?.aiEnabled) await grantConsent(ids, limits.provider.policyVersion);
     const next = [...messages, { role: "user", content, attachmentIds: ids, thumbs, aiAllowed: ids.length ? aiOk && !!limits?.aiEnabled : undefined }];
     setMessages(next);
@@ -90,7 +95,7 @@ export default function SupportAgentPanel({ orgId, open, onClose }) {
                 {m.thumbs?.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {m.thumbs.map((u, k) => <img key={k} src={u} alt={`Screenshot ${k + 1} you sent`} className="w-16 h-12 object-cover rounded" />)}
+                    {m.thumbs.map((t, k) => (t.video ? <video key={k} src={t.url} controls muted playsInline preload="metadata" aria-label={`Video ${k + 1} you sent`} className="w-40 rounded bg-black" /> : <img key={k} src={t.url} alt={`Screenshot ${k + 1} you sent`} className="w-16 h-12 object-cover rounded" />))}
                     <p className="w-full text-[10px] opacity-80">{m.aiAllowed ? "The assistant may read these." : "For the support team only."}</p>
                   </div>
                 )}
@@ -133,15 +138,14 @@ export default function SupportAgentPanel({ orgId, open, onClose }) {
           <div className="flex gap-2">
             {limits && (
               <>
-                <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-                <button type="button" onClick={() => fileRef.current?.click()} aria-label="Add a screenshot" title="Add a screenshot (or paste / drop one)" className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl text-2xl leading-none font-light border border-[var(--inaya-overlay-15)] text-[var(--inaya-text-primary)]"><span aria-hidden="true">+</span></button>
+                <AttachMenu limits={limits} onImages={addFiles} onVideo={addVideo} />
               </>
             )}
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onPaste={onPaste}
-              placeholder={limits ? "Describe the problem (you can paste a screenshot)…" : "Describe the problem…"}
+              placeholder={limits ? (limits.video ? "Describe the problem (press + for a screenshot or video)…" : "Describe the problem (you can paste a screenshot)…") : "Describe the problem…"}
               maxLength={2000}
               aria-label="Your message"
               className="flex-1 bg-[var(--inaya-input,transparent)] border border-[var(--inaya-overlay-15)] rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)]"

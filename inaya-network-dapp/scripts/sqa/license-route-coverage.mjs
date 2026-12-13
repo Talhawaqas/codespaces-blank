@@ -25,6 +25,8 @@ export const JUSTIFIED = {
   "help/visual": "Visual Support: a signed-in user shares a screenshot with Inaya's own support desk; part of 'Contact support', which stays open for a suspended company (SOW 9.2).",
   "help/visual/[id]": "Visual Support: the uploader's own screenshot preview/removal on Inaya's desk; no company data of the customer's organization.",
   "help/visual/[id]/consent": "Visual Support: the uploader's AI-consent choice for their own screenshot on Inaya's desk.",
+  "help/visual/video": "Visual Support: a signed-in user starts a video upload to Inaya's own support desk (Contact support stays open for a suspended company).",
+  "help/visual/video/[id]": "Visual Support: pieces and completion of the uploader's own video upload on Inaya's desk.",
   "orgs/session": "Sign-in state and the company list: needed to reach Billing and export while restricted.",
   "orgs/logout": "Signing out.",
   "orgs/login/request": "Requesting a sign-in link (no company data).",

@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS = {
   rate: { ticketsPerHour: 10, repliesPerHour: 30, chatPerHour: 60, apiPerMinute: 120, loginPerHour: 8 },
   attachments: { maxBytes: 25 * 1024 * 1024, maxPerMessage: 5 },
   // AI Visual Support SOW (Dec 2026): screenshots in support conversations and official help images. Off until the desk turns it on.
-  visual: { enabled: false, aiEnabled: false, maxImageBytes: 10 * 1024 * 1024, maxImagesPerMessage: 5, maxTotalBytes: 25 * 1024 * 1024, pendingHours: 24, evidenceDaysAfterClose: 90, uploadsPerHour: 30, aiPerUserPerDay: 20, aiPerDeskPerDay: 300 },
+  visual: { enabled: false, aiEnabled: false, maxImageBytes: 10 * 1024 * 1024, maxImagesPerMessage: 5, maxTotalBytes: 25 * 1024 * 1024, pendingHours: 24, evidenceDaysAfterClose: 90, uploadsPerHour: 30, aiPerUserPerDay: 20, aiPerDeskPerDay: 300, videoEnabled: false, maxVideoBytes: 50 * 1024 * 1024, maxVideoSeconds: 60, maxVideosPerMessage: 1 },
   scan: { mode: "static" }, // "static": built-in inspection (+ any engine the platform has configured); "engine_required": refuse files when no antivirus engine answers
   sso: { enabled: false, issuer: "", clientId: "", label: "Company sign-in", allowedDomains: [], requireVerifiedEmail: true },
   customerTiers: ["STANDARD", "PRIORITY", "ENTERPRISE"],
@@ -109,6 +109,10 @@ export async function updateSettings({ orgId, patch, actorEmail }) {
     if (!int(v.pendingHours, 1, 168)) errors.push("visual.pendingHours must be 1-168.");
     if (!int(v.evidenceDaysAfterClose, 1, 3650)) errors.push("visual.evidenceDaysAfterClose must be 1-3650.");
     for (const k of ["uploadsPerHour", "aiPerUserPerDay", "aiPerDeskPerDay"]) if (!int(v[k], 0, 100000)) errors.push(`visual.${k} must be 0-100000.`);
+    if (typeof v.videoEnabled !== "boolean") errors.push("visual.videoEnabled must be true or false.");
+    if (!int(v.maxVideoBytes, 1024 * 1024, 100 * 1024 * 1024)) errors.push("visual.maxVideoBytes must be between 1 MB and 100 MB.");
+    if (!int(v.maxVideoSeconds, 5, 300)) errors.push("visual.maxVideoSeconds must be 5-300.");
+    if (!int(v.maxVideosPerMessage, 1, 3)) errors.push("visual.maxVideosPerMessage must be 1-3.");
   }
   if (p.sso) {
     const so = next.sso;

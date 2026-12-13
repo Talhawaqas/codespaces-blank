@@ -5,9 +5,9 @@
 // Business Workspace > Help & Support: any signed-in member asks Inaya's own support desk for help. Posts to /api/help/ticket, which files the ticket in
 // the same Customer Support module the customer portal uses. The requester is the signed-in account; nothing here chooses where the ticket goes.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Note } from "./nas/ui";
-import { useScreenshots, CoverUpDialog, ScreenshotTray, PRIVACY_WARNING } from "../support/ScreenshotComposer.js";
+import { useScreenshots, CoverUpDialog, ScreenshotTray, PRIVACY_WARNING, AttachMenu } from "../support/ScreenshotComposer.js";
 
 const CATEGORIES = ["General", "Billing", "Account", "Access", "Security", "Storage", "API", "Integration", "Migration", "Other"];
 const field = "w-full rounded border border-white/10 bg-transparent px-3 py-2 text-sm";
@@ -21,7 +21,7 @@ export default function HelpSupportView({ orgId }) {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   // Visual Support: screenshots go to the support team only (no AI on this form)
   const limits = config?.visual?.enabled ? config.visual : null;
-  const shots = useScreenshots({ limits }); const fileRef = useRef(null); const [notice, setNotice] = useState("");
+  const shots = useScreenshots({ limits }); const [notice, setNotice] = useState("");
   const addFiles = (files) => { const { rejected } = shots.add(files, { orgId, surface: "form" }); setNotice(rejected.join(" ")); };
 
   async function submit(e) {
@@ -46,7 +46,7 @@ export default function HelpSupportView({ orgId }) {
           <p className="text-sm font-medium">Thanks, we have your request: <span className="font-mono">{result.ticketNumber}</span></p>
           <p className="text-sm text-[var(--inaya-text-muted)]">Our team will reply by email. Keep the reference above if you need to follow up.</p>
           {result.screenshots && (result.screenshots.linked >= result.screenshots.requested
-            ? <p className="text-sm text-[var(--inaya-text-muted)]">{result.screenshots.linked} screenshot{result.screenshots.linked === 1 ? " is" : "s are"} attached to your request.</p>
+            ? <p className="text-sm text-[var(--inaya-text-muted)]">{result.screenshots.linked} {result.screenshots.linked === 1 ? "file is" : "files are"} attached to your request.</p>
             : <p className="text-sm text-amber-400">Your screenshots could not be attached. Please add them to the request in the support portal, or reply to our email with them.</p>)}
           {result.portalPath && <a className="inline-block text-sm underline" href={result.portalPath} target="_blank" rel="noreferrer">Track your requests in the support portal</a>}
           <div><button type="button" className="rounded border border-white/10 px-3 py-1.5 text-xs" onClick={() => setResult(null)}>Send another request</button></div>
@@ -58,10 +58,9 @@ export default function HelpSupportView({ orgId }) {
           <div><label htmlFor="help-description" className={label}>Describe what you need</label><textarea id="help-description" className={`${field} min-h-[140px]`} value={form.description} onChange={set("description")} maxLength={8000} required minLength={10} placeholder="What happened, what you expected, and any error message you saw. Please do not include passwords or private keys." /></div>
           {limits && (
             <div className="space-y-2">
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-              <button type="button" className="rounded border border-white/10 px-3 py-1.5 text-xs" onClick={() => fileRef.current?.click()}><span aria-hidden="true" className="mr-1 text-sm font-semibold">+</span>Add screenshots (optional)</button>
+              <AttachMenu compact={false} label={limits.video ? "Add screenshots or a video (optional)" : "Add screenshots (optional)"} limits={limits} onImages={addFiles} onVideo={async (f) => { const { rejected } = await shots.addVideo(f, { orgId, surface: "form" }); setNotice(rejected.join(" ")); }} />
               <ScreenshotTray shots={shots} />
-              <p className="text-[11px] text-[var(--inaya-text-muted)]">Up to {limits.maxImagesPerMessage} PNG, JPEG or WebP images. Only the Inaya support team sees them. {PRIVACY_WARNING}</p>
+              <p className="text-[11px] text-[var(--inaya-text-muted)]">Up to {limits.maxImagesPerMessage} PNG, JPEG or WebP images{limits.video ? `, or a video of up to ${limits.video.maxSeconds} seconds (MP4, MOV or WebM, ${Math.round(limits.video.maxBytes / 1048576)} MB)` : ""}. Only the Inaya support team sees them. {PRIVACY_WARNING}</p>
               {notice && <p className="text-[11px] text-red-400" role="alert">{notice}</p>}
             </div>
           )}

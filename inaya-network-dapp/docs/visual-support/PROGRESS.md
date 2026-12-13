@@ -44,3 +44,6 @@ Not started. Video and live screen sharing need their own privacy, cost and thre
 
 ## 13 Dec 2026: enabled on Inaya's desk
 Founder approved provider, consent wording, retention and quotas. Production env `INAYA_VISUAL_SUPPORT_ON=1` and `INAYA_VISUAL_AI_ON=1` (Inaya's desk only). `INAYA_VISUAL_SUPPORT_OFF=1` / `INAYA_VISUAL_AI_OFF=1` still switch it off.
+
+## 13 Dec 2026: video (Phase 2) approved and built
+Founder approved videos with AI reading: MP4/MOV/WebM, 60 s, 50 MB, 1 per message, same consent box (policy vs-consent-2026-12-14), same retention. Sent in 3 MB pieces; MP4/MOV metadata boxes (udta/meta/uuid: GPS, device) blanked in place; scanned; videos over 14 MB go to Gemini's file service for one answer and are deleted after. Switch: INAYA_VISUAL_VIDEO_ON=1, off: INAYA_VISUAL_VIDEO_OFF=1. Customization Studio: hint under Publish explains it turns on after Save draft.

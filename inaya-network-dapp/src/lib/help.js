@@ -26,7 +26,7 @@ export async function getSupportDesk() {
   let settings = await getSettings(id);
   // founder-approved switch for Inaya's own desk (env, not secret): turns on screenshots and, separately, the AI reading of them
   if (process.env.INAYA_VISUAL_SUPPORT_ON === "1") {
-    settings = { ...settings, visual: { ...(settings.visual || {}), enabled: true, ...(process.env.INAYA_VISUAL_AI_ON === "1" ? { aiEnabled: true } : {}) } };
+    settings = { ...settings, visual: { ...(settings.visual || {}), enabled: true, ...(process.env.INAYA_VISUAL_AI_ON === "1" ? { aiEnabled: true } : {}), ...(process.env.INAYA_VISUAL_VIDEO_ON === "1" ? { videoEnabled: true } : {}) } };
   }
   return { orgId: id, settings, portalPath: settings.portalEnabled && settings.portalSlug ? `/portal/${settings.portalSlug}` : null };
 }

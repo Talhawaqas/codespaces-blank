@@ -228,6 +228,7 @@ export default function CustomizationStudio({ orgId, onPublished, onNavigate = n
           <button className={primaryBtn} onClick={publish} disabled={busy || !st?.draft || dirty}>Publish</button>
           {st?.draft && <button className={btn} onClick={discard} disabled={busy}>Discard draft</button>}
           {dirty && <span className={`text-[12px] ${muted}`}>Unsaved changes</span>}
+          <p className={`basis-full text-[12px] ${muted}`} role="status">{dirty ? "To turn on Publish, press “Save draft & preview” first. Publish then makes the draft live for everyone in your company." : !st?.draft ? "Make a change above and press “Save draft & preview”. Publish turns on once a draft is saved." : "Your draft is saved. Check the preview below, then press Publish to make it live."}</p>
         </div>
       )}
 
