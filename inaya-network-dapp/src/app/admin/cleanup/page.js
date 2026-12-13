@@ -54,6 +54,21 @@ function StorageSection() {
           <Card label="Added today" value={s.recent} tone={TONE.recent} /><Card label="Not checked" value={s.unchecked} />
         </div>
       )}
+      {rep?.buckets?.length > 0 && (
+        <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-3 text-[13px] text-[#cbd5e1] space-y-1">
+          <p className="text-white font-bold">Every bucket on this Filebase account{rep.accountFiles != null ? `: ${rep.accountFiles} files in total` : ""}</p>
+          {rep.buckets.map((b) => <p key={b.name}>{b.name}{b.current ? " (the app's bucket)" : ""}: {b.files == null ? "could not be read" : `${b.files} files`}</p>)}
+          <p className="text-[#94a3b8] text-[12px]">Filebase counts every file in every bucket towards the 500. Files in other buckets are not used by the app and are not deleted from this page.</p>
+        </div>
+      )}
+      {rep?.groups?.length > 0 && (
+        <div className="overflow-x-auto bg-[#090d16]/80 border border-white/5 rounded-xl">
+          <table className="w-full text-[12px] text-[#cbd5e1]">
+            <thead className="text-[#94a3b8] text-left"><tr>{["What the files are", "Files", "Size", "Status"].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+            <tbody>{rep.groups.map((g) => <tr key={g.group} className="border-t border-white/5"><td className="p-2 text-white">{g.group}</td><td className="p-2">{g.files}</td><td className="p-2 whitespace-nowrap">{mb(g.bytes)}</td><td className="p-2">{Object.entries(g.statuses).map(([k, v]) => `${SHORT[k]} ${v}`).join(" · ")}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2 items-end">
         <label className="text-[11px] text-[#94a3b8]">Show<br /><select className={input} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">All</option>{Object.entries(SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <button className={ghost} onClick={load} disabled={busy}>Refresh</button>
@@ -69,11 +84,12 @@ function StorageSection() {
       )}
       <div className="overflow-x-auto bg-[#090d16]/80 border border-white/5 rounded-xl">
         <table className="w-full text-[12px] text-[#cbd5e1]">
-          <thead className="text-[#94a3b8] text-left"><tr>{["", "File", "Status", "Size", "Added"].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+          <thead className="text-[#94a3b8] text-left"><tr>{["", "File", "What", "Status", "Size", "Added"].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
           <tbody>{rows.slice(0, 1000).map((r) => (
             <tr key={r.key} className="border-t border-white/5">
               <td className="p-2">{r.status === "unused" && <input type="checkbox" checked={picked.has(r.key)} onChange={() => toggle(r.key)} aria-label={`Tick ${r.key}`} />}</td>
               <td className="p-2 font-mono text-[11px] break-all max-w-[420px]">{r.key}</td>
+              <td className="p-2 text-[#94a3b8]">{r.group}</td>
               <td className={`p-2 ${TONE[r.status]}`} title={rep.statusLabels[r.status]}>{SHORT[r.status]}{r.deletedRecords ? " (file deleted)" : ""}</td>
               <td className="p-2 whitespace-nowrap">{mb(r.size)}</td>
               <td className="p-2 whitespace-nowrap">{String(r.lastModified || "").slice(0, 10)}</td>
@@ -89,7 +105,14 @@ function StorageSection() {
 function CompaniesSection() {
   const [list, setList] = useState(null); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [preview, setPreview] = useState(null); const [confirm, setConfirm] = useState(""); const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { setErr(""); try { setList((await api("/api/admin/cleanup?view=companies")).companies); } catch (e) { setErr(e.message); } }, []);
+  const [picked, setPicked] = useState(() => new Set()); const [bulkConfirm, setBulkConfirm] = useState("");
+  const load = useCallback(async () => { setErr(""); try { setList((await api("/api/admin/cleanup?view=companies")).companies); setPicked(new Set()); setBulkConfirm(""); } catch (e) { setErr(e.message); } }, []);
+  const toggle = (id) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  async function removeMany() {
+    setErr(""); setMsg(""); setBusy(true);
+    try { const r = await api("/api/admin/cleanup", { action: "delete_companies", orgIds: [...picked], confirmCount: Number(bulkConfirm) }); setMsg(`Deleted ${r.deleted} compan${r.deleted === 1 ? "y" : "ies"} (${r.records} records).${r.skipped ? ` Kept ${r.skipped} that are not test companies.` : ""} ${r.note || ""}`); setPreview(null); await load(); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
   useEffect(() => { load(); }, [load]);
   async function open(c) { setErr(""); setMsg(""); setConfirm(""); try { setPreview(await api(`/api/admin/cleanup?view=company&orgId=${c.orgId}`)); } catch (e) { setErr(e.message); } }
   async function remove() {
@@ -103,9 +126,24 @@ function CompaniesSection() {
       <p className="text-[#94a3b8] text-[13px]">Only companies whose owner uses inayanetwork.com or a reserved test domain are listed. Inaya&apos;s support desk is never listed. Deleting removes the company and every record that carries its id.</p>
       {err && <p className="text-red-300 text-[13px]" role="alert">{err}</p>}
       {msg && <p className="text-emerald-300 text-[13px]" role="status">{msg}</p>}
+      {list?.length > 0 && (
+        <div className="flex flex-wrap gap-2 items-end">
+          <span className="text-[13px] text-[#cbd5e1]">{list.length} test compan{list.length === 1 ? "y" : "ies"}</span>
+          <button className={ghost} onClick={() => setPicked(new Set(list.map((c) => c.orgId)))}>Tick all ({list.length})</button>
+          <button className={ghost} onClick={() => setPicked(new Set())} disabled={!picked.size}>Clear ticks</button>
+        </div>
+      )}
+      {picked.size > 0 && (
+        <div className="flex flex-wrap gap-2 items-end bg-red-500/5 border border-red-400/20 rounded-xl p-3">
+          <p className="text-[#cbd5e1] text-[13px] w-full">You ticked <b className="text-white">{picked.size}</b> compan{picked.size === 1 ? "y" : "ies"}. Each is checked again before deleting. This cannot be undone. Type {picked.size} to confirm.</p>
+          <input className={input} inputMode="numeric" value={bulkConfirm} onChange={(e) => setBulkConfirm(e.target.value)} placeholder={String(picked.size)} aria-label="Number of companies to delete" />
+          <button className={danger} onClick={removeMany} disabled={busy || Number(bulkConfirm) !== picked.size}>Delete {picked.size} compan{picked.size === 1 ? "y" : "ies"}</button>
+        </div>
+      )}
       <div className="bg-[#090d16]/80 border border-white/5 rounded-xl divide-y divide-white/5">
         {(list || []).map((c) => (
           <div key={c.orgId} className="p-3 flex flex-wrap items-center gap-2 text-[13px] text-[#cbd5e1]">
+            <input type="checkbox" className="h-5 w-5" checked={picked.has(c.orgId)} onChange={() => toggle(c.orgId)} aria-label={`Tick ${c.name} ${c.ownerEmail}`} />
             <span className="text-white font-bold">{c.name}</span><span className="text-[#94a3b8]">{c.ownerEmail}</span><span className="text-[#94a3b8]">{String(c.createdAt || "").slice(0, 10)}</span>
             <button className={`${ghost} ml-auto`} onClick={() => open(c)}>Review delete</button>
           </div>

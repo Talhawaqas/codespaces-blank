@@ -13,7 +13,7 @@
 //
 // Each action leaves a record in billing_requests (kind "admin_cleanup", no orgId field, so no company query sees it).
 
-import { S3Client, ListObjectsV2Command, DeleteObjectsCommand } from "@aws-sdk/client-s3";
+import { S3Client, ListObjectsV2Command, DeleteObjectsCommand, ListBucketsCommand } from "@aws-sdk/client-s3";
 import { connectToDatabase } from "./mongodb.js";
 import { toObjectId } from "./orgs.js";
 import { realStorageAllowed } from "./pinningProviders/testGuard.js";
@@ -45,6 +45,18 @@ function client() {
       } while (ContinuationToken);
       return out;
     },
+    async buckets() {
+      const r = await s3.send(new ListBucketsCommand({}));
+      const out = [];
+      for (const b of r.Buckets || []) {
+        let count = 0; let ContinuationToken;
+        try {
+          do { const page = await s3.send(new ListObjectsV2Command({ Bucket: b.Name, ContinuationToken })); count += (page.Contents || []).length; ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined; } while (ContinuationToken);
+          out.push({ name: b.Name, files: count, current: b.Name === bucket });
+        } catch { out.push({ name: b.Name, files: null, current: b.Name === bucket }); }
+      }
+      return out;
+    },
     async remove(keys) {
       let deleted = 0; const failed = [];
       for (let i = 0; i < keys.length; i += 500) {
@@ -68,6 +80,21 @@ export function parseObjectKey(key) {
   m = k.match(/^s3-compat-wallet:(0x[0-9a-fA-F]{40}):/);
   if (m) return { kind: "wallet", owner: m[1].toLowerCase() };
   return { kind: "other" };
+}
+
+/** Pure. A plain-words group for every object name, so "Not checked" files can be understood at a glance. */
+export function groupOf(key) {
+  const k = String(key || ""); const p = parseObjectKey(k);
+  if (p.kind === "piece") return "Large-file pieces (Workspace)";
+  if (p.kind === "workspace") return "Workspace files (S3-style)";
+  if (p.kind === "wallet") return "Wallet vault files";
+  if (k.startsWith("resilience_")) return "Storage self-check copies";
+  if (k.startsWith("inaya-sign-")) return "Signing certificates";
+  if (k.startsWith("inaya_backup_replica_")) return "Backup copies (unnamed)";
+  if (/_recovered_\d+$/.test(k)) return "Backup copies (recovered)";
+  if (/^[0-9a-f]{64}_[^/]+$/i.test(k)) return "Backup copies of uploads";
+  if (/_\d{13}_[0-9a-f]{8}$/.test(k)) return "Uploads (Workspace and dApp)";
+  return "Other";
 }
 
 export const STATUS = {
@@ -106,14 +133,17 @@ export async function storageReport() {
   const refOf = await referencesFor(objects);
   const rows = objects.map((o) => {
     const refs = refOf(o);
-    return { key: o.key, size: o.size, lastModified: o.lastModified, kind: o.parsed.kind, orgId: o.parsed.orgId || null, status: decideStatus(o.parsed, refs, o.lastModified), deletedRecords: refs.deleted };
+    return { key: o.key, group: groupOf(o.key), size: o.size, lastModified: o.lastModified, kind: o.parsed.kind, orgId: o.parsed.orgId || null, status: decideStatus(o.parsed, refs, o.lastModified), deletedRecords: refs.deleted };
   });
   const count = (s) => rows.filter((r) => r.status === s).length;
+  const groups = {}; for (const r of rows) { const g = (groups[r.group] ||= { group: r.group, files: 0, bytes: 0, statuses: {} }); g.files++; g.bytes += r.size; g.statuses[r.status] = (g.statuses[r.status] || 0) + 1; }
+  let buckets = null; try { buckets = client().buckets ? await client().buckets() : null; } catch { buckets = null; }
   return {
     generatedAt: new Date().toISOString(), limit: FILEBASE_FREE_LIMIT, total: rows.length,
     summary: { unused: count("unused"), in_use: count("in_use"), recent: count("recent"), unchecked: count("unchecked") },
     unusedBytes: rows.filter((r) => r.status === "unused").reduce((a, r) => a + r.size, 0),
-    statusLabels: STATUS, rows,
+    statusLabels: STATUS, groups: Object.values(groups).sort((a, b) => b.files - a.files), buckets,
+    accountFiles: buckets?.every((b) => b.files !== null) ? buckets.reduce((a, b) => a + b.files, 0) : null, rows,
   };
 }
 
@@ -172,6 +202,30 @@ export async function companyDeletePreview(orgId) {
   if (!gate.ok) return { error: gate.reason, status: org ? 403 : 404 };
   const { counts } = await companyCollections(db, org._id);
   return { orgId: String(org._id), name: org.name || "", ownerEmail: org.ownerEmail, records: counts.reduce((a, c) => a + c.count, 0), collections: counts };
+}
+
+/** Deletes several test companies at once. The founder must type the exact number. Each is re-checked first. */
+export async function deleteTestCompanies({ orgIds, confirmCount, actor }) {
+  const ids = [...new Set((Array.isArray(orgIds) ? orgIds : []).map(String))].filter((x) => /^[a-f0-9]{24}$/i.test(x));
+  if (!ids.length) return { error: "Tick at least one company.", status: 400 };
+  if (ids.length > 200) return { error: "At most 200 companies at a time.", status: 400 };
+  if (Number(confirmCount) !== ids.length) return { error: `Type the exact number of companies to delete (${ids.length}).`, status: 400 };
+  const { db } = await connectToDatabase();
+  const orgs = await db.collection("orgs").find({ _id: { $in: ids.map((x) => toObjectId(x)) } }, { projection: { name: 1, ownerEmail: 1 } }).toArray();
+  const ok = orgs.filter((o) => deletableCompany(o).ok);
+  const skipped = ids.length - ok.length;
+  if (!ok.length) return { ok: true, deleted: 0, records: 0, skipped };
+  const oids = ok.map((o) => o._id);
+  const filter = { $or: [{ orgId: { $in: oids } }, { orgId: { $in: oids.map(String) } }] };
+  const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !SKIP.test(n) && n !== "orgs");
+  let records = 0; const touched = [];
+  for (let i = 0; i < names.length; i += 16) {
+    const part = await Promise.all(names.slice(i, i + 16).map(async (name) => ({ name, n: (await db.collection(name).deleteMany(filter).catch(() => ({ deletedCount: 0 }))).deletedCount || 0 })));
+    for (const p of part) if (p.n) { records += p.n; touched.push(p.name); }
+  }
+  await db.collection("orgs").deleteMany({ _id: { $in: oids } });
+  await db.collection("billing_requests").insertOne({ kind: "admin_cleanup", action: "test_companies_deleted", at: new Date().toISOString(), by: actor, deletedOrgIds: oids.map(String), count: oids.length, records, collections: touched, skipped });
+  return { ok: true, deleted: oids.length, records, skipped, note: "Their stored files now show as no longer used under Filebase space." };
 }
 
 /** Deletes a test company and every record that carries its id. The founder must type the exact company name. */

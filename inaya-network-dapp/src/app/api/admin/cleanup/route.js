@@ -4,9 +4,10 @@
 //   GET ?view=company&orgId=               -> what deleting that company would remove (read-only)
 //   POST { action: "delete_unused", keys[], confirmCount }   -> deletes ticked files that nothing uses
 //   POST { action: "delete_company", orgId, confirmName }    -> deletes one test company
+//   POST { action: "delete_companies", orgIds[], confirmCount } -> deletes several test companies
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
-import { storageReport, deleteUnusedObjects, testCompanies, companyDeletePreview, deleteTestCompany } from "../../../../lib/adminCleanup.js";
+import { storageReport, deleteUnusedObjects, testCompanies, companyDeletePreview, deleteTestCompany, deleteTestCompanies } from "../../../../lib/adminCleanup.js";
 import { adminActorName } from "../../../../lib/licensing/config.js";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export async function POST(req) {
   let body; try { body = await req.json(); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
   try {
     if (body?.action === "delete_unused") return out(await deleteUnusedObjects({ keys: body.keys, confirmCount: body.confirmCount, actor: adminActorName() }));
+    if (body?.action === "delete_companies") return out(await deleteTestCompanies({ orgIds: body.orgIds, confirmCount: body.confirmCount, actor: adminActorName() }));
     if (body?.action === "delete_company") return out(await deleteTestCompany({ orgId: body.orgId, confirmName: body.confirmName, actor: adminActorName() }));
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (err) {

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { ObjectId } from "mongodb";
 import { connectToDatabase } from "../src/lib/mongodb.js";
 import mongoClientPromise from "../src/lib/mongodb.js";
-import { parseObjectKey, decideStatus, deletableCompany, setCleanupBackendForTests, storageReport, deleteUnusedObjects, companyDeletePreview, deleteTestCompany, testCompanies } from "../src/lib/adminCleanup.js";
+import { parseObjectKey, decideStatus, deletableCompany, setCleanupBackendForTests, storageReport, deleteUnusedObjects, companyDeletePreview, deleteTestCompany, deleteTestCompanies, testCompanies, groupOf } from "../src/lib/adminCleanup.js";
 
 const old = new Date(Date.now() - 3 * 86400000).toISOString();
 const orgId = new ObjectId(); const realOrg = new ObjectId(); const deskOrg = new ObjectId();
@@ -81,4 +81,34 @@ test("test companies: domain gate, support desk refused, exact name, every recor
   assert.equal(await db.collection("orgs").countDocuments({ _id: { $in: [realOrg, deskOrg] } }), 2, "other companies untouched");
   const rec = await db.collection("billing_requests").findOne({ kind: "admin_cleanup", action: "test_company_deleted" });
   assert.equal(rec.deletedOrgId, String(orgId)); assert.equal(rec.orgId, undefined, "the record carries no orgId");
+});
+
+test("plain-words groups for every file name", () => {
+  assert.equal(groupOf(`ws/${orgId}/${"c".repeat(24)}/a/1`), "Large-file pieces (Workspace)");
+  assert.equal(groupOf("resilience_abc_1"), "Storage self-check copies");
+  assert.equal(groupOf(`${"a".repeat(64)}_shard-1`), "Backup copies of uploads");
+  assert.equal(groupOf("report.pdf_1797161306123_0a1b2c3d"), "Uploads (Workspace and dApp)");
+  assert.equal(groupOf("inaya-sign-r1.json"), "Signing certificates");
+  assert.equal(groupOf("anything"), "Other");
+});
+
+test("bulk delete: exact count, real customers and the desk always kept", async () => {
+  const db = (await connectToDatabase()).db;
+  const t1 = new ObjectId(), t2 = new ObjectId(), real = new ObjectId(), desk = new ObjectId();
+  process.env.INAYA_SUPPORT_ORG_ID = String(desk);
+  await db.collection("orgs").insertMany([
+    { _id: t1, name: "(Company name not set)", ownerEmail: "test-perm-1@example.com" },
+    { _id: t2, ownerEmail: "x@demo.test" },
+    { _id: real, name: "Real", ownerEmail: "a@realshop.pk" },
+    { _id: desk, name: "Desk", ownerEmail: "contact@inayanetwork.com" },
+  ]);
+  await db.collection("org_memberships").insertMany([{ orgId: t1, email: "a" }, { orgId: t2, email: "b" }, { orgId: real, email: "c" }]);
+  const ids = [t1, t2, real, desk].map(String);
+  assert.equal((await deleteTestCompanies({ orgIds: ids, confirmCount: 3, actor: "t" })).status, 400);
+  const r = await deleteTestCompanies({ orgIds: ids, confirmCount: 4, actor: "t" });
+  assert.equal(r.deleted, 2); assert.equal(r.skipped, 2); assert.equal(r.records, 2);
+  assert.equal(await db.collection("orgs").countDocuments({ _id: { $in: [t1, t2] } }), 0);
+  assert.equal(await db.collection("orgs").countDocuments({ _id: { $in: [real, desk] } }), 2);
+  assert.equal(await db.collection("org_memberships").countDocuments({ orgId: real }), 1);
+  await db.collection("orgs").deleteMany({ _id: { $in: [real, desk] } }); await db.collection("org_memberships").deleteMany({ orgId: real });
 });
