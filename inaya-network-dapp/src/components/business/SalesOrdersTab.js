@@ -14,6 +14,7 @@ import Modal from "./ui/Modal";
 import StatusBadge from "./ui/StatusBadge";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import { CustomFieldsSection } from "./CustomFields";
+import { useTerms } from "../../lib/customization/client";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -45,6 +46,7 @@ const STAGE_LABEL = { RESERVED: "stock reserved", PICKING: "picking", PACKED: "p
 const PAY_LABEL = { UNPAID: "unpaid", PART_PAID: "part-paid", PAID: "paid" };
 
 export default function SalesOrdersTab({ orgId, departments, openCreateSignal = 0 }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -76,7 +78,7 @@ export default function SalesOrdersTab({ orgId, departments, openCreateSignal = 
             {orders.map((o) => (
               <button key={o.id} onClick={() => setSelected(o)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
-                  <span className="text-[var(--inaya-text-primary)] text-sm">{o.customerName || "Customer"}</span>
+                  <span className="text-[var(--inaya-text-primary)] text-sm">{o.customerName || tw("customer", "Customer")}</span>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{o.orderNumber} · {o.lines.length} line{o.lines.length === 1 ? "" : "s"} · from {o.warehouseName}{o.deliveryDate ? ` · deliver ${o.deliveryDate}` : ""}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -98,6 +100,7 @@ export default function SalesOrdersTab({ orgId, departments, openCreateSignal = 
 }
 
 function CreateOrderModal({ orgId, departments, onClose, onCreated }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [departmentId, setDepartmentId] = useState("");
   const [contacts, setContacts] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -152,7 +155,7 @@ function CreateOrderModal({ orgId, departments, onClose, onCreated }) {
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
-        <select aria-label="Customer" value={contactId} onChange={(e) => setContactId(e.target.value)} disabled={!departmentId} className={`${field} disabled:opacity-40`}>
+        <select aria-label={tw("customer", "Customer")} value={contactId} onChange={(e) => setContactId(e.target.value)} disabled={!departmentId} className={`${field} disabled:opacity-40`}>
           <option value="">Customer…</option>
           {contacts.map((c) => <option key={c.id} value={c.id}>{c.company || c.name}{c.company && c.name ? ` (${c.name})` : ""}</option>)}
         </select>
@@ -175,10 +178,10 @@ function CreateOrderModal({ orgId, departments, onClose, onCreated }) {
         </label>
 
         <div className="space-y-2 border-t border-white/5 pt-3">
-          <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">Products</p>
+          <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">{tw("product", "Products", { plural: true })}</p>
           {lines.map((l, i) => (
             <div key={i} className="grid grid-cols-[1fr_70px_90px_auto] gap-1.5 items-center">
-              <select aria-label="Product" value={l.productId} onChange={(e) => setLine(i, "productId", e.target.value)} disabled={!departmentId} className={`${field} disabled:opacity-40`}>
+              <select aria-label={tw("product", "Product")} value={l.productId} onChange={(e) => setLine(i, "productId", e.target.value)} disabled={!departmentId} className={`${field} disabled:opacity-40`}>
                 <option value="">Product…</option>
                 {products.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.totalStock} in stock)</option>)}
               </select>
@@ -201,6 +204,7 @@ function CreateOrderModal({ orgId, departments, onClose, onCreated }) {
 }
 
 function OrderDetailModal({ orgId, order, onClose, onChanged }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -224,7 +228,7 @@ function OrderDetailModal({ orgId, order, onClose, onChanged }) {
   const actions = actionsFor(order);
   const takesMoney = !["QUOTE", "CANCELLED", "RETURNED"].includes(order.status);
   return (
-    <Modal title={`${order.orderNumber} · ${order.customerName || "Customer"}`} onClose={onClose}>
+    <Modal title={`${order.orderNumber} · ${order.customerName || tw("customer", "Customer")}`} onClose={onClose}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <StatusBadge status={STATUS_LABEL[order.status] || order.status} />

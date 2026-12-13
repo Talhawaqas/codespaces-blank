@@ -21,6 +21,7 @@ import { uploadDocumentFile, abandonChunkedUpload } from "../viewer/documentFile
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import ConfirmButton from "./ConfirmButton";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
+import { useTerms } from "../../lib/customization/client";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -48,6 +49,7 @@ function StatusBadge({ status }) {
 }
 
 export default function FinanceView({ orgId, email }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [tab, setTab] = useErpSection("invoices", ["invoices", "expenses", "payments", "reports", "ledger"]);
   const tabsHidden = useErpTabsHidden();
   const [departments, setDepartments] = useState([]);
@@ -62,7 +64,7 @@ export default function FinanceView({ orgId, email }) {
       <div className="flex items-center gap-3 flex-wrap">
         {!tabsHidden && (
           <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-            {[["invoices", "Invoices"], ["expenses", "Expenses"], ["payments", "Payments"], ["reports", "Reports"], ["ledger", "Ledger"]].map(([key, label]) => (
+            {[["invoices", tw("invoice", "Invoices", { plural: true })], ["expenses", "Expenses"], ["payments", "Payments"], ["reports", "Reports"], ["ledger", "Ledger"]].map(([key, label]) => (
               <button key={key} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
             ))}
           </div>
@@ -138,6 +140,7 @@ function InvoicesTab({ orgId, email, departments }) {
 }
 
 function CreateInvoiceModal({ orgId, departments, onClose, onCreated }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [departmentId, setDepartmentId] = useState("");
   const [contacts, setContacts] = useState([]);
   const [contactId, setContactId] = useState("");
@@ -193,7 +196,7 @@ function CreateInvoiceModal({ orgId, departments, onClose, onCreated }) {
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
-        <select aria-label="Customer" value={contactId} onChange={(e) => setContactId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
+        <select aria-label={tw("customer", "Customer")} value={contactId} onChange={(e) => setContactId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
           <option value="">Customer…</option>
           {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>

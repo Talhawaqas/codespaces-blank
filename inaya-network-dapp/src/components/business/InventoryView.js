@@ -18,6 +18,7 @@ import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavConte
 import { BomsTab, ProductionTab } from "./ProductionViews";
 import { AvailabilityTab, QualityTab, TransfersTab, CountsTab, ReplenishTab, SuppliersCatalogTab, ProductStockSettings } from "./StockControlViews";
 import { CustomFieldsSection } from "./CustomFields";
+import { useTerms } from "../../lib/customization/client";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -46,6 +47,7 @@ function StockRulesNotice() {
 }
 
 export default function InventoryView({ orgId }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [tab, setTab] = useErpSection("products", ["products", "availability", "quality", "transfers", "counts", "replenish", "suppliers", "batches", "boms", "production", "movements", "warehouses"]);
   // "New production order" / "New bill of materials" from the ERP task panel open those tabs' forms.
   const [newProductionSignal, setNewProductionSignal] = useState(0);
@@ -65,7 +67,7 @@ export default function InventoryView({ orgId }) {
       <StockRulesNotice />
       {!tabsHidden && (
         <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-          {[["products", "Products"], ["availability", "Availability"], ["quality", "Quality"], ["transfers", "Transfers"], ["counts", "Stock counts"], ["replenish", "Reorder planning"], ["suppliers", "Supplier catalogue"], ["batches", "Batches"], ["boms", "Bills of materials"], ["production", "Production"], ["movements", "Movements"], ["warehouses", "Warehouses"]].map(([key, label]) => (
+          {[["products", tw("product", "Products", { plural: true })], ["availability", "Availability"], ["quality", "Quality"], ["transfers", "Transfers"], ["counts", "Stock counts"], ["replenish", "Reorder planning"], ["suppliers", "Supplier catalogue"], ["batches", "Batches"], ["boms", "Bills of materials"], ["production", "Production"], ["movements", "Movements"], ["warehouses", "Warehouses"]].map(([key, label]) => (
             <button key={key} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
           ))}
         </div>
@@ -91,6 +93,7 @@ export default function InventoryView({ orgId }) {
 // PRODUCTS
 // ============================================================
 function ProductsTab({ orgId, departments }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [products, setProducts] = useState(null);
   const [stockFilter, setStockFilter] = useState("all"); // modern look: filter chips (All / Low stock / Out of stock)
   const lowStockOnly = stockFilter === "low";
@@ -139,7 +142,7 @@ function ProductsTab({ orgId, departments }) {
         ) : (
           <div className="overflow-x-auto -mx-1">
             <table className="w-full text-sm min-w-[560px]">
-              <thead><tr className="text-left text-[12px] text-[var(--inaya-text-muted)]"><th className="font-medium py-2 px-2">Product</th><th className="font-medium py-2 px-2 text-right">In stock</th><th className="font-medium py-2 px-2">Status</th><th className="py-2 px-2"><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr className="text-left text-[12px] text-[var(--inaya-text-muted)]"><th className="font-medium py-2 px-2">{tw("product", "Product")}</th><th className="font-medium py-2 px-2 text-right">In stock</th><th className="font-medium py-2 px-2">Status</th><th className="py-2 px-2"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {filtered.map((p) => { const out = Number(p.totalStock) <= 0; const pill = p.openReorderRequestId ? ["Reorder drafted", "bg-sky-500/10 text-sky-600 border-sky-500/30"] : out ? ["Out of stock", "bg-red-500/10 text-red-600 border-red-500/30"] : p.lowStock ? ["Low stock", "bg-amber-400/15 text-amber-600 border-amber-500/30"] : ["In stock", "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"]; return (
                   <tr key={p.id} className="border-t border-[var(--inaya-overlay-10)] hover:bg-[var(--inaya-overlay-5)]">

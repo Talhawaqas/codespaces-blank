@@ -228,7 +228,7 @@ function UserMenu({ email, role, prefs, onUpdatePrefs, onNavigate, onLogout, des
 export default function ErpShell({
   orgId, orgName, email, role, canManage, orgs, selectedOrgId, onSwitchOrg, onLogout,
   activeView, browseSection, section, screenSections, onNavigate, visibleItems, navLoading = false, pins = [], onTogglePin,
-  title, description, prefs, onUpdatePrefs, desktop, search, notifications, children,
+  title, description, prefs, onUpdatePrefs, desktop, search, notifications, children, brand = null,
 }) {
   useErpDocumentTheme(prefs.theme);
   const online = useOnline();
@@ -305,7 +305,13 @@ export default function ErpShell({
     ? screenSections.list.find(([k]) => k === (section || screenSections.defaultSection))
     : null;
   const sectionLabel = reported ? reported[1] : activeEntry?.section && activeView !== "moduleOverview" ? activeEntry.label : null;
-  const themeVars = ERP_THEME_TOKENS[prefs.theme] || ERP_THEME_TOKENS.classic;
+  const baseVars = ERP_THEME_TOKENS[prefs.theme] || ERP_THEME_TOKENS.classic;
+  // Customization Studio: the company's published colour (already contrast-checked for light surfaces) replaces the
+  // ERP theme's accent; its logo and name replace Inaya's in the title bar. No kit: the ERP theme as before.
+  const kitTok = brand?.tokens?.light; const kitAccent = /^#[0-9a-f]{6}$/i.test(kitTok?.["--inaya-accent"] || "") ? kitTok["--inaya-accent"] : null;
+  const themeVars = kitAccent ? { ...baseVars, "--erp-accent": kitAccent, "--erp-accent-hover": kitAccent, "--erp-focus": kitAccent, "--erp-item-active-bar": kitAccent, "--erp-tile-active-border": kitAccent, "--erp-h-blue": kitAccent, ...(kitTok["--inaya-accent-soft"] ? { "--erp-accent-soft": kitTok["--inaya-accent-soft"] } : {}) } : baseVars;
+  const kitLogo = brand?.brand?.logoDark || brand?.brand?.logoLight || null;
+  const kitName = brand?.brand?.displayName || null;
 
   return (
     <div className="bw erp" data-erp-theme={prefs.theme} style={themeVars}>
@@ -313,10 +319,10 @@ export default function ErpShell({
         <div className="erp-titlebar-left">
           <button type="button" className="erp-brand" onClick={() => onNavigate("osHome")} title="Home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/inaya-logo.png" alt="" className="erp-brand-logo" width={38} height={38} />
+            <img src={kitLogo || "/inaya-logo.png"} alt="" className="erp-brand-logo" width={38} height={38} style={kitLogo ? { objectFit: "contain", width: "auto", maxWidth: 96 } : undefined} />
             <span className="erp-brand-text">
-              <span className="erp-brand-name">Inaya Network</span>
-              <span className="erp-brand-tagline">Business OS · Business Operations Platform</span>
+              <span className="erp-brand-name">{kitName || "Inaya Network"}</span>
+              <span className="erp-brand-tagline">{kitName ? (brand?.brand?.poweredBy !== false ? "Powered by Inaya Network" : "Business OS") : "Business OS · Business Operations Platform"}</span>
             </span>
           </button>
           <span className="erp-titlebar-divider" aria-hidden="true" />

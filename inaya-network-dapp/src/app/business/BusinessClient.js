@@ -1856,6 +1856,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       <>
         {overlays}
         <ErpShell
+          brand={brandEff}
           orgId={orgId}
           orgName={membership.orgName}
           email={email}

@@ -99,6 +99,16 @@ iPad/Android) · production-approved · released.
     production build passes; browser pass (define fields, fill on a customer, member cannot see the managers-only field
     or export, other company refused, 0 page errors).
   - Not yet: custom fields in list columns, report builder and record import files (Phase E reporting).
+- **Home cards** (`src/components/business/HomeCards.js`): once a company publishes a kit, Home shows the cards it picked,
+  in its order: Waiting for approval, Recent documents, Tasks, Sales today (Point of Sale supervisors), Low stock, Money
+  owed to you (unpaid invoices per currency, never summed across currencies), Today's appointments (packages with the
+  calendar). A card the member cannot read is left out. Companies without a kit keep Home unchanged. "What changed this
+  week" stays on for everyone (removed from the Studio list so publishing a kit never hides it). UI tests 4/4.
+- **ERP mode** uses the published colour (light-mode token, contrast-checked) for its accent, focus and active items, and
+  the company logo and name in the title bar ("Powered by Inaya Network" unless white-label). No kit: unchanged.
+- **Company words** now also on the Inventory, Procurement, HR and Finance tabs and the sales-order screens.
+- Evidence: UI 199/199, production build passes, browser pass (company A cards and ERP colour #c85014 with its name;
+  company B unchanged; 0 page errors).
 
 ## 6. Next increments
 

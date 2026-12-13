@@ -17,6 +17,7 @@ import { uploadDocumentFile, abandonChunkedUpload } from "../viewer/documentFile
 import ConfirmButton from "./ConfirmButton";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import { CustomFieldsSection } from "./CustomFields";
+import { useTerms } from "../../lib/customization/client";
 
 const DESTRUCTIVE_ACTIONS = new Set(["terminate", "reject", "cancel"]);
 
@@ -42,6 +43,7 @@ function StatusBadge({ status }) {
 }
 
 export default function HRView({ orgId, email }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [tab, setTab] = useErpSection("employees", ["employees", "leave", "managers", "orgChart", "onboarding"]);
   const tabsHidden = useErpTabsHidden();
   const [departments, setDepartments] = useState([]);
@@ -56,7 +58,7 @@ export default function HRView({ orgId, email }) {
       <div className="flex items-center gap-3 flex-wrap">
         {!tabsHidden && (
           <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-            {[["employees", "Employees"], ["leave", "Leave"], ["managers", "Department Managers"], ["orgChart", "Org Chart"], ["onboarding", "Onboarding"]].map(([key, label]) => (
+            {[["employees", tw("employee", "Employees", { plural: true })], ["leave", "Leave"], ["managers", "Department Managers"], ["orgChart", "Org Chart"], ["onboarding", "Onboarding"]].map(([key, label]) => (
               <button key={key} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
             ))}
           </div>

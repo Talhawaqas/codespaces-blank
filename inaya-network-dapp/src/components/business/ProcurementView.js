@@ -17,6 +17,7 @@ import { computePoTotals } from "../../lib/purchase-order-totals.js";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import { PoControls } from "./StockControlViews";
 import { CustomFieldsSection } from "./CustomFields";
+import { useTerms } from "../../lib/customization/client";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -49,6 +50,7 @@ const PO_ACTIONS = {
 };
 
 export default function ProcurementView({ orgId, canManage }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [tab, setTab] = useErpSection("suppliers", ["suppliers", "requests", "orders", "reports"]);
   const tabsHidden = useErpTabsHidden();
   const [departments, setDepartments] = useState([]);
@@ -62,7 +64,7 @@ export default function ProcurementView({ orgId, canManage }) {
     <div className="space-y-5">
       {!tabsHidden && (
         <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-          {[["suppliers", "Suppliers"], ["requests", "Requests"], ["orders", "Orders"], ["reports", "Reports"]].map(([key, label]) => (
+          {[["suppliers", tw("supplier", "Suppliers", { plural: true })], ["requests", "Requests"], ["orders", "Orders"], ["reports", "Reports"]].map(([key, label]) => (
             <button key={key} data-guide-id={`procurement-tab-${key}`} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
           ))}
         </div>
@@ -418,6 +420,7 @@ function OrdersTab({ orgId, departments }) {
 }
 
 function CreateOrderModal({ orgId, departments, onClose, onCreated }) {
+  const tw = useTerms(); // Customization Studio: the company's own words
   const [departmentId, setDepartmentId] = useState("");
   const [suppliers, setSuppliers] = useState([]);
   const [supplierId, setSupplierId] = useState("");
@@ -473,7 +476,7 @@ function CreateOrderModal({ orgId, departments, onClose, onCreated }) {
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
-        <select aria-label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
+        <select aria-label={tw("supplier", "Supplier")} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
           <option value="">Supplier…</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>

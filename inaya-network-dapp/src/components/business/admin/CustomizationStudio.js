@@ -14,7 +14,7 @@ const btn = "min-h-[40px] text-[12px] font-bold bg-[var(--inaya-overlay-5)] bord
 const primaryBtn = "min-h-[40px] text-[12px] font-bold px-3 py-2 rounded-lg bg-[var(--inaya-accent)] text-[var(--inaya-on-accent)] disabled:opacity-40";
 const label = `block text-[11px] font-bold uppercase tracking-wide mb-1 ${muted}`;
 const TERM_LABELS = { customer: "Customer", supplier: "Supplier", product: "Product", employee: "Employee", order: "Order", branch: "Branch", invoice: "Invoice" };
-const WIDGET_LABELS = { kpis: "Key numbers", pendingApprovals: "Waiting for approval", recentDocuments: "Recent documents", tasks: "Tasks", salesToday: "Sales today", lowStock: "Low stock", cashPosition: "Cash position", teamActivity: "Team activity", calendar: "Calendar" };
+const WIDGET_LABELS = { kpis: "Key numbers", pendingApprovals: "Waiting for approval", recentDocuments: "Recent documents", tasks: "Tasks", salesToday: "Sales today", lowStock: "Low stock", cashPosition: "Money owed to you", teamActivity: "Team activity", calendar: "Today's appointments" };
 const j = async (path, opts = {}) => { const r = await fetch(path, { credentials: "include", headers: { "Content-Type": "application/json" }, ...opts }); const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.code = d.code; throw e; } return d; };
 const readFile = (file, as = "dataUrl") => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(new Error("Could not read that file.")); if (as === "text") fr.readAsText(file); else fr.readAsDataURL(file); });
 const blank = () => ({ schemaVersion: 1, brand: { displayName: "", primary: "", secondary: "", accent: "", logoLight: null, logoDark: null, icon: null, font: "system", typeScale: "standard", mode: "system", density: "comfortable", poweredBy: true }, workspace: { hiddenModules: [], moduleLabels: {}, dashboardWidgets: ["kpis", "pendingApprovals", "recentDocuments", "tasks"] }, terminology: {} });
@@ -157,7 +157,7 @@ export default function CustomizationStudio({ orgId, onPublished }) {
           <fieldset className="border border-[var(--inaya-overlay-10)] rounded-lg p-3">
             <legend className={`px-1 text-[11px] font-bold uppercase ${muted}`}>Home dashboard cards (default for everyone)</legend>
             <div className="grid gap-2 sm:grid-cols-3">
-              {(st?.allowlists?.widgets || []).map((w) => (
+              {(st?.allowlists?.widgets || []).filter((w) => w !== "teamActivity").map((w) => ( // "What changed this week" is always on Home
                 <label key={w} className="flex items-center gap-2 text-[13px] min-h-[40px]"><input type="checkbox" className="w-5 h-5" checked={cfg.workspace.dashboardWidgets.includes(w)} onChange={(e) => set(["workspace", "dashboardWidgets"], e.target.checked ? [...cfg.workspace.dashboardWidgets, w] : cfg.workspace.dashboardWidgets.filter((x) => x !== w))} />{WIDGET_LABELS[w] || w}</label>
               ))}
             </div>

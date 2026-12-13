@@ -20,6 +20,7 @@ import { useCountUp } from "../../hooks/useCountUp";
 import { Icon, ICONS } from "./ui/icons";
 import { formatCurrency } from "../../lib/format";
 import { useBrand, termsFor, widgetOn, moduleHidden } from "../../lib/customization/client";
+import HomeCards from "./HomeCards";
 
 async function api(path, opts) {
   const res = await fetch(path, opts);
@@ -212,6 +213,7 @@ export default function OsHomeView({ onNavigate }) {
   const [overdueInvoices, setOverdueInvoices] = useState(null);
   const [lowStockProducts, setLowStockProducts] = useState(null);
   const [invoiceCount, setInvoiceCount] = useState(null);
+  const [invoices, setInvoices] = useState(null);
   const [loaded, setLoaded] = useState(false);
   // Redesign: the setup checklist can be hidden; remembered in this browser per company.
   const checklistKey = `inaya_bw_setup_hidden:${orgId}`;
@@ -241,6 +243,7 @@ export default function OsHomeView({ onNavigate }) {
     if (invoicesRes.status === "fulfilled") {
       setOverdueInvoices((invoicesRes.value.invoices || []).filter((inv) => inv.status === "OVERDUE"));
       setInvoiceCount((invoicesRes.value.invoices || []).length);
+      setInvoices(invoicesRes.value.invoices || []);
     }
     if (stockRes.status === "fulfilled") setLowStockProducts(stockRes.value.products || []);
     setLoaded(true);
@@ -359,6 +362,9 @@ export default function OsHomeView({ onNavigate }) {
         <Tile label="Documents" value={dashboard?.counts?.documents} onClick={() => onNavigate("documents")} />
         <Tile label="Pending approvals" value={dashboard?.pendingApprovals?.length} onClick={() => onNavigate("approvals")} trend={trends?.pendingApprovals} />
       </div>}
+
+      {/* Customization Studio: the extra Home cards a company picked, once it has published a kit (see HomeCards.js). */}
+      {Number(brand?.version) > 0 && <HomeCards orgId={orgId} widgets={brand?.workspace?.dashboardWidgets} dashboard={dashboard} lowStock={lowStockProducts} invoices={invoices} onNavigate={onNavigate} t={t} />}
 
       <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-4">
         <div className="flex items-center justify-between mb-2">
