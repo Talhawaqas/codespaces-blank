@@ -1796,14 +1796,18 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       )}
       {activeView === "billing" && canManage && <div className="space-y-6"><LicenseCard orgId={orgId} /><BillingView orgId={orgId} canManage={canManage} /></div>}
       {activeView === "appearance" && <AppearancePanel />}
+      {activeView === "studio" && canManage && <CustomizationStudio orgId={orgId} onPublished={() => setBrandReload((x) => x + 1)} />}
       {activeView === "settings" && canManage && (
         <div className="space-y-6">
+          <div className="bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div><p className="font-bold">Customization Studio</p><p className="text-[13px] text-[var(--inaya-text-muted)]">Your logo, colours, words and menu for the whole company.</p></div>
+            <button className="px-3 py-2 rounded-lg text-[13px] font-bold bg-[var(--inaya-accent,#00f2fe)] text-[var(--inaya-on-accent,#000)]" onClick={() => navigate("studio")}>Open Customization Studio</button>
+          </div>
           <AppearancePanel />
           <CompanyNameSettings key={orgId} orgId={orgId} currentName={membership.orgName} onRenamed={onSessionChanged} />
           <OrgVerticalSettings orgId={orgId} vertical={orgVertical} onChanged={setOrgVertical} />
           <BetaFeaturesPanel orgId={orgId} canManage={canManage} />
           <AdminRolesPanel orgId={orgId} canManage={canManage} />
-          <CustomizationStudio orgId={orgId} onPublished={() => setBrandReload((x) => x + 1)} />
           <BrandingPanel orgId={orgId} canManage={canManage} />
           <SsoPanel orgId={orgId} canManage={canManage} />
           <NotificationPrefsPanel orgId={orgId} />

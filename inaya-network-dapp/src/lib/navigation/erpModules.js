@@ -124,7 +124,7 @@ export const ERP_MODULES = [
   {
     id: "admin", label: "Admin", icon: "admin", home: "adminDashboard",
     groups: [
-      { id: "account", label: "My account", items: ["security", "appearance"] },
+      { id: "account", label: "My account", items: ["security", "appearance", "studio"] },
       { id: "security", label: "Security", items: ["adminDashboard", "identity", "deviceProtection", "ransomware", "aiSecurity", "resilience", "resilienceTesting"] },
       { id: "compliance", label: "Compliance", items: ["governance", "complianceReadiness", "complianceEvidence", "auditTrail", "trustRelationships"] },
       { id: "it", label: "Storage and IT", items: ["storageManager", "storageControlPlane", "nas", "gateway", "infrastructure", "cloudBackup", "s3Compat", "dataSources", "databases", "sqlConsole", "mlStudio", "enterpriseHardening"] },

@@ -50,7 +50,7 @@ export const EDITION_TERMS = {
   hospitality: { customer: "Guest", order: "Booking" }, government: { customer: "Citizen" }, private_capital: { customer: "Investor" },
 };
 export const DASHBOARD_WIDGETS = ["kpis", "pendingApprovals", "recentDocuments", "tasks", "salesToday", "lowStock", "cashPosition", "teamActivity", "calendar"];
-export const PROTECTED_MODULES = new Set(["osHome", "settings", "billing", "help"]); // cannot be hidden: settings, billing and help must stay reachable
+export const PROTECTED_MODULES = new Set(["osHome", "settings", "studio", "billing", "help"]); // cannot be hidden: settings, the studio, billing and help must stay reachable
 const MODULE_KEYS = new Set(NAV_ITEMS.map((i) => i.key));
 
 export const DEFAULT_CONFIG = Object.freeze({

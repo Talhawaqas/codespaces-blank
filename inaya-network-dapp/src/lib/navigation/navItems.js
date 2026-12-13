@@ -105,6 +105,7 @@ export const NAV_ITEMS = [
   { key: "ai", label: "AI Assistant", icon: "aiAssistant", group: "settings" },
   { key: "billing", label: "Billing", icon: "billing", manageOnly: true, group: "settings" },
   { key: "settings", label: "Settings", icon: "settings", manageOnly: true, group: "settings" },
+  { key: "studio", label: "Customization Studio", icon: "settings", manageOnly: true, group: "settings" },
   // ERP mode (docs/erp-mode-plan.md): personal layout and theme, for everyone.
   { key: "appearance", label: "Appearance", icon: "settings", group: "settings" },
 ];
@@ -147,6 +148,7 @@ const SEARCH_SYNONYMS = {
   growth: "customer 360 loyalty points rewards gift cards store credit promotions coupons offers membership segments win-back retention",
   pos: "pos point of sale register till checkout cashier receipt sell retail shop counter barcode",
   crm: "crm customers leads deals pipeline sales contacts",
+  studio: "customization customise customize studio brand branding logo colour color colours colors font theme white label rename modules words terminology",
   appointments: "appointments calendar booking bookings schedule meetings availability reminders consultations",
   campaigns: "email campaigns marketing newsletter mass email mailing promotions sequences unsubscribe",
   hr: "hr employees staff leave",
