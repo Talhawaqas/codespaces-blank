@@ -9,7 +9,7 @@ audience: [business-admin, support-manager, support-agent, it-admin, auditor]
 status: live
 version: current
 tags: [support, tickets, customer portal, sla, knowledge base, ai assistant, ideas, csat, webhooks, api]
-lastVerifiedAt: "2026-09-26"
+lastVerifiedAt: 2026-12-13
 relatedDocs: [business-workspace, ai-business-operations-manager, security-layer]
 ---
 
@@ -109,3 +109,9 @@ Create a support API key in **Settings → Webhooks & API keys**. Keys carry nam
 Inaya runs its own support desk on this same module. Signed-in Business Workspace members open **Help & Support**, describe the problem and send it; the request becomes a ticket in Inaya's desk, filed from the verified account email (never from anything typed in the form), with their organization attached as context only if they belong to it. Requests are limited to five per hour, and a repeated submission never creates a second ticket. Visitors without a workspace session (for example in the dApp) get a link to the customer portal, where they sign in with an emailed one-time link.
 
 Two server settings connect it: `INAYA_SUPPORT_ORG_ID` (the organization whose Customer Support module receives the tickets) and, optionally, `INAYA_SUPPORT_NOTIFY_EMAIL` (a mailbox that also receives a copy of every new ticket, with the requester as Reply-To so staff can answer from that mailbox). Replies typed in the mailbox are ordinary email to the requester; turning email replies into ticket messages needs the inbound email provider, which is not yet live.
+
+### Screenshots and short videos
+
+In the Help panel and the Help & Support form, the **+** button adds an image or screenshot, or a short video (MP4, MOV or WebM, up to 60 seconds and 50 MB, one per message). Before an image is sent you can cover parts of it; videos cannot be covered, so don't record passwords, one-time codes, card or bank numbers. Images are re-encoded and videos have location and device data removed before they are stored privately and scanned.
+
+The AI support assistant only looks at a screenshot or video if you tick **Let the AI assistant read my screenshots and videos** (it is unticked every time). With it ticked, the assistant reads what is on screen, for example an error message or a mistyped email address, and answers from it; if it sees a password or similar it asks you to cover it first. If the problem is passed to the team, the files are attached to the ticket so staff can see or play them. Files never sent to a ticket are deleted after 24 hours.

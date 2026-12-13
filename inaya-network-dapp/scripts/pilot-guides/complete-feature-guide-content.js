@@ -782,6 +782,7 @@ export const completeFeatureGuide = {
             { heading: "Open the AI Assistant tab.", body: "Ask questions in plain language about your organization's real data — \"what invoices are overdue?\", \"who approved this purchase?\", \"what's blocking Project Alpha?\"." },
             { heading: "Ask it to propose an action.", body: "You can ask it to take an action on your behalf (e.g., \"mark this expense reimbursed\") — it never executes directly; it creates an AI Action Request (Section 26) for a human to approve." },
             { heading: "Use voice mode.", body: "Where enabled for your organization, switch to spoken-voice interaction with the same assistant instead of typing." },
+            { heading: "Ask about any module.", body: "The assistant covers every part of Business OS you can open: sales and customers, shop counter, customer growth, online store, support tickets, work and repair orders, purchasing and supplier payments, stock, stock control and production, accounting, staff, time, rota and commissions, payroll, documents, tasks, reports, security, compliance, storage and IT, integrations, Customization Studio and the industry editions." },
           ],
         },
         {
@@ -1065,6 +1066,7 @@ export const completeFeatureGuide = {
             { heading: "What's New.", body: "Go to inayanetwork.com/changelog to see the latest shipped features and fixes." },
             { heading: "FAQ.", body: "Go to inayanetwork.com/faq for answers to common questions." },
             { heading: "Getting help.", body: "Use the Contact Us link from the main navigation's \"About Us\" section for direct support." },
+            { heading: "Show the problem.", body: "In Business OS, open Help and press + to add a screenshot or a short video (MP4, MOV or WebM, up to 60 seconds). You can cover parts of a screenshot first; don't record passwords or codes in a video. The AI support assistant reads them only if you tick the box to let it, and anything passed to the team goes with the ticket." },
           ],
         },
       ],

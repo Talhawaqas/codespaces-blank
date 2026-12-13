@@ -47,3 +47,39 @@ Founder approved provider, consent wording, retention and quotas. Production env
 
 ## 13 Dec 2026: video (Phase 2) approved and built
 Founder approved videos with AI reading: MP4/MOV/WebM, 60 s, 50 MB, 1 per message, same consent box (policy vs-consent-2026-12-14), same retention. Sent in 3 MB pieces; MP4/MOV metadata boxes (udta/meta/uuid: GPS, device) blanked in place; scanned; videos over 14 MB go to Gemini's file service for one answer and are deleted after. Switch: INAYA_VISUAL_VIDEO_ON=1, off: INAYA_VISUAL_VIDEO_OFF=1. Customization Studio: hint under Publish explains it turns on after Save draft.
+
+## 13 Dec 2026: end-to-end test with the real AI (test copy)
+Run on a local production build with the founder's Gemini key (stored as an environment network secret, never in
+code). Results: the + menu offers image or video; the AI box is unticked by default; with consent the AI read a
+screenshot and a 6-second video and named the real cause (an email address missing ".com"); it also refused to work
+on an image and a video showing a password and asked for them to be covered; the Help form on a phone sent a video
+and opened a ticket; staff could play the video and its location data was gone; Customization Studio showed the
+Publish hint, saved a draft, enabled Publish and published. No page errors.
+Bug found and fixed: a picked video never uploaded (stuck at 0%) because the upload looked up the new item before the
+screen re-rendered. Covered by the same test.
+
+## 13 Dec 2026: the Business AI covers every module
+/api/ai/business-chat now offers its own tools plus every other company tool (shop counter, stock, work orders,
+payroll, online store, tickets, timesheets, payroll/tax providers, security, compliance, governance, audit,
+regulatory, evidence, what-if, and the industry editions) and new read-only mod_ tools: customer growth, supplier
+payments, production, stock control, time/rota/commissions, storage and IT, integrations, Customization Studio.
+Each tool applies its module's own access rules. Tested with the real AI on the test copy: shop counter sales,
+supplier payments, quiet customers (correctly refused where Commerce is off), Studio draft, support tickets.
+
+## Gap register (13 Dec 2026): everything not finished, with its status
+
+| # | Gap | Status | What closes it |
+|---|-----|--------|----------------|
+| 1 | Live AI reading with the real provider | tested (test copy, real Gemini) | A check on production with a real Inaya account (founder or staff) |
+| 2 | Video upload stuck at 0% | fixed, tested, released | — |
+| 3 | Business AI did not cover all modules | implemented, tested, released | — |
+| 4 | Staff screen for help images (API done) | not started | Build the screen in the support console |
+| 5 | Seeding the first help images (account setup, invitations, package payment, POS shift, offline selling, inventory, Shopify/WooCommerce, passkeys, escalation) | not started | Take them from the released app; founder reviews |
+| 6 | Screenshots and videos in the customer portal chat and portal ticket replies | not started | Same composer in the portal; off for other companies unless they switch it on |
+| 7 | Metrics (upload success, AI answer time, AI cost, escalation rate) | not started | Small dashboard on the existing audit records |
+| 8 | Screen-reader pass; cover-up step needs a pointer | partly done | Screen-reader pass; keyboard way to cover an area |
+| 9 | Videos cannot be covered before sending | by design, warned in the app | Optional blur/trim step in a later phase |
+| 10 | WebM length is best effort (MP4/MOV exact) | known limit | Server-side length check for WebM |
+| 11 | Real iPhone/iPad/Android check of video upload from the camera roll | not done | Founder or tester on real devices (release gate) |
+| 12 | AI replies show example email addresses as [REDACTED:EMAIL] (privacy filter) | known, cosmetic | Allow-list obviously fake examples in the output filter |
+| 13 | Live screen sharing (Phase 3) | not approved | Separate privacy, cost and threat-model approval |

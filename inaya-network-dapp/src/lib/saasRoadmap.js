@@ -1338,6 +1338,19 @@ export const ROADMAP_STAGES = [
     ],
     notes: "Live 8 December 2026. Tested with automated tests against real software: NAS replication with an SSH server standing in for the second machine, directory sign-in against a real Samba AD domain controller and OpenLDAP, Azure against Microsoft's Azurite emulator. Not yet run with a customer's own Microsoft domain or a live Azure account.",
   },
+  {
+    number: 53,
+    title: "December 2026: Screenshots and Videos in Help, a Business AI for Every Module, and Customization Studio",
+    status: ROADMAP_STATUS.LIVE,
+    description: "Customers can show the problem instead of describing it: the + button in Help adds a screenshot or a short video, and with their permission the AI support assistant reads it. The Business AI inside the workspace now answers questions about every module a person can open. Customization Studio lets a company set its own colours, logo, words, Home cards and custom fields.",
+    securityStatement: "The AI looks at a screenshot or video only when the person ticks the box, every time. Images are re-encoded and videos have location and device data removed before storage; files are scanned, stored privately and deleted after 24 hours unless attached to a ticket. Every Business AI tool reads through the module's own access rules, and anything that would change a record is proposed for a person to approve.",
+    groups: [
+      { title: "Screenshots and videos in Help", items: ["+ button: image or screenshot, or a video (MP4, MOV or WebM, up to 60 seconds and 50 MB)", "Cover parts of an image before sending", "The AI reads them only with permission, and asks you to cover passwords it sees", "Files go with the ticket so the support team can see or play them"] },
+      { title: "Business AI", items: ["Answers about sales, shop counter, customer growth, online store, tickets, work orders, purchasing, supplier payments, stock, stock control, production, accounting, staff, time, rota, commissions, payroll, documents, tasks, reports, security, compliance, storage, integrations, Customization Studio and the industry editions", "Reads only what the person may see"] },
+      { title: "Customization Studio", items: ["Company colours, logo, fonts, words and Home cards, with draft, preview, publish and roll back", "Brand on invoices, receipts, quotes and reports", "Custom fields on customers, suppliers, products, employees and orders", "A hint under Publish explains it turns on after Save draft & preview"] },
+    ],
+    notes: "Live 13 December 2026. Tested end to end on a test copy with the real AI: it read a screenshot and a video and named the real cause of the error, and refused images showing a password. Still to do: help images for staff, screenshots in the customer portal chat, metrics, and checks on real phones and tablets. Live screen sharing needs a separate approval.",
+  },
 ];
 
 export const VISION = {

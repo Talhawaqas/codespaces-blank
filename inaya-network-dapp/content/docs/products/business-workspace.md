@@ -9,7 +9,7 @@ audience: [enterprise-it, business-workspace-admin]
 status: live
 version: current
 tags: [business-workspace, organizations, permissions, documents]
-lastVerifiedAt: "2026-12-09"
+lastVerifiedAt: "2026-12-13"
 relatedDocs: [security-layer, appointments-email-marketing, education-os, hospitality-os, ai-bookkeeper, customer-portal]
 ---
 
@@ -43,7 +43,8 @@ Packages are requested from inside Business OS ("Request activation") and paid a
 - Company records are backed up every day, encrypted.
 - A deleted document can be restored for 30 days; after that its stored bytes are removed for good, unless it is under a legal hold or retention date or another document still uses them (December 2026).
 - Use it in a web browser, in the desktop app for Windows, Mac (Apple Silicon and Intel) or Linux, or on Android. Download the desktop apps at [inayanetwork.com/download](/download). Step-by-step pictures: the [Business OS User Guide (PDF)](/docs/inaya-business-os-user-guide.pdf).
-- "? Help" opens the support assistant: it checks your account, fixes common problems (a missing company name, the wrong business type, a lost invitation) after an owner or admin confirms, and emails anything else to the support team, who reply within one working day.
+- "? Help" opens the support assistant: it checks your account, fixes common problems (a missing company name, the wrong business type, a lost invitation) after an owner or admin confirms, and emails anything else to the support team, who reply within one working day. Press **+** to add a screenshot or a short video (up to 60 seconds); the assistant reads it only if you tick the box to let it (see [Customer Portal, Screenshots and short videos](/docs/products/customer-portal#screenshots-and-short-videos)).
+- The **Business AI** (the assistant inside the workspace) can answer questions about every module you can open: sales and customers, shop counter, customer growth, online store, customer service tickets, work and repair orders, purchasing and supplier payments, stock, stock control and production, accounting, staff, time, rota and commissions, payroll, documents, tasks and projects, reports, security, compliance, storage and IT, integrations, Customization Studio, and the industry editions. It only reads what you are allowed to see, and anything that would change a record is proposed for a person to approve (December 2026).
 
 ## Business Operations modules
 
