@@ -16,3 +16,4 @@ odbc-driver/test/*.o
 
 .env*
 /.next-prod/
+/.next-build2/
