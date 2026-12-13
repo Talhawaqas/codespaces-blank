@@ -48,6 +48,7 @@ import { getAttentionItems } from "./institutional-attention.js";
 import { OPERATIONS_TOOL_DECLARATIONS, runOperationsTool } from "./ai-operations-tools.js";
 import { EVIDENCE_TOOL_DECLARATIONS, WHATIF_TOOL_DECLARATIONS, runEvidenceTool } from "./ai-evidence-tools.js";
 import { PAYROLL_TAX_TOOL_DECLARATIONS, runPayrollTaxTool } from "./ai-payroll-tax-tools.js";
+import { MODULE_TOOL_DECLARATIONS, runModuleTool, MODULE_TOOL_INSTRUCTION } from "./ai-module-tools.js";
 
 const DOCS_TOOL_DECLARATION = {
   name: "search_docs",
@@ -236,4 +237,23 @@ You ALSO have payroll & tax provider tools (prefixed pt_): connected providers (
   return `You are the Inaya OS Assistant for a connected wallet — you help with general questions about how Inaya works (via search_docs, Inaya's indexed documentation) and this wallet's own security status (via the security_ tools: recent events, threat lookups, reputation detail).
 
 Ground every answer in what a tool actually returns — never invent a feature, a threat verdict, or a security event that wasn't in a tool's response. If search_docs returns found:false, or a security_ tool returns known:false, say plainly that Inaya has no information on that rather than filling the gap with general knowledge. Keep documented-policy answers and live-data answers visibly distinct (e.g. "Per Inaya's documentation..." vs. "Based on current data..."). Never state or imply a specific reporting node's identity. You cannot take any action yourself (block/unblock, change settings) — point the user to the relevant screen's own controls for that.`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The Business AI (/api/ai/business-chat) covering every module (owner request 13 Dec 2026). It keeps the business
+// tools under their own names (the voice relay and saved prompts use them), and adds every other org tool from the
+// OS router (shop counter, stock, work orders, payroll, online store, tickets, timesheets, security, compliance,
+// industry editions...) plus the module tools (mod_). Every tool applies its module's own access rules.
+const BUSINESS_NAMES = new Set(BUSINESS_TOOL_DECLARATIONS.map((d) => d.name));
+export function getBusinessChatToolDeclarations() {
+  return [...BUSINESS_TOOL_DECLARATIONS, ...getOsToolDeclarations("org").filter((d) => !d.name.startsWith("business_")), ...withPrefix(MODULE_TOOL_DECLARATIONS, "mod")];
+}
+export async function runBusinessChatTool(name, args, ctx) {
+  if (BUSINESS_NAMES.has(name)) return runBusinessTool(name, args, ctx.businessCtx);
+  if (name.startsWith("mod_")) return runModuleTool(name.slice(4), args, ctx.opsCtx);
+  return runOsTool(name, args, ctx);
+}
+export function businessChatSystemInstruction({ orgName, role, isManager, personalization = "" }) {
+  return osSystemInstruction({ scope: "org", orgName, role, isManager }) + "\n\n" + MODULE_TOOL_INSTRUCTION +
+    "\n\nYou cover every module of Inaya Business OS. When asked about an area, use the matching tool; if no tool covers it, say so plainly." + (personalization || "");
 }

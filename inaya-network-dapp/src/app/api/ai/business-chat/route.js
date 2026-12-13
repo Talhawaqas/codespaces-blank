@@ -25,7 +25,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { ensureOrgIndexes, requireMembership, canManageOrg, getOrgCollections, toObjectId } from "../../../../lib/orgs.js";
-import { buildBusinessContext, runBusinessTool, BUSINESS_TOOL_DECLARATIONS, businessSystemInstruction } from "../../../../lib/ai-business-tools.js";
+import { buildOsContext, getBusinessChatToolDeclarations, runBusinessChatTool, businessChatSystemInstruction } from "../../../../lib/ai-os-router.js";
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { checkInputSecurity, validateOutput } from "../../../../lib/aiSecurity/gateway.js";
 import { aiPersonalization, personalizationText } from "../../../../lib/customization/studio.js";
@@ -115,7 +115,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, ctx) {
       contents,
       config: {
         systemInstruction,
-        tools: [{ functionDeclarations: BUSINESS_TOOL_DECLARATIONS }],
+        tools: [{ functionDeclarations: getBusinessChatToolDeclarations() }],
         maxOutputTokens: 800,
         thinkingConfig: { thinkingLevel: "low" },
       },
@@ -135,7 +135,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, ctx) {
     for (const call of calls) {
       let result;
       try {
-        result = await runBusinessTool(call.name, call.args, ctx);
+        result = await runBusinessChatTool(call.name, call.args, ctx);
       } catch (err) {
         console.error(`business-chat: tool ${call.name} failed:`, err);
         result = { error: "This lookup failed unexpectedly." };
@@ -186,8 +186,10 @@ export async function POST(req) {
     const org = await orgs.findOne({ _id: toObjectId(orgId) });
     if (!org) return NextResponse.json({ error: "Company not found." }, { status: 404 });
 
-    const ctx = { ...(await buildBusinessContext({ orgId, membership: auth.membership, email: auth.session.email })), currentView: currentView || null };
-    const systemInstruction = businessSystemInstruction({
+    const osCtx = await buildOsContext({ scope: "org", orgId, membership: auth.membership, email: auth.session.email });
+    // Every module (13 Dec 2026): business tools keep their names; the rest come from the OS router and mod_ tools.
+    const ctx = { ...osCtx, businessCtx: { ...osCtx.businessCtx, currentView: currentView || null } };
+    const systemInstruction = businessChatSystemInstruction({
       orgName: org.name,
       role: auth.membership.role,
       isManager: canManageOrg(auth.membership),
@@ -214,9 +216,9 @@ export async function POST(req) {
       try {
         finalText = await runGroqToolLoop({
           systemInstruction,
-          geminiToolDeclarations: BUSINESS_TOOL_DECLARATIONS,
+          geminiToolDeclarations: getBusinessChatToolDeclarations(),
           initialContents: contents,
-          runTool: runBusinessTool,
+          runTool: runBusinessChatTool,
           ctx,
           maxRounds: MAX_TOOL_ROUNDS,
         });

@@ -49,8 +49,10 @@ export function useScreenshots({ limits }) {
   }, [limits]);
 
   /** Videos (Visual Support phase 2): no cover-up step; checked for type, size and length, then sent in pieces. */
-  const uploadVideo = useCallback(async (key) => {
-    const it = itemsRef.current.find((x) => x.key === key); if (!it) return;
+  const uploadVideo = useCallback(async (key, given = null) => {
+    // `given` is the new item itself: right after it is added, React may not have re-rendered yet, so itemsRef
+    // would not contain it (found in the 13 Dec end-to-end test: the upload never started).
+    const it = given || itemsRef.current.find((x) => x.key === key); if (!it) return;
     const ctl = { cancelled: false }; update(key, { status: "uploading", progress: 0, error: null, ctl });
     const fail = (error) => update(key, { status: "failed", error, ctl: null });
     try {
@@ -85,8 +87,9 @@ export function useScreenshots({ limits }) {
     const secs = await videoSeconds(url);
     if (secs !== null && secs > v.maxSeconds + 1) { URL.revokeObjectURL(url); return { rejected: [`That video is ${Math.round(secs)} seconds long. Please send one of ${v.maxSeconds} seconds or less.`] }; }
     const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setItems((xs) => [...xs, { key, kind: "video", file, url, seconds: secs, status: "uploading", progress: 0, extra }]);
-    setTimeout(() => uploadVideo(key), 0);
+    const item = { key, kind: "video", file, url, seconds: secs, status: "uploading", progress: 0, extra };
+    setItems((xs) => [...xs, item]);
+    setTimeout(() => uploadVideo(key, item), 0);
     return { rejected: [] };
   }, [limits, uploadVideo]);
 
