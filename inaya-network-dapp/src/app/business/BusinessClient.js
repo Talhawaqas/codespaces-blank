@@ -109,6 +109,7 @@ const NotesView = dynamic(() => import("../../components/business/notes/NotesVie
 const AdminRolesPanel = dynamic(() => import("../../components/business/AdminRolesPanel"), { ssr: false, loading: () => null });
 import { hasAdminRole } from "../../lib/orgGates";
 import { NAV_ITEMS, GROUP_LABELS, isNavItemVisible } from "../../lib/navigation/navItems";
+import { useWorkspaceBrand, brandCss, brandNavItems, clearBrandCache } from "../../lib/customization/client";
 import { viewUrl, breadcrumbs } from "../../lib/business-nav.js";
 import { sidebarSections, labelFor, readNavPrefs, writeNavPrefs, defaultPins, EXTRA_DESCRIPTIONS } from "../../lib/navigation/launcher.js";
 import AppLauncherView from "../../components/business/AppLauncherView";
@@ -129,6 +130,7 @@ const ReplicationPanel = dynamic(() => import("../../components/business/admin/R
 const PortalRequestsView = dynamic(() => import("../../components/business/support/PortalRequestsView"), { ssr: false, loading: ScreenLoading });
 const OfficeIntegrationView = dynamic(() => import("../../components/business/admin/OfficeIntegrationView"), { ssr: false, loading: ScreenLoading });
 const ComplianceReadinessView = dynamic(() => import("../../components/business/admin/ComplianceReadinessView"), { ssr: false, loading: ScreenLoading });
+const CustomizationStudio = dynamic(() => import("../../components/business/admin/CustomizationStudio"), { ssr: false, loading: () => null });
 const BrandingPanel = dynamic(() => import("../../components/business/admin/BrandingPanel"), { ssr: false, loading: () => null });
 const PowerBiView = dynamic(() => import("../../components/business/PowerBiView"), { ssr: false, loading: () => null });
 const PayrollTaxView = dynamic(() => import("../../components/business/PayrollTaxView"), { ssr: false, loading: () => null });
@@ -303,6 +305,7 @@ export default function BusinessPage({ initialSignedOut = false }) {
     // Secure Chat: apply the organization's sign-out policy to this device's local chat data while the session still exists.
     await Promise.all((session?.orgs || []).map((o) => applyChatSignOutPolicy({ orgId: o.orgId, email: session.email })));
     await api("/api/orgs/logout", { method: "POST" });
+    clearBrandCache();
     setSession(null);
     setSelectedOrgId(null);
   }
@@ -1247,7 +1250,8 @@ function VoiceAiSettings({ orgId, aiPolicy, onChanged }) {
   );
 }
 
-function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, navLoading = false, mobileOpen, onCloseMobile, membership, pins = [] }) {
+function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, navLoading = false, mobileOpen, onCloseMobile, membership, pins = [], items = NAV_ITEMS, brand = null }) {
+  const branded = !!(brand?.displayName || brand?.logoLight || brand?.logoDark);
   return (
     <>
       {/* Tablet/PWA SOW, Phase B: the menu is pinned from 1024 px (landscape tablets, desktops); below that (portrait tablets,
@@ -1260,6 +1264,20 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
         }`}
       >
         <div className="px-5 py-6 border-b border-[var(--inaya-overlay-5)]">
+          {branded ? (
+            <div className="flex items-center gap-2.5" data-testid="brand-header">
+              {(brand.logoDark || brand.logoLight) ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a validated PNG/JPEG/WebP data URL from the company's kit
+                <img src={brand.logoDark || brand.logoLight} alt="" className="h-8 max-w-[7rem] object-contain shrink-0" />
+              ) : (
+                <div className="w-8 h-8 rounded-lg bg-[var(--inaya-accent)] flex items-center justify-center shrink-0"><span className="text-[var(--inaya-on-accent)] font-extrabold text-sm">{(brand.displayName || orgName || "?").slice(0, 1).toUpperCase()}</span></div>
+              )}
+              <div className="min-w-0">
+                <p className="text-[var(--inaya-text-primary)] font-extrabold text-sm leading-tight break-words line-clamp-2">{brand.displayName || orgName}</p>
+                {brand.poweredBy !== false && <p className="text-[var(--inaya-text-muted)] text-[11px]">Powered by Inaya Network</p>}
+              </div>
+            </div>
+          ) : (
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00f2fe] to-[#4facfe] flex items-center justify-center shrink-0">
               <span className="text-black font-extrabold text-sm">I</span>
@@ -1269,6 +1287,7 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
               <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono uppercase tracking-wide">Business OS</p>
             </div>
           </div>
+          )}
           <div className="mt-4 bg-black/30 border border-[var(--inaya-overlay-5)] rounded-lg px-3 py-2">
             <p className="text-[var(--inaya-text-primary)] text-xs font-bold truncate">{orgName}</p>
             <p className="text-[#00f2fe] text-[12px] font-mono uppercase tracking-wide mt-0.5">{ROLE_LABELS[role] || role}</p>
@@ -1285,7 +1304,7 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
               {Array.from({ length: 8 }, (_, i) => <div key={i} className="h-9 rounded-lg bg-[var(--inaya-overlay-5)] animate-pulse" />)}
             </div>
           ) : (() => {
-            const visible = NAV_ITEMS.filter((item) => isNavItemVisible(item, { canManage, membership, vertical }));
+            const visible = items.filter((item) => isNavItemVisible(item, { canManage, membership, vertical }));
             const { primary, pinned, current, moreCount } = sidebarSections({ visible, pins, activeKey: activeView });
             const isActive = (key) => activeView === key || (key === "documents" && activeView === "browse");
             const navButton = (item) => (
@@ -1442,6 +1461,10 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   // sidebar and tile order, and showing the general one first flashes.
   const [orgVertical, setOrgVertical] = useState("general");
   const [verticalLoaded, setVerticalLoaded] = useState(false);
+  // Customization Studio: the company's published kit (colours, name, logo, hidden modules, labels). Presentation only.
+  const [brandReload, setBrandReload] = useState(0);
+  const brandEff = useWorkspaceBrand(orgId, { reloadKey: brandReload });
+  const navItems = useMemo(() => brandNavItems(NAV_ITEMS, brandEff), [brandEff]);
   // Inaya AI Voice Assistant SOW -- the org's per-org opt-in, same fetch
   // as orgVertical above (both live on the same profile document).
   const [orgAiPolicy, setOrgAiPolicy] = useState({ enabled: true, voiceEnabled: false });
@@ -1501,7 +1524,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   // one this person can see -- the menu never widens access.
   useEffect(() => {
     const onOpen = (e) => {
-      const visibleKeys = NAV_ITEMS.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical })).map((i) => i.key);
+      const visibleKeys = navItems.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical })).map((i) => i.key);
       const mod = erpLayout({ visibleKeys }).find((m) => m.id === e.detail?.module);
       if (mod) navigate(mod.home.view, mod.home.section ? { section: mod.home.section } : undefined);
     };
@@ -1643,14 +1666,14 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
           orgName={membership.orgName}
           canManage={canManage}
           desktop={erp.desktop}
-          visibleKeys={NAV_ITEMS.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical })).map((i) => i.key)}
+          visibleKeys={navItems.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical })).map((i) => i.key)}
           onNavigate={navigate}
         />
       ) : <OsHomeView onNavigate={navigate} />)}
       {activeView === "moduleOverview" && <ErpModuleOverview orgId={orgId} moduleId={activeSection} onNavigate={navigate} />}
       {activeView === "apps" && (
         <AppLauncherView
-          items={NAV_ITEMS.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical }))}
+          items={navItems.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical }))}
           describe={(key) => EXTRA_DESCRIPTIONS[key] || VIEW_TITLES[key]?.description || ""}
           pins={pins}
           onTogglePin={togglePin}
@@ -1780,6 +1803,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
           <OrgVerticalSettings orgId={orgId} vertical={orgVertical} onChanged={setOrgVertical} />
           <BetaFeaturesPanel orgId={orgId} canManage={canManage} />
           <AdminRolesPanel orgId={orgId} canManage={canManage} />
+          <CustomizationStudio orgId={orgId} onPublished={() => setBrandReload((x) => x + 1)} />
           <BrandingPanel orgId={orgId} canManage={canManage} />
           <SsoPanel orgId={orgId} canManage={canManage} />
           <NotificationPrefsPanel orgId={orgId} />
@@ -1799,6 +1823,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   // Floating helpers shown over either layout.
   const overlays = (
     <>
+      {brandEff && brandCss(brandEff) && <style data-inaya-brand="">{brandCss(brandEff)}</style>}
       <InstallAppHint />
       <AppUpdateNotice />
       {/* Hidden on the dedicated AI Assistant tab itself -- showing the
@@ -1841,7 +1866,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
           section={activeSection}
           screenSections={erpSections}
           onNavigate={navigate}
-          visibleItems={NAV_ITEMS.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical }))}
+          visibleItems={navItems.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical }))}
           navLoading={!verticalLoaded}
           pins={pins}
           onTogglePin={togglePin}
@@ -1876,6 +1901,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
         onCloseMobile={() => setMobileNavOpen(false)}
         pins={pins}
         membership={membership}
+        items={navItems}
+        brand={brandEff?.brand || null}
       />
 
       <div className="flex-1 min-w-0">

@@ -43,6 +43,10 @@ export const PLAN_FEATURES = {
   payroll: { min: "business", label: "Payroll", isNew: true },
   aiGateway: { min: "enterprise", label: "AI Gateway (connect ChatGPT, Claude and other assistants)", isNew: true }, // owner decision 28 Nov 2026: Enterprise; Business add-on $99 / PKR 12,000 // owner decision 27 Nov 2026: Business + Enterprise; Professional add-on $35 / PKR 7,500
   powerBi: { min: "enterprise", label: "Microsoft Power BI integration", isNew: true },
+  // Customization Studio SOW (13 Dec 2026). The basic brand kit is in every package; these two are differentiated.
+  // No new price: the SOW's proposed white-label add-on is not authorized, so white-label is Enterprise-only for now.
+  branchBranding: { min: "business", label: "Branch brand kits", isNew: true },
+  whiteLabel: { min: "enterprise", label: "White-label (remove \"Powered by Inaya Network\")", isNew: true },
   qualityAtp: { min: "enterprise", label: "Quality control & available-to-promise", isNew: true }, // owner decision 7 Dec 2026: Enterprise, or Professional / Business with the $29 add-on // owner decisions 27 Nov 2026: Enterprise, or Business with the $79 / PKR 10,000 add-on (addOns.js)
 };
 

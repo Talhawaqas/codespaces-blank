@@ -1,0 +1,84 @@
+# Customization Studio: audit, gap matrix and progress log
+
+SOW: *Inaya Business OS — Customization Studio, Revision 2* (Dec 2026). Started 13 Dec 2026.
+Status words: implemented · automated-tested · browser-verified (real browser, test database) · device-verified (physical
+iPad/Android) · production-approved · released.
+
+## 1. Phase A: what already existed (reused, not duplicated)
+
+| Area | Existing code | Used by the Studio |
+|---|---|---|
+| External branding (share links, data rooms, file requests, emails, custom domain with DNS check) | `src/lib/branding/branding.js`, collection `org_branding`, Settings → Branding | Same document and its image check (`checkImage`: PNG/JPEG/WebP by bytes, SVG refused) |
+| Theme tokens (light/dark/neon CSS variables) | `src/lib/theme.js`, `ThemeProvider.js` | The brand colour overrides `--inaya-accent*` inside the workspace only |
+| Module registry and visibility | `src/lib/navigation/navItems.js` (`NAV_ITEMS`, `isNavItemVisible`) | Hidden modules and custom names are applied on top; access control unchanged |
+| Industry editions | `src/lib/industry-config.js` (`orgs.vertical`) | Edition default words (Patient, Client, Student, Guest…) |
+| Package entitlements | `src/lib/planGates.js` | Two new gates: `branchBranding` (Business+), `whiteLabel` (Enterprise) |
+| Versioned document templates (draft/published/archived) | `src/lib/documentAutomation/templateStore.js` | Phase E will extend this, not build a second engine |
+| Workflow engine (triggers, approvals, retries, logs) | `src/lib/workflows/*` | Phase F will configure this, not replace it |
+| AI settings and AI Gateway | `orgs.aiPolicy`, `/api/orgs/ai-gateway` | Phase F |
+| Branches | `warehouses` (locations) | Branch kits are keyed by warehouse |
+| Audit trail | `org_activity` via `logOrgActivity` | Every Studio change |
+
+## 2. Gap matrix
+
+| SOW section | Status on 13 Dec |
+|---|---|
+| §2 Versioned configuration: schema, precedence, draft/preview/publish, optimistic concurrency, history, rollback, reset, import/export, audit, no executable content | **implemented · automated-tested · browser-verified** |
+| §3.1 Brand identity screen: display name, colours, light/dark logos, icon, fonts (allowlist), text size, density, mode, reset | **implemented · automated-tested · browser-verified** |
+| §3.1 Applied to workspace header, sidebar, accent colour, menu | **implemented · browser-verified** (standard layout). ERP layout: menu only, not colours (deferred) |
+| §3.1 Applied to invoices, receipts, quotes, reports, emails | Not yet: Phase E (document templates) |
+| §3.1 Branch kits | **implemented · automated-tested** (API; screen ready, not browser-checked with real branches) |
+| §3.2 Co-branding / white-label | **implemented · automated-tested**: "Powered by Inaya Network" stays unless the package includes white-label; a downgrade brings it back and keeps the setting |
+| §3.2 Custom domains | Existing (Settings → Branding); not changed |
+| §3.2 Tenant-specific PWA name/icon | Not yet (the manifest is shared; documented limitation) |
+| §3.3 Acceptance: two tenants + branch, no leakage, draft/publish/rollback/reset, downgrade, contrast, long names, invalid uploads | Automated + browser pass done; physical tablet check pending |
+| §4 Dashboards and navigation | Hidden modules and names **done**; dashboard card defaults stored, **not yet applied** to OS Home |
+| §5 Custom fields, terminology | Terminology **stored and resolved** (edition → company); applied in the preview, **not yet across every screen**. Custom fields: Phase D |
+| §6 Workflows, §7 Reports/templates, §8 AI | Phases E–F (existing engines to be configured) |
+| §9 Billing and entitlements | Two gates added; **no price changes**. The SOW's add-on prices are proposals only |
+| §10 Security | Owner/admin only for changes, any member reads the published kit, tenant-scoped storage, audited, sanitized CSS |
+| §11 Offline | Kit cached per company in the session, cleared on sign-out; a kit failure never blocks work (falls back to Inaya's look) |
+| §13 Physical iPad/Android validation | **Pending** (release gate) |
+
+## 3. Entitlement matrix (no price changes)
+
+| Capability | Starter | Professional | Business | Enterprise |
+|---|---|---|---|---|
+| Brand kit: name, colours, logos, font, mode, density, words, menu | ✓ | ✓ | ✓ | ✓ |
+| Branch brand kits | – | – | ✓ | ✓ |
+| Remove "Powered by Inaya Network" (white-label) | – | – | – (proposed add-on, not approved) | ✓ |
+| Custom domain (existing) | – | – | ✓ | ✓ |
+
+## 4. Design
+
+- `src/lib/customization/studio.js`: schema validation (`validateConfig`), contrast (`accentTokens`: nudges a colour until
+  text reads at 4.5:1, picks black/white text on buttons), precedence (`resolveEffective`: Inaya → edition → company →
+  branch → personal mode/density), storage and all actions.
+- Stored on `org_branding.studio` (no new collection): draft (with revision), published (with version), last 20 versions,
+  images by content hash (`asset:<sha256>`), branch kits.
+- `src/app/api/orgs/customization/route.js`: GET studio / effective / export; POST saveDraft, publish, discard,
+  rollback, reset, upload, import, branch.
+- `src/lib/customization/client.js`: cache, sanitized CSS scoped to `.bw`, menu filter.
+- `src/components/business/admin/CustomizationStudio.js`: Settings → Customization Studio (tabs: Brand identity,
+  Workspace, Words, Branches, History; live preview of the draft).
+
+## 5. Evidence (13 Dec)
+
+- `test/customization-studio.test.mjs`: 10/10. Covers validation, contrast, uploads, two-tenant isolation, drafts hidden
+  from members, conflicts (stale draft, stale publish, two publishes at once), history/rollback/reset, audit, white-label
+  downgrade/upgrade, branch kits (entitlement, other company's branch refused), export/import, edition words, personal
+  preferences cannot change brand or menu.
+- `test-ui/customizationClient.test.js`: 4/4 (CSS injection attempts dropped, menu filter, sign-out clears cache).
+- Browser pass on the local test database (Chromium, 1180×820 and 820×1180): company A shows its name, logo and colour
+  (#c85014 in light mode, adjusted to #cb5920 in dark for contrast); company B shows Inaya's look; a member sees A's kit;
+  a saved draft shows in the preview only. No page errors.
+- Regression: UI 192/192, plan-capabilities, license-route-coverage, free-plan suites pass; production build passes.
+
+## 6. Next increments
+
+1. Apply terminology and dashboard cards across screens; brand colours in ERP layout.
+2. Phase D: typed custom fields on customers, suppliers, products, employees, orders.
+3. Phase E: brand kit on invoices, receipts, quotes and reports (existing document templates).
+4. Phase F: workflow and AI configuration on the existing engines.
+5. Phase G: tenant PWA name/icon audit, custom-domain lifecycle check.
+6. Phase H: physical iPad and Android check, migration rehearsal, release checklist.

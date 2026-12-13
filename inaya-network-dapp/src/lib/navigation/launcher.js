@@ -55,7 +55,7 @@ export const USE_CASES = [
   { id: "it", title: "IT and security", desc: "Backups, devices, compliance and who has access to what.", pins: ["deviceProtection", "auditTrail", "complianceReadiness", "integrations"] },
 ];
 
-export const labelFor = (item) => FRIENDLY_LABELS[item.key] || item.label;
+export const labelFor = (item) => (item.customLabel ? item.label : FRIENDLY_LABELS[item.key] || item.label); // a company's own name (Customization Studio) wins
 
 // Descriptions for modules that have no page title entry of their own.
 export const EXTRA_DESCRIPTIONS = {
