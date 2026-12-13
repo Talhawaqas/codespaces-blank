@@ -67,9 +67,9 @@ Not covered by automation: a real email delivered to a real inbox; a real EUR/GB
 1. **1 January behaviour does not exist yet.** Companies without a package keep full access after 31 Dec until the founder
    chooses: (a) restrict to Billing, Support and data download until paid; (b) move to Starter limits free; (c) 14 days'
    grace, then (a). The emails and FAQ answer G stay blocked until then.
-2. **Bounce tracking** needs the Resend webhook for this account to point to `/api/webhooks/resend-marketing` with the
-   signing secret set in Vercel. If it isn't, notices still send but bounces are not recorded automatically; support can
-   suppress a company by hand.
+2. **Bounce tracking**: the webhook signing secret is set in production. Still to confirm in the Resend dashboard that the
+   webhook to `/api/webhooks/resend-marketing` sends delivered, bounced and complained events. If it does not, notices still
+   send but bounces are not recorded automatically; support can suppress a company by hand.
 3. **Real counts** are only visible on the deployed admin page (the production database is not reachable from the build machine).
 4. First-line support owner is the founder until someone is named.
 5. Card payments are single-use links created per request in /admin/billing; there is no self-serve card checkout.
