@@ -63,3 +63,42 @@ export function aggregateByCountry(licenses, toUsd) {
     countriesNotSet: rows.filter((r) => r.source !== "set").reduce((s, r) => s + r.companies, 0),
   };
 }
+
+/**
+ * Domestic (Pakistan) vs international vs unassigned, by currency and by package, and run rate (Geo SOW G2).
+ * Only countries an admin SET count as domestic or international; guessed and unknown ones stay "unassigned".
+ */
+export function breakdowns(licenses, toUsd) {
+  const paying = licenses.filter(isPaying);
+  const usdOf = (lic) => { const v = toUsd(monthlyValue(lic), lic.currency); return v === null || !Number.isFinite(v) ? null : v; };
+  const bucket = () => ({ companies: 0, mrrUsd: 0, missingRate: false });
+  const add = (b, lic) => { const u = usdOf(lic); b.companies++; if (u === null) b.missingRate = true; else b.mrrUsd += u; };
+  const split = { domestic: bucket(), international: bucket(), unassigned: bucket() };
+  const byCurrency = {}, byPackage = {};
+  for (const lic of paying) {
+    add(split[!lic.billingCountry ? "unassigned" : lic.billingCountry === "PK" ? "domestic" : "international"], lic);
+    const c = (byCurrency[lic.currency] ||= { ...bucket(), mrrLocal: 0 }); add(c, lic); c.mrrLocal += monthlyValue(lic);
+    add((byPackage[lic.planSnapshot?.name || lic.planId || "Unknown"] ||= bucket()), lic);
+  }
+  const total = Object.values(split).reduce((s, b) => s + b.mrrUsd, 0);
+  const fin = (b) => ({ ...b, mrrUsd: Math.round(b.mrrUsd * 100) / 100, share: total > 0 ? Math.round((b.mrrUsd / total) * 10000) / 10000 : null, ...(b.mrrLocal !== undefined ? { mrrLocal: Math.round(b.mrrLocal * 100) / 100 } : {}) });
+  const map = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fin(v)]));
+  return { split: map(split), byCurrency: map(byCurrency), byPackage: map(byPackage), runRateUsd: Math.round(total * 12 * 100) / 100 };
+}
+
+/**
+ * Money actually confirmed in the window, next to MRR (collections are not MRR). Confirmed payments count on their
+ * confirmation date (a later reversal does not erase that it was received); reversals subtract on their own date.
+ */
+export function collections(payments, toUsd, { from, to }) {
+  const inWin = (d) => d && d >= from && d < to;
+  let usd = 0, count = 0, reversals = 0, missingRate = false; const byCurrency = {};
+  for (const p of payments) {
+    const when = p.paymentStatus === "reversal" ? p.createdAt : ["confirmed", "reversed"].includes(p.paymentStatus) ? p.confirmedAt : null;
+    if (!inWin(when)) continue;
+    if (p.paymentStatus === "reversal") reversals++; else count++;
+    byCurrency[p.currency] = Math.round(((byCurrency[p.currency] || 0) + p.amount) * 100) / 100;
+    const u = toUsd(p.amount, p.currency); if (u === null || !Number.isFinite(u)) missingRate = true; else usd += u;
+  }
+  return { from, to, payments: count, reversals, byCurrency, usd: Math.round(usd * 100) / 100, missingRate };
+}

@@ -10,7 +10,7 @@ import { toXlsxWorkbook } from "../bookkeeper/exportFormats.js";
 import { effectiveState, STATE_LABELS } from "./state.js";
 import { licenseCollections } from "./service.js";
 import { LICENSE_PAYMENT_METHODS, autoSuspendEnabled } from "./config.js";
-import { aggregateByCountry } from "./country.js";
+import { aggregateByCountry, breakdowns, collections } from "./country.js";
 import { getRatesOn } from "../fx-rates.js";
 import { convert, RATES_AS_OF } from "../currency.js";
 
@@ -99,7 +99,10 @@ export async function revenueByCountry({ now = new Date() } = {}) {
     if (snap?.rates?.[cur] && snap?.rates?.USD) return amt * (snap.rates.USD / snap.rates[cur]);
     const r = convert(amt, cur, "USD"); return r.error ? null : r.convertedAmount;
   };
-  return { ...aggregateByCountry(rows, toUsd), ratesAsOf: snap?.date || RATES_AS_OF, rateSource: snap ? "daily snapshot" : "static table", asOf: now.toISOString() };
+  const { ledger } = await licenseCollections();
+  const from = new Date(now.getTime() - 30 * DAY).toISOString(), to = now.toISOString();
+  const pays = await ledger.find({ kind: "license_payment", $or: [{ confirmedAt: { $gte: from, $lt: to } }, { paymentStatus: "reversal", createdAt: { $gte: from, $lt: to } }] }, { projection: { amount: 1, currency: 1, paymentStatus: 1, confirmedAt: 1, createdAt: 1 } }).limit(MAX).toArray();
+  return { ...aggregateByCountry(rows, toUsd), ...breakdowns(rows, toUsd), collections30d: collections(pays, toUsd, { from, to }), ratesAsOf: snap?.date || RATES_AS_OF, rateSource: snap ? "daily snapshot" : "static table", asOf: now.toISOString() };
 }
 
 /** Companies for the "assign a license" picker: name / id search, with their current license state. */

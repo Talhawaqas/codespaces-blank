@@ -102,3 +102,43 @@ test("revenue view: a paying company is counted under its country; an unpaid one
   const row = (await listLicenses({ q: RUN })).rows.find((r) => r.orgId === paid);
   assert.equal(row.billingCountry, "GB");
 });
+
+test("split, breakdowns and run rate: only set countries are domestic/international; unpaid licenses never count", () => {
+  const eff = { state: "active" };
+  const lic = (o) => ({ activatedAt: "x", effective: eff, billingCycle: "monthly", planId: "business", planSnapshot: { name: "Business" }, ...o });
+  const rows = [
+    lic({ billingCountry: "PK", currency: "PKR", amount: 28000 }),
+    lic({ billingCountry: "US", currency: "USD", amount: 199 }),
+    lic({ billingCountry: "GB", currency: "GBP", amount: 1690, billingCycle: "yearly", planSnapshot: { name: "Enterprise" } }),
+    lic({ currency: "PKR", amount: 28000 }),                                     // guessed PK -> unassigned, not domestic
+    lic({ billingCountry: "US", currency: "USD", amount: 799, activatedAt: null }), // never paid
+  ];
+  const rate = { USD: 1, PKR: 1 / 280, GBP: 1.25 };
+  const b = C.breakdowns(rows, (a, c) => a * rate[c]);
+  assert.equal(b.split.domestic.companies, 1); assert.equal(b.split.domestic.mrrUsd, 100);
+  assert.equal(b.split.international.companies, 2); assert.equal(b.split.international.mrrUsd, Math.round((199 + 1690 / 12 * 1.25) * 100) / 100);
+  assert.equal(b.split.unassigned.companies, 1);
+  const total = 100 + 199 + (1690 / 12) * 1.25 + 100;
+  assert.equal(b.runRateUsd, Math.round(total * 12 * 100) / 100);
+  assert.equal(b.byCurrency.PKR.companies, 2); assert.equal(b.byCurrency.PKR.mrrLocal, 56000);
+  assert.equal(b.byPackage.Enterprise.companies, 1); assert.equal(b.byPackage.Business.companies, 3);
+  assert.ok(Math.abs(Object.values(b.split).reduce((s, x) => s + x.share, 0) - 1) < 0.001);
+  const none = C.breakdowns([], () => 1);
+  assert.equal(none.split.domestic.share, null); assert.equal(none.runRateUsd, 0);
+});
+
+test("collections: confirmed payments in the window, reversals subtract on their own date, pending never counts", () => {
+  const w = { from: "2026-12-01T00:00:00.000Z", to: "2026-12-31T00:00:00.000Z" };
+  const pays = [
+    { amount: 199, currency: "USD", paymentStatus: "confirmed", confirmedAt: "2026-12-05T00:00:00.000Z" },
+    { amount: 199, currency: "USD", paymentStatus: "reversed", confirmedAt: "2026-12-06T00:00:00.000Z" },
+    { amount: -199, currency: "USD", paymentStatus: "reversal", createdAt: "2026-12-07T00:00:00.000Z" },
+    { amount: 999, currency: "USD", paymentStatus: "pending" },
+    { amount: 199, currency: "USD", paymentStatus: "confirmed", confirmedAt: "2026-11-30T23:59:59.000Z" },
+    { amount: 28000, currency: "PKR", paymentStatus: "confirmed", confirmedAt: "2026-12-10T00:00:00.000Z" },
+  ];
+  const c = C.collections(pays, (a, cur) => (cur === "PKR" ? a / 280 : a), w);
+  assert.equal(c.payments, 3); assert.equal(c.reversals, 1);
+  assert.deepEqual(c.byCurrency, { USD: 199, PKR: 28000 });
+  assert.equal(c.usd, 299);
+});
