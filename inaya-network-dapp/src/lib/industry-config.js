@@ -19,6 +19,7 @@
 // approved vertical a given member can see.
 
 import { getOrgCollections, toObjectId, canManageOrg } from "./orgs.js";
+import { isValidTimeZone } from "./engagement/time.js";
 
 export const ORG_VERTICALS = ["general", "healthcare", "legal", "regulated", "financial", "private_capital", "government", "education", "hospitality"];
 
@@ -82,6 +83,9 @@ export async function updateOrgProfile({ orgId, updates, actorEmail, membership 
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can update organization settings.", status: 403 };
   if (updates.vertical && !ORG_VERTICALS.includes(updates.vertical)) {
     return { error: `Unknown vertical "${updates.vertical}".`, status: 400 };
+  }
+  if (updates.timeZone !== undefined && !isValidTimeZone(updates.timeZone)) {
+    return { error: "Choose a valid time zone, for example America/New_York or Asia/Karachi.", status: 400 };
   }
   const { orgs } = await getOrgCollections();
   const allowedFields = Object.keys(DEFAULT_PROFILE);
