@@ -61,7 +61,15 @@ export async function POST(req) {
 
     // Inaya Sales Partner Portal: an active sales partner may sign in without any company membership (no Business OS access).
     const hasActiveMembership = (await orgMembers.findOne({ email, status: "active" })) || (returnTo === "/sales" && (await (await import("../../../../../lib/salesPortal/core.js")).isSignInPartner(email)));
-    if (!hasActiveMembership) {
+    // An invited person whose invitation link ran out (it lasts 30 minutes) is still "invited", not "active".
+    // Without this they could never get in: the page said "sent" and nothing was sent. They now get an
+    // invitation-purpose link for the most recent pending invite (accepting it makes them active, see consume).
+    // Invites older than 30 days are ignored, so a long-forgotten invite needs a fresh one from the company.
+    const pendingInvite = hasActiveMembership ? null : await orgMembers.findOne(
+      { email, status: "invited", invitedAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString() } },
+      { sort: { invitedAt: -1 } }
+    );
+    if (!hasActiveMembership && !pendingInvite) {
       return NextResponse.json({ sent: true }); // generic response, see module comment
     }
 
@@ -83,8 +91,8 @@ export async function POST(req) {
     await magicLinks.insertOne({
       tokenHash: hashToken(token),
       email,
-      orgId: null,
-      purpose: "login",
+      orgId: pendingInvite ? pendingInvite.orgId : null,
+      purpose: pendingInvite ? "invite" : "login",
       ...(returnTo ? { returnTo } : {}),
       expiresAt: new Date(Date.now() + MAGIC_LINK_TTL_MS).toISOString(),
       usedAt: null,
