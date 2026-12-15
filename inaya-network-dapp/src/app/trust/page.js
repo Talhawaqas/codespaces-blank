@@ -228,7 +228,7 @@ export default function TrustCenterPage() {
         </Section>
 
         <Section title="Incident history">
-          <p>No publicly disclosed platform-level incidents to date. This section will be updated if that changes — nothing here is a claim that no incident could ever occur.</p>
+          <p>Current service status, incidents and planned maintenance are posted on the <a className="underline" href="/status">status page</a>. No platform-level incidents have been disclosed to date. Nothing here is a claim that no incident could ever occur.</p>
         </Section>
 
         <Section title="Data-handling & security policies">
