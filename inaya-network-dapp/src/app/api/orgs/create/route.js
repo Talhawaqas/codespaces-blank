@@ -81,32 +81,42 @@ export async function POST(req) {
     // before showing the Dashboard, instead of quietly granting the same
     // unrestricted access pre-existing orgs get. See business/page.js's
     // PlanSelectionGate.
-    const orgResult = await orgs.insertOne({
-      commercePricingVersion: 2, // Commerce pricing approved 23 Nov 2026: plan branch/till limits apply to new companies
-      name,
-      ownerEmail,
-      vertical,
-      plan: null,
-      planUpdatedAt: null,
-      requiresPlanSelection: true,
-      createdAt: now,
-    });
-    const orgId = orgResult.insertedId;
+    // Launch Readiness: a double click, a retried request or a second tab must not make two companies.
+    // The same owner creating the same name within 10 minutes gets the company already made.
+    const nameKey = name.toLowerCase().replace(/\s+/g, " ");
+    const recent = await orgs.find({ ownerEmail, createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000).toISOString() } }, { projection: { name: 1 } }).toArray();
+    const duplicate = recent.find((o) => String(o.name || "").trim().toLowerCase().replace(/\s+/g, " ") === nameKey);
+    let orgId;
+    if (duplicate) {
+      orgId = duplicate._id;
+    } else {
+      const orgResult = await orgs.insertOne({
+        commercePricingVersion: 2, // Commerce pricing approved 23 Nov 2026: plan branch/till limits apply to new companies
+        name,
+        ownerEmail,
+        vertical,
+        plan: null,
+        planUpdatedAt: null,
+        requiresPlanSelection: true,
+        createdAt: now,
+      });
+      orgId = orgResult.insertedId;
 
-    await orgMembers.insertOne({
-      orgId,
-      email: ownerEmail,
-      role: "owner",
-      departmentIds: [],
-      status: "active",
-      invitedAt: now,
-      joinedAt: now,
-    });
+      await orgMembers.insertOne({
+        orgId,
+        email: ownerEmail,
+        role: "owner",
+        departmentIds: [],
+        status: "active",
+        invitedAt: now,
+        joinedAt: now,
+      });
+    }
 
     // Already signed in (e.g. Google) — identity is already verified, no
     // magic-link round trip needed.
     if (existingSession) {
-      return NextResponse.json({ orgId: orgId.toString(), alreadySignedIn: true });
+      return NextResponse.json({ orgId: orgId.toString(), alreadySignedIn: true, ...(duplicate ? { existing: true } : {}) });
     }
 
     const token = generateToken();
