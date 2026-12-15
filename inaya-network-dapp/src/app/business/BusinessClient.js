@@ -910,6 +910,17 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
         </div>
       </div>
 
+      {/* SWITCHING — Switch to Inaya / migration request (founder request, 15 Dec 2026). */}
+      <div className="mt-14 rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] p-5 sm:p-6" id="switch">
+        <h2 className="text-lg font-extrabold text-[var(--inaya-text-primary)] mb-1">Switching from another system?</h2>
+        <p className="text-[var(--inaya-text-muted)] text-sm mb-4">Don't type anything in again. Export from Shopify, WooCommerce, QuickBooks, Xero, Zoho, Square, Loyverse, Odoo or a spreadsheet, and Inaya moves your suppliers, customers, products, opening stock, employees and opening balances in one go.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <div className="rounded-xl border border-[var(--inaya-border)] p-4"><p className="text-sm font-bold text-[var(--inaya-text-primary)]">Do it yourself</p><p className="text-xs text-[var(--inaya-text-muted)] mt-1 leading-relaxed">Settings → Switch to Inaya. Add your files, check everything (nothing is saved), then move it all with one button.</p></div>
+          <div className="rounded-xl border border-[var(--inaya-border)] p-4"><p className="text-sm font-bold text-[var(--inaya-text-primary)]">Or let us do it</p><p className="text-xs text-[var(--inaya-text-muted)] mt-1 leading-relaxed">Click "Let Inaya set this up for me" and send us your files. We move your data and send you a short report.</p></div>
+        </div>
+        <a href="/docs/products/switch-to-inaya" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline">Read the migration guide →</a>
+      </div>
+
       {/* PACKAGES — same plans and region-aware prices as /business/pricing. Picking one remembers
           it and opens "Create a company"; the activation form opens once the company exists. */}
       {landingPlans && (
