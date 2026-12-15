@@ -127,7 +127,7 @@ export default function LicenseManagerPage() {
 
 function Panel({ title, onClose, children }) {
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[70] bg-black/60 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
       <div className="w-full max-w-3xl h-full overflow-y-auto bg-[#0b1220] border-l border-white/10 p-5 space-y-4">
         <div className="flex items-center justify-between"><h2 className="text-white text-lg font-bold">{title}</h2><button className={ghost} onClick={onClose}>Close</button></div>
         {children}
@@ -344,7 +344,25 @@ function CountryPanel({ onClose }) {
             <thead className="text-[#94a3b8]"><tr>{["Country", "Companies", "Monthly (own currency)", "Monthly (USD)", "Share"].map((h) => <th key={h} className="px-2 py-1 font-semibold">{h}</th>)}</tr></thead>
             <tbody>{d.rows.map((r) => <tr key={r.label} className="border-t border-white/5"><td className={`px-2 py-1 ${r.source === "set" ? "text-white" : "text-amber-300"}`}>{r.label}</td><td className="px-2 py-1">{r.companies}</td><td className="px-2 py-1">{Object.entries(r.mrrByCurrency).map(([c, v]) => money(v, c)).join(" + ")}</td><td className="px-2 py-1">{r.missingRate ? "rate missing" : money(r.mrrUsd, "USD")}</td><td className="px-2 py-1">{pct(r.shareOfMrr)}</td></tr>)}</tbody>
           </table></div>)}
-        <p className="text-[#94a3b8] text-[11px]">USD at {d.rateSource} rates of {d.ratesAsOf}. Amber rows have no billing country set; set it on the company's license.</p>
+        {d.split && <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <Card label="Pakistan (domestic)" value={`${money(d.split.domestic.mrrUsd, "USD")} · ${pct(d.split.domestic.share)}`} />
+            <Card label="International" value={`${money(d.split.international.mrrUsd, "USD")} · ${pct(d.split.international.share)}`} />
+            <Card label="Country not set" value={`${money(d.split.unassigned.mrrUsd, "USD")} · ${pct(d.split.unassigned.share)}`} tone={d.split.unassigned.companies ? "text-amber-300" : "text-white"} />
+            <Card label="Run rate (MRR × 12, not booked revenue)" value={money(d.runRateUsd, "USD")} />
+          </div>
+          <div className="grid md:grid-cols-2 gap-3 text-[12px] text-[#e2e8f0]">
+            {[["By currency", d.byCurrency, (k, v) => `${money(v.mrrLocal, k)} = ${money(v.mrrUsd, "USD")}`], ["By package", d.byPackage, (k, v) => money(v.mrrUsd, "USD")]].map(([t, o, f]) => (
+              <div key={t} className="bg-black/20 rounded p-2"><p className="text-[#94a3b8] text-[11px] mb-1">{t}</p>
+                {Object.keys(o).length === 0 ? <p className="text-[#94a3b8]">None yet</p> : Object.entries(o).map(([k, v]) => <p key={k} className="flex justify-between gap-2"><span>{k} ({v.companies})</span><span>{v.missingRate ? "rate missing" : f(k, v)} · {pct(v.share)}</span></p>)}
+              </div>))}
+          </div>
+          <div className="bg-black/20 rounded p-2 text-[12px] text-[#e2e8f0]">
+            <p className="text-[#94a3b8] text-[11px] mb-1">Collected in the last 30 days (confirmed payments, minus reversals; not MRR)</p>
+            <p>{d.collections30d.payments} payment(s){d.collections30d.reversals ? `, ${d.collections30d.reversals} reversal(s)` : ""}: {Object.entries(d.collections30d.byCurrency).map(([c, v]) => money(v, c)).join(" + ") || "nothing yet"}{d.collections30d.payments ? ` ≈ ${money(d.collections30d.usd, "USD")}` : ""}</p>
+          </div>
+        </>}
+        <p className="text-[#94a3b8] text-[11px]">USD at {d.rateSource} rates of {d.ratesAsOf}. Amber rows have no billing country set; set it on the company's license. Only countries set by an admin count as domestic or international.</p>
       </>}
     </Panel>
   );
