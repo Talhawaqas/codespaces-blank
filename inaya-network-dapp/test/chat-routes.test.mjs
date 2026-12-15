@@ -30,6 +30,8 @@ const routes = []; // [{ re, keys, file }]
     }
   }
 })(ROOT);
+// Like Next.js: a fixed path segment wins over a [param] one (/contacts/requests is not /contacts/[contactId]).
+routes.sort((x, y) => x.keys.length - y.keys.length);
 const modCache = new Map();
 
 /** fetch() stand-in: dispatches into the real route handler for /api/orgs/chat/**. */
