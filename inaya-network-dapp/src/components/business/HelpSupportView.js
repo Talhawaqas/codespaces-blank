@@ -45,6 +45,14 @@ export default function HelpSupportView({ orgId }) {
       {config && !config.enabled && <Note>Inaya support is not connected yet. Please try again later.</Note>}
       <p className="max-w-xl text-xs text-[var(--inaya-text-muted)]">Support desk ({DESK_CHANNELS}): {DESK_HOURS_TEXT} Requests sent outside these hours are answered on the next working day.</p>
       <SupportPhone className="max-w-xl" />
+      <div className="max-w-xl rounded border border-white/10 p-3 text-xs" id="migration-help">
+        <p className="text-sm font-semibold">Moving from another system?</p>
+        <p className="mt-1 text-[var(--inaya-text-muted)]">Owners and admins can move suppliers, customers, products, opening stock, employees and opening balances from Shopify, WooCommerce, QuickBooks, Xero, Zoho, Square, Loyverse, Odoo or a spreadsheet under <b>Settings → Switch to Inaya</b>. Prefer that we do it? Click <b>Let Inaya set this up for me</b> there, then email your export files to contact@inayanetwork.com with the subject "Migration request: your company name".</p>
+        <div className="mt-2 flex flex-wrap gap-3">
+          <a href="/docs/products/switch-to-inaya" target="_blank" rel="noopener" className="font-semibold text-[var(--inaya-accent)] hover:underline">Read the migration guide</a>
+          {!result && <button type="button" className="font-semibold text-[var(--inaya-accent)] hover:underline" onClick={() => setForm((f) => ({ ...f, category: "Migration", subject: f.subject || "Migration request: ", description: f.description || "Moving from: \nCompany name in Inaya: \nAnything to leave out: \nI will email the export files to contact@inayanetwork.com." }))}>Start a migration request</button>}
+        </div>
+      </div>
       {result ? (
         <div className="space-y-3 rounded border border-white/10 p-4" role="status">
           <p className="text-sm font-medium">Thanks, we have your request: <span className="font-mono">{result.ticketNumber}</span></p>

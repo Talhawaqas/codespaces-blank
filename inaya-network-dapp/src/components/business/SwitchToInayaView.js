@@ -88,6 +88,7 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
       )}
 
       <Card title="1. Export from your old system">
+        <p className="text-xs text-[var(--inaya-text-muted)]">Step-by-step: <a href="/docs/products/switch-to-inaya" target="_blank" rel="noopener" className="text-[var(--inaya-accent)] hover:underline">migration guide</a>.</p>
         <details className="text-xs text-[var(--inaya-text-muted)]"><summary className="cursor-pointer">How to export from Shopify, WooCommerce, QuickBooks, Xero, Zoho, Square, Loyverse, Odoo or a spreadsheet</summary>
           <ul className="mt-2 space-y-2">{Object.entries(info?.help || EXPORT_HELP).map(([sys, lines]) => <li key={sys}><b>{sys}:</b> {lines.join(" ")}</li>)}</ul>
         </details>
