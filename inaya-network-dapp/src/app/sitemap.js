@@ -39,6 +39,7 @@ export default function sitemap() {
     { path: "/videos", priority: 0.6, changeFrequency: "monthly" },
     { path: "/security", priority: 0.8, changeFrequency: "weekly" },
     { path: "/trust", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/status", priority: 0.5, changeFrequency: "daily" },
     { path: "/stats", priority: 0.6, changeFrequency: "daily" },
     { path: "/automation", priority: 0.5, changeFrequency: "weekly" },
     { path: "/build", priority: 0.7, changeFrequency: "monthly" },
