@@ -26,6 +26,8 @@ import { TOTP, Secret } from "otpauth";
 import { encryptSecret, decryptSecret } from "../src/lib/mfaCrypto.js";
 import { connectToDatabase } from "../src/lib/mongodb.js";
 import mongoClientPromise from "../src/lib/mongodb.js";
+// A throwaway key for this run only (the real key lives in the deployment's settings).
+process.env.MFA_ENCRYPTION_KEY ||= Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 
 /** Stands in for firebaseAdmin.js's real verifyPhoneIdToken(), which needs a live Firebase
  *  project to produce a real signed ID token. Fake tokens here are just JSON strings carrying
@@ -51,7 +53,7 @@ function fakeIdToken(phoneNumber) {
   return JSON.stringify({ phoneNumber, uid: `fake-${phoneNumber}` });
 }
 
-mock.module("../src/lib/firebaseAdmin.js", { exports: { verifyPhoneIdToken: fakeVerifyPhoneIdToken } });
+mock.module("../src/lib/firebaseAdmin.js", { namedExports: { verifyPhoneIdToken: fakeVerifyPhoneIdToken } });
 
 const {
   enrollTotp, confirmTotp, enrollSms, getMfaStatus, isMfaEnrolled,

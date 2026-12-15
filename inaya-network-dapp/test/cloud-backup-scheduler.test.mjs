@@ -28,6 +28,8 @@ import { getOrgCollections, ensureOrgIndexes } from "../src/lib/orgs.js";
 import { ensureS3CompatIndexes, issueS3Credential } from "../src/lib/s3-compat/credentials.js";
 import mongoClientPromise from "../src/lib/mongodb.js";
 import { storeBackupCredential, resolveBackupCredential, revokeBackupCredential, listBackupCredentials } from "../src/lib/backupCryptoAndCredentials.js";
+// A throwaway key for this run only (the real key lives in the deployment's settings).
+process.env.BACKUP_ENCRYPTION_KEY ||= Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 
 // A mock source: implements exactly the {kind, listObjects, getObject}
 // shape createAwsSource() itself implements. Reads from a module-level
@@ -48,7 +50,7 @@ function fakeCreateAwsSource() {
     },
   };
 }
-mock.module("@inaya-network/migration-agent/src/adapters/aws.js", { exports: { createAwsSource: fakeCreateAwsSource } });
+mock.module("@inaya-network/migration-agent/src/adapters/aws.js", { namedExports: { createAwsSource: fakeCreateAwsSource } });
 
 const { createBackupSchedule, listBackupSchedules, pauseBackupSchedule, resumeBackupSchedule, deleteBackupSchedule, runBackupJob, getScheduleHealth, findDueSchedules } = await import("../src/lib/cloudBackupScheduler.js");
 
