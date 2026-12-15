@@ -45,6 +45,7 @@ import { Icon, ICONS } from "../../components/business/ui/icons";
 import WorkflowVisualization from "../../components/business/WorkflowVisualization";
 const AIWidget = dynamic(() => import("../../components/business/AIWidget"), { ssr: false, loading: () => null });
 import VoiceAssistantControl from "../../components/business/VoiceAssistantControl";
+const SetupChecklist = dynamic(() => import("../../components/business/SetupChecklist"), { ssr: false, loading: () => null });
 const DataImportView = dynamic(() => import("../../components/business/DataImportView"), { ssr: false, loading: ScreenLoading });
 const TasksView = dynamic(() => import("../../components/business/TasksView"), { ssr: false, loading: ScreenLoading });
 const CRMView = dynamic(() => import("../../components/business/CRMView"), { ssr: false, loading: ScreenLoading });
@@ -1800,9 +1801,10 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "billing" && canManage && <div className="space-y-6"><LicenseCard orgId={orgId} /><BillingView orgId={orgId} canManage={canManage} /></div>}
       {activeView === "appearance" && <AppearancePanel />}
       {activeView === "studio" && canManage && <CustomizationStudio orgId={orgId} onNavigate={navigate} onPublished={() => setBrandReload((x) => x + 1)} />}
-      {activeView === "dataImport" && canManage && <DataImportView orgId={orgId} />}
+      {activeView === "dataImport" && canManage && <div className="space-y-6"><SetupChecklist key={`sc-${orgId}`} orgId={orgId} onNavigate={navigate} /><DataImportView orgId={orgId} /></div>}
       {activeView === "settings" && canManage && (
         <div className="space-y-6">
+          <SetupChecklist key={`sc-${orgId}`} orgId={orgId} onNavigate={navigate} />
           <div className="bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div><p className="font-bold">Customization Studio</p><p className="text-[13px] text-[var(--inaya-text-muted)]">Your logo, colours, words and menu for the whole company.</p></div>
             <button className="px-3 py-2 rounded-lg text-[13px] font-bold bg-[var(--inaya-accent,#00f2fe)] text-[var(--inaya-on-accent,#000)]" onClick={() => navigate("studio")}>Open Customization Studio</button>
