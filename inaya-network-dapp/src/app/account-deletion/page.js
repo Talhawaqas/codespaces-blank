@@ -23,7 +23,7 @@ const deleted = [
 ];
 const kept = [
   "Records written to a blockchain (for example staking or transfer transactions). They are public and permanent by design and cannot be changed or erased by anyone, including us. They contain a wallet address, not your name or e-mail.",
-  "Information we are legally or financially required to keep, such as payment and invoice records (processed by Stripe), for the period the law requires.",
+  "Information we are legally or financially required to keep, such as payment and invoice records (card payments are processed by Stripe; bank transfers are recorded by us), for the period the law requires.",
   "A company workspace you share with other people stays for them. If you are its only owner, we will ask whether to transfer or delete it first.",
   "Anonymous, aggregate statistics that no longer identify you.",
 ];
