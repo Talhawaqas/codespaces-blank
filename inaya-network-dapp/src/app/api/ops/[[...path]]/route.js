@@ -28,7 +28,7 @@ export async function GET(req, { params }) {
       if (format === "csv") return new NextResponse(O.reportCsv(r), { headers: { ...H, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="inaya-report-${period}.csv"`, "X-Content-Type-Options": "nosniff" } });
       return ok(r);
     }
-    if (path[0] === "receipts") return ok({ receipts: await W.listReceipts() });
+    if (path[0] === "receipts") return ok({ receipts: await W.listReceipts(ctx) });
     if (path[0] === "bank") return ok({ lines: await W.listBankLines() });
     return ok(await O.dashboard(ctx));
   } catch (e) { return err(e); }
