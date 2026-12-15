@@ -17,6 +17,13 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.
 const files = walk(API).filter((f) => /route\.js$/.test(f) && !norm(path.relative(API, f)).startsWith("orgs/")).sort();
 after(async () => { try { const { db } = await connectToDatabase(); await db.collection("rate_limit_hits").deleteMany({ key: "sqa-anon" }); } catch { /* best effort */ } try { await (await clientPromise).close(); } catch { /* ignore */ } });
 
+// State-changing routes that answer an anonymous caller ON PURPOSE, each with its reason. Anything else that does is a finding.
+const PUBLIC_BY_DESIGN = new Map([
+  ["analytics/oauth/revoke (POST)", "OAuth token revocation (RFC 7009): only the holder of a token can revoke it; always answers 200 by the standard"],
+  ["mcp/oauth/revoke (POST)", "OAuth token revocation (RFC 7009): only the holder of a token can revoke it; always answers 200 by the standard"],
+  ["connect/whatsapp (POST)", "Meta webhook: only correctly signed events for a connected number are stored; anything else is ignored (200) or rejected (401)"],
+]);
+
 const routeUrl = (f) => {
   let rel = norm(path.relative(API, f)).replace(/\/route\.js$/, ""); const params = {};
   rel = rel.split("/").filter((s) => !/^\[\[?\.\.\..+\]\]?$/.test(s)).map((s) => { const m = s.match(/^\[(.+)\]$/); if (!m) return s; params[m[1]] = new ObjectId().toString(); return params[m[1]]; }).join("/");
@@ -49,6 +56,6 @@ test("no route outside /api/orgs lets an anonymous caller change state; cron rou
   const summary = { routesTested: routes, unimportable: unimportable.length, serverErrors: serverErrors.length, anonymousMutations: mutating.length, anonymousGetsAnswered: anonGets.length, cronOpen: cronOpen.length };
   console.log("SWEEP", JSON.stringify(summary));
   if (REPORT) fs.writeFileSync(REPORT, JSON.stringify({ summary, mutating, anonGets: anonGets.sort(), unimportable, serverErrors, cronOpen }, null, 1));
-  assert.deepEqual(mutating, [], "state-changing methods that succeeded anonymously");
+  assert.deepEqual(mutating.filter((m) => !PUBLIC_BY_DESIGN.has(m.replace(/: \d+$/, ""))), [], "state-changing methods that succeeded anonymously");
   assert.deepEqual(cronOpen, [], "cron/relay routes that accepted a wrong secret");
 });

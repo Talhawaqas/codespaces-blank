@@ -21,6 +21,7 @@ const PUBLIC_BY_DESIGN = new Map([
   ["orgs (GET)", "lists the caller's OWN organizations"],
   ["orgs (POST)", "creates an organization for the caller"],
   ["orgs/billing/plans (GET)", "public, static plan catalog for the marketing pricing page (no organization data)"],
+  ["orgs/login/sso/start (GET)", "sign-in page: answers only { sso: true|false } for the typed email, before anyone is signed in; no organization data"],
   ["orgs/logout (POST)", "deletes only the caller's own session; anonymous callers have nothing to delete"],
   ["orgs/share/:id/code (POST)", "public by design: an outside recipient of a domain-restricted share link asks for a one-time email code; it always answers { sent: true } whether or not the address is eligible, returns no organization data, and is rate-limited per share and IP (src/lib/sharing/shares.js requestShareCode)"],
 ]);
