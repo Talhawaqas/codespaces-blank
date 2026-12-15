@@ -114,6 +114,10 @@ export async function ensureConnectIndexes() {
   if (ready) return ready; const c = await ccol();
   ready = Promise.all([
     c.createIndex({ waKey: 1 }, { unique: true, partialFilterExpression: { waKey: { $exists: true } }, name: "wa_key" }),
+    // Webhook de-duplication (a retried Meta delivery must be stored once) relies on the per-company opsKey index.
+    // Manage Orders creates it too (src/lib/ops/jobs.js, identical spec and name, so this is a no-op where it exists);
+    // Connect must not depend on that module having run first.
+    c.createIndex({ orgId: 1, opsKey: 1 }, { unique: true, partialFilterExpression: { opsKey: { $exists: true } }, name: "ops_key" }),
   ]).catch((e) => { ready = null; throw e; });
   return ready;
 }

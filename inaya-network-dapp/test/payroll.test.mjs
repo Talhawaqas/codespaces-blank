@@ -154,11 +154,12 @@ test("pay earlier in the tax year (before Inaya) counts towards this year's tax 
   const period = new Date().toISOString().slice(0, 7); const monthsLeft = 13 - Number(taxMonthIndex(period, 7));
   const taxOf = async () => { const r = (await P.createRun({ orgId: o, membership: hr, actorEmail: hr.email, period })).run; const f = await P.getRun({ orgId: o, membership: hr, runId: r.id }); await P.transitionRun({ orgId: o, membership: hr, actorEmail: hr.email, runId: r.id, action: "cancel", reason: "test" }); return f.slips[0].tax; };
   const without = await taxOf();
-  assert.equal(without, Math.round(slabTax(150000 * monthsLeft, PK_SLABS_TY2027) / monthsLeft * 100) / 100);
+  // PKR payslips are in whole rupees (engine roundFor("PKR")), whatever month the test runs in.
+  assert.equal(without, Math.round(slabTax(150000 * monthsLeft, PK_SLABS_TY2027) / monthsLeft));
   await P.saveProfile({ orgId: o, membership: hr, actorEmail: hr.email, employeeId: e, input: { basic: 150000, priorTaxable: 600000, priorTax: 1000 } });
   const prof = (await P.getProfile({ orgId: o, membership: hr, employeeId: String(e) })).profile; assert.equal(prof.prior.taxYearStart, taxYearStart(period, 7));
   const withPrior = await taxOf();
-  assert.equal(withPrior, Math.round((slabTax(600000 + 150000 * monthsLeft, PK_SLABS_TY2027) - 1000) / monthsLeft * 100) / 100);
+  assert.equal(withPrior, Math.round((slabTax(600000 + 150000 * monthsLeft, PK_SLABS_TY2027) - 1000) / monthsLeft));
   assert.ok(withPrior > without, "earlier pay raises this year's tax");
   // a different tax year ignores it
   const c = (await db()).collection("calendar_records"); const p = await c.findOne({ orgId: org, kind: "p_profile" });
