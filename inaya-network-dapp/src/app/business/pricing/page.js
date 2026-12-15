@@ -21,6 +21,7 @@
 import { useEffect, useState } from "react";
 import { PricingCard } from "../PricingCard";
 import SupportPhone from "../../../components/business/support/SupportPhone.js";
+import { DESK_CHANNELS, DESK_HOURS_SHORT } from "../../../lib/supportHours.js";
 
 const PENDING_PLAN_KEY = "inaya_pending_plan";
 
@@ -162,7 +163,7 @@ export default function PricingPage() {
           </div>
           <div>
             <p className="text-white font-bold mb-1">Support</p>
-            <p>WhatsApp and email, Mon to Sat, 10:00 to 19:00 PKT</p>
+            <p>{DESK_CHANNELS}, {DESK_HOURS_SHORT}</p>
           </div>
         </div>
         ) : region === "EU" || region === "GB" ? (

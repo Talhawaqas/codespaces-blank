@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { Note } from "./nas/ui";
 import SupportPhone from "./support/SupportPhone.js";
+import { DESK_CHANNELS, DESK_HOURS_TEXT } from "../../lib/supportHours.js";
 import { useScreenshots, CoverUpDialog, ScreenshotTray, PRIVACY_WARNING, AttachMenu } from "../support/ScreenshotComposer.js";
 
 const CATEGORIES = ["General", "Billing", "Account", "Access", "Security", "Storage", "API", "Integration", "Migration", "Other"];
@@ -42,6 +43,7 @@ export default function HelpSupportView({ orgId }) {
         <p className="text-sm text-[var(--inaya-text-muted)]">Ask the Inaya team for help. We reply by email to the address you are signed in with.</p>
       </header>
       {config && !config.enabled && <Note>Inaya support is not connected yet. Please try again later.</Note>}
+      <p className="max-w-xl text-xs text-[var(--inaya-text-muted)]">Support desk ({DESK_CHANNELS}): {DESK_HOURS_TEXT} Requests sent outside these hours are answered on the next working day.</p>
       <SupportPhone className="max-w-xl" />
       {result ? (
         <div className="space-y-3 rounded border border-white/10 p-4" role="status">
