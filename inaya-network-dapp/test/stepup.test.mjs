@@ -13,6 +13,8 @@ import * as P from "../src/lib/governance/policies.js";
 import * as D from "../src/lib/governance/dlp.js";
 import * as S from "../src/lib/stepup.js";
 import * as route from "../src/app/api/orgs/step-up/route.js";
+// A throwaway key for this run only (the real key lives in the deployment's settings), so the test never depends on it.
+process.env.MFA_ENCRYPTION_KEY ||= Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 
 const T = { timeout: 300000 };
 const code = (p) => p.then(() => null, (e) => e);

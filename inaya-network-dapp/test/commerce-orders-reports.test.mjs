@@ -122,7 +122,8 @@ test("order returns: bounded per line, restock vs damaged, RETURNED when everyth
 });
 
 test("report totals reconcile to the transactions, every breakdown sums to the headline, and drill-down finds the source sales", { timeout: 180000 }, async () => {
-  const t0 = new Date(Date.now() - 60000).toISOString();
+  // Start the window just before this test: the earlier tests in this file run within the same minute and their sales must not count.
+  const t0 = new Date(Date.now() - 1).toISOString();
   const s1 = (await sell(cashier, { lines: [{ productId: String(pB), quantity: 2 }, { productId: String(pSvc), quantity: 1 }], tenders: [{ method: "CASH", amount: 770 }] })).sale; // (600+100)*1.1 = 770
   const s2 = (await sell(cashier2, { lines: [{ productId: String(pB), quantity: 3, discount: { type: "percent", value: 10 } }], tenders: [{ method: "BANK_TRANSFER", amount: 891, reference: "BT-1" }] })).sale; // 810*1.1
   const s3 = (await sell(cashier, { lines: [{ productId: String(pB), quantity: 1 }], tenders: [{ method: "CASH", amount: 330 }] })).sale;
@@ -130,7 +131,6 @@ test("report totals reconcile to the transactions, every breakdown sums to the h
   const rf = await RET.processReturn({ orgId: ORG, membership: cashier, actorEmail: cashier.email, input: { saleId: s1.id, idempotencyKey: SALE.newIdempotencyKey(), reason: "changed mind", lines: [{ lineIndex: 0, quantity: 1 }] } });
   assert.ok(!rf.error, rf.error);
   const to = new Date(Date.now() + 60000).toISOString();
-  // the report covers this test's transactions plus test 1's two-kettle sale (also within the period) -- isolate by time
   const rep = await REP.commerceReport({ orgId: ORG, membership: owner, input: { from: t0, to } });
   assert.ok(!rep.error, rep.error);
   const T = rep.totals;
