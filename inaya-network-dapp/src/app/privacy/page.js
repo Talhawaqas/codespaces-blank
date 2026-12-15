@@ -49,6 +49,7 @@ const sections = [
       "Pinata (IPFS) — encrypted file storage.",
       "Vercel — application hosting, analytics, and performance monitoring.",
       "MongoDB Atlas — application database hosting.",
+      "Sonetel — telephone provider for Business OS US phone support (+1 917 764 4643). When you call, Sonetel processes your phone number, call time and duration to connect the call to our support staff. Calls are not recorded. If you want a support request opened, our staff note only what you tell them (name, company, callback number, a summary) in our support desk. Caller ID is never used as proof of identity.",
     ],
   },
   {
@@ -86,7 +87,7 @@ export default function PrivacyPolicyPage() {
           LEGAL
         </span>
         <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight mb-3">Privacy Policy</h1>
-        <p className="text-[#8a96ab] text-xs font-mono mb-10">Last updated: August 2026</p>
+        <p className="text-[#8a96ab] text-xs font-mono mb-10">Last updated: December 2026</p>
 
         <div className="space-y-8">
           {sections.map((s) => (
