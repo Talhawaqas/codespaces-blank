@@ -25,6 +25,7 @@ const SECTIONS = [
   ["/admin/billing", "Billing & invoices"],
   ["/admin/leads", "Leads (outreach)"],
   ["/admin/dataroom", "Data Room"],
+  ["/admin/founders-journey", "Founder's Journey (private)"],
   ["/admin/dashboard", "Platform dashboard"],
   ["/admin/security", "Security Layer"],
   ["/admin/fraud", "Fraud & Abuse"],
