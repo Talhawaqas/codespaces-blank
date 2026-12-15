@@ -5,13 +5,13 @@
 export const metadata = {
   alternates: { canonical: "/terms" },
   title: "Terms of Service — Inaya Network",
-  description: "The terms governing use of the Inaya Network dApp, Business Workspace, and mobile app.",
+  description: "The terms governing use of the Inaya Network dApp, Business OS, and mobile app.",
 };
 
 const sections = [
   {
     title: "1. Acceptance of terms",
-    body: "By connecting a wallet, creating a Business Workspace account, or otherwise using Inaya Network, you agree to these terms. If you don't agree, don't use the service.",
+    body: "By connecting a wallet, creating a Business OS account, or otherwise using Inaya Network, you agree to these terms. If you don't agree, don't use the service.",
   },
   {
     title: "2. Testnet status — read this first",
@@ -30,8 +30,8 @@ const sections = [
     body: "Referral rewards require identity verification (KYC) through our third-party provider, Didit, to activate and to prevent self-referral or duplicate-identity abuse. We reserve the right to withhold or reverse rewards obtained through fraudulent, automated, or Sybil activity.",
   },
   {
-    title: "6. Business Workspace subscriptions",
-    body: "Business Workspace plans are billed through Stripe. You can manage or cancel your subscription at any time through the billing portal inside the Business Workspace. Seat limits, storage limits, and feature availability are determined by your active plan.",
+    title: "6. Business OS subscriptions and refunds",
+    body: "Business OS packages are sold monthly or yearly at the published price for your region (USD, or PKR, GBP or EUR where a regional price list applies). Prices exclude any taxes that apply. Your package starts once we confirm your first payment. Each renewal is due on the date your paid period ends; if a payment is missed, you keep full access for 14 days, after which access is limited to billing, your license and data export until payment is confirmed. Your data is not deleted because of a late payment. You can cancel at any time by contacting us; cancellation takes effect at the end of the period you have paid for. Refunds: a monthly period that has started is not refunded. A yearly package is fully refunded if you cancel within 14 days of payment, and not refunded after that. One-time setup fees are not refundable. Refunds are paid to the account the payment came from, in the currency paid. Nothing in this section limits rights you have under the consumer law of your country. User limits, storage limits and feature availability are set by your active package.",
   },
   {
     title: "7. Acceptable use",
@@ -57,7 +57,7 @@ const sections = [
   },
   {
     title: "11. Termination",
-    body: "We may suspend or terminate access to Business Workspace accounts or reward programs for violations of these terms, including fraudulent KYC or reward-system abuse. Wallet-based, on-chain interactions cannot be unilaterally revoked by us — that's the nature of the underlying blockchain.",
+    body: "We may suspend or terminate access to Business OS accounts or reward programs for violations of these terms, including fraudulent KYC or reward-system abuse. Wallet-based, on-chain interactions cannot be unilaterally revoked by us — that's the nature of the underlying blockchain.",
   },
   {
     title: "12. Changes to these terms",
@@ -86,7 +86,7 @@ export default function TermsOfServicePage() {
           LEGAL
         </span>
         <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight mb-3">Terms of Service</h1>
-        <p className="text-[#8a96ab] text-xs font-mono mb-10">Last updated: August 2026</p>
+        <p className="text-[#8a96ab] text-xs font-mono mb-10">Last updated: December 2026</p>
 
         <div className="space-y-8">
           {sections.map((s) => (
