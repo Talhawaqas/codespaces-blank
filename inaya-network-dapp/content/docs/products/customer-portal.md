@@ -9,7 +9,7 @@ audience: [business-admin, support-manager, support-agent, it-admin, auditor]
 status: live
 version: current
 tags: [support, tickets, customer portal, sla, knowledge base, ai assistant, ideas, csat, webhooks, api]
-lastVerifiedAt: "2026-12-13"
+lastVerifiedAt: "2026-12-15"
 relatedDocs: [business-workspace, ai-business-operations-manager, security-layer]
 ---
 
@@ -115,3 +115,7 @@ Two server settings connect it: `INAYA_SUPPORT_ORG_ID` (the organization whose C
 In the Help panel and the Help & Support form, the **+** button adds an image or screenshot, or a short video (MP4, MOV or WebM, up to 60 seconds and 50 MB, one per message). Before an image is sent you can cover parts of it; videos cannot be covered, so don't record passwords, one-time codes, card or bank numbers. Images are re-encoded and videos have location and device data removed before they are stored privately and scanned.
 
 The AI support assistant only looks at a screenshot or video if you tick **Let the AI assistant read my screenshots and videos** (it is unticked every time). With it ticked, the assistant reads what is on screen, for example an error message or a mistyped email address, and answers from it; if it sees a password or similar it asks you to cover it first. If the problem is passed to the team, the files are attached to the ticket so staff can see or play them. Files never sent to a ticket are deleted after 24 hours.
+
+The same works in **your own customer portal** once you switch on Visual Support for your desk (Customer Support → Settings): your customers get the **+** button in **Ask the assistant**, in **New request** and when they reply to a request. Their files belong to your desk and only to the customer who sent them; a colleague sharing the request cannot open them before they are sent. In the assistant chat, a screenshot the customer allowed the AI to read also helps it find the right help article; it still answers only from your published articles. When the customer sends the conversation to your team, every screenshot and video from the chat is attached to the new request, with the AI's short reading of them labelled as automatic. Files added to a reply appear under that reply.
+
+**Customer Support → Analytics** has a **Screenshots and videos** card for the chosen period: files received and refused (and why), where they came from, how often customers let the AI read them and what it found, the AI's median reading time, an estimated AI cost from the tokens the provider reported, and how many files ended up on a ticket for your team.

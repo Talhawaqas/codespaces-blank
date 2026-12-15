@@ -72,7 +72,8 @@ export async function callModel({ model, system, contents, config, timeoutMs }) 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await withTimeout(ai.models.generateContent({ model, contents, config: { systemInstruction: system, ...config } }), timeoutMs, "The AI model call");
-      return { text: r.text || "", functionCalls: r.functionCalls || [], modelContent: r.candidates?.[0]?.content || null };
+      const u = r.usageMetadata || null;
+      return { text: r.text || "", functionCalls: r.functionCalls || [], modelContent: r.candidates?.[0]?.content || null, usage: u ? { in: Number(u.promptTokenCount) || 0, out: (Number(u.candidatesTokenCount) || 0) + (Number(u.thoughtsTokenCount) || 0) } : null };
     } catch (err) {
       lastErr = err;
       if (![429, 503].includes(err?.status) && err?.code !== "TIMEOUT") break;

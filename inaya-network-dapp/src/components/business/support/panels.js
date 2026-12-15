@@ -122,7 +122,7 @@ const mins = (m) => (m == null ? null : m >= 120 ? `${Math.round(m / 60)} h` : `
 export function AnalyticsPanel({ orgId }) {
   const [days, setDays] = useState("30");
   const r = useLoad(`/api/orgs/support/analytics?${q(orgId, `&days=${days}`)}`);
-  const a = r.data?.analytics;
+  const a = r.data?.analytics; const v = r.data?.visual;
   return (
     <div className="space-y-4">
       <div className="w-44"><Select id="an-days" label="Period" value={days} onChange={setDays} options={[{ value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }]} /></div>
@@ -150,9 +150,34 @@ export function AnalyticsPanel({ orgId }) {
             {a.knowledge.zeroResultSearches.length ? <ul className="text-xs">{a.knowledge.zeroResultSearches.map((z) => <li key={z.query}>“{z.query}” × {z.count}</li>)}</ul> : <Note>None.</Note>}
           </Card>
         </div>
+        {v && (v.uploads.accepted + v.uploads.refused > 0) && <VisualStats v={v} />}
         <Note>Every figure is computed from stored tickets, SLA clocks, ratings and recorded events. “No data” means nothing was recorded, not zero.</Note>
       </>)}
     </div>
+  );
+}
+
+const SURFACE = { help: "Inaya Help", form: "Help form", portal: "Customer portal" };
+const OUTCOME = { OK: "read clearly", UNCLEAR: "could not read", SENSITIVE: "private details, not read", UNAVAILABLE: "AI not available", NO_CONSENT: "not allowed" };
+/** Screenshots and videos (Visual Support): uploads, AI use, time, estimated cost and how many reached a ticket. */
+export function VisualStats({ v }) {
+  const usd = (n) => (n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`);
+  return (
+    <Card title="Screenshots and videos">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Files received" value={v.uploads.accepted} sub={`${v.uploads.videos} videos · ${v.uploads.refused} refused${v.uploads.successPct == null ? "" : ` · ${v.uploads.successPct}% accepted`}`} />
+        <Stat label="AI reads" value={v.ai.reads} sub={`${v.ai.consented} files the customer allowed · ${v.ai.failed} failed`} />
+        <Stat label="AI time (median)" value={v.ai.medianSeconds == null ? null : `${v.ai.medianSeconds} s`} sub={`${v.ai.timedReads} timed reads`} />
+        <Stat label="AI cost (estimate)" value={usd(v.ai.costUsd)} sub={`${v.ai.tokensIn.toLocaleString()} in / ${v.ai.tokensOut.toLocaleString()} out tokens`} />
+        <Stat label="Sent to the team" value={v.escalation.pct == null ? null : `${v.escalation.pct}%`} sub={`${v.escalation.onTicket} of ${v.escalation.files} files ended up on a ticket`} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3 mt-3 text-sm">
+        <div><div className="text-xs text-[var(--inaya-text-muted)]">Where they came from</div><ul>{Object.entries(v.uploads.bySurface).map(([k, n]) => <li key={k}>{SURFACE[k] || k}: {n}</li>)}</ul></div>
+        <div><div className="text-xs text-[var(--inaya-text-muted)]">What the AI found</div>{Object.keys(v.ai.outcomes).length ? <ul>{Object.entries(v.ai.outcomes).map(([k, n]) => <li key={k}>{OUTCOME[k] || k}: {n}</li>)}</ul> : <Note>No AI reads yet.</Note>}</div>
+        <div><div className="text-xs text-[var(--inaya-text-muted)]">Why files were refused</div>{Object.keys(v.uploads.refusedReasons).length ? <ul>{Object.entries(v.uploads.refusedReasons).map(([k, n]) => <li key={k}>{k.toLowerCase().replace(/_/g, " ")}: {n}</li>)}</ul> : <Note>None.</Note>}</div>
+      </div>
+      <Note>Cost is an estimate from the tokens Google reported and its list price (${v.ai.price.inPerMillion} in / ${v.ai.price.outPerMillion} out per million tokens). AI time is recorded from 15 Dec 2026; earlier reads have no timing.</Note>
+    </Card>
   );
 }
 

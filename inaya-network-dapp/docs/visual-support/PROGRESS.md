@@ -28,14 +28,9 @@ a pointer; a person who cannot draw can send the image uncovered or remove it. A
 
 ## Not done yet (Phase 1)
 
-- Staff screen for help images (the API is done) and seeding the initial help images (account setup, invitations,
-  package payment, POS shift, offline selling, inventory, Shopify/WooCommerce, passkeys, ticket escalation). These
-  must be taken from the released UI and reviewed by the product owner.
-- Screenshots in the customer portal chat and in portal ticket replies. Replies already accept any file, but there is
-  no image composer there yet.
-- A live check of the AI reading with the real provider, on a test account, after the founder approves the provider
-  and the consent wording.
-- Metrics dashboard (upload success, analysis latency, AI cost, escalation rate).
+- Seeding the initial help images (account setup, invitations, package payment, POS shift, offline selling, inventory,
+  Shopify/WooCommerce, passkeys, ticket escalation). The staff screen is built (Pictures card on each help article);
+  the pictures must be taken from the released UI and approved by the product owner.
 
 ## Phase 2 and Phase 3
 
@@ -66,20 +61,20 @@ payments, production, stock control, time/rota/commissions, storage and IT, inte
 Each tool applies its module's own access rules. Tested with the real AI on the test copy: shop counter sales,
 supplier payments, quiet customers (correctly refused where Commerce is off), Studio draft, support tickets.
 
-## Gap register (13 Dec 2026): everything not finished, with its status
+## Gap register (updated 15 Dec 2026): everything not finished, with its status
 
 | # | Gap | Status | What closes it |
 |---|-----|--------|----------------|
-| 1 | Live AI reading with the real provider | tested (test copy, real Gemini) | A check on production with a real Inaya account (founder or staff) |
+| 1 | Live AI reading with the real provider | live: checked on production 15 Dec (test company, real Gemini read the screenshot correctly) | — |
 | 2 | Video upload stuck at 0% | fixed, tested, released | — |
 | 3 | Business AI did not cover all modules | implemented, tested, released | — |
-| 4 | Staff screen for help images (API done) | not started | Build the screen in the support console |
-| 5 | Seeding the first help images (account setup, invitations, package payment, POS shift, offline selling, inventory, Shopify/WooCommerce, passkeys, escalation) | not started | Take them from the released app; founder reviews |
-| 6 | Screenshots and videos in the customer portal chat and portal ticket replies | not started | Same composer in the portal; off for other companies unless they switch it on |
-| 7 | Metrics (upload success, AI answer time, AI cost, escalation rate) | not started | Small dashboard on the existing audit records |
+| 4 | Staff screen for help images | implemented, tested, released (Pictures card on each help article: upload, edit, submit, approve, reject, archive, replace) | — |
+| 5 | Seeding the first help images (account setup, invitations, package payment, POS shift, offline selling, inventory, Shopify/WooCommerce, passkeys, escalation) | waiting for the founder | Pictures are added as drafts through the Pictures card and approved there |
+| 6 | Screenshots and videos in the customer portal chat and portal ticket replies | implemented, tested, released 15 Dec (assistant chat, new request, reply; handoff moves them to the ticket; off unless the company switches Visual Support on) | Physical phone check (gap 11) |
+| 7 | Metrics (upload success, AI answer time, AI cost, escalation rate) | implemented, tested, released 15 Dec (Customer Support → Analytics → "Screenshots and videos"; cost is an estimate from Google's token counts at list price) | AI time and tokens are recorded from 15 Dec; earlier reads show no timing |
 | 8 | Screen-reader pass; cover-up step needs a pointer | partly done | Screen-reader pass; keyboard way to cover an area |
 | 9 | Videos cannot be covered before sending | by design, warned in the app | Optional blur/trim step in a later phase |
 | 10 | WebM length is best effort (MP4/MOV exact) | known limit | Server-side length check for WebM |
 | 11 | Real iPhone/iPad/Android check of video upload from the camera roll | not done | Founder or tester on real devices (release gate) |
-| 12 | AI replies show example email addresses as [REDACTED:EMAIL] (privacy filter) | known, cosmetic | Allow-list obviously fake examples in the output filter |
+| 12 | AI replies show example email addresses as [REDACTED:EMAIL] (privacy filter) | kept by founder decision (15 Dec) | — |
 | 13 | Live screen sharing (Phase 3) | not approved | Separate privacy, cost and threat-model approval |

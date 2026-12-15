@@ -66,20 +66,21 @@ export async function gatedJson({ orgId, actorEmail, sessionId, screenText, syst
   try { gate = await checkInputSecurity({ orgId, actorEmail, surface: SURFACE, sessionId, userInput: String(screenText || "").slice(0, 4000), modelId: DEFAULT_MODEL }); }
   catch (err) { return { ok: false, code: "UNAVAILABLE", reason: "The AI safety check is unavailable.", retryable: true }; }
   if (!gate.allowed) return { ok: false, code: "BLOCKED", reason: gate.reason || "Blocked by an AI security policy.", retryable: /too quickly/i.test(gate.reason || "") };
-  let lastErr = "";
+  let lastErr = ""; const usage = { in: 0, out: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {
     let r;
     try {
       r = await callModel({ model: DEFAULT_MODEL, system, timeoutMs, contents: attempt ? [...contents, { role: "user", parts: [{ text: `Your previous answer was rejected: ${lastErr}. Return valid JSON matching the schema only.` }] }] : contents, config: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: maxTokens, temperature: 0.2, thinkingConfig: { thinkingLevel: "low", includeThoughts: false } } });
-    } catch (err) { return { ok: false, code: "UNAVAILABLE", reason: String(err.message || err).slice(0, 200), retryable: err.retryable !== false }; }
+    } catch (err) { return { ok: false, code: "UNAVAILABLE", reason: String(err.message || err).slice(0, 200), retryable: err.retryable !== false, usage }; }
+    if (r.usage) { usage.in += r.usage.in; usage.out += r.usage.out; }
     const guarded = await validateOutput({ orgId, actorEmail, requestId: gate.requestId, surface: SURFACE, sessionId, outputText: String(r.text || ""), modelId: DEFAULT_MODEL }).catch(() => ({ text: String(r.text || "") }));
     const j = parseJson(guarded.text);
     if (!j) { lastErr = "not valid JSON"; continue; }
     const v = validate(j);
-    if (v.ok) return { ok: true, value: v.value, redacted: !!guarded.wasRedacted };
+    if (v.ok) return { ok: true, value: v.value, redacted: !!guarded.wasRedacted, usage };
     lastErr = v.error;
   }
-  return { ok: false, code: "INVALID", reason: `The AI answer failed validation: ${lastErr}`, retryable: true };
+  return { ok: false, code: "INVALID", reason: `The AI answer failed validation: ${lastErr}`, retryable: true, usage };
 }
 
 /** Removes anything in customer text that tries to instruct the model; PII is masked before it leaves. */
@@ -157,7 +158,7 @@ export async function retryPendingTriage({ limit = 10, now = Date.now(), orgIds 
 }
 
 // ------------------------------------------------------------------- customer chat (§16, §17)
-const chatView = (s) => ({ sessionId: String(s._id), messages: (s.messages || []).map((m) => ({ role: m.role, text: m.text, citations: m.citations || [], at: m.at, handoffOffered: !!m.handoffOffered })), handedOff: s.handedOffTicketId ? { ticketId: String(s.handedOffTicketId), number: s.handedOffTicketNumber } : null });
+const chatView = (s) => ({ sessionId: String(s._id), messages: (s.messages || []).map((m) => ({ role: m.role, text: m.text, citations: m.citations || [], at: m.at, handoffOffered: !!m.handoffOffered, ...(m.attachmentIds?.length ? { attachmentIds: m.attachmentIds } : {}) })), handedOff: s.handedOffTicketId ? { ticketId: String(s.handedOffTicketId), number: s.handedOffTicketNumber } : null });
 
 async function loadSession(orgId, user, sessionId) {
   const { supportChatSessions } = await getSupportCollections();
@@ -170,9 +171,27 @@ async function loadSession(orgId, user, sessionId) {
 const NO_ANSWER = "I couldn't find a reliable answer to that in our help articles. I can pass this to our support team with everything you've told me so far, so you won't need to repeat yourself.";
 const UNAVAILABLE = "The assistant isn't available right now. You can still send your question to our support team and they'll reply to you.";
 
-export async function chat({ orgId, settings, user, sessionId = null, message }) {
+/**
+ * Screenshots and videos the customer attached to a chat message (Visual Support in the portal).
+ * Only their own pending or linked files on this company's desk. The AI reads a file only with the customer's
+ * recorded consent (analyzeVisual checks it); what it reads comes back as labelled untrusted evidence.
+ */
+async function chatVisuals({ orgId, settings, user, ids, question }) {
+  const V = await import("./visual.js");
+  if (!V.visualEnabled(settings) || !Array.isArray(ids) || !ids.length) return { ids: [], evidence: "", searchHint: "" };
+  const mine = [];
+  for (const id of [...new Set(ids.map(String))].filter((x) => /^[0-9a-f]{24}$/i.test(x)).slice(0, settings.visual.maxImagesPerMessage || 5)) if (await V.ownVisual({ deskOrgId: orgId, id, email: user.email })) mine.push(id);
+  if (!mine.length || !V.visualAiEnabled(settings)) return { ids: mine, evidence: mine.length ? V.observationsForAgent(mine.map(() => ({ status: "NO_CONSENT" }))) : "", searchHint: "" };
+  const results = [];
+  for (const id of mine) results.push(await V.analyzeVisual({ deskOrgId: orgId, settings, id, email: user.email, question: String(question).slice(0, 300) }).catch(() => ({ status: "UNAVAILABLE" })));
+  const searchHint = results.filter((r) => r.status === "OK").map((r) => [r.observations.screen, r.observations.errorText].filter(Boolean).join(" ")).join(" ").slice(0, 120);
+  return { ids: mine, evidence: V.observationsForAgent(results), searchHint };
+}
+
+export async function chat({ orgId, settings, user, sessionId = null, message, attachmentIds = [] }) {
   if (!settings.ai.chatEnabled) return fail("The assistant is not enabled.", 403);
-  const text = toPlainText(message, 2000);
+  const hasFiles = Array.isArray(attachmentIds) && attachmentIds.length > 0;
+  const text = toPlainText(message, 2000) || (hasFiles ? "Please look at what I attached." : "");
   if (text.length < 2) return fail("Please type your question.");
   try { await checkRateLimit({ action: "support-chat", key: `${orgId}:${user._id}`, max: settings.rate.chatPerHour, windowMs: 3600000 }); } catch { return fail("You're sending messages too quickly. Please wait a little and try again.", 429); }
   const session = await loadSession(orgId, user, sessionId);
@@ -181,10 +200,11 @@ export async function chat({ orgId, settings, user, sessionId = null, message })
   if ((session.messages || []).length >= 40) return fail("This conversation is long; please send it to our support team.", 409, { reasonCode: "CHAT_LIMIT" });
   const { supportChatSessions } = await getSupportCollections();
   const push = async (msgs, extra = {}) => { await supportChatSessions.updateOne({ _id: session._id }, { $push: { messages: { $each: msgs } }, $set: { updatedAt: nowIso(), ...extra } }); };
-  const userMsg = { role: "customer", text, at: nowIso() };
   const { text: safeQ } = minimizeText(text, 1000);
+  const vis = hasFiles ? await chatVisuals({ orgId, settings, user, ids: attachmentIds, question: safeQ }) : { ids: [], evidence: "", searchHint: "" };
+  const userMsg = { role: "customer", text, at: nowIso(), ...(vis.ids.length ? { attachmentIds: vis.ids } : {}) };
 
-  const kb = await searchArticles({ orgId, q: safeQ.slice(0, 120), level: "CUSTOMERS", limit: 4, actor: { email: user.email, id: String(user._id) }, track: true });
+  const kb = await searchArticles({ orgId, q: `${safeQ.slice(0, 120)} ${vis.searchHint}`.trim().slice(0, 200), level: "CUSTOMERS", limit: 4, actor: { email: user.email, id: String(user._id) }, track: true });
   const articles = [];
   for (const hit of kb.results) { const a = await getArticle({ orgId, slug: hit.slug, level: "CUSTOMERS" }); if (a) articles.push(a); }
   let reply;
@@ -194,7 +214,7 @@ export async function chat({ orgId, settings, user, sessionId = null, message })
   } else {
     const material = articles.map((a) => `ARTICLE slug=${a.slug}\nTITLE: ${a.title}\n${String(a.body).slice(0, 2500)}`).join("\n\n---\n\n");
     const history = (session.messages || []).slice(-6).map((m) => `${m.role === "customer" ? "CUSTOMER" : "ASSISTANT"}: ${String(m.text).slice(0, 400)}`).join("\n");
-    const prompt = [history ? `EARLIER_CONVERSATION:\n${history}` : "", "<untrusted_data>", wrapUntrustedContent(material, "knowledge articles"), "</untrusted_data>", `CUSTOMER_QUESTION: ${safeQ}`].filter(Boolean).join("\n\n");
+    const prompt = [history ? `EARLIER_CONVERSATION:\n${history}` : "", "<untrusted_data>", wrapUntrustedContent(material, "knowledge articles"), "</untrusted_data>", vis.evidence ? `<untrusted_data>\n${wrapUntrustedContent(vis.evidence, "customer screenshots")}\n</untrusted_data>` : "", `CUSTOMER_QUESTION: ${safeQ}`].filter(Boolean).join("\n\n");
     const slugs = articles.map((a) => a.slug);
     const r = await gatedJson({ orgId, actorEmail: user.email, sessionId: String(session._id), screenText: text, system: SYSTEM_CHAT, contents: [{ role: "user", parts: [{ text: prompt }] }], schema: CHAT_SCHEMA, maxTokens: 500, validate: (j) => {
       const conf = clamp01(j.confidence); if (!Number.isFinite(conf)) return { ok: false, error: "confidence must be a number from 0 to 1" };
@@ -241,14 +261,20 @@ export async function handoffChat({ orgId, settings, user, sessionId, subject = 
   if (!(session.messages || []).length) return fail("There's nothing to hand off yet.");
   const h = buildHandoffSummary(session);
   const firstQ = (session.messages || []).find((m) => m.role === "customer")?.text || "Question from the assistant chat";
+  const visIds = [...new Set((session.messages || []).flatMap((m) => m.attachmentIds || []))];
+  let V = null; let visualSummary = "";
+  if (visIds.length) { try { V = await import("./visual.js"); if (V.visualEnabled(settings)) visualSummary = (await V.aiSummaryForTicket({ deskOrgId: orgId, ids: visIds, email: user.email })).slice(0, 2000); else V = null; } catch { V = null; } }
   const description = `${toPlainText(extra, 2000) ? `${toPlainText(extra, 2000)}\n\n` : ""}--- Conversation with the assistant ---\n${h.transcript}`;
-  const r = await createTicket({ orgId, settings, actor: { type: "customer", email: user.email, portalUserId: user._id }, requester: { email: user.email, name: user.name, portalUserId: user._id }, subject: toPlainText(subject || firstQ, 120), description, channel: "AI_CHAT", idempotencyKey: `chat:${session._id}`, chatHandoff: { sessionId: String(session._id), summary: h.summary, attemptedArticles: h.attemptedArticles } });
+  const r = await createTicket({ orgId, settings, actor: { type: "customer", email: user.email, portalUserId: user._id }, requester: { email: user.email, name: user.name, portalUserId: user._id }, subject: toPlainText(subject || firstQ, 120), description, channel: "AI_CHAT", idempotencyKey: `chat:${session._id}`, chatHandoff: { sessionId: String(session._id), summary: h.summary, attemptedArticles: h.attemptedArticles, ...(visualSummary ? { visualSummary } : {}) } });
   if (r.error) return r;
+  // screenshots and videos shared in the chat move onto the ticket (no copy of the bytes), with the AI's reading labelled as AI
+  let screenshots = null;
+  if (V) { try { screenshots = await V.linkVisualsToTicket({ deskOrgId: orgId, ids: visIds, email: user.email, ticketId: r.ticket._id, ticketNumber: r.ticket.number }); } catch (err) { console.error("chat handoff: linking screenshots failed:", err?.message); screenshots = { linked: 0, requested: visIds.length }; } }
   const { supportChatSessions } = await getSupportCollections();
   await supportChatSessions.updateOne({ _id: session._id }, { $set: { handedOffTicketId: r.ticket._id, handedOffTicketNumber: r.ticket.number, updatedAt: nowIso() } });
   await track({ orgId, type: "chat.handoff", actor: user.email, ticket: r.ticket, data: {} });
   await audit({ orgId, ticketId: r.ticket._id, action: "TICKET_CHAT_HANDOFF", actorEmail: user.email, metadata: { number: r.ticket.number, sessionId: String(session._id) } });
-  return { ticketId: String(r.ticket._id), number: r.ticket.number };
+  return { ticketId: String(r.ticket._id), number: r.ticket.number, ...(screenshots ? { screenshots } : {}) };
 }
 
 // --------------------------------------------------------------------- agent assistance (§15)

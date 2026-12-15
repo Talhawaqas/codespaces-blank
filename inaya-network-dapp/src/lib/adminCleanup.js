@@ -18,7 +18,9 @@ import { connectToDatabase } from "./mongodb.js";
 import { toObjectId } from "./orgs.js";
 import { realStorageAllowed } from "./pinningProviders/testGuard.js";
 
-export const FILEBASE_FREE_LIMIT = 500;
+// Filebase moved to a paid plan on 15 Dec 2026, so there is no 500-file cap any more. A cap is shown only if one is
+// set again in FILEBASE_FILE_LIMIT (e.g. after a downgrade).
+export const fileLimit = () => { const n = Number(process.env.FILEBASE_FILE_LIMIT); return Number.isFinite(n) && n > 0 ? n : null; };
 const INTERNAL_DOMAINS = ["inayanetwork.com"];
 const TEST_DOMAIN_RE = /\.(test|example|invalid|localhost)$|^example\.(com|org|net)$/i;
 const MAX_DELETE = 1000;
@@ -151,7 +153,7 @@ export async function storageReport() {
   const groups = {}; for (const r of rows) { const g = (groups[r.group] ||= { group: r.group, files: 0, bytes: 0, statuses: {} }); g.files++; g.bytes += r.size; g.statuses[r.status] = (g.statuses[r.status] || 0) + 1; if (r.status === "unchecked") { g.examples ||= []; if (g.examples.length < 3) g.examples.push(r.key.slice(0, 80)); } }
   let buckets = null; try { buckets = client().buckets ? await client().buckets() : null; } catch { buckets = null; }
   return {
-    generatedAt: new Date().toISOString(), limit: FILEBASE_FREE_LIMIT, total: rows.length,
+    generatedAt: new Date().toISOString(), limit: fileLimit(), total: rows.length, totalBytes: rows.reduce((t, r) => t + (Number(r.size) || 0), 0),
     summary: { unused: count("unused"), in_use: count("in_use"), recent: count("recent"), unchecked: count("unchecked") },
     unusedBytes: rows.filter((r) => r.status === "unused").reduce((a, r) => a + r.size, 0),
     statusLabels: STATUS, groups: Object.values(groups).sort((a, b) => b.files - a.files), buckets,

@@ -9,6 +9,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { uploadFile } from "../support/chunkedUpload";
 import PortalTodo from "./PortalTodo";
+import { useScreenshots, CoverUpDialog, ScreenshotTray, AiConsentChoice, AttachMenu, PRIVACY_WARNING, grantConsent } from "../support/ScreenshotComposer.js";
 
 const CSS = `
 .pt{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mut:#5b6472;--line:#dfe3ea;--acc:#1f4fd8;--acc-ink:#fff;--ok:#12703a;--warn:#8a5a00;--bad:#a4262c;--soft:#eef2fb;
@@ -45,6 +46,8 @@ const CSS = `
 .pt-err{color:var(--bad);margin:8px 0}.pt-ok{color:var(--ok);margin:8px 0}
 .pt-banner{border:1px solid var(--warn);border-radius:12px;padding:12px 16px;margin:14px 0;background:var(--card)}
 .pt-chat{max-height:26rem;overflow:auto}
+.pt{--inaya-surface:var(--card);--inaya-text-primary:var(--ink);--inaya-text-muted:var(--mut);--inaya-border:var(--line);--inaya-accent:var(--acc);--inaya-on-accent:var(--acc-ink);--inaya-overlay-5:var(--soft);--inaya-overlay-15:var(--line)}
+.pt-vis{margin-top:10px;display:grid;gap:8px}
 .pt-table{width:100%;border-collapse:collapse}.pt-table th,.pt-table td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);font-size:14px}
 .pt-table-wrap{overflow-x:auto}
 @media (max-width:560px){.pt-btn{width:100%}}
@@ -118,10 +121,10 @@ export default function PortalApp({ slug }) {
         {user && view === "home" && <Home call={call} cfg={cfg} user={user} go={go} />}
         {user && view === "todo" && <PortalTodo call={call} slug={slug} />}
         {user && view === "tickets" && <Tickets call={call} go={go} />}
-        {user && view === "ticket" && <Ticket call={call} upload={upload} id={ticketId} cfg={cfg} go={go} />}
-        {user && view === "new" && <NewRequest call={call} upload={upload} cfg={cfg} prefill={prefill} go={go} />}
+        {user && view === "ticket" && <Ticket call={call} upload={upload} id={ticketId} cfg={cfg} go={go} slug={slug} />}
+        {user && view === "new" && <NewRequest call={call} upload={upload} cfg={cfg} prefill={prefill} go={go} slug={slug} />}
         {user && view === "kb" && <Kb call={call} user={user} />}
-        {user && view === "chat" && <Chat call={call} go={go} />}
+        {user && view === "chat" && <Chat call={call} go={go} cfg={cfg} slug={slug} />}
         {user && view === "ideas" && <Ideas call={call} upload={upload} cfg={cfg} />}
         {user && view === "invoices" && <Invoices call={call} go={go} />}
         {user && view === "notifications" && <Notifications call={call} go={go} onRead={() => setUnread(0)} />}
@@ -197,8 +200,36 @@ function Tickets({ call, go }) {
   );
 }
 
-function Ticket({ call, upload, id, cfg, go }) {
-  const [t, setT] = useState(null); const [err, setErr] = useState("");
+// ------------------------------------------------------------------ screenshots and videos (Visual Support)
+const PORTAL_HEADERS = Object.freeze({ "X-Portal-Request": "1" });
+/** Screenshots/videos for one message. Off (null limits) unless this company switched Visual Support on. */
+function useVisual(cfg, slug) {
+  const limits = cfg?.visual?.enabled ? cfg.visual : null;
+  const api = `/api/portal/${slug}/visual`;
+  const shots = useScreenshots({ limits, api, headers: PORTAL_HEADERS });
+  const [aiOk, setAiOk] = useState(false); const [note, setNote] = useState("");
+  /** Ready file ids; records the AI consent first when the customer ticked it. */
+  const take = async () => { const ids = shots.readyIds; if (ids.length && aiOk && limits?.aiEnabled) await grantConsent(ids, limits.provider.policyVersion, { api, headers: PORTAL_HEADERS }); return ids; };
+  const done = () => { shots.clear(); setNote(""); };
+  return { limits, shots, aiOk, setAiOk, note, setNote, take, done, team: cfg?.name ? `the ${cfg.name} team` : "the support team" };
+}
+function VisualPicker({ v }) {
+  if (!v.limits) return null;
+  const add = (files) => { const r = v.shots.add(files); v.setNote(r.rejected.join(" ")); };
+  const addVideo = async (file) => { const r = await v.shots.addVideo(file); v.setNote(r.rejected.join(" ")); };
+  return (
+    <div className="pt-vis">
+      <div className="pt-row"><AttachMenu limits={v.limits} onImages={add} onVideo={addVideo} compact={false} label={v.limits.video ? "Add a screenshot or video" : "Add a screenshot"} /></div>
+      <ScreenshotTray shots={v.shots} />
+      {v.shots.items.length > 0 && <><AiConsentChoice limits={v.limits} value={v.aiOk} onChange={v.setAiOk} team={v.team} /><p className="pt-muted" style={{ fontSize: 12, margin: 0 }}>{PRIVACY_WARNING}</p></>}
+      {v.note && <p className="pt-err" role="alert">{v.note}</p>}
+      <CoverUpDialog key={v.shots.editing?.key || "none"} item={v.shots.editing} onDone={(key, rects) => (rects === null ? v.shots.remove(key) : v.shots.finalize(key, rects))} />
+    </div>
+  );
+}
+
+function Ticket({ call, upload, id, cfg, go, slug }) {
+  const [t, setT] = useState(null); const [err, setErr] = useState(""); const v = useVisual(cfg, slug);
   const [text, setText] = useState(""); const [file, setFile] = useState(null); const a = useAsync(); const fileRef = useRef(null);
   const [share, setShare] = useState(""); const [score, setScore] = useState(0); const [comment, setComment] = useState("");
   const load = useCallback(() => call(`tickets/${id}`).then((r) => setT(r.ticket)).catch((e) => setErr(e.message)), [call, id]);
@@ -206,7 +237,8 @@ function Ticket({ call, upload, id, cfg, go }) {
   if (err) return <><button className="pt-btn sec" onClick={() => go("tickets")}>← My requests</button><p className="pt-err" role="alert">{err}</p></>;
   if (!t) return <p className="pt-muted" role="status">Loading…</p>;
   const send = () => a.run(async () => {
-    const r = await call(`tickets/${id}/reply`, { method: "POST", body: { body: text } });
+    const attachmentIds = await v.take();
+    const r = await call(`tickets/${id}/reply`, { method: "POST", body: { body: text, attachmentIds } }); v.done();
     if (file) { try { await upload(file, `ticketId=${id}&messageId=${r.message.id}`); } catch (e) { a.setErr(`Your message was sent, but the attachment failed: ${e.message}`); } }
     setText(""); setFile(null); if (fileRef.current) fileRef.current.value = ""; await load();
   });
@@ -226,7 +258,8 @@ function Ticket({ call, upload, id, cfg, go }) {
         <div className="pt-card"><h2>Add a reply</h2>
           <label htmlFor="pt-reply">Your message</label><textarea id="pt-reply" value={text} onChange={(e) => setText(e.target.value)} />
           <label htmlFor="pt-file">Attach a file (optional, up to {Math.round(cfg.maxAttachmentBytes / 1048576)} MB)</label><input id="pt-file" ref={fileRef} type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          <p><button className="pt-btn" disabled={a.busy || !text.trim()} onClick={send}>{a.busy ? "Sending…" : "Send reply"}</button></p><Msg a={a} />
+          <VisualPicker v={v} />
+          <p><button className="pt-btn" disabled={a.busy || v.shots.busy || !text.trim()} onClick={send}>{a.busy ? "Sending…" : "Send reply"}</button></p><Msg a={a} />
         </div>) : t.status === "CLOSED" && <p className="pt-muted">This request is closed. If you still need help, please start a new request and mention {t.number}.</p>}
       <div className="pt-row">
         {["OPEN", "IN_PROGRESS", "WAITING_FOR_YOU"].includes(t.status) && t.canReply && <button className="pt-btn sec" style={{ width: "auto" }} disabled={a.busy} onClick={() => a.run(async () => { await call(`tickets/${id}/solve`, { method: "POST" }); await load(); })}>This is resolved</button>}
@@ -246,14 +279,16 @@ function Ticket({ call, upload, id, cfg, go }) {
   );
 }
 
-function NewRequest({ call, upload, cfg, prefill, go }) {
+function NewRequest({ call, upload, cfg, prefill, go, slug }) {
+  const v = useVisual(cfg, slug);
   const [f, setF] = useState({ type: cfg.ticketTypes[0] || "Other", subject: prefill?.subject || "", description: prefill?.description || "", linkedInvoiceNumber: prefill?.invoice || "" });
   const [file, setFile] = useState(null); const [sug, setSug] = useState([]); const a = useAsync(); const key = useRef(`${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [inv, setInv] = useState([]);
   useEffect(() => { call("invoices").then((r) => setInv(r.invoices || [])).catch(() => {}); }, [call]);
   useEffect(() => { if (f.subject.length < 5 || !cfg.features.kb) { setSug([]); return; } const h = setTimeout(() => call(`suggest?q=${encodeURIComponent(f.subject)}`).then((r) => setSug(r.results || [])).catch(() => {}), 500); return () => clearTimeout(h); }, [f.subject, call, cfg.features.kb]);
   const submit = () => a.run(async () => {
-    const r = await call("tickets", { method: "POST", body: { ...f, linkedInvoiceNumber: f.linkedInvoiceNumber || undefined, idempotencyKey: key.current } });
+    const attachmentIds = await v.take();
+    const r = await call("tickets", { method: "POST", body: { ...f, linkedInvoiceNumber: f.linkedInvoiceNumber || undefined, idempotencyKey: key.current, attachmentIds } }); v.done();
     if (file) { try { await upload(file, `ticketId=${r.ticket.id}`); } catch (e) { sessionStorage.setItem("pt-note", `Your request was created, but the attachment failed: ${e.message}`); } }
     go("ticket", r.ticket.id);
   });
@@ -267,8 +302,9 @@ function NewRequest({ call, upload, cfg, prefill, go }) {
         <label htmlFor="pt-desc">Describe what happened</label><textarea id="pt-desc" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
         {inv.length > 0 && <><label htmlFor="pt-inv">Related invoice (optional)</label><select id="pt-inv" value={f.linkedInvoiceNumber} onChange={(e) => setF({ ...f, linkedInvoiceNumber: e.target.value })}><option value="">None</option>{inv.map((i) => <option key={i.id} value={i.invoiceNumber}>{i.invoiceNumber} · {i.currency} {i.total} · {i.status}</option>)}</select></>}
         <label htmlFor="pt-nfile">Attach a file (optional)</label><input id="pt-nfile" type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <VisualPicker v={v} />
         <p className="pt-muted">We decide how urgent a request is from what it is about, so you don't need to pick a priority. If it is an emergency, say so in the description.</p>
-        <p><button className="pt-btn" disabled={a.busy || f.subject.trim().length < 3 || !f.description.trim()} onClick={submit}>{a.busy ? "Sending…" : "Send request"}</button></p><Msg a={a} />
+        <p><button className="pt-btn" disabled={a.busy || v.shots.busy || f.subject.trim().length < 3 || !f.description.trim()} onClick={submit}>{a.busy ? "Sending…" : "Send request"}</button></p><Msg a={a} />
       </div>
     </>
   );
@@ -298,22 +334,29 @@ function Kb({ call, user, onSignIn }) {
   );
 }
 
-function Chat({ call, go }) {
+function Chat({ call, go, cfg, slug }) {
   const [sid, setSid] = useState(null); const [msgs, setMsgs] = useState([]); const [text, setText] = useState(""); const a = useAsync(); const [handed, setHanded] = useState(null); const end = useRef(null);
+  const v = useVisual(cfg, slug); const canSend = !!text.trim() || v.shots.readyIds.length > 0;
   useEffect(() => { end.current?.scrollIntoView?.({ block: "nearest" }); }, [msgs]);
-  const send = () => a.run(async () => { const t = text; setText(""); setMsgs((m) => [...m, { role: "customer", text: t }]); try { const r = await call("chat", { method: "POST", body: { sessionId: sid, message: t } }); setSid(r.session.sessionId); setMsgs(r.session.messages); } catch (e) { setMsgs((m) => m.slice(0, -1)); setText(t); throw e; } });
+  const send = () => a.run(async () => {
+    if (v.shots.busy) return;
+    const t = text; const attachmentIds = await v.take();
+    setText(""); setMsgs((m) => [...m, { role: "customer", text: t || "Please look at what I attached.", attachmentIds }]);
+    try { const r = await call("chat", { method: "POST", body: { sessionId: sid, message: t, attachmentIds } }); v.done(); setSid(r.session.sessionId); setMsgs(r.session.messages); } catch (e) { setMsgs((m) => m.slice(0, -1)); setText(t); throw e; }
+  });
   const last = msgs[msgs.length - 1];
   return (
     <>
       <h1>Ask the assistant</h1>
-      <p className="pt-muted">The assistant answers from our help articles and shows which ones it used. It cannot look at your account or change anything. If it can't help, you can send the conversation to our team.</p>
+      <p className="pt-muted">The assistant answers from our help articles and shows which ones it used. It cannot look at your account or change anything.{v.limits ? (v.limits.aiEnabled ? " You can add a screenshot; the assistant reads it only if you tick the box." : " You can add a screenshot for our team; the assistant cannot read it.") : ""} If it can't help, you can send the conversation to our team.</p>
       <div className="pt-card"><div className="pt-chat" role="log" aria-live="polite" aria-label="Conversation">
         {!msgs.length && <p className="pt-muted">Ask a question to get started.</p>}
-        {msgs.map((m, i) => <div key={i} className={`pt-msg ${m.role === "customer" ? "me" : ""}`}><div className="pt-muted"><strong>{m.role === "customer" ? "You" : "Assistant"}</strong></div>{m.text}{m.citations?.length > 0 && <div className="pt-muted">Sources: {m.citations.map((c) => c.title).join(", ")}</div>}</div>)}<div ref={end} /></div>
+        {msgs.map((m, i) => <div key={i} className={`pt-msg ${m.role === "customer" ? "me" : ""}`}><div className="pt-muted"><strong>{m.role === "customer" ? "You" : "Assistant"}</strong></div>{m.text}{m.attachmentIds?.length > 0 && <div className="pt-muted">📎 {m.attachmentIds.length} screenshot{m.attachmentIds.length > 1 ? "s or videos" : " or video"} attached</div>}{m.citations?.length > 0 && <div className="pt-muted">Sources: {m.citations.map((c) => c.title).join(", ")}</div>}</div>)}<div ref={end} /></div>
         {handed ? <p className="pt-ok" role="status">Sent to our team as {handed}. You can follow it in My requests.</p> : (<>
-          <label htmlFor="pt-chat-in">Your question</label><textarea id="pt-chat-in" style={{ minHeight: 70 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && text.trim()) send(); }} />
-          <div className="pt-row" style={{ marginTop: 10 }}><button className="pt-btn" disabled={a.busy || !text.trim()} onClick={send}>{a.busy ? "Thinking…" : "Send"}</button>
-            {sid && msgs.length > 0 && <button className={`pt-btn ${last?.handoffOffered ? "" : "sec"}`} disabled={a.busy} onClick={() => a.run(async () => { const r = await call(`chat/${sid}/handoff`, { method: "POST", body: {} }); setHanded(r.number); })}>Send this to our support team</button>}</div></>)}
+          <label htmlFor="pt-chat-in">Your question</label><textarea id="pt-chat-in" style={{ minHeight: 70 }} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canSend) send(); }} />
+          <VisualPicker v={v} />
+          <div className="pt-row" style={{ marginTop: 10 }}><button className="pt-btn" disabled={a.busy || v.shots.busy || !canSend} onClick={send}>{a.busy ? "Thinking…" : "Send"}</button>
+            {sid && msgs.length > 0 && <button className={`pt-btn ${last?.handoffOffered ? "" : "sec"}`} disabled={a.busy} onClick={() => a.run(async () => { const r = await call(`chat/${sid}/handoff`, { method: "POST", body: {} }); setHanded(r.screenshots?.linked ? `${r.number} (with ${r.screenshots.linked} screenshot${r.screenshots.linked > 1 ? "s or videos" : " or video"})` : r.number); })}>Send this to our support team</button>}</div></>)}
         <Msg a={a} /></div>
     </>
   );

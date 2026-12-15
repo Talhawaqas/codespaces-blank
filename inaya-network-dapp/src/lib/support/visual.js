@@ -259,13 +259,13 @@ export async function analyzeVisual({ deskOrgId, settings, id, email, question =
       return { ok: true, value: j };
     },
   });
-  let r;
+  let r; const t0 = Date.now();
   if (isVideo && obj.buffer.length > INLINE_VIDEO_MAX) {
     const { withModelFile } = await import("../workflows/ai.js");
     try { r = await withModelFile({ buffer: obj.buffer, mimeType: a.contentType }, (part) => ask(part)); }
     catch (err) { console.error("visual video: file service failed:", String(err?.message || err).slice(0, 120)); r = { ok: false, code: "UNAVAILABLE" }; }
   } else r = await ask({ inlineData: { mimeType: a.contentType, data: obj.buffer.toString("base64") } });
-  await audit({ orgId: deskOrgId, action: "VISUAL_AI_PROCESSED", actorEmail: a.uploadedBy.email, metadata: { attachmentId: String(a._id), provider: VISION_PROVIDER.name, mediaType: isVideo ? "video" : "image", ok: !!r.ok, code: r.ok ? null : r.code } });
+  await audit({ orgId: deskOrgId, action: "VISUAL_AI_PROCESSED", actorEmail: a.uploadedBy.email, metadata: { attachmentId: String(a._id), provider: VISION_PROVIDER.name, mediaType: isVideo ? "video" : "image", ok: !!r.ok, code: r.ok ? null : r.code, ms: Date.now() - t0, tokensIn: r.usage?.in || 0, tokensOut: r.usage?.out || 0 } });
   if (!r.ok) return { status: r.code === "BLOCKED" ? "UNCLEAR" : "UNAVAILABLE", media };
   const j = r.value;
   let result;
@@ -304,11 +304,11 @@ export function observationsForAgent(results) {
 
 // ------------------------------------------------------------------------------------------- ticket linkage (VS-04)
 /** Moves the person's pending screenshots onto a ticket (no copy of the bytes). Idempotent. */
-export async function linkVisualsToTicket({ deskOrgId, ids, email, ticketId, ticketNumber }) {
+export async function linkVisualsToTicket({ deskOrgId, ids, email, ticketId, ticketNumber, messageId = null }) {
   const valid = [...new Set((ids || []).filter(isId).map(String))].slice(0, 20);
   if (!valid.length || !ticketId) return { linked: 0 };
   const { supportAttachments } = await getSupportCollections();
-  const r = await supportAttachments.updateMany({ _id: { $in: valid.map((i) => toObjectId(i)) }, orgId: toObjectId(deskOrgId), kind: "visual", "uploadedBy.email": String(email).toLowerCase(), state: "PENDING", storage: { $ne: null } }, { $set: { state: "LINKED", ticketId: oid(ticketId), ticketNumber: ticketNumber || null, linkedAt: nowIso(), expiresAt: null } });
+  const r = await supportAttachments.updateMany({ _id: { $in: valid.map((i) => toObjectId(i)) }, orgId: toObjectId(deskOrgId), kind: "visual", "uploadedBy.email": String(email).toLowerCase(), state: "PENDING", storage: { $ne: null } }, { $set: { state: "LINKED", ticketId: oid(ticketId), ticketNumber: ticketNumber || null, messageId: messageId ? oid(messageId) : null, linkedAt: nowIso(), expiresAt: null } });
   if (r.modifiedCount) await audit({ orgId: deskOrgId, ticketId: oid(ticketId), action: "VISUAL_LINKED_TO_TICKET", actorEmail: email, metadata: { count: r.modifiedCount, number: ticketNumber || null } });
   const already = await supportAttachments.countDocuments({ _id: { $in: valid.map((i) => toObjectId(i)) }, orgId: toObjectId(deskOrgId), kind: "visual", ticketId: oid(ticketId) });
   return { linked: already, requested: valid.length };

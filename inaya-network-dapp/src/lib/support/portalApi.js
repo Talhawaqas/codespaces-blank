@@ -39,6 +39,15 @@ export function csrfCheck(req) {
 
 const limited = async (action, user, max, windowMs = 3600000) => { try { await checkRateLimit({ action, key: String(user._id), max, windowMs }); return null; } catch { return fail("You're doing that too often. Please wait a little and try again.", 429, { reasonCode: "RATE_LIMITED" }); } };
 
+/** Screenshots and videos (Visual Support) the customer attached in the portal move onto the ticket. Only their own. */
+async function linkVisuals({ orgId, settings, user, ids, ticket, messageId = null }) {
+  if (!Array.isArray(ids) || !ids.length || !ticket) return null;
+  const V = await import("./visual.js");
+  if (!V.visualEnabled(settings)) return null;
+  try { return await V.linkVisualsToTicket({ deskOrgId: orgId, ids: ids.slice(0, 10), email: user.email, ticketId: ticket._id, ticketNumber: ticket.number, messageId }); }
+  catch (err) { console.error("portal: linking screenshots failed:", err?.message); return { linked: 0, requested: ids.length }; }
+}
+
 const notifView = (n) => ({ id: String(n._id), type: n.type, title: n.title, body: n.body, ticketId: n.ticketId ? String(n.ticketId) : null, createdAt: n.createdAt, read: !!n.readAt });
 
 /**
@@ -54,7 +63,7 @@ export async function handlePortal({ method, path, query, body, req, org, ip }) 
   // ---------------------------------------------------------------- public
   if (a === "config" && G) {
     const user = await PA.getPortalUser({ req, orgId });
-    return { name: settings.portalName || "Support", welcomeText: settings.welcomeText, signup: settings.signup, sso: settings.sso?.enabled ? { enabled: true, label: settings.sso.label } : { enabled: false }, features: { kb: settings.kb.enabled, ideas: settings.ideas.enabled, votingEnabled: settings.ideas.votingEnabled, chat: settings.ai.chatEnabled, csat: settings.csat.enabled }, ticketTypes: settings.customerSelectableTypes, categories: settings.categories, maxAttachmentBytes: settings.attachments.maxBytes, incidents: (await listIncidents({ orgId, activeOnly: true, forCustomer: true })).incidents, signedIn: !!user };
+    return { name: settings.portalName || "Support", welcomeText: settings.welcomeText, signup: settings.signup, sso: settings.sso?.enabled ? { enabled: true, label: settings.sso.label } : { enabled: false }, features: { kb: settings.kb.enabled, ideas: settings.ideas.enabled, votingEnabled: settings.ideas.votingEnabled, chat: settings.ai.chatEnabled, csat: settings.csat.enabled }, ticketTypes: settings.customerSelectableTypes, categories: settings.categories, maxAttachmentBytes: settings.attachments.maxBytes, incidents: (await listIncidents({ orgId, activeOnly: true, forCustomer: true })).incidents, signedIn: !!user, visual: (await import("./visual.js")).publicLimits(settings) };
   }
   if (a === "auth" && b === "request" && P) return PA.requestLogin({ orgId, settings, email: body.email, ip, origin: null });
   if (a === "auth" && b === "verify" && P) {
@@ -88,8 +97,9 @@ export async function handlePortal({ method, path, query, body, req, org, ip }) 
         const type = settings.customerSelectableTypes.includes(body.type) ? body.type : "Other";
         const r = await submitTicket({ orgId, settings, actor: who, requester: { email: user.email, name: user.name, portalUserId: user._id }, subject: body.subject, description: body.description, type, category: body.category, priority: body.priority, channel: "PORTAL", linkedInvoiceNumber: body.linkedInvoiceNumber || null, idempotencyKey: body.idempotencyKey ? `portal:${user._id}:${String(body.idempotencyKey).slice(0, 80)}` : null });
         if (r.error) return r;
+        const screenshots = await linkVisuals({ orgId, settings, user, ids: body.attachmentIds, ticket: r.ticket });
         const view = await T.getTicketForCustomer({ orgId, user, ticketId: r.ticket._id, settings });
-        return { ticket: view, duplicate: !!r.duplicate };
+        return { ticket: view, duplicate: !!r.duplicate, ...(screenshots ? { screenshots } : {}) };
       }
     }
     if (b) {
@@ -97,7 +107,7 @@ export async function handlePortal({ method, path, query, body, req, org, ip }) 
       // every action below first proves this customer may see the ticket; anything else is a 404
       const own = await T.getTicketForCustomer({ orgId, user, ticketId: b, settings });
       if (!own) return fail("Request not found.", 404);
-      if (P && c === "reply") { const lim = await limited(`support:replies:${orgId}`, user, settings.rate.repliesPerHour); if (lim) return lim; const r = await M.addReply({ orgId, settings, ticketId: b, author: who, body: body.body }); return r.error ? r : { message: r.message, ticket: await T.getTicketForCustomer({ orgId, user, ticketId: b, settings }) }; }
+      if (P && c === "reply") { const lim = await limited(`support:replies:${orgId}`, user, settings.rate.repliesPerHour); if (lim) return lim; const r = await M.addReply({ orgId, settings, ticketId: b, author: who, body: body.body }); if (r.error) return r; const t = await T.loadTicket(orgId, b); const screenshots = await linkVisuals({ orgId, settings, user, ids: body.attachmentIds, ticket: t, messageId: r.message?.id }); return { message: r.message, ...(screenshots ? { screenshots } : {}), ticket: await T.getTicketForCustomer({ orgId, user, ticketId: b, settings }) }; }
       if (P && c === "solve") { const r = await customerSolve({ orgId, settings, ticketId: b, user, canAct: true }); return r.error ? r : { ticket: await T.getTicketForCustomer({ orgId, user, ticketId: b, settings }) }; }
       if (P && c === "reopen") { const r = await T.reopen({ orgId, settings, ticketId: b, actor: { type: "customer", email: user.email }, reason: toPlainText(body.reason, 300) || "Customer reopened" }); return r.error ? r : { ticket: await T.getTicketForCustomer({ orgId, user, ticketId: b, settings }) }; }
       if (P && c === "csat") return submitCsat({ orgId, settings, user, ticketId: b, score: body.score, comment: body.comment, helpful: body.helpful });
@@ -120,7 +130,7 @@ export async function handlePortal({ method, path, query, body, req, org, ip }) 
   }
 
   if (a === "chat" && settings.ai.chatEnabled) {
-    if (!b && P) return A.chat({ orgId, settings, user, sessionId: body.sessionId || null, message: body.message });
+    if (!b && P) return A.chat({ orgId, settings, user, sessionId: body.sessionId || null, message: body.message, attachmentIds: Array.isArray(body.attachmentIds) ? body.attachmentIds.slice(0, 10) : [] });
     if (b && G) return A.getChatSession({ orgId, user, sessionId: b });
     if (b && c === "handoff" && P) return A.handoffChat({ orgId, settings, user, sessionId: b, subject: body.subject || null, extra: body.extra || "" });
   }

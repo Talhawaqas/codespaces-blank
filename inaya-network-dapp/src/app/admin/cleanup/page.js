@@ -44,12 +44,12 @@ function StorageSection() {
   return (
     <section className="space-y-3">
       <h2 className="text-white text-lg font-bold">Filebase space</h2>
-      <p className="text-[#94a3b8] text-[13px]">The free Filebase plan holds {rep?.limit || 500} files. When it is full, every upload in the app fails. Only files that nothing in Inaya uses can be deleted. Files this page cannot check are always kept.</p>
+      <p className="text-[#94a3b8] text-[13px]">{rep?.limit ? `The Filebase plan holds ${rep.limit} files. When it is full, every upload in the app fails.` : "Filebase is on a paid plan, so there is no file-count cap. Deleting unused files only saves storage cost."} Only files that nothing in Inaya uses can be deleted. Files this page cannot check are always kept.</p>
       {err && <p className="text-red-300 text-[13px]" role="alert">{err}</p>}
       {msg && <p className="text-emerald-300 text-[13px]" role="status">{msg}</p>}
       {s && (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <Card label={`Files used of ${rep.limit}`} value={rep.total} tone={rep.total >= rep.limit ? "text-red-300" : "text-white"} />
+          <Card label={rep.limit ? `Files used of ${rep.limit}` : `Files stored${rep.totalBytes ? ` (${(rep.totalBytes / 1048576).toFixed(1)} MB)` : ""}`} value={rep.total} tone={rep.limit && rep.total >= rep.limit ? "text-red-300" : "text-white"} />
           <Card label="No longer used" value={s.unused} tone={TONE.unused} /><Card label="In use" value={s.in_use} tone={TONE.in_use} />
           <Card label="Added today" value={s.recent} tone={TONE.recent} /><Card label="Not checked" value={s.unchecked} />
         </div>

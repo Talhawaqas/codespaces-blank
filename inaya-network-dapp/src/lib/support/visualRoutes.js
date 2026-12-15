@@ -3,7 +3,7 @@
 // Shared HTTP helpers for Visual Support routes: who is asking (a signed-in Inaya user, for Inaya's own desk),
 // uniform JSON answers, and reading an uploaded image from multipart form data without trusting its declared type.
 import { NextResponse } from "next/server";
-import { ensureOrgIndexes, getSession, getRawSessionToken } from "../orgs.js";
+import { ensureOrgIndexes, getSession, getRawSessionToken, getMembership } from "../orgs.js";
 import { getSupportDesk } from "../help.js";
 
 export const H = { "Cache-Control": "no-store" };
@@ -18,6 +18,22 @@ export async function helpCaller(req) {
   const desk = await getSupportDesk();
   if (!desk) return { res: json({ error: "Inaya support is not available right now.", reasonCode: "NOT_CONFIGURED" }, 503) };
   return { session, desk };
+}
+
+const SURFACES = ["help", "form", "portal"];
+
+/** Caller for /api/help/visual/...: a signed-in Inaya user writing to Inaya's own desk. */
+export async function helpWho(req) {
+  const c = await helpCaller(req); if (c.res) return c;
+  const email = c.session.email;
+  return {
+    email, desk: c.desk,
+    async scope({ orgId, surface }) {
+      const id = String(orgId || "");
+      const customerOrgId = /^[0-9a-f]{24}$/i.test(id) && (await getMembership(id, email)) ? id : null;
+      return { customerOrgId, surface: SURFACES.includes(String(surface)) ? String(surface) : "help" };
+    },
+  };
 }
 
 /** One file from a multipart body. Size is checked before the bytes are read into memory where possible. */

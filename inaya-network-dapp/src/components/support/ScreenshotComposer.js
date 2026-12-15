@@ -15,7 +15,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const MAX_SIDE = 2560;
 const UPLOAD_LIMIT = 4 * 1024 * 1024; // one request on the hosting platform
 
-export function useScreenshots({ limits }) {
+/**
+ * `api` is the base path of the Visual Support routes: Inaya Help ("/api/help/visual") or a company's customer
+ * portal ("/api/portal/<slug>/visual", which also needs `headers: { "X-Portal-Request": "1" }`).
+ */
+export function useScreenshots({ limits, api = HELP_API, headers = NO_HEADERS }) {
   const [items, setItems] = useState([]); // { key, file, url, status: preparing|uploading|ready|failed, progress, id, error, xhr }
   const itemsRef = useRef(items); itemsRef.current = items;
   const update = (key, patch) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -23,14 +27,15 @@ export function useScreenshots({ limits }) {
   const upload = useCallback((key, blob, filename, extra) => {
     const fd = new FormData(); fd.append("file", blob, filename); for (const [k, v] of Object.entries(extra || {})) if (v) fd.append(k, v);
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/help/visual");
+    xhr.open("POST", api);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) update(key, { progress: Math.round((e.loaded / e.total) * 100) }); };
     xhr.onload = () => { let j = {}; try { j = JSON.parse(xhr.responseText || "{}"); } catch { /* keep {} */ } if (xhr.status >= 200 && xhr.status < 300 && j.attachment) update(key, { status: "ready", id: j.attachment.id, progress: 100, xhr: null }); else update(key, { status: "failed", error: j.error || "Upload failed.", xhr: null }); };
     xhr.onerror = () => update(key, { status: "failed", error: "Upload failed. Check your connection.", xhr: null });
     xhr.onabort = () => update(key, { status: "failed", error: "Cancelled.", xhr: null });
     update(key, { status: "uploading", progress: 0, xhr, blob, filename, extra, error: null });
     xhr.send(fd);
-  }, []);
+  }, [api, headers]);
 
   const add = useCallback((files, extra) => {
     const max = limits?.maxImagesPerMessage || 5;
@@ -56,26 +61,26 @@ export function useScreenshots({ limits }) {
     const ctl = { cancelled: false }; update(key, { status: "uploading", progress: 0, error: null, ctl });
     const fail = (error) => update(key, { status: "failed", error, ctl: null });
     try {
-      const start = await fetch("/api/help/visual/video", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: it.file.name, sizeBytes: it.file.size, ...(it.extra || {}) }) });
+      const start = await fetch(`${api}/video`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ filename: it.file.name, sizeBytes: it.file.size, ...(it.extra || {}) }) });
       const sj = await start.json().catch(() => ({})); if (!start.ok) return fail(sj.error || "Upload failed.");
       for (let i = 0; i < sj.parts; i++) {
         if (ctl.cancelled) return fail("Cancelled.");
         const piece = it.file.slice(i * sj.chunkBytes, Math.min(it.file.size, (i + 1) * sj.chunkBytes));
         let ok = false;
         for (let attempt = 0; attempt < 3 && !ok; attempt++) {
-          const r = await fetch(`/api/help/visual/video/${sj.uploadId}?part=${i}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: piece }).catch(() => null);
+          const r = await fetch(`${api}/video/${sj.uploadId}?part=${i}`, { method: "PUT", headers: { ...headers, "Content-Type": "application/octet-stream" }, body: piece }).catch(() => null);
           if (r?.ok) ok = true; else if (r && r.status < 500) { const j = await r.json().catch(() => ({})); return fail(j.error || "Upload failed."); }
         }
         if (!ok) return fail("Upload failed. Check your connection.");
         update(key, { progress: Math.round(((i + 1) / sj.parts) * 95) });
       }
       update(key, { status: "preparing" });
-      const fin = await fetch(`/api/help/visual/video/${sj.uploadId}`, { method: "POST" });
+      const fin = await fetch(`${api}/video/${sj.uploadId}`, { method: "POST", headers });
       const fj = await fin.json().catch(() => ({}));
       if (!fin.ok || !fj.attachment) return fail(fj.error || "The video could not be checked.");
       update(key, { status: "ready", id: fj.attachment.id, progress: 100, ctl: null });
     } catch { fail("Upload failed. Check your connection."); }
-  }, []);
+  }, [api, headers]);
 
   const addVideo = useCallback(async (file, extra) => {
     const v = limits?.video; if (!v || !file) return { rejected: [] };
@@ -111,7 +116,7 @@ export function useScreenshots({ limits }) {
     if (it.xhr) it.xhr.abort();
     if (it.ctl) it.ctl.cancelled = true;
     setItems((xs) => xs.filter((x) => x.key !== key));
-    if (it.id) fetch(`/api/help/visual/${it.id}`, { method: "DELETE" }).catch(() => {});
+    if (it.id) fetch(`${api}/${it.id}`, { method: "DELETE", headers }).catch(() => {});
     setTimeout(() => URL.revokeObjectURL(it.url), 1000);
   };
   const clear = () => setItems([]); // after sending: the records now belong to the message
@@ -121,6 +126,9 @@ export function useScreenshots({ limits }) {
   const readyIds = items.filter((x) => x.status === "ready").map((x) => x.id);
   return { items, add, addVideo, finalize, retry, remove, clear, busy, readyIds, editing: items.find((x) => x.status === "editing") || null };
 }
+
+const HELP_API = "/api/help/visual";
+const NO_HEADERS = Object.freeze({});
 
 /** Shrinks, paints the cover-up boxes and re-encodes in the browser. Returns { blob, filename, url }. */
 export async function prepareImage(file, rects = []) {
@@ -209,12 +217,12 @@ export function ScreenshotTray({ shots }) {
 }
 
 /** The AI choice. Unticked by default: screenshots then go to the support team only. */
-export function AiConsentChoice({ limits, value, onChange }) {
-  if (!limits?.aiEnabled) return <p className="text-[11px] text-[var(--inaya-text-muted)]">Screenshots go to the Inaya support team. The assistant cannot look at them.</p>;
+export function AiConsentChoice({ limits, value, onChange, team = "the Inaya support team" }) {
+  if (!limits?.aiEnabled) return <p className="text-[11px] text-[var(--inaya-text-muted)]">Screenshots go to {team}. The assistant cannot look at them.</p>;
   return (
     <div className="text-[11px] text-[var(--inaya-text-muted)] space-y-1">
       <label className="flex items-start gap-2 text-[var(--inaya-text-primary)]"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} className="mt-0.5" /> <span>{limits.video ? "Let the AI assistant read my screenshots and videos" : "Let the AI assistant read my screenshots"}</span></label>
-      <details><summary className="cursor-pointer">What this means</summary><p className="mt-1">{limits.provider.purpose} Provider: {limits.provider.name}. {limits.provider.retention} If you leave this unticked, only the Inaya support team sees what you send.</p></details>
+      <details><summary className="cursor-pointer">What this means</summary><p className="mt-1">{limits.provider.purpose} Provider: {limits.provider.name}. {limits.provider.retention} If you leave this unticked, only {team} sees what you send.</p></details>
     </div>
   );
 }
@@ -246,8 +254,8 @@ export function AttachMenu({ limits, onImages, onVideo, compact = true, label = 
 }
 
 /** Records consent for each uploaded screenshot (policy version comes from the server's notice). */
-export async function grantConsent(ids, policyVersion) {
+export async function grantConsent(ids, policyVersion, { api = HELP_API, headers = NO_HEADERS } = {}) {
   const out = [];
-  for (const id of ids) { const r = await fetch(`/api/help/visual/${id}/consent`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grant: true, policyVersion }) }).catch(() => null); out.push(!!r?.ok); }
+  for (const id of ids) { const r = await fetch(`${api}/${id}/consent`, { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify({ grant: true, policyVersion }) }).catch(() => null); out.push(!!r?.ok); }
   return out;
 }

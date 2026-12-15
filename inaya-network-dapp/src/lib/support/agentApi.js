@@ -124,7 +124,7 @@ export async function handleAgent({ method, path, query, body, orgId, membership
   // ------------------------------------------------------------------ ideas
   if (a === "ideas") { if (G) return need("manage_ideas") || I.listIdeas({ orgId, status: query.status || null }); if (U && b) return need("manage_ideas") || I.updateIdeaStatus({ orgId, settings, ideaId: b, status: body.status, publicNote: body.publicNote ?? null, duplicateOfId: body.duplicateOfId || null, actor: { email } }); }
   // ------------------------------------------------------------------ analytics, events, search
-  if (a === "analytics" && G) return need("view_tickets") || { analytics: await getAnalytics({ orgId, settings, days: Number(query.days) || 30 }) };
+  if (a === "analytics" && G) return need("view_tickets") || { analytics: await getAnalytics({ orgId, settings, days: Number(query.days) || 30 }), visual: await (await import("./visualStats.js")).visualStats({ orgId, days: Number(query.days) || 30 }) };
   if (a === "events" && G) {
     const err = need("view_tickets"); if (err) return err;
     const { supportEvents } = await getSupportCollections();

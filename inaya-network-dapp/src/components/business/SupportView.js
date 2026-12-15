@@ -160,7 +160,7 @@ function TicketWorkspace({ orgId, ticketId, has, me, onClose, onOpen }) {
       </div>
       <Err error={act.error} />
       {t.mergedInto && <Note tone="warn">This ticket was merged into another; the conversation continues there.</Note>}
-      {t.chatHandoff && <Card title="Handed off from the AI assistant"><p className="whitespace-pre-wrap text-sm">{t.chatHandoff.summary}</p><Note>The full conversation is at the start of the description below.</Note></Card>}
+      {t.chatHandoff && <Card title="Handed off from the AI assistant"><p className="whitespace-pre-wrap text-sm">{t.chatHandoff.summary}</p>{t.chatHandoff.visualSummary && <p className="whitespace-pre-wrap text-sm mt-2">{t.chatHandoff.visualSummary}</p>}<Note>The full conversation is at the start of the description below.</Note></Card>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           {(d.attachments || []).some((a) => !a.messageId) && (
