@@ -129,7 +129,7 @@ export const ERP_MODULES = [
       { id: "compliance", label: "Compliance", items: ["governance", "complianceReadiness", "complianceEvidence", "auditTrail", "trustRelationships"] },
       { id: "it", label: "Storage and IT", items: ["storageManager", "storageControlPlane", "nas", "gateway", "infrastructure", "cloudBackup", "s3Compat", "dataSources", "databases", "sqlConsole", "mlStudio", "enterpriseHardening"] },
       { id: "integrations", label: "Integrations", items: ["integrations", "aiAssistants", "payrollTax", "powerBi", "webhooks", "apiKeys"] },
-      { id: "company", label: "Company setup", items: ["settings", "billing"] },
+      { id: "company", label: "Company setup", items: ["settings", "billing", "dataImport"] },
     ],
   },
 ];

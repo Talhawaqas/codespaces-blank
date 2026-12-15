@@ -60,17 +60,7 @@ const norm = (s) => String(s ?? "").trim().toLowerCase().replace(/[_\s]+/g, " ")
 const str = (v, n = 500) => { const s = String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim(); return s ? s.slice(0, n) : null; };
 const num = (v) => { if (v === null || v === undefined || String(v).trim() === "") return null; const n = Number(String(v).replace(/,/g, "").trim()); return Number.isFinite(n) ? n : NaN; };
 
-/** CSV text -> array of rows (array of strings). Handles quotes, escaped quotes, CRLF and a UTF-8 BOM. */
-export function parseCsv(text) {
-  const s = String(text || "").replace(/^﻿/, ""); const rows = []; let row = []; let cell = ""; let q = false;
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
-    if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; } else if (ch === "\n" || ch === "\r") { if (ch === "\r" && s[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; } else cell += ch;
-  }
-  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => String(c).trim() !== ""));
-}
+export { parseCsv } from "./csvParse.js";
 
 /** A template CSV for a type: header row + one example row. */
 export function templateCsv(type) {
