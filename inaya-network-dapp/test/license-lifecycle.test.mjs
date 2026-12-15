@@ -118,6 +118,14 @@ test("yearly license with the first payment recorded at assignment; renewal befo
   assert.equal(c.license.paidThroughDate, "2029-01-31", "no lost days, no free days (decision 3)");
 });
 
+test("a payment reference already confirmed for one company is refused for another (one bank transfer cannot pay twice)", async () => {
+  const p = await L.recordPayment({ orgId: B.orgId, amount: 300000, currency: "PKR", method: "nayapay", reference: `NP-${RUN}-1` });
+  const before = (await L.getLicense(B.orgId)).paidThroughDate;
+  await assert.rejects(L.confirmPayment({ orgId: B.orgId, paymentId: p.paymentId }), /already exists/);
+  assert.equal((await L.getLicense(B.orgId)).paidThroughDate, before, "nothing renewed");
+  await L.rejectPayment({ orgId: B.orgId, paymentId: p.paymentId, reason: "reference already used by another company" });
+});
+
 test("grace period with a deterministic clock: start, a reminder every day (e-mail + in-app), no duplicates, suspension at the deadline", async () => {
   const due = new Date((await L.getLicense(A.orgId)).paymentDueAt);
   const at = (days, ms = 0) => new Date(due.getTime() + days * 86400000 + ms);
