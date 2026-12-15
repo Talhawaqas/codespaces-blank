@@ -13,6 +13,7 @@
 //     reactivate        { reason, untilDate }        (override without payment)
 //     cancel            { reason, immediate? }
 //     note              { text }
+//     set_billing_country { country: "US" | "GB" | ... | null, reason? }   reporting only (Geo SOW G1); no price or access change
 //     set_addon         { addon: "FEATURE_COMMERCE", enabled, reason }   (paid add-ons; companies can't switch these themselves)
 //     set_order_blocks  { recurring: 0-3, reason }    extra 1,000-order blocks billed every month (owner-approved 24 Nov 2026)
 //     add_order_topup   { blocks, reason }            extra 1,000-order blocks for the current UTC month only
@@ -68,7 +69,7 @@ export async function POST(req, { params }) {
   try {
     let result;
     switch (b.action) {
-      case "assign": result = await L.assignLicense({ orgId, planId: b.planId, billingCycle: b.billingCycle, currency: b.currency, amount: b.amount, startDate: b.startDate, firstPayment: b.firstPayment, note: b.note, idempotencyKey: b.idempotencyKey || null }); break;
+      case "assign": result = await L.assignLicense({ orgId, planId: b.planId, billingCycle: b.billingCycle, currency: b.currency, amount: b.amount, startDate: b.startDate, firstPayment: b.firstPayment, note: b.note, billingCountry: b.billingCountry || null, idempotencyKey: b.idempotencyKey || null }); break;
       case "preview_renewal": { const lic = await L.getLicense(orgId); if (!lic) return NextResponse.json({ error: "No license." }, { status: 404 }); result = { preview: L.previewRenewal(lic, { periods: b.periods, restartFrom: b.restartFrom || null }) }; break; }
       case "record_payment": result = await L.recordPayment({ orgId, amount: b.amount, currency: b.currency, method: b.method, reference: b.reference, receivedAt: b.receivedAt || null, periods: b.periods || 1, note: b.note, idempotencyKey: b.idempotencyKey || null }); break;
       case "confirm_payment": result = await L.confirmPayment({ orgId, paymentId: b.paymentId, adjustmentReason: b.adjustmentReason || null, restartFrom: b.restartFrom || null }); break;
@@ -80,6 +81,7 @@ export async function POST(req, { params }) {
       case "reactivate": result = await L.reactivateLicense({ orgId, reason: b.reason, untilDate: b.untilDate }); break;
       case "cancel": result = await L.cancelLicense({ orgId, reason: b.reason, immediate: !!b.immediate }); break;
       case "note": result = await L.addNote({ orgId, text: b.text }); break;
+      case "set_billing_country": result = await L.setBillingCountry({ orgId, country: b.country, reason: b.reason || null }); break;
       case "set_addon": {
         if (!ADDONS[b.addon]) return NextResponse.json({ error: "Unknown add-on." }, { status: 400 });
         const reason = String(b.reason || "").trim(); if (reason.length < 3) return NextResponse.json({ error: "Give a reason (e.g. the invoice or agreement)." }, { status: 400 });

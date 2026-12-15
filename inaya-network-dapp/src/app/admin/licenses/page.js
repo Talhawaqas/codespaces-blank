@@ -40,6 +40,7 @@ export default function LicenseManagerPage() {
   const [selected, setSelected] = useState(null);
   const [assigning, setAssigning] = useState(false);
   const [migrating, setMigrating] = useState(false);
+  const [countries, setCountries] = useState(false);
   const qs = useMemo(() => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(filters)) if (v) p.set(k, v); return p; }, [filters]);
 
   const load = useCallback(async () => {
@@ -60,6 +61,7 @@ export default function LicenseManagerPage() {
         </div>
         <div className="flex gap-2">
           <a className={ghost} href={`/api/admin/licenses/export?${qs}`}>Export Excel (.xlsx)</a>
+          <button className={ghost} onClick={() => setCountries(true)}>Revenue by country</button>
           <button className={ghost} onClick={() => setMigrating(true)}>Launch migration</button>
           <button className={primary} onClick={() => setAssigning(true)}>Assign a license</button>
         </div>
@@ -116,6 +118,7 @@ export default function LicenseManagerPage() {
         </div>
       )}
       {assigning && <AssignPanel plans={data?.plans || []} pk={data?.pkPackages || {}} onClose={() => setAssigning(false)} onDone={(orgId) => { setAssigning(false); load(); setSelected(orgId); }} />}
+      {countries && <CountryPanel onClose={() => setCountries(false)} />}
       {migrating && <MigrationPanel onClose={() => setMigrating(false)} onChanged={load} />}
       {selected && <LicenseDetail orgId={selected} plans={data?.plans || []} onClose={() => setSelected(null)} onChanged={load} />}
     </div>
@@ -135,7 +138,7 @@ function Panel({ title, onClose, children }) {
 
 function AssignPanel({ plans, pk, onClose, onDone }) {
   const [q, setQ] = useState(""); const [companies, setCompanies] = useState([]); const [org, setOrg] = useState(null);
-  const [f, setF] = useState({ planId: "professional", billingCycle: "monthly", currency: "USD", amount: "", startDate: today(), first: "awaiting", method: "bank_transfer", reference: "", receivedAt: today(), note: "" });
+  const [f, setF] = useState({ planId: "professional", billingCycle: "monthly", currency: "USD", amount: "", startDate: today(), first: "awaiting", method: "bank_transfer", reference: "", receivedAt: today(), note: "", billingCountry: "" });
   const [step, setStep] = useState("form"); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const plan = plans.find((p) => p.id === f.planId);
   const suggested = INTL_PRICES[f.currency] ? INTL_PRICES[f.currency].plans[f.planId]?.[f.billingCycle === "yearly" ? "yearly" : "monthly"] : f.currency === "USD" ? (f.billingCycle === "yearly" ? plan?.priceYearlyUsd : plan?.priceMonthlyUsd) : (f.billingCycle === "yearly" ? pk[f.planId]?.yearly : pk[f.planId]?.monthly);
@@ -144,7 +147,7 @@ function AssignPanel({ plans, pk, onClose, onDone }) {
   async function submit() {
     setBusy(true); setErr("");
     try {
-      await api(`/api/admin/licenses/${org.orgId}`, { action: "assign", confirm: true, idempotencyKey: `${org.orgId}:${f.startDate}:${f.planId}`, planId: f.planId, billingCycle: f.billingCycle, currency: f.currency, amount: Number(f.amount || suggested), startDate: f.startDate, note: f.note || null, firstPayment: f.first === "confirmed" ? { status: "confirmed", method: f.method, reference: f.reference, receivedAt: f.receivedAt } : { status: "awaiting" } });
+      await api(`/api/admin/licenses/${org.orgId}`, { action: "assign", confirm: true, idempotencyKey: `${org.orgId}:${f.startDate}:${f.planId}`, planId: f.planId, billingCycle: f.billingCycle, currency: f.currency, amount: Number(f.amount || suggested), startDate: f.startDate, note: f.note || null, billingCountry: f.billingCountry.trim() || null, firstPayment: f.first === "confirmed" ? { status: "confirmed", method: f.method, reference: f.reference, receivedAt: f.receivedAt } : { status: "awaiting" } });
       onDone(org.orgId);
     } catch (e) { setErr(e.message); setStep("form"); } finally { setBusy(false); }
   }
@@ -171,6 +174,7 @@ function AssignPanel({ plans, pk, onClose, onDone }) {
             <label>Billing cycle<select className={input} value={f.billingCycle} onChange={set("billingCycle")}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
             <label>Currency<select className={input} value={f.currency} onChange={set("currency")}><option>USD</option><option>PKR</option><option>EUR</option><option>GBP</option></select></label>
             <label>Agreed amount per {f.billingCycle === "yearly" ? "year" : "month"} (price book: {suggested ?? "—"}; pilot prices are honoured)<input type="number" min="0" step="0.01" className={input} value={f.amount} placeholder={String(suggested ?? "")} onChange={set("amount")} /></label>
+            <label>Billing country (optional, two letters: US, GB, PK, AE)<input className={input} maxLength={2} value={f.billingCountry} onChange={set("billingCountry")} /></label>
             <label>Start date (PKT)<input type="date" className={input} value={f.startDate} onChange={set("startDate")} /></label>
             <label>First period<select className={input} value={f.first} onChange={set("first")}><option value="awaiting">Awaiting payment (company not active yet)</option><option value="confirmed">Already paid: record and confirm the payment</option></select></label>
             {f.first === "confirmed" && <>
@@ -187,7 +191,7 @@ function AssignPanel({ plans, pk, onClose, onDone }) {
         <div className="space-y-3 text-[12px] text-[#cbd5e1]">
           <p className="text-white font-bold">Check before assigning</p>
           <ul className="space-y-1">
-            <li>Company: <b>{org.name}</b></li><li>Package: <b>{plan?.name}</b>, {f.billingCycle}</li><li>Amount: <b>{money(f.amount || suggested, f.currency)}</b> per {f.billingCycle === "yearly" ? "year" : "month"}</li>
+            <li>Company: <b>{org.name}</b></li><li>Package: <b>{plan?.name}</b>, {f.billingCycle}</li><li>Billing country: <b>{f.billingCountry.trim().toUpperCase() || "not set"}</b></li><li>Amount: <b>{money(f.amount || suggested, f.currency)}</b> per {f.billingCycle === "yearly" ? "year" : "month"}</li>
             <li>Start: <b>{f.startDate}</b></li>
             <li>First period: <b>{f.first === "confirmed" ? `paid (${{ bank_transfer: "Bank transfer", nayapay: "NayaPay", other_manual: "Other (manual)" }[f.method]}, ref ${f.reference || "—"}) — the company becomes active now` : "awaiting payment — the company stays inactive until a payment is confirmed"}</b></li>
           </ul>
@@ -233,7 +237,7 @@ function LicenseDetail({ orgId, plans, onClose, onChanged }) {
       ) : (
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-[12px]">
-            {[["Status", <span key="s" className={`font-bold ${STATUS_STYLE[lic.status] || ""}`}>{lic.stateLabel}{lic.suspensionDue ? " (suspension due — dry run)" : ""}</span>], ["Package", `${lic.plan} (${lic.billingCycle})`], ["Amount", money(lic.amount, lic.currency)], ["Paid through", day(lic.paidThroughDate)], ["Next payment due", day(lic.nextPaymentDueDate)], ["Deadline", lic.deadlineText || "—"], ["Activated", day(lic.activatedAt)], ["Last payment", `${day(lic.lastPaymentAt)} ${lic.lastPaymentMethod || ""}`], ["Grace extension", `${lic.graceExtensionDays} days`], ["License id", lic.licenseId], ["Billing contacts", d.company.billingContacts.map((c) => c.email).join(", ") || "none"], ["Pending change", lic.pendingChange ? `${lic.pendingChange.planId} / ${lic.pendingChange.billingCycle} / ${lic.pendingChange.amount} at next renewal` : "—"]].map(([k, v]) => (
+            {[["Status", <span key="s" className={`font-bold ${STATUS_STYLE[lic.status] || ""}`}>{lic.stateLabel}{lic.suspensionDue ? " (suspension due — dry run)" : ""}</span>], ["Package", `${lic.plan} (${lic.billingCycle})`], ["Amount", money(lic.amount, lic.currency)], ["Paid through", day(lic.paidThroughDate)], ["Next payment due", day(lic.nextPaymentDueDate)], ["Deadline", lic.deadlineText || "—"], ["Activated", day(lic.activatedAt)], ["Last payment", `${day(lic.lastPaymentAt)} ${lic.lastPaymentMethod || ""}`], ["Grace extension", `${lic.graceExtensionDays} days`], ["License id", lic.licenseId], ["Billing country", lic.billingCountry || "not set"], ["Billing contacts", d.company.billingContacts.map((c) => c.email).join(", ") || "none"], ["Pending change", lic.pendingChange ? `${lic.pendingChange.planId} / ${lic.pendingChange.billingCycle} / ${lic.pendingChange.amount} at next renewal` : "—"]].map(([k, v]) => (
               <div key={k} className="bg-black/20 rounded p-2"><p className="text-[#94a3b8] text-[10px]">{k}</p><div className="text-white break-words">{v}</div></div>
             ))}
           </div>
@@ -246,6 +250,7 @@ function LicenseDetail({ orgId, plans, onClose, onChanged }) {
             {lic.status !== "suspended" ? <button className={danger} onClick={() => setForm({ kind: "suspend", reason: "" })}>Suspend</button> : <button className={ghost} onClick={() => setForm({ kind: "reactivate", reason: "", untilDate: "" })}>Reactivate without payment</button>}
             <button className={danger} onClick={() => setForm({ kind: "cancel", reason: "", immediate: false })}>Cancel</button>
             <button className={ghost} onClick={() => setForm({ kind: "note", text: "" })}>Add note</button>
+            <button className={ghost} onClick={() => setForm({ kind: "country", country: lic.billingCountry || "", reason: "" })}>Set billing country</button>
           </div>
 
           {form && (
@@ -279,6 +284,7 @@ function LicenseDetail({ orgId, plans, onClose, onChanged }) {
                 <button className={primary} disabled={busy} onClick={() => act({ action: "reactivate", reason: form.reason, untilDate: form.untilDate }, `Restore access without a payment until ${form.untilDate}?`)}>Reactivate</button></>}
               {form.kind === "cancel" && <><label>Reason (recorded)<input className={input} value={form.reason} onChange={F("reason")} /></label><label className="flex items-center gap-2"><input type="checkbox" checked={form.immediate} onChange={(e) => setForm((x) => ({ ...x, immediate: e.target.checked }))} />End access immediately (otherwise at the paid-through date {day(lic.paidThroughDate)})</label>
                 <button className={danger} disabled={busy} onClick={() => act({ action: "cancel", reason: form.reason, immediate: form.immediate }, `Cancel ${d.company.name}'s license ${form.immediate ? "now" : `at the end of ${day(lic.paidThroughDate)}`}? Company data is kept; Billing and export stay available.`)}>Cancel license</button></>}
+              {form.kind === "country" && <><label>Billing country (two letters, e.g. US, GB, PK, AE; empty clears it)<input className={input} maxLength={2} value={form.country} onChange={F("country")} /></label><label>Reason (optional)<input className={input} value={form.reason} onChange={F("reason")} /></label><p>Reporting only: the price, plan, payments and access do not change.</p><button className={primary} disabled={busy} onClick={() => act({ action: "set_billing_country", country: form.country.trim() || null, reason: form.reason || null })}>Save country</button></>}
               {form.kind === "note" && <><label>Internal note<input className={input} value={form.text} onChange={F("text")} /></label><button className={primary} disabled={busy} onClick={() => act({ action: "note", text: form.text })}>Add note</button></>}
               <button className={ghost} onClick={() => setForm(null)}>Close</button>
             </div>
@@ -317,6 +323,33 @@ const Row = ({ children }) => <div className="bg-black/20 rounded px-2 py-1.5 te
 const Empty = () => <p className="text-[11px] text-[#94a3b8]">None.</p>;
 
 /** Launch migration (SOW 20): adopt pre-license subscriptions, and bulk-assign licenses (preview first, never confirms payment). */
+function CountryPanel({ onClose }) {
+  const [d, setD] = useState(null); const [err, setErr] = useState("");
+  useEffect(() => { api("/api/admin/licenses?view=countries").then(setD).catch((e) => setErr(e.message)); }, []);
+  const pct = (v) => (v === null || v === undefined ? "N/A" : `${(v * 100).toFixed(1)}%`);
+  return (
+    <Panel title="Revenue by country (read-only)" onClose={onClose}>
+      <p className="text-[#94a3b8] text-[12px]">Paying licenses only: active or in grace, with a confirmed payment. Awaiting payment, override, suspended, cancelled and expired licenses are not counted. Yearly plans count as one twelfth a month. This is recorded license value, not cash received.</p>
+      {err && <p className="text-red-300 text-sm" role="alert">{err}</p>}
+      {!d && !err && <p className="text-[#94a3b8] text-sm">Loading…</p>}
+      {d && <>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          <Card label="Paying companies" value={d.payingCompanies} />
+          <Card label="Monthly recurring (USD)" value={money(d.totalMrrUsd, "USD")} />
+          <Card label="Largest country share" value={pct(d.largestShare)} tone={d.largestShare > 0.6 ? "text-amber-300" : "text-white"} />
+          <Card label="Country not set" value={d.countriesNotSet} tone={d.countriesNotSet ? "text-amber-300" : "text-white"} />
+        </div>
+        {d.rows.length === 0 ? <p className="text-[#94a3b8] text-sm">No paying licenses yet. Countries appear here once a payment is confirmed.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-[12px] text-left text-[#e2e8f0]">
+            <thead className="text-[#94a3b8]"><tr>{["Country", "Companies", "Monthly (own currency)", "Monthly (USD)", "Share"].map((h) => <th key={h} className="px-2 py-1 font-semibold">{h}</th>)}</tr></thead>
+            <tbody>{d.rows.map((r) => <tr key={r.label} className="border-t border-white/5"><td className={`px-2 py-1 ${r.source === "set" ? "text-white" : "text-amber-300"}`}>{r.label}</td><td className="px-2 py-1">{r.companies}</td><td className="px-2 py-1">{Object.entries(r.mrrByCurrency).map(([c, v]) => money(v, c)).join(" + ")}</td><td className="px-2 py-1">{r.missingRate ? "rate missing" : money(r.mrrUsd, "USD")}</td><td className="px-2 py-1">{pct(r.shareOfMrr)}</td></tr>)}</tbody>
+          </table></div>)}
+        <p className="text-[#94a3b8] text-[11px]">USD at {d.rateSource} rates of {d.ratesAsOf}. Amber rows have no billing country set; set it on the company's license.</p>
+      </>}
+    </Panel>
+  );
+}
+
 function MigrationPanel({ onClose, onChanged }) {
   const [legacy, setLegacy] = useState(null); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [csv, setCsv] = useState("orgId,planId,billingCycle,currency,amount,startDate\n"); const [result, setResult] = useState(null); const [busy, setBusy] = useState(false);

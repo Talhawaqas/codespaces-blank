@@ -11,6 +11,7 @@
 // Money and access decisions are founder policy (config.js); dates come only from dates.js; access only from
 // state.js. Every action writes one license_event, and multi-document changes run in a transaction.
 
+import { normalizeCountry } from "./country.js";
 import { randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { connectToDatabase } from "../mongodb.js";
@@ -127,8 +128,9 @@ export function publicLicenseView(lic, now = new Date()) {
  *   { status: "confirmed", method, reference, receivedAt }   -> payment received: recorded, confirmed, license active
  * Founder decision 2: a license is active only after payment is confirmed.
  */
-export async function assignLicense({ orgId, planId, billingCycle, currency, amount, startDate, firstPayment, note = null, actor = adminActorName(), idempotencyKey = null }) {
+export async function assignLicense({ orgId, planId, billingCycle, currency, amount, startDate, firstPayment, note = null, billingCountry = null, actor = adminActorName(), idempotencyKey = null }) {
   const { subs, ledger } = await licenseCollections();
+  let country; try { country = normalizeCountry(billingCountry); } catch (e) { fail(400, e.message, "BAD_COUNTRY"); }
   const { orgs } = await getOrgCollections();
   const oid = toObjectId(orgId);
   const org = await orgs.findOne({ _id: oid }, { projection: { name: 1 } });
@@ -153,7 +155,7 @@ export async function assignLicense({ orgId, planId, billingCycle, currency, amo
     const periodId = new ObjectId();
     const lic = {
       orgId: oid, licenseId: newLicenseId(), licenseStatus: "pending_activation", planId, planSnapshot: snapshot, billingCycle, currency, amount: amt, anchorDay,
-      startDate, currentSubscriptionId: periodId, graceExtensionDays: 0, licenseVersion: 1,
+      startDate, currentSubscriptionId: periodId, graceExtensionDays: 0, licenseVersion: 1, ...(country ? { billingCountry: country, billingCountrySetAt: nowIso(), billingCountrySetBy: actor } : {}),
       createdAt: nowIso(), createdBy: actor, updatedAt: nowIso(), updatedBy: actor, notes: note ? [{ at: nowIso(), by: actor, text: clean(note, 2000) }] : [],
       previousLicense: existing?.licenseId ? { licenseId: existing.licenseId, status: existing.licenseStatus, endedAt: existing.cancelEffectiveAt || existing.suspendedAt || nowIso() } : (existing ? { legacy: { plan: existing.plan || null, status: existing.status || null, currentPeriodEnd: existing.currentPeriodEnd || null } } : null),
     };
@@ -458,6 +460,19 @@ export async function addNote({ orgId, text, actor = adminActorName() }) {
   await subs.updateOne({ _id: lic._id }, { $push: { notes: { $each: [{ at: nowIso(), by: actor, text: note }], $slice: -200 } } });
   await event(ledger, null, { lic, orgId, type: "note_added", actor });
   return { added: true };
+}
+
+/** Sets or clears the license's billing country (reporting only: no price, plan, payment or access changes). */
+export async function setBillingCountry({ orgId, country, reason = null, actor = adminActorName() }) {
+  let c; try { c = normalizeCountry(country); } catch (e) { fail(400, e.message, "BAD_COUNTRY"); }
+  const { subs, ledger } = await licenseCollections();
+  const lic = await getLicense(orgId);
+  if (!lic) fail(404, "This company has no license.", "NO_LICENSE");
+  const before = lic.billingCountry || null;
+  if (before === c) return { billingCountry: c, unchanged: true };
+  await subs.updateOne({ _id: lic._id }, c ? { $set: { billingCountry: c, billingCountrySetAt: nowIso(), billingCountrySetBy: actor } } : { $unset: { billingCountry: "", billingCountrySetAt: "", billingCountrySetBy: "" } });
+  await event(ledger, null, { lic, orgId, type: "billing_country_set", actor, previousValues: { billingCountry: before }, newValues: { billingCountry: c }, reason: reason ? clean(reason, 300) : null });
+  return { billingCountry: c };
 }
 
 // ------------------------------------------------------------------------------------------- system transitions (the job)
