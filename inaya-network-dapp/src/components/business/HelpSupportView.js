@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { Note } from "./nas/ui";
+import SupportPhone from "./support/SupportPhone.js";
 import { useScreenshots, CoverUpDialog, ScreenshotTray, PRIVACY_WARNING, AttachMenu } from "../support/ScreenshotComposer.js";
 
 const CATEGORIES = ["General", "Billing", "Account", "Access", "Security", "Storage", "API", "Integration", "Migration", "Other"];
@@ -41,6 +42,7 @@ export default function HelpSupportView({ orgId }) {
         <p className="text-sm text-[var(--inaya-text-muted)]">Ask the Inaya team for help. We reply by email to the address you are signed in with.</p>
       </header>
       {config && !config.enabled && <Note>Inaya support is not connected yet. Please try again later.</Note>}
+      <SupportPhone className="max-w-xl" />
       {result ? (
         <div className="space-y-3 rounded border border-white/10 p-4" role="status">
           <p className="text-sm font-medium">Thanks, we have your request: <span className="font-mono">{result.ticketNumber}</span></p>

@@ -88,7 +88,19 @@ export function computePriority({ channel, type, tier, requested, actorIsStaff }
  * Creates a ticket. `actor` = { type: customer|agent|api|email|ai, email, name?, portalUserId?, staff?: bool }.
  * `requester` = { email, name?, portalUserId? }. Returns { ticket, duplicate? } or { error }.
  */
-export async function createTicket({ orgId, settings, actor, requester, subject, description, type = "Other", category = "General", priority, channel = "PORTAL", idempotencyKey = null, assigneeEmail = null, queueId = null, tags = [], customFields = {}, linkedInvoiceNumber = null, chatHandoff = null, unverified = false, emailMeta = null, triage = true }) {
+// US Telephone Support SOW: staff log a call as a ticket. Only what the caller chose to give; caller ID is never treated as proof of identity.
+export function cleanPhoneCall(p) {
+  const t = (v, n) => (v == null ? null : String(v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n) || null);
+  const num = t(p?.callbackNumber, 32); const at = p?.callTime ? new Date(p.callTime) : null;
+  return {
+    callerName: t(p?.callerName, 120), callerCompany: t(p?.callerCompany, 160),
+    callbackNumber: num && /^[+\d][\d\s().-]{5,30}$/.test(num) ? num : null,
+    callTime: at && !Number.isNaN(at.getTime()) ? at.toISOString() : new Date().toISOString(),
+    identityChecked: p?.identityChecked === true,
+  };
+}
+
+export async function createTicket({ orgId, settings, actor, requester, subject, description, type = "Other", category = "General", priority, channel = "PORTAL", idempotencyKey = null, assigneeEmail = null, queueId = null, tags = [], customFields = {}, linkedInvoiceNumber = null, chatHandoff = null, unverified = false, emailMeta = null, triage = true, phoneCall = null }) {
   await ensureSupportIndexes(); await ensureDefaults(orgId);
   const subj = toPlainText(subject, MAX_SUBJECT).replace(/\s+/g, " ");
   const desc = toPlainText(description, MAX_BODY);
@@ -139,7 +151,7 @@ export async function createTicket({ orgId, settings, actor, requester, subject,
     orgId: oid, seq, number, subject: subj, description: desc, channel, type: t, category: cat, priority: pr.priority, prioritySource: pr.source, requestedPriority: PRIORITIES.includes(priority) ? priority : null,
     priorityRank: PRIORITY_RANK[pr.priority], status, queueId: queue?._id || null, teamId: queue?.teamId || null, assigneeEmail: assignee, routing: { reason: routeReason, assign: assignReason },
     requester: { email: reqEmail, name: requester?.name || contact?.name || null, portalUserId: requester?.portalUserId ? toObjectId(requester.portalUserId) : null, contactId: contact?._id || null, unverified: !!unverified },
-    collaborators: [], followers: [], tags: (Array.isArray(tags) ? tags : []).slice(0, 20).map((x) => String(x).slice(0, 30)), customFields: customFields && typeof customFields === "object" ? customFields : {},
+    collaborators: [], followers: [], tags: (Array.isArray(tags) ? tags : []).slice(0, 20).map((x) => String(x).slice(0, 30)), customFields: customFields && typeof customFields === "object" ? customFields : {}, ...(channel === "PHONE" ? { phoneCall: cleanPhoneCall(phoneCall) } : {}),
     linkedInvoiceIds, sla, slaCalOverride: queue?.businessHours || policy?.businessHours || null, slaState: sla ? evaluateSla(sla, { cal: makeCalendar(settings, queue?.businessHours || policy?.businessHours || null), settings, now }).state : null,
     aiTriage: { state: settings.ai.triageEnabled && triage ? "PENDING" : "SKIPPED", attempts: 0 }, chatHandoff: chatHandoff || null,
     createdAt: nowIso(), updatedAt: nowIso(), firstResponseAt: null, solvedAt: null, closedAt: null, lastPublicActivityAt: nowIso(), lastCustomerMessageAt: actor?.type === "agent" ? null : nowIso(), reopenCount: 0,
@@ -451,6 +463,7 @@ export function agentSummary(t, settings, now = Date.now(), me = null) {
     requester: { email: t.requester?.email, name: t.requester?.name || null, unverified: !!t.requester?.unverified }, tags: t.tags || [], createdAt: t.createdAt, updatedAt: t.updatedAt, firstResponseAt: t.firstResponseAt || null, solvedAt: t.solvedAt || null,
     sla: sv ? { state: sv.state, firstPct: sv.firstPct, resolutionPct: sv.resolutionPct, firstResponseDueAt: sv.firstResponseDueAt, resolutionDueAt: sv.resolutionDueAt, policy: t.sla.policyName } : null,
     unread: me ? !t.agentReadAt?.[readKey(me)] || t.agentReadAt[readKey(me)] < (t.lastPublicActivityAt || "") : false, aiTriage: t.aiTriage ? { state: t.aiTriage.state } : null, reopenCount: t.reopenCount || 0,
+    ...(t.phoneCall ? { phoneCall: t.phoneCall } : {}), // staff view only
   };
 }
 

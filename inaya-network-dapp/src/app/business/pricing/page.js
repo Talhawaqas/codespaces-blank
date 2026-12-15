@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from "react";
 import { PricingCard } from "../PricingCard";
+import SupportPhone from "../../../components/business/support/SupportPhone.js";
 
 const PENDING_PLAN_KEY = "inaya_pending_plan";
 
@@ -203,6 +204,8 @@ export default function PricingPage() {
           </div>
         </div>
         )}
+
+        <p className="mt-6 text-center text-xs text-[#94a3b8]"><SupportPhone compact /></p>
 
         <p className="text-center text-[#8a96ab] text-[12px] font-mono mt-8">
           Decentralized. Private. Secure. Scalable. — Inaya puts you in control of your data, always.

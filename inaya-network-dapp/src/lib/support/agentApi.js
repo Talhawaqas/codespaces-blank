@@ -71,7 +71,7 @@ export async function handleAgent({ method, path, query, body, orgId, membership
     if (!b) {
       if (G) return need("view_tickets") || T.listTickets({ orgId, settings, membership, email, view: query.view || "all_open", queueId: query.queueId, status: query.status, assignee: query.assignee, priority: query.priority, q: query.q, limit: Number(query.limit) || 50, skip: Number(query.skip) || 0 });
       if (P) {
-        const r = await submitTicket({ orgId, settings, actor, requester: { email: body.requesterEmail, name: body.requesterName }, subject: body.subject, description: body.description, type: body.type, category: body.category, priority: body.priority, channel: "AGENT", assigneeEmail: body.assigneeEmail || null, queueId: body.queueId || null, tags: body.tags, linkedInvoiceNumber: body.linkedInvoiceNumber, idempotencyKey: body.idempotencyKey || null });
+        const r = await submitTicket({ orgId, settings, actor, requester: { email: body.requesterEmail, name: body.requesterName }, subject: body.subject, description: body.description, type: body.type, category: body.category, priority: body.priority, channel: body.channel === "PHONE" ? "PHONE" : "AGENT", phoneCall: body.channel === "PHONE" ? body.phoneCall : null, assigneeEmail: body.assigneeEmail || null, queueId: body.queueId || null, tags: body.tags, linkedInvoiceNumber: body.linkedInvoiceNumber, idempotencyKey: body.idempotencyKey || null });
         return r.error ? r : { ticket: T.agentSummary(r.ticket, settings, Date.now(), normEmail(email)), duplicate: !!r.duplicate };
       }
     }

@@ -98,20 +98,30 @@ function TicketList({ orgId, has, onOpen, me }) {
 }
 
 function NewTicket({ orgId, me, queues, onCreated }) {
-  const [f, setF] = useState({ requesterEmail: "", subject: "", description: "", type: "Technical Support", queueId: "" });
+  const [f, setF] = useState({ requesterEmail: "", subject: "", description: "", type: "Technical Support", queueId: "", source: "AGENT", callerName: "", callerCompany: "", callbackNumber: "", callTime: "", identityChecked: false });
+  const phone = f.source === "PHONE";
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const act = useAction((r) => r?.ticket && onCreated(r.ticket));
   return (
     <Card title="New ticket for a customer">
       <div className="grid gap-2 sm:grid-cols-2">
-        <Input id="nt-email" label="Customer email" value={f.requesterEmail} onChange={set("requesterEmail")} placeholder="customer@company.com" />
+        <Select id="nt-source" label="Source" value={f.source} onChange={set("source")} options={[{ value: "AGENT", label: "Created by staff" }, { value: "PHONE", label: "Phone call" }]} />
+        {phone && <>
+          <Input id="nt-caller" label="Caller name" value={f.callerName} onChange={set("callerName")} />
+          <Input id="nt-company" label="Caller company" value={f.callerCompany} onChange={set("callerCompany")} />
+          <Input id="nt-callback" label="Callback number (if given)" value={f.callbackNumber} onChange={set("callbackNumber")} placeholder="+1 555 123 4567" />
+          <Input id="nt-calltime" label="Call time" type="datetime-local" value={f.callTime} onChange={set("callTime")} />
+          <div className="sm:col-span-2"><Note>Caller ID is not proof of who is calling. Before discussing account details, check identity the usual way (for example, a reply from the account email). Never ask for passwords, sign-in codes or full card numbers. If the caller already has a ticket, open it and add an internal note instead of creating a new one.</Note></div>
+          <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={f.identityChecked} onChange={(e) => set("identityChecked")(e.target.checked)} /> Identity checked the usual way</label>
+        </>}
+        <Input id="nt-email" label={phone ? "Customer email (ask the caller; replies go here)" : "Customer email"} value={f.requesterEmail} onChange={set("requesterEmail")} placeholder="customer@company.com" />
         <Select id="nt-type" label="Type" value={f.type} onChange={set("type")} options={me?.ticketTypes || ["Other"]} />
         <div className="sm:col-span-2"><Input id="nt-subject" label="Subject" value={f.subject} onChange={set("subject")} /></div>
         <label className="block text-xs sm:col-span-2"><span className="text-[var(--inaya-text-muted)]">Description</span>
           <textarea id="nt-desc" rows={4} value={f.description} onChange={(e) => set("description")(e.target.value)} className="mt-1 w-full rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm" /></label>
         <Select id="nt-queue" label="Queue" value={f.queueId} onChange={set("queueId")} options={[{ value: "", label: "Route automatically" }, ...queues.map((x) => ({ value: x.queueId, label: x.name }))]} />
       </div>
-      <Btn busy={act.busy} disabled={!f.requesterEmail || f.subject.length < 3 || !f.description} onClick={() => act.run(() => post(orgId, "tickets", { ...f, queueId: f.queueId || undefined }))}>Create ticket</Btn>
+      <Btn busy={act.busy} disabled={!f.requesterEmail || f.subject.length < 3 || !f.description} onClick={() => act.run(() => post(orgId, "tickets", { requesterEmail: f.requesterEmail, requesterName: phone ? f.callerName || undefined : undefined, subject: f.subject, description: f.description, type: f.type, queueId: f.queueId || undefined, channel: f.source, ...(phone ? { phoneCall: { callerName: f.callerName, callerCompany: f.callerCompany, callbackNumber: f.callbackNumber, callTime: f.callTime ? new Date(f.callTime).toISOString() : null, identityChecked: f.identityChecked } } : {}) }))}>{phone ? "Log call as ticket" : "Create ticket"}</Btn>
       <Err error={act.error} />
     </Card>
   );
@@ -159,6 +169,7 @@ function TicketWorkspace({ orgId, ticketId, has, me, onClose, onOpen }) {
         <span className="text-xs text-[var(--inaya-text-muted)]">via {String(t.channel).replace("_", " ").toLowerCase()}</span>
       </div>
       <Err error={act.error} />
+      {t.phoneCall && <Card title="Phone call"><p className="text-sm">{[t.phoneCall.callerName, t.phoneCall.callerCompany].filter(Boolean).join(", ") || "Caller not named"}{t.phoneCall.callbackNumber ? <> · callback <a className="underline" href={`tel:${t.phoneCall.callbackNumber.replace(/[^+\d]/g, "")}`}>{t.phoneCall.callbackNumber}</a></> : null} · {fmtTime(t.phoneCall.callTime)} · {t.phoneCall.identityChecked ? "identity checked" : "identity not checked"}</p></Card>}
       {t.mergedInto && <Note tone="warn">This ticket was merged into another; the conversation continues there.</Note>}
       {t.chatHandoff && <Card title="Handed off from the AI assistant"><p className="whitespace-pre-wrap text-sm">{t.chatHandoff.summary}</p>{t.chatHandoff.visualSummary && <p className="whitespace-pre-wrap text-sm mt-2">{t.chatHandoff.visualSummary}</p>}<Note>The full conversation is at the start of the description below.</Note></Card>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">

@@ -161,6 +161,7 @@ const HelpSupportView = dynamic(() => import("../../components/business/HelpSupp
 // Company license (License Manager SOW 7, 8.1): banner, Billing card and the restricted screen.
 import { LicenseBanner, LicenseCard, RestrictedWorkspace, useLicenseStatus } from "../../components/business/LicenseBilling";
 import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES } from "../../lib/regionalPricing";
+import SupportPhone from "../../components/business/support/SupportPhone.js";
 const DocIntelligenceView = dynamic(() => import("../../components/business/DocIntelligenceView"), { ssr: false, loading: ScreenLoading });
 const DatabasesView = dynamic(() => import("../../components/business/DatabasesView"), { ssr: false, loading: ScreenLoading });
 const MlStudioView = dynamic(() => import("../../components/business/MlStudioView"), { ssr: false, loading: ScreenLoading });
@@ -986,6 +987,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
             </p>
             <p className="text-sm font-semibold text-[var(--inaya-text-primary)]">One team. One vision. Real utility over attention.</p>
             <a href="mailto:contact@inayanetwork.com" className="inline-block mt-3 text-sm font-semibold text-[var(--inaya-accent)] hover:underline">Talk to the team →</a>
+            <p className="mt-2 text-xs text-[var(--inaya-text-muted)]"><SupportPhone compact /></p>
           </div>
         </div>
       </section>
