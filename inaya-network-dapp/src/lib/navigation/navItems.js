@@ -106,6 +106,7 @@ export const NAV_ITEMS = [
   { key: "billing", label: "Billing", icon: "billing", manageOnly: true, group: "settings" },
   { key: "settings", label: "Settings", icon: "settings", manageOnly: true, group: "settings" },
   { key: "dataImport", label: "Import data", icon: "settings", manageOnly: true, group: "settings" },
+  { key: "switchover", label: "Switch to Inaya", icon: "settings", manageOnly: true, group: "settings" },
   { key: "studio", label: "Customization Studio", icon: "settings", manageOnly: true, group: "settings" },
   // ERP mode (docs/erp-mode-plan.md): personal layout and theme, for everyone.
   { key: "appearance", label: "Appearance", icon: "settings", group: "settings" },

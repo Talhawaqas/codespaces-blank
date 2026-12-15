@@ -47,6 +47,7 @@ const AIWidget = dynamic(() => import("../../components/business/AIWidget"), { s
 import VoiceAssistantControl from "../../components/business/VoiceAssistantControl";
 const SetupChecklist = dynamic(() => import("../../components/business/SetupChecklist"), { ssr: false, loading: () => null });
 const DataImportView = dynamic(() => import("../../components/business/DataImportView"), { ssr: false, loading: ScreenLoading });
+const SwitchToInayaView = dynamic(() => import("../../components/business/SwitchToInayaView"), { ssr: false, loading: ScreenLoading });
 const TasksView = dynamic(() => import("../../components/business/TasksView"), { ssr: false, loading: ScreenLoading });
 const CRMView = dynamic(() => import("../../components/business/CRMView"), { ssr: false, loading: ScreenLoading });
 const ProcurementView = dynamic(() => import("../../components/business/ProcurementView"), { ssr: false, loading: ScreenLoading });
@@ -1801,6 +1802,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "billing" && canManage && <div className="space-y-6"><LicenseCard orgId={orgId} /><BillingView orgId={orgId} canManage={canManage} /></div>}
       {activeView === "appearance" && <AppearancePanel />}
       {activeView === "studio" && canManage && <CustomizationStudio orgId={orgId} onNavigate={navigate} onPublished={() => setBrandReload((x) => x + 1)} />}
+      {activeView === "switchover" && canManage && <SwitchToInayaView key={`sw-${orgId}`} orgId={orgId} />}
       {activeView === "dataImport" && canManage && <div className="space-y-6"><SetupChecklist key={`sc-${orgId}`} orgId={orgId} onNavigate={navigate} /><DataImportView orgId={orgId} /></div>}
       {activeView === "settings" && canManage && (
         <div className="space-y-6">
