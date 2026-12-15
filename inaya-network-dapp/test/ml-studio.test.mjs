@@ -19,6 +19,8 @@ import { recordEvaluation } from "../src/lib/mlStudio/evaluations.js";
 import { flushEvidence } from "../src/lib/mlStudio/record.js";
 import { listBusinessEvents } from "../src/lib/businessEvents.js";
 import clientPromise from "../src/lib/mongodb.js";
+// A throwaway key for this run only (the real key lives in the deployment's settings).
+process.env.LEGACY_SOURCE_ENCRYPTION_KEY ||= Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 
 const RUN = randomUUID().slice(0, 8);
 const cleanup = { orgIds: [], sqliteFiles: [] };

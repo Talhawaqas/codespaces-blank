@@ -16,6 +16,8 @@ import { registerDataSource, testDataSourceConnection, deleteDataSource, listDat
 import { importAndPublishSchema, listVirtualTables } from "../src/lib/legacyDataAccess/metadata.js";
 import { executeVirtualQuery, planVirtualQuery } from "../src/lib/legacyDataAccess/sqlGateway.js";
 import { listAllConnectorTypes } from "../src/lib/legacyDataAccess/connectorRegistry.js";
+// A throwaway key for this run only (the real key lives in the deployment's settings).
+process.env.LEGACY_SOURCE_ENCRYPTION_KEY ||= Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(32))).toString("base64");
 
 const RUN_ID = randomUUID().slice(0, 8);
 const cleanup = { orgIds: [], sqliteFiles: [] };
