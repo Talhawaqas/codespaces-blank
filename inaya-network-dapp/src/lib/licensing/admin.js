@@ -10,6 +10,9 @@ import { toXlsxWorkbook } from "../bookkeeper/exportFormats.js";
 import { effectiveState, STATE_LABELS } from "./state.js";
 import { licenseCollections } from "./service.js";
 import { LICENSE_PAYMENT_METHODS, autoSuspendEnabled } from "./config.js";
+import { aggregateByCountry } from "./country.js";
+import { getRatesOn } from "../fx-rates.js";
+import { convert, RATES_AS_OF } from "../currency.js";
 
 const DAY = 86400000;
 const FILTERS = ["status", "cycle", "plan", "currency", "method", "q", "dueFrom", "dueTo", "graceFrom", "graceTo", "activatedFrom", "activatedTo", "renewalsWithinDays"];
@@ -58,7 +61,7 @@ export function rowView(r) {
     storedStatus: r.licenseStatus, suspensionDue: !!r.effective.suspensionDue, activatedAt: r.activatedAt || null, paidThroughDate: r.paidThroughDate || null,
     nextPaymentDueDate: r.nextPaymentDueDate || null, paymentDueAt: r.paymentDueAt || null, graceEndsAt: r.graceEndsAt || null, suspendedAt: r.suspendedAt || null,
     lastPaymentAt: r.lastPaymentAt || null, lastPaymentMethod: r.lastPaymentMethod || null, managedBy: r.updatedBy || r.createdBy || null, updatedAt: r.updatedAt || null,
-    needsReview: !!r.needsReview, overrideUntil: r.overrideUntil || null, pendingChange: r.pendingChange || null,
+    needsReview: !!r.needsReview, overrideUntil: r.overrideUntil || null, pendingChange: r.pendingChange || null, billingCountry: r.billingCountry || null,
   };
 }
 
@@ -82,6 +85,21 @@ export async function licenseSummary(filters = {}, { now = new Date(), renewalDa
     suspensionDue: rows.filter((r) => r.effective.suspensionDue).length, needsReview: rows.filter((r) => r.needsReview).length,
     byPlan: by((r) => r.planSnapshot?.name || r.planId), autoSuspend: autoSuspendEnabled(),
   };
+}
+
+/**
+ * Read-only revenue by billing country (Geo SOW G1). Paying licenses only (active or grace, with a confirmed payment).
+ * USD uses the newest stored daily FX snapshot, else the static table; the source is returned so the page can say which.
+ */
+export async function revenueByCountry({ now = new Date() } = {}) {
+  const rows = await loadAll(now);
+  let snap = null; try { snap = await getRatesOn(now.toISOString().slice(0, 10)); } catch { snap = null; }
+  const toUsd = (amt, cur) => {
+    if (cur === "USD") return amt;
+    if (snap?.rates?.[cur] && snap?.rates?.USD) return amt * (snap.rates.USD / snap.rates[cur]);
+    const r = convert(amt, cur, "USD"); return r.error ? null : r.convertedAmount;
+  };
+  return { ...aggregateByCountry(rows, toUsd), ratesAsOf: snap?.date || RATES_AS_OF, rateSource: snap ? "daily snapshot" : "static table", asOf: now.toISOString() };
 }
 
 /** Companies for the "assign a license" picker: name / id search, with their current license state. */
