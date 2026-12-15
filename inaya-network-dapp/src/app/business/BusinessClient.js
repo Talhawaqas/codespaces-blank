@@ -45,6 +45,7 @@ import { Icon, ICONS } from "../../components/business/ui/icons";
 import WorkflowVisualization from "../../components/business/WorkflowVisualization";
 const AIWidget = dynamic(() => import("../../components/business/AIWidget"), { ssr: false, loading: () => null });
 import VoiceAssistantControl from "../../components/business/VoiceAssistantControl";
+const DataImportView = dynamic(() => import("../../components/business/DataImportView"), { ssr: false, loading: ScreenLoading });
 const TasksView = dynamic(() => import("../../components/business/TasksView"), { ssr: false, loading: ScreenLoading });
 const CRMView = dynamic(() => import("../../components/business/CRMView"), { ssr: false, loading: ScreenLoading });
 const ProcurementView = dynamic(() => import("../../components/business/ProcurementView"), { ssr: false, loading: ScreenLoading });
@@ -1799,6 +1800,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "billing" && canManage && <div className="space-y-6"><LicenseCard orgId={orgId} /><BillingView orgId={orgId} canManage={canManage} /></div>}
       {activeView === "appearance" && <AppearancePanel />}
       {activeView === "studio" && canManage && <CustomizationStudio orgId={orgId} onNavigate={navigate} onPublished={() => setBrandReload((x) => x + 1)} />}
+      {activeView === "dataImport" && canManage && <DataImportView orgId={orgId} />}
       {activeView === "settings" && canManage && (
         <div className="space-y-6">
           <div className="bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
