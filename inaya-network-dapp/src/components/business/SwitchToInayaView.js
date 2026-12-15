@@ -1,0 +1,136 @@
+"use client";
+
+// src/components/business/SwitchToInayaView.js
+//
+// "Switch to Inaya": drop every export file from the old system at once (or read a connected Shopify/WooCommerce store),
+// see what was recognised and what will be set up, then move everything with one button. Used in two places:
+//   - Business OS > Settings > Switch to Inaya (owner/admin), with "Let Inaya set this up for me",
+//   - /admin/switchover (Inaya success manager), only for companies that turned that on.
+// Files are read in this browser; only the needed columns are sent. The server re-checks every row (lib/switchover.js).
+
+import { useCallback, useEffect, useState } from "react";
+import { Card, Note, Err, Btn, fmtTime } from "./nas/ui";
+import { parseCsv } from "../../lib/csvParse.js";
+import { convertFile, EXPORT_HELP } from "../../lib/switchoverFormats.js";
+
+const LABEL = { supplier: "Suppliers", customer: "Customers", product: "Products", stock: "Opening stock", employee: "Employees", opening_balance: "Opening balances" };
+const STATUS = { PLANNED: "Checked, not moved yet", RUNNING: "Moving…", COMPLETED: "Done", PARTIAL: "Done with some rows left out", FAILED: "Not moved" };
+
+function Table({ columns, rows }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead><tr className="text-xs text-[var(--inaya-text-muted)]">{columns.map((c) => <th key={c} className="py-1 pr-3 font-medium">{c}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i} className="border-t border-white/5">{r.map((v, j) => <td key={j} className="py-1.5 pr-3 align-top">{v}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+async function readTable(file) {
+  if (/\.xlsx$/i.test(file.name)) {
+    const m = await import("read-excel-file/universal");
+    const sheets = await m.default(file);
+    const data = (Array.isArray(sheets) ? sheets[0]?.data : null) || [];
+    return data.filter((r) => r.some((c) => c !== null && String(c).trim() !== "")).map((r) => r.map((c) => (c instanceof Date ? c.toISOString().slice(0, 10) : c === null ? "" : String(c))));
+  }
+  if (/\.xls$/i.test(file.name)) throw new Error(`${file.name}: old .xls files can't be read. Save it as .xlsx or CSV.`);
+  return parseCsv(await file.text());
+}
+
+export default function SwitchToInayaView({ orgId, admin = false }) {
+  const base = admin ? "/api/admin/switchover" : "/api/orgs/switchover";
+  const [info, setInfo] = useState(null); const [channels, setChannels] = useState([]); const [useStore, setUseStore] = useState([]);
+  const [source, setSource] = useState(""); const [converted, setConverted] = useState([]); const [plan, setPlan] = useState(null);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [msg, setMsg] = useState("");
+
+  const load = useCallback(() => fetch(`${base}?orgId=${orgId}`, { cache: "no-store" }).then((r) => r.json()).then((d) => (d.error ? setError(d.error) : setInfo(d))).catch(() => setError("Could not load this page.")), [base, orgId]);
+  useEffect(() => { load(); if (!admin) fetch(`/api/orgs/online/channels?orgId=${orgId}`).then((r) => r.json()).then((d) => setChannels((d.channels || []).filter((c) => c.status !== "DISCONNECTED"))).catch(() => {}); }, [load, admin, orgId]);
+
+  async function pick(e) {
+    setError(""); setPlan(null); const files = [...(e.target.files || [])].slice(0, 30); const out = [];
+    for (const f of files) {
+      try { const rows = await readTable(f); out.push(convertFile({ name: f.name, headers: rows[0] || [], rows: rows.slice(1) })); }
+      catch (err) { out.push({ name: f.name, unknown: true, message: err.message, records: {} }); }
+    }
+    setConverted(out);
+  }
+
+  async function post(body) {
+    const r = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, ...body }) });
+    const d = await r.json().catch(() => ({})); if (!r.ok || d.error) throw new Error(d.error || `Request failed (${r.status}).`); return d;
+  }
+  const act = async (fn) => { setBusy(true); setError(""); setMsg(""); try { await fn(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
+  const check = () => act(async () => { const d = await post({ action: "plan", converted: converted.filter((f) => !f.unknown), source: source || null, storeChannelIds: useStore }); setPlan(d.plan); });
+  const run = () => act(async () => { const d = await post({ action: "run", planId: plan.id }); setPlan(d.plan); setMsg(d.plan.status === "COMPLETED" ? "Everything has been moved into Inaya." : "Finished. Some rows were left out; see below."); load(); });
+  const assist = (allow) => act(async () => { await post({ action: "assist", allow }); setMsg(allow ? `Inaya can set this up for you for the next 7 days.` : "Permission withdrawn."); load(); });
+
+  const recognised = converted.filter((f) => !f.unknown);
+  const canPlan = recognised.length > 0 || useStore.length > 0;
+  const steps = plan?.results || plan?.steps || [];
+
+  return (
+    <div className="space-y-4">
+      <header>
+        <h2 className="text-lg font-semibold">Switch to Inaya{admin ? " (for this company)" : ""}</h2>
+        <p className="text-sm text-[var(--inaya-text-muted)]">Moving from another system? Export your data there, drop all the files here at once, and Inaya sets everything up: the department, warehouse, suppliers, customers, products and opening stock. Nothing already in Inaya is changed, and running it twice never adds anything twice.</p>
+      </header>
+      <Err error={error} />
+      {msg && <p className="text-sm text-emerald-400" role="status">{msg}</p>}
+
+      {!admin && info && (
+        <Card title="Let Inaya set this up for me">
+          <Note>Prefer that we do it? Turn this on and send your export files to your Inaya success manager (or contact@inayanetwork.com). For 7 days they can check and move your data, and nothing else. You can withdraw this at any time, and every step shows in your activity log.</Note>
+          {info.assist?.active
+            ? <div className="flex flex-wrap items-center gap-3 text-sm"><span className="text-emerald-400">On until {fmtTime(info.assist.expiresAt)}</span><Btn small busy={busy} onClick={() => assist(false)}>Withdraw</Btn></div>
+            : <Btn small busy={busy} onClick={() => assist(true)}>Let Inaya set this up for me</Btn>}
+        </Card>
+      )}
+
+      <Card title="1. Export from your old system">
+        <details className="text-xs text-[var(--inaya-text-muted)]"><summary className="cursor-pointer">How to export from Shopify, WooCommerce, QuickBooks, Xero, Zoho, Square, Loyverse, Odoo or a spreadsheet</summary>
+          <ul className="mt-2 space-y-2">{Object.entries(info?.help || EXPORT_HELP).map(([sys, lines]) => <li key={sys}><b>{sys}:</b> {lines.join(" ")}</li>)}</ul>
+        </details>
+        <label className="block text-xs"><span className="text-[var(--inaya-text-muted)]">Old system (optional, for your records)</span>
+          <input value={source} onChange={(e) => setSource(e.target.value)} maxLength={80} placeholder="e.g. Shopify and QuickBooks" className="mt-1 w-full max-w-sm rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm" /></label>
+      </Card>
+
+      <Card title="2. Add the files">
+        <input type="file" multiple accept=".csv,.xlsx,.xls,text/csv" onChange={pick} aria-label="Export files" className="text-sm" />
+        {channels.length > 0 && (
+          <div className="space-y-1 text-sm">{channels.map((ch) => (
+            <label key={ch.id} className="flex items-center gap-2"><input type="checkbox" checked={useStore.includes(ch.id)} onChange={(e) => setUseStore((p) => (e.target.checked ? [...p, ch.id] : p.filter((x) => x !== ch.id)))} />Also read products from my connected store: {ch.name || ch.address} ({ch.platform === "SHOPIFY" ? "Shopify" : "WooCommerce"})</label>
+          ))}</div>
+        )}
+        {converted.length > 0 && (
+          <Table columns={["File", "Recognised as", "Records"]} rows={converted.map((f) => [f.name, f.unknown ? <span className="text-amber-300">{f.message}</span> : `${f.system}: ${f.what}`,
+            f.unknown ? "-" : Object.entries(f.records || {}).map(([k, v]) => `${LABEL[k]} ${v.length}`).join(", ")])} />
+        )}
+        <Btn busy={busy} disabled={!canPlan} onClick={check}>Check everything (nothing is saved)</Btn>
+      </Card>
+
+      {plan && (
+        <Card title={`3. ${plan.status === "PLANNED" ? "Check the plan, then move" : "Result"}`} right={<span className="text-xs text-[var(--inaya-text-muted)]">{STATUS[plan.status] || plan.status}</span>}>
+          {plan.setup?.length > 0 && <Note>{plan.status === "PLANNED" ? "Inaya will first create" : "Inaya created"} {plan.setup.join(" and ")}.</Note>}
+          <Table columns={plan.results ? ["Step", "Added", "Already there", "Rows with problems", "Status"] : ["Step", "Rows", "Check"]}
+            rows={steps.map((s) => plan.results
+              ? [s.label, s.created ?? 0, s.duplicates ?? 0, (s.rowErrors ?? 0) + (s.failed ?? 0), s.error || s.note || (s.status === "COMPLETED" ? "Done" : s.status)]
+              : [s.label, s.rows, s.check === "ok" ? `${s.summary.ready} ready, ${s.summary.duplicates} already there, ${s.summary.errors} with problems` : s.check === "problem" ? <span className="text-amber-300">{s.problem}</span> : s.note])} />
+          {steps.some((s) => (s.sampleProblems || s.problems || []).length) && (
+            <details className="text-xs"><summary className="cursor-pointer">Rows left out and why</summary>
+              <ul className="mt-2 space-y-1">{steps.flatMap((s) => (s.sampleProblems || s.problems || []).map((p, i) => <li key={`${s.type}-${i}`}>{s.label}, row {p.row}: {[...(p.errors || []), p.duplicate, p.error].filter(Boolean).join(" ")}</li>))}</ul>
+            </details>
+          )}
+          {plan.status === "PLANNED" && <Btn busy={busy} disabled={steps.some((s) => s.check === "problem")} onClick={run}>Move everything into Inaya</Btn>}
+          {plan.status === "PLANNED" && steps.some((s) => s.check === "problem") && <Note tone="warn">Fix the files marked above and check again. Nothing has been saved.</Note>}
+        </Card>
+      )}
+
+      {info?.plans?.length > 0 && (
+        <Card title="Earlier switches">
+          <Table columns={["When", "From", "Status", "By"]} rows={info.plans.map((p) => [fmtTime(p.createdAt), p.source || "-", STATUS[p.status] || p.status, p.runBy || p.createdByEmail])} />
+        </Card>
+      )}
+    </div>
+  );
+}

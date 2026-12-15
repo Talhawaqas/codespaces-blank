@@ -23,6 +23,7 @@ const SECTIONS = [
   ["/admin/free-plan-transition", "Free-plan transition"],
   ["/admin/cleanup", "Cleanup (storage, test companies)"],
   ["/admin/status", "Public status page"],
+  ["/admin/switchover", "Switch to Inaya (assisted)"],
   ["/admin/billing", "Billing & invoices"],
   ["/admin/leads", "Leads (outreach)"],
   ["/admin/dataroom", "Data Room"],
