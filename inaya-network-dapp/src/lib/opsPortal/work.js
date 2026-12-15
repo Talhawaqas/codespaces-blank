@@ -7,7 +7,8 @@ import { getOrgCollections, toObjectId } from "../orgs.js";
 import { nowIso } from "../commerce/store.js";
 import { handleBookkeeper } from "../bookkeeper/api.js";
 import { homeOrgId } from "../salesPortal/core.js";
-import { fail, audit } from "./core.js";
+import { fail, audit, moveOpenSourceWork } from "./core.js";
+import { canAccessDepartment } from "../orgGates.js";
 
 const org = () => homeOrgId();
 async function bk(ctx, method, path, { body = {}, query = {} } = {}) {
@@ -19,9 +20,14 @@ async function db() { const { getBookkeeperCollections } = await import("../book
 const ok24 = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
 
 /** Receipts not yet turned into expenses, newest first, with the open review item (if any). */
-export async function listReceipts() {
+export async function listReceipts(ctx = null) {
   const c = await db(); const oid = toObjectId(org());
-  const docs = await c.bkDocuments.find({ orgId: oid, postedExpenseId: { $exists: false }, status: { $in: ["RECEIVED", "EXTRACTED", "NEEDS_REVIEW", "DUPLICATE", "FAILED"] } }).sort({ createdAt: -1 }).limit(100).toArray();
+  let docs = await c.bkDocuments.find({ orgId: oid, postedExpenseId: { $exists: false }, status: { $in: ["RECEIVED", "EXTRACTED", "NEEDS_REVIEW", "DUPLICATE", "FAILED"] } }).sort({ createdAt: -1 }).limit(100).toArray();
+  // Only receipts the caller can act on: their account sits in one of the caller's departments (the owner sees all).
+  if (ctx && ctx.role !== "owner") {
+    const srcDept = new Map((await c.bkSources.find({ orgId: oid, _id: { $in: [...new Set(docs.map((d) => String(d.sourceId)))].filter(ok24).map(toObjectId) } }).project({ departmentId: 1 }).toArray()).map((s) => [String(s._id), s.departmentId]));
+    docs = docs.filter((d) => { const dep = srcDept.get(String(d.sourceId)) || d.departmentId; return dep && canAccessDepartment(ctx.membership, dep); });
+  }
   const items = docs.length ? await c.bkReviewItems.find({ orgId: oid, recordKind: "DOCUMENT", recordId: { $in: docs.map((d) => d._id) }, status: "OPEN" }).project({ recordId: 1, type: 1, reason: 1 }).toArray() : [];
   const byDoc = new Map(items.map((i) => [String(i.recordId), i]));
   return docs.map((d) => ({ id: String(d._id), filename: d.filename, status: d.status, type: d.documentType, createdAt: d.createdAt, vendor: d.fields?.vendor?.value || "", total: d.fields?.total?.value ?? "", currency: d.fields?.currency?.value || "", date: d.fields?.invoiceDate?.value || "", confidence: d.extractionConfidence ?? null, missing: d.missing || [], reviewItemId: byDoc.get(String(d._id)) ? String(byDoc.get(String(d._id))._id) : null, reason: byDoc.get(String(d._id))?.reason || null }));
@@ -40,7 +46,14 @@ export async function uploadReceipt(ctx, { filename, contentType, contentBase64,
 export async function postReceipt(ctx, id, { vendor, total, currency, date, category }) {
   if (!ok24(id)) fail(400, "Unknown receipt.", "BAD_ID");
   const c = await db(); const oid = toObjectId(org());
-  const doc = await c.bkDocuments.findOne({ _id: toObjectId(id), orgId: oid }); if (!doc) fail(404, "Receipt not found.", "NOT_FOUND");
+  let doc = await c.bkDocuments.findOne({ _id: toObjectId(id), orgId: oid }); if (!doc) fail(404, "Receipt not found.", "NOT_FOUND");
+  // A receipt left behind in its account's old department moves with the account first (only if the caller works in that department).
+  const src = doc.sourceId ? await c.bkSources.findOne({ _id: doc.sourceId, orgId: oid }) : null;
+  if (src && String(src.departmentId) !== String(doc.departmentId) && canAccessDepartment(ctx.membership, src.departmentId)) {
+    const moved = await moveOpenSourceWork(c, oid, src._id, src.departmentId);
+    await audit(ctx.email, "OPS_ACCOUNT_WORK_MOVED", { sourceId: String(src._id), ...moved });
+    doc = await c.bkDocuments.findOne({ _id: doc._id });
+  }
   const patch = {};
   if (vendor && vendor !== doc.fields?.vendor?.value) patch.vendor = vendor;
   if (total !== undefined && total !== "" && Number(total) !== doc.fields?.total?.value) patch.total = String(total);
@@ -75,7 +88,15 @@ export async function listBankLines() {
   return txns.map((t) => { const m = best.get(String(t._id)); return { id: String(t._id), account: srcs.get(String(t.sourceId)) || "", date: t.date, description: t.description, counterparty: t.counterparty || null, amount: t.amount, currency: t.currency, direction: t.direction, status: t.status, suggestion: m ? { kind: m.targetKind, number: m.targetNumber || null, party: m.targetParty || null, confidence: m.confidence, explanation: m.explanation || null } : null }; });
 }
 
-export async function confirmLine(ctx, id) { if (!ok24(id)) fail(400, "Unknown line.", "BAD_ID"); const r = await bk(ctx, "POST", ["transactions", id, "confirm"], { body: { post: true } }); return { confirmed: !!r.confirmed }; }
+/** If a bank line still sits in its account's old department, move the account's open work over first (caller must work there). */
+async function followAccount(ctx, c, oid, rec) {
+  const src = rec?.sourceId ? await c.bkSources.findOne({ _id: rec.sourceId, orgId: oid }) : null;
+  if (!src || String(src.departmentId) === String(rec.departmentId) || !canAccessDepartment(ctx.membership, src.departmentId)) return;
+  const moved = await moveOpenSourceWork(c, oid, src._id, src.departmentId);
+  await audit(ctx.email, "OPS_ACCOUNT_WORK_MOVED", { sourceId: String(src._id), ...moved });
+}
+
+export async function confirmLine(ctx, id) { if (!ok24(id)) fail(400, "Unknown line.", "BAD_ID"); { const c = await db(); const oid = toObjectId(org()); await followAccount(ctx, c, oid, await c.bkTransactions.findOne({ _id: toObjectId(id), orgId: oid })); } const r = await bk(ctx, "POST", ["transactions", id, "confirm"], { body: { post: true } }); return { confirmed: !!r.confirmed }; }
 
 /** An unexplained debit: record it as a DRAFT expense (the receipt can follow), then match the line to it. */
 export async function expenseFromLine(ctx, id, { vendor, category, departmentId }) {
@@ -83,6 +104,7 @@ export async function expenseFromLine(ctx, id, { vendor, category, departmentId 
   const c = await db(); const oid = toObjectId(org());
   const t = await c.bkTransactions.findOne({ _id: toObjectId(id), orgId: oid }); if (!t) fail(404, "Line not found.", "NOT_FOUND");
   if (t.direction !== "DEBIT") fail(409, "Only money going out can become an expense.", "NOT_DEBIT");
+  await followAccount(ctx, c, oid, t); t.departmentId = (await c.bkTransactions.findOne({ _id: t._id }))?.departmentId || t.departmentId;
   const { expenses, departments } = await getOrgCollections();
   const dept = ok24(departmentId) ? await departments.findOne({ _id: toObjectId(departmentId), orgId: oid }) : await departments.findOne({ _id: t.departmentId, orgId: oid });
   if (!dept) fail(400, "Choose a department.", "DEPT");

@@ -176,3 +176,35 @@ test("dashboard, report and reminders", async () => {
   assert.deepEqual(d.departments.map((x) => x.name), ["Finance & Operations"], "he only records into the finance department");
   assert.equal(d.sales.teamActive, false); assert.ok(!d.deadlines.some((x) => x.key === "payouts"));
 });
+
+test("receipts follow their account into Finance: the preparer can create the expense (Umer's 'no access to this department', 15 Dec)", async () => {
+  const d = await db(); const W = await import("../src/lib/opsPortal/work.js");
+  const { getBookkeeperCollections } = await import("../src/lib/bookkeeper/db.js"); const c = await getBookkeeperCollections();
+  const fin = prepCtx.membership.departmentIds[0]; const dev = (await d.collection("departments").findOne({ orgId: HOME, name: "Development" }))._id;
+  const now = new Date().toISOString(); const f = (v) => ({ value: v, confidence: 0.95, source: "ai" });
+  const mkDoc = async (sourceId, departmentId, name) => (await c.bkDocuments.insertOne({ orgId: HOME, departmentId, sourceId, channel: "UPLOAD", filename: name, contentType: "application/pdf", sizeBytes: 10, fingerprint: `${RUN}-${name}`, documentType: "RECEIPT", status: "NEEDS_REVIEW", fields: { vendor: f("Hostinger"), total: f(1200), currency: f("PKR"), invoiceDate: f("2026-12-14") }, lineItems: [], createdAt: now })).insertedId;
+  // The receipts account was moved into Finance by an earlier setup, but its waiting receipt stayed in Development (the live data).
+  const moved = (await c.bkSources.insertOne({ orgId: HOME, type: "UPLOAD", name: `Receipts ${RUN}`, departmentId: fin, status: "ACTIVE", createdAt: now })).insertedId;
+  const left = await mkDoc(moved, dev, "left-behind.pdf");
+  await c.bkReviewItems.insertOne({ orgId: HOME, departmentId: dev, type: "LOW_CONFIDENCE_EXTRACTION", reason: "check", recordKind: "DOCUMENT", recordId: left, dedupeKey: `doc:${left}:extract`, severity: "medium", status: "OPEN", createdAt: now });
+  // A receipt on an account that really belongs to another department.
+  const other = (await c.bkSources.insertOne({ orgId: HOME, type: "UPLOAD", name: `Dev receipts ${RUN}`, departmentId: dev, status: "ACTIVE", createdAt: now })).insertedId;
+  const devDoc = await mkDoc(other, dev, "dev-only.pdf");
+  await c.bkReviewItems.insertOne({ orgId: HOME, departmentId: dev, type: "LOW_CONFIDENCE_EXTRACTION", reason: "check", recordKind: "DOCUMENT", recordId: devDoc, dedupeKey: `doc:${devDoc}:extract`, severity: "medium", status: "OPEN", createdAt: now });
+  try {
+    const seen = (await W.listReceipts(prepCtx)).map((r) => r.id);
+    assert.ok(seen.includes(String(left)), "his account's receipt is listed"); assert.ok(!seen.includes(String(devDoc)), "receipts he can't act on are not listed");
+    assert.ok((await W.listReceipts(ownerCtx)).some((r) => r.id === String(devDoc)), "the owner sees everything");
+    let res, error = null; try { res = await W.postReceipt(prepCtx, String(left), { vendor: "Hostinger", total: 1250, currency: "PKR", date: "2026-12-14", category: "Software" }); } catch (e) { error = e; }
+    assert.doesNotMatch(String(error?.message || ""), /access to this department/);
+    assert.equal(String((await c.bkDocuments.findOne({ _id: left })).departmentId), String(fin), "the receipt moved with its account");
+    assert.ok(!error, `posted: ${error?.message}`); assert.equal(res.status, "DRAFT");
+    const exp = await d.collection("expenses").findOne({ _id: new ObjectId(res.expenseId) });
+    assert.equal(String(exp.departmentId), String(fin)); assert.equal(exp.category, "Software"); assert.equal(exp.status, "DRAFT");
+    await assert.rejects(W.postReceipt(prepCtx, String(devDoc), { vendor: "Someone else" }), (e) => /access to this department|not found/i.test(e.message), "another department's receipt stays refused");
+    assert.equal(String((await c.bkDocuments.findOne({ _id: devDoc })).departmentId), String(dev), "and is not moved");
+  } finally {
+    await c.bkSources.deleteMany({ _id: { $in: [moved, other] } }); await c.bkDocuments.deleteMany({ _id: { $in: [left, devDoc] } }); await c.bkReviewItems.deleteMany({ recordId: { $in: [left, devDoc] } });
+    await d.collection("expenses").deleteMany({ orgId: HOME });
+  }
+});

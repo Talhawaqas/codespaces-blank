@@ -137,6 +137,21 @@ export function presetMembership({ email, departmentIds }) {
   return { email, role: "member", financeRole: "staff", financePreparer: true, salesRole: "manager", accessScope: SCOPE, departmentIds };
 }
 
+/** A receipts or bank account's work follows the account into its department: receipts not yet turned into expenses, bank lines
+ *  not yet matched, and their open review items. Without this, moving an account left its waiting receipts in the old department,
+ *  where the finance preparer could see them but was refused with "You don't have access to this department" (15 Dec 2026). */
+export async function moveOpenSourceWork(c, orgId, sourceId, departmentId) {
+  const org = toObjectId(orgId); const dep = toObjectId(departmentId); const src = toObjectId(sourceId); const now = nowIso();
+  const docs = await c.bkDocuments.find({ orgId: org, sourceId: src, postedExpenseId: { $exists: false }, departmentId: { $ne: dep } }).project({ _id: 1 }).toArray();
+  const txns = await c.bkTransactions.find({ orgId: org, sourceId: src, status: { $in: ["UNMATCHED", "EXCEPTION", "HUMAN_REVIEW", "SUGGESTED"] }, departmentId: { $ne: dep } }).project({ _id: 1 }).toArray();
+  const ids = [...docs, ...txns].map((x) => x._id);
+  if (!ids.length) return { documents: 0, transactions: 0 };
+  if (docs.length) await c.bkDocuments.updateMany({ _id: { $in: docs.map((x) => x._id) } }, { $set: { departmentId: dep, updatedAt: now } });
+  if (txns.length) await c.bkTransactions.updateMany({ _id: { $in: txns.map((x) => x._id) } }, { $set: { departmentId: dep, updatedAt: now } });
+  await c.bkReviewItems.updateMany({ orgId: org, recordId: { $in: ids }, status: "OPEN" }, { $set: { departmentId: dep } });
+  return { documents: docs.length, transactions: txns.length };
+}
+
 /** Saves (does NOT send) the team member's restricted membership and commission terms; creates missing bookkeeping accounts. */
 export async function setup(ctx, { name, email: rawEmail, startDate, rate = 0.05, accounts = [] }) {
   if (!ctx.isOwner) fail(403, "Only the owner can set this up.", "OWNER_ONLY");
@@ -162,7 +177,7 @@ export async function setup(ctx, { name, email: rawEmail, startDate, rate = 0.05
       const nm = String(a.name || "").trim(); if (!nm) continue;
       const ex = have.get(nm.toLowerCase());
       if (ex) { // already there: make sure a finance account sits in the finance department (an earlier setup filed it elsewhere)
-        if (["BANK_ACCOUNT", "UPLOAD"].includes(ex.type) && String(ex.departmentId) !== String(depts[0]._id)) { await c.bkSources.updateOne({ _id: ex._id }, { $set: { departmentId: depts[0]._id, updatedAt: nowIso() } }); made.push({ name: nm, id: String(ex._id), moved: true }); }
+        if (["BANK_ACCOUNT", "UPLOAD"].includes(ex.type) && String(ex.departmentId) !== String(depts[0]._id)) { await c.bkSources.updateOne({ _id: ex._id }, { $set: { departmentId: depts[0]._id, updatedAt: nowIso() } }); await moveOpenSourceWork(c, org, ex._id, depts[0]._id); made.push({ name: nm, id: String(ex._id), moved: true }); }
         continue;
       }
       const r = await SRC.createSource({ orgId: org, type: a.type === "UPLOAD" ? "UPLOAD" : "BANK_ACCOUNT", name: nm, departmentId: String(depts[0]._id), currency: a.type === "UPLOAD" ? null : String(a.currency || "PKR").toUpperCase(), actor: ctx.email });
