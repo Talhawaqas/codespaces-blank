@@ -74,6 +74,20 @@ function Settings({ orgId, settings, onSaved }) {
         <label>MOHRE establishment ID <input className={input} value={s.uae?.establishmentId || ""} onChange={(e) => set("uae", { ...(s.uae || {}), establishmentId: e.target.value })} size={14} /></label>
         <label>WPS bank/agent routing code <input className={input} value={s.uae?.routingCode || ""} onChange={(e) => set("uae", { ...(s.uae || {}), routingCode: e.target.value })} size={10} /></label>
       </div>}
+      {s.country === "SA" && <div className="flex flex-wrap gap-3 text-xs text-[var(--inaya-text-muted)]">
+        <label>Annuities rate, existing Saudis <input className={input} type="number" step="0.0025" value={g("gosi", "annuityRate")} onChange={(e) => setG("gosi", "annuityRate", e.target.value)} size={6} /></label>
+        <label>Annuities rate, joined from 3 Jul 2024 (empty = by date) <input className={input} type="number" step="0.0025" value={g("gosi", "newEntrantRate") || ""} onChange={(e) => setG("gosi", "newEntrantRate", e.target.value)} size={6} /></label>
+        <label>SANED rate <input className={input} type="number" step="0.0025" value={g("gosi", "sanedRate")} onChange={(e) => setG("gosi", "sanedRate", e.target.value)} size={6} /></label>
+        <label>Occupational hazards <input className={input} type="number" step="0.0025" value={g("gosi", "hazardsRate")} onChange={(e) => setG("gosi", "hazardsRate", e.target.value)} size={6} /></label>
+        <label>Wage cap (SAR) <input className={input} type="number" value={g("gosi", "wageCap")} onChange={(e) => setG("gosi", "wageCap", e.target.value)} size={7} /></label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.eosAccrual !== false} onChange={(e) => set("eosAccrual", e.target.checked)} /> Accrue end-of-service award</label>
+      </div>}
+      {s.country === "QA" && <div className="flex flex-wrap gap-3 text-xs text-[var(--inaya-text-muted)]">
+        <label>Social insurance, employee <input className={input} type="number" step="0.005" value={g("qaSocial", "employeeRate")} onChange={(e) => setG("qaSocial", "employeeRate", e.target.value)} size={5} /></label>
+        <label>Social insurance, employer <input className={input} type="number" step="0.005" value={g("qaSocial", "employerRate")} onChange={(e) => setG("qaSocial", "employerRate", e.target.value)} size={5} /></label>
+        <label>Gratuity days per year <input className={input} type="number" value={s.gratuityDaysPerYear ?? p?.defaults?.gratuityDaysPerYear ?? 21} onChange={(e) => set("gratuityDaysPerYear", e.target.value)} size={4} /></label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={s.gratuityAccrual !== false} onChange={(e) => set("gratuityAccrual", e.target.checked)} /> Accrue gratuity</label>
+      </div>}
       {s.country === "US" && <label className="text-xs text-[var(--inaya-text-muted)] flex items-center gap-1.5"><input type="checkbox" checked={s.futa !== false} onChange={(e) => set("futa", e.target.checked)} /> Calculate FUTA (employer)</label>}
       {s.country === "UZ" && <label className="text-xs text-[var(--inaya-text-muted)] flex items-center gap-1.5"><input type="checkbox" checked={!!s.itPark} onChange={(e) => set("itPark", e.target.checked)} /> IT Park resident (7.5% income tax, no social tax)</label>}
       {s.country === "OTHER" && <label className="text-xs text-[var(--inaya-text-muted)]">Flat income tax % <input className={input} type="number" value={s.flatTaxRate ?? 0} onChange={(e) => set("flatTaxRate", e.target.value)} size={5} /></label>}
@@ -88,6 +102,19 @@ function Settings({ orgId, settings, onSaved }) {
         {msg && <span className="text-xs text-[var(--inaya-text-muted)]">{msg}</span>}
       </div>
       <p className="text-[11px] text-[var(--inaya-text-muted)]">Inaya calculates pay from the rules you confirm. It does not file tax returns or pay tax authorities for you. Check the rules with your tax adviser.</p>
+    </div>
+  );
+}
+
+function Gratuity({ orgId, employeeId, currency }) {
+  const [day, setDay] = useState(new Date().toISOString().slice(0, 10)); const [r, setR] = useState(null); const [err, setErr] = useState("");
+  async function calc() { setErr(""); try { setR(await api(`/api/orgs/payroll/employees/${employeeId}/gratuity?orgId=${orgId}&lastDay=${day}`)); } catch (x) { setErr(x.message); } }
+  return (
+    <div className="text-xs text-[var(--inaya-text-muted)] space-y-1 border-l-2 border-[var(--inaya-accent)] pl-3">
+      <p className="font-bold text-[var(--inaya-text-primary)]">End-of-service estimate</p>
+      <div className="flex gap-2 items-center"><label>Last working day <input className={input} type="date" value={day} onChange={(e) => setDay(e.target.value)} /></label><button className={ghost} onClick={calc}>Calculate</button></div>
+      {err && <p className="text-red-400">{err}</p>}
+      {r && <><p className="text-[var(--inaya-text-primary)]">{r.years} years of service: <b>{money(r.gratuity, currency)}</b>{r.onResignation !== undefined ? <> on termination, <b>{money(r.onResignation, currency)}</b> on resignation</> : null}</p><p>{r.note}</p></>}
     </div>
   );
 }
@@ -136,6 +163,9 @@ function Employees({ orgId, settings }) {
           <label>State/local tax %<br /><input className={input} type="number" step="0.01" value={P.statePercent || ""} onChange={(e) => setP("statePercent", e.target.value)} size={5} /></label>
         </div>}
         {settings?.country === "AE" && <label className="text-xs text-[var(--inaya-text-muted)] flex items-center gap-1"><input type="checkbox" checked={!!P.uaeNational} onChange={(e) => setP("uaeNational", e.target.checked)} /> UAE/GCC national (GPSSA pension instead of gratuity)</label>}
+        {settings?.country === "SA" && <div className="flex flex-wrap gap-3 text-xs text-[var(--inaya-text-muted)]"><label className="flex items-center gap-1"><input type="checkbox" checked={!!P.saudiNational} onChange={(e) => setP("saudiNational", e.target.checked)} /> Saudi national (GOSI annuities + SANED)</label>{P.saudiNational && <label className="flex items-center gap-1"><input type="checkbox" checked={!!P.gosiNewEntrant} onChange={(e) => setP("gosiNewEntrant", e.target.checked)} /> First joined GOSI on or after 3 July 2024</label>}<label>Contributory wage override (SAR)<br /><input className={input} type="number" value={P.contributoryWage || ""} placeholder="basic + housing" onChange={(e) => setP("contributoryWage", e.target.value)} size={9} /></label></div>}
+        {settings?.country === "QA" && <label className="text-xs text-[var(--inaya-text-muted)] flex items-center gap-1"><input type="checkbox" checked={!!P.qatariNational} onChange={(e) => setP("qatariNational", e.target.checked)} /> Qatari national (social insurance instead of gratuity)</label>}
+        {["AE", "SA", "QA"].includes(settings?.country) && edit.emp.hasProfile && <Gratuity orgId={orgId} employeeId={edit.emp.employeeId} currency={settings?.currency} />}
         {settings?.country === "KZ" && <div className="flex gap-3 text-xs text-[var(--inaya-text-muted)]"><label className="flex items-center gap-1"><input type="checkbox" checked={!!P.kzStandardDeduction} onChange={(e) => setP("kzStandardDeduction", e.target.checked)} /> Standard deduction application on file</label><label className="flex items-center gap-1"><input type="checkbox" checked={!!P.kzBornBefore1975} onChange={(e) => setP("kzBornBefore1975", e.target.checked)} /> Born before 1975 (no OPVR)</label></div>}
         {settings?.country === "PK" && <div className="flex gap-3 text-xs text-[var(--inaya-text-muted)]"><label className="flex items-center gap-1"><input type="checkbox" checked={!!P.eobiExempt} onChange={(e) => setP("eobiExempt", e.target.checked)} /> Not covered by EOBI</label><label className="flex items-center gap-1"><input type="checkbox" checked={!!P.pfExempt} onChange={(e) => setP("pfExempt", e.target.checked)} /> Not in provident fund</label></div>}
         <div className="flex gap-2"><button className={primary} onClick={save}>Save pay</button><button className={ghost} onClick={() => setEdit(null)}>Close</button></div>

@@ -13,7 +13,7 @@ import { ccol, oid, sid, clean, fail, nowIso } from "../commerce/store.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { planAllows, PLAN_GATE_PROJECTION, planGateMessage } from "../planGates.js";
 import { isSupportedCurrency } from "../currency.js";
-import { PRESETS, COUNTRIES, uaeGratuity } from "./rules.js";
+import { PRESETS, COUNTRIES, uaeGratuity, saudiEndOfService, qatarGratuity, contributoryWage } from "./rules.js";
 import { computePayslip, taxYearStart } from "./engine.js";
 import { payslipPdf, periodLabel } from "./pdf.js";
 
@@ -59,9 +59,9 @@ function cleanSettings(input = {}, prev = {}) {
   if (!isSupportedCurrency(currency)) return fail(`${currency} isn't a supported currency.`);
   const out = { ...preset.defaults, ...(prev.country === country ? prev : {}), country, currency };
   const num = (v, min = 0, max = 1e12) => { const n = Number(v); return Number.isFinite(n) && n >= min && n <= max ? n : undefined; };
-  for (const k of ["overtimeMultiplier", "standardMonthlyHours", "periodsPerYear", "flatTaxRate", "year"]) { const n = num(input[k]); if (n !== undefined) out[k] = n; }
-  for (const k of ["futa", "itPark", "gratuityAccrual", "requireSecondApprover"]) if (typeof input[k] === "boolean") out[k] = input[k];
-  for (const grp of ["eobi", "providentFund", "socialSecurity", "gpssa"]) if (input[grp] && typeof input[grp] === "object") { out[grp] = { ...(out[grp] || {}) }; for (const [k, v] of Object.entries(input[grp])) { if (typeof v === "boolean") out[grp][k] = v; else { const n = num(v); if (n !== undefined) out[grp][k] = n; } } }
+  for (const k of ["overtimeMultiplier", "standardMonthlyHours", "periodsPerYear", "flatTaxRate", "year", "gratuityDaysPerYear"]) { const n = num(input[k]); if (n !== undefined) out[k] = n; }
+  for (const k of ["futa", "itPark", "gratuityAccrual", "eosAccrual", "requireSecondApprover"]) if (typeof input[k] === "boolean") out[k] = input[k];
+  for (const grp of ["eobi", "providentFund", "socialSecurity", "gpssa", "gosi", "qaSocial"]) if (input[grp] && typeof input[grp] === "object") { out[grp] = { ...(out[grp] || {}) }; for (const [k, v] of Object.entries(input[grp])) { if (typeof v === "boolean") out[grp][k] = v; else { const n = num(v); if (n !== undefined) out[grp][k] = n; } } }
   if (Array.isArray(input.contributions)) out.contributions = input.contributions.slice(0, 10).map((c) => ({ name: clean(c.name, 60), percent: num(c.percent, 0, 100) || 0, payer: c.payer === "employer" ? "employer" : "employee" })).filter((c) => c.name);
   if (input.whatsappTemplate !== undefined) out.whatsappTemplate = input.whatsappTemplate ? { name: clean(input.whatsappTemplate.name, 120).replace(/[^a-z0-9_]/g, ""), language: clean(input.whatsappTemplate.language || "en_US", 10) } : null;
   if (input.uae && typeof input.uae === "object") out.uae = { establishmentId: clean(input.uae.establishmentId, 20).replace(/\D/g, ""), routingCode: clean(input.uae.routingCode, 12).replace(/\D/g, "") };
@@ -90,7 +90,7 @@ export async function confirmPreset({ orgId, membership, actorEmail }) {
 export function presetInfo() { return Object.values(PRESETS).map((p) => ({ country: p.country, name: p.name, currency: p.currency, version: p.version, checkedOn: p.checkedOn, source: p.source, notes: p.notes, defaults: p.defaults, taxYearStartMonth: p.taxYearStartMonth })); }
 
 // ---------------------------------------------------------------- pay profiles
-const PROFILE_FIELDS = ["basic", "allowances", "deductions", "bankName", "accountNumber", "iban", "routingCode", "w4", "statePercent", "uaeNational", "personId", "kzStandardDeduction", "kzBornBefore1975", "eobiExempt", "pfExempt", "whatsapp", "payslipEmail", "employeeRef"];
+const PROFILE_FIELDS = ["basic", "allowances", "deductions", "bankName", "accountNumber", "iban", "routingCode", "w4", "statePercent", "uaeNational", "saudiNational", "gosiNewEntrant", "qatariNational", "contributoryWage", "personId", "kzStandardDeduction", "kzBornBefore1975", "eobiExempt", "pfExempt", "whatsapp", "payslipEmail", "employeeRef"];
 function cleanProfile(input = {}) {
   const p = {}; const num = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n < 1e12 ? Math.round(n * 100) / 100 : undefined; };
   if (num(input.basic) === undefined) return fail("Enter the basic monthly salary.");
@@ -102,7 +102,8 @@ function cleanProfile(input = {}) {
   if (input.payslipEmail !== undefined) p.payslipEmail = clean(input.payslipEmail, 120).toLowerCase();
   if (input.w4 && typeof input.w4 === "object") p.w4 = { filingStatus: ["single", "married", "head"].includes(input.w4.filingStatus) ? input.w4.filingStatus : "single", step2: !!input.w4.step2, credits: num(input.w4.credits) || 0, otherIncome: num(input.w4.otherIncome) || 0, deductions: num(input.w4.deductions) || 0, extraWithholding: num(input.w4.extraWithholding) || 0 };
   if (input.statePercent !== undefined) { const n = Number(input.statePercent); p.statePercent = Number.isFinite(n) && n >= 0 && n <= 20 ? n : 0; }
-  for (const k of ["uaeNational", "kzStandardDeduction", "kzBornBefore1975", "eobiExempt", "pfExempt"]) if (input[k] !== undefined) p[k] = !!input[k];
+  for (const k of ["uaeNational", "saudiNational", "gosiNewEntrant", "qatariNational", "kzStandardDeduction", "kzBornBefore1975", "eobiExempt", "pfExempt"]) if (input[k] !== undefined) p[k] = !!input[k];
+  if (input.contributoryWage !== undefined) p.contributoryWage = num(input.contributoryWage) || 0;
   // Pay and tax from earlier in the current tax year, before this company ran payroll in Inaya (mid-year switch or new joiner).
   if (input.priorTaxable !== undefined || input.priorTax !== undefined) p.prior = { taxable: num(input.priorTaxable) || 0, tax: num(input.priorTax) || 0 };
   return { profile: p };
@@ -394,11 +395,21 @@ export async function deliverRun({ orgId, membership, actorEmail, runId, channel
   return result;
 }
 
-// ---------------------------------------------------------------- UAE final settlement helper
+// ---------------------------------------------------------------- end-of-service (UAE, Saudi Arabia, Qatar)
 export async function gratuityEstimate({ orgId, membership, employeeId, lastDay }) {
   if (!isPreparer(membership)) return fail("Only payroll staff can calculate gratuity.", 403);
   const e = await employeeOf(orgId, employeeId); if (!e) return fail("Employee not found.", 404);
   const c = await ccol(); const p = await c.findOne({ orgId: oid(orgId), kind: K.profile, employeeId: e._id }); if (!p) return fail("No pay profile.", 404);
   const d = unseal(p.data); const end = Date.parse(lastDay || nowIso()); const years = Math.max(0, (end - Date.parse(e.joiningDate)) / (365.25 * 86400000));
-  return { employee: e.fullName, years: Math.round(years * 100) / 100, basicMonthly: d.basic, gratuity: uaeGratuity({ basicMonthly: d.basic, years }), note: "Decree-Law 33 of 2021: 21 days' basic wage per year for the first 5 years, 30 days after, capped at 2 years' wages; under 1 year of service: none. Unpaid leave days may reduce service: check before paying." };
+  const base = { employee: e.fullName, years: Math.round(years * 100) / 100, basicMonthly: d.basic };
+  const country = (await getSettings(orgId))?.country;
+  if (country === "SA") {
+    const wage = contributoryWage(d, d.basic, /housing|accommodation|سكن/i); const r = saudiEndOfService({ wageMonthly: wage, years });
+    return { ...base, wageMonthly: wage, gratuity: r.termination, onResignation: r.resignation, note: "Saudi Labor Law Art. 84: half a month's wage for each of the first 5 years, a full month for each year after (part years pro rata). Art. 85 on resignation: none under 2 years, a third for 2-5 years, two thirds for 5-10, all after 10. Wage here is basic + housing; use the last actual wage your contract defines." };
+  }
+  if (country === "QA") {
+    const days = (await getSettings(orgId))?.gratuityDaysPerYear ?? 21;
+    return { ...base, gratuity: qatarGratuity({ basicMonthly: d.basic, years, daysPerYear: days }), note: `Qatar Labour Law Art. 54: at least 3 weeks' basic wage per year of service (here ${days} days a year), part years pro rata; none under 1 year. Qatari nationals in social insurance are covered by their pension instead.` };
+  }
+  return { ...base, gratuity: uaeGratuity({ basicMonthly: d.basic, years }), note: "Decree-Law 33 of 2021: 21 days' basic wage per year for the first 5 years, 30 days after, capped at 2 years' wages; under 1 year of service: none. Unpaid leave days may reduce service: check before paying." };
 }

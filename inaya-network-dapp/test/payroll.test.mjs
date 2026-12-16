@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { connectToDatabase } from "../src/lib/mongodb.js";
 import mongoClientPromise from "../src/lib/mongodb.js";
-import { slabTax, PK_SLABS_TY2027, usFederalWithholding, azIncomeTax, azSocial, uaeGratuity } from "../src/lib/payroll/rules.js";
+import { slabTax, PK_SLABS_TY2027, usFederalWithholding, azIncomeTax, azSocial, uaeGratuity, saudiEndOfService, qatarGratuity, saNewEntrantAnnuityRate, PRESETS } from "../src/lib/payroll/rules.js";
 import { computePayslip, taxMonthIndex, taxYearStart } from "../src/lib/payroll/engine.js";
 import { payslipPdf } from "../src/lib/payroll/pdf.js";
 import * as P from "../src/lib/payroll/store.js";
@@ -50,6 +50,33 @@ test("tax maths match worked examples (PK, US, KZ, AZ, UAE)", () => {
   assert.equal(uaeGratuity({ basicMonthly: 3650, years: 30 }), 87600, "capped at 2 years' wages");
   const uz = computePayslip({ settings: { country: "UZ" }, profile: { basic: 10000000 }, period: "2026-03" }); assert.equal(uz.tax, 1200000);
   const uzIt = computePayslip({ settings: { country: "UZ", itPark: true }, profile: { basic: 10000000 }, period: "2026-03" }); assert.equal(uzIt.tax, 750000); assert.equal(uzIt.employer.length, 0);
+});
+
+test("Saudi Arabia and Qatar: GOSI, SANED, social insurance, end-of-service", () => {
+  const lines = (x) => Object.fromEntries([...x.deductions, ...x.employer].map((l) => [l.code, l.amount]));
+  const housing = [{ name: "Housing allowance", amount: 2500 }, { name: "Transport", amount: 800 }];
+  // Saudi on the old rates: contributory wage = basic + housing = 12,500 (transport excluded)
+  const sa = computePayslip({ settings: { country: "SA" }, profile: { basic: 10000, allowances: housing, saudiNational: true }, period: "2026-03" });
+  const a = lines(sa);
+  assert.deepEqual([a.GOSI_ANN, a.GOSI_ANN_ER, a.SANED, a.SANED_ER, a.GOSI_OH, a.EOS], [1125, 1125, 93.75, 93.75, 250, 520.83]);
+  assert.equal(sa.tax, 0, "no personal income tax"); assert.equal(sa.net, 13300 - 1125 - 93.75);
+  // New-law Saudis: +0.5 point each July from 2025, up to 11%
+  assert.deepEqual([saNewEntrantAnnuityRate(2025, 6), saNewEntrantAnnuityRate(2025, 7), saNewEntrantAnnuityRate(2026, 6), saNewEntrantAnnuityRate(2026, 7), saNewEntrantAnnuityRate(2028, 7), saNewEntrantAnnuityRate(2031, 1)], [0.09, 0.095, 0.095, 0.1, 0.11, 0.11]);
+  assert.equal(lines(computePayslip({ settings: { country: "SA" }, profile: { basic: 10000, allowances: housing, saudiNational: true, gosiNewEntrant: true }, period: "2026-07" })).GOSI_ANN, 1250);
+  assert.equal(lines(computePayslip({ settings: { country: "SA", gosi: { newEntrantRate: 0.105 } }, profile: { basic: 10000, saudiNational: true, gosiNewEntrant: true }, period: "2026-07" })).GOSI_ANN, 1050, "company override wins");
+  // Expat: occupational hazards only, wage capped at SAR 45,000; 5+ years accrues a full month a year
+  const ex = lines(computePayslip({ settings: { country: "SA" }, profile: { basic: 60000, serviceYears: 6 }, period: "2026-03" }));
+  assert.deepEqual([ex.GOSI_ANN, ex.SANED, ex.GOSI_OH, ex.EOS], [undefined, undefined, 900, 5000]);
+  assert.deepEqual(saudiEndOfService({ wageMonthly: 10000, years: 7 }), { termination: 45000, resignation: 30000 });
+  assert.deepEqual(saudiEndOfService({ wageMonthly: 10000, years: 1.5 }), { termination: 7500, resignation: 0 });
+  assert.deepEqual(saudiEndOfService({ wageMonthly: 12000, years: 12 }), { termination: 114000, resignation: 114000 });
+  // Qatar: Qataris 7% / 14% of basic + social and housing allowances; others accrue 3 weeks' basic a year
+  const qa = lines(computePayslip({ settings: { country: "QA" }, profile: { basic: 20000, allowances: [{ name: "Social allowance", amount: 3000 }, { name: "Housing", amount: 2000 }, { name: "Car", amount: 1000 }], qatariNational: true }, period: "2026-03" }));
+  assert.deepEqual([qa.QA_SI, qa.QA_SI_ER, qa.GRATUITY], [1750, 3500, undefined]);
+  const qx = computePayslip({ settings: { country: "QA" }, profile: { basic: 3650 }, period: "2026-03" });
+  assert.equal(lines(qx).GRATUITY, 210); assert.equal(qx.tax, 0); assert.equal(qx.deductions.length, 0, "nothing deducted from an expat in Qatar");
+  assert.equal(qatarGratuity({ basicMonthly: 3650, years: 2 }), 5040); assert.equal(qatarGratuity({ basicMonthly: 3650, years: 0.9 }), 0);
+  assert.equal(PRESETS.SA.currency, "SAR"); assert.equal(PRESETS.QA.currency, "QAR");
 });
 
 test("payslip lines: allowances, unpaid leave, overtime, loans, negative-net warning", () => {
