@@ -9,7 +9,7 @@ audience: [business-admin, owner]
 status: live
 version: current
 tags: [migration, switch, import, move data, shopify, woocommerce, quickbooks, xero, zoho, square, loyverse, odoo, csv, excel, migration request, onboarding]
-lastVerifiedAt: "2026-12-15"
+lastVerifiedAt: "2026-12-16"
 ---
 
 # Moving your business to Inaya
@@ -46,6 +46,10 @@ Keep the files exactly as your old system produced them. Inaya recognises the la
 2. Under **2. Add the files**, choose all your export files at once. Each one shows what it was recognised as, for example "Shopify: products".
 3. Click **Check everything (nothing is saved)**. You'll see what Inaya will set up for you and how many rows are ready, already there, or have a problem.
 4. If any rows have problems, fix them in the file and check again. If everything looks right, click **Move everything into Inaya**.
+
+![Switch to Inaya screen](/docs/help/switchover.png)
+
+*Switch to Inaya: export from your old system, add all the files at once, and check everything before anything is saved.*
 
 ## Option B: ask Inaya to do it (migration request)
 
