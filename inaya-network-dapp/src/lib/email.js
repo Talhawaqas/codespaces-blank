@@ -21,8 +21,15 @@ const fromEmail = () => process.env.EMAIL_FROM || "Inaya Network <onboarding@res
 // `headers` (for example Message-ID / In-Reply-To, so replies thread safely) and `replyTo` are optional and
 // additive: every existing caller is unchanged. `attachments` ([{ filename, content (base64), contentType }],
 // e.g. a calendar invite) is passed straight to Resend.
+/** Reserved test/demo addresses (RFC 2606: .test, .example, .invalid, .localhost, example.com/org/net) can't receive mail. */
+export const isReservedAddress = (email) => /@(?:[^@\s]+\.)?(?:[^@.\s]+\.(?:test|example|invalid|localhost)|example\.(?:com|org|net))$/i.test(String(email || "").trim().replace(/>$/, ""));
+
 export async function sendEmail({ to, subject, html, text, headers, replyTo, attachments }) {
   const RESEND_API_KEY = resendKey(); const FROM_EMAIL = fromEmail();
+  // Production only (tests capture mail to these addresses): the demo company and test companies use reserved
+  // addresses; sending to them would only bounce and hurt our sending reputation.
+  const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
+  if (process.env.VERCEL_ENV === "production" && recipients.length && recipients.every(isReservedAddress)) return { sent: false, reason: "reserved_test_address" };
   if (!RESEND_API_KEY) {
     console.warn(`sendEmail: RESEND_API_KEY not set — skipping real delivery to ${to}. Set RESEND_API_KEY in .env.local to enable.`);
     return { sent: false, reason: "not_configured" };
