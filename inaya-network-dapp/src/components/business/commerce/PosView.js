@@ -314,7 +314,7 @@ function PayDialog({ orgId, settings, input, priced, onDone, onClose, customerCh
       {!["CASH", "GIFT_CARD", "STORE_CREDIT"].includes(t.method) && <input aria-label="Reference" className={`${field} col-span-2`} placeholder="Reference (bank / NayaPay transaction id)" value={t.reference} onChange={(e) => setTenders((x) => x.map((y, k) => (k === i ? { ...y, reference: e.target.value } : y)))} />}
     </div>)}
     <div className="flex gap-2 mb-2"><button className={btn} onClick={() => setTenders((x) => [...x, { method: "BANK_TRANSFER", amount: String(Math.max(0, Math.round((total - sum) * 100) / 100)), reference: "" }])}>Split payment</button>
-      {[500, 1000, 5000].map((v) => <button key={v} className={btn} onClick={() => setTenders((x) => x.map((y, k) => (k === 0 && y.method === "CASH" ? { ...y, amount: String(v) } : y)))}>{v}</button>)}</div>
+      {(settings.currency === "PKR" ? [500, 1000, 5000] : [10, 20, 50]).map((v) => <button key={v} className={btn} onClick={() => setTenders((x) => x.map((y, k) => (k === 0 && y.method === "CASH" ? { ...y, amount: String(v) } : y)))}>{v}</button>)}</div>
     {cash > 0 && cashTotal !== total && <p className="text-sm">Cash total after rounding: <b>{money(cashTotal, settings.currency)}</b></p>}
     <p className="text-sm">Paid {money(sum, settings.currency)}{cash > 0 && change > 0 ? ` · change ${money(change, settings.currency)}` : ""}</p>
     <p className={`text-xs ${muted}`}>Payments are recorded manually; no card is charged.{settings.rounding.cashIncrement ? " Cash is rounded to the nearest " + money(settings.rounding.cashIncrement / 100, settings.currency) + "." : ""}</p>

@@ -25,6 +25,10 @@ test("build, refuse a second build, reset back to the same baseline, keep presen
   const d = await db(); const oid = (await d.collection("orgs").findOne({ isDemo: true }))._id;
   assert.equal(await d.collection("suppliers").countDocuments({ orgId: oid }), D.DEMO_COUNTS.suppliers);
   assert.equal(await d.collection("org_members").countDocuments({ orgId: oid, role: "admin" }), 2);
+  const org = await d.collection("orgs").findOne({ _id: oid });
+  assert.equal(org.features?.FEATURE_COMMERCE, true, "the demo shop has Point of Sale switched on");
+  const { getSettings } = await import("../src/lib/commerce/store.js");
+  const cs = await getSettings(String(oid)); assert.equal(cs.currency, "USD"); assert.equal(cs.timezone, "America/New_York");
   assert.equal((await D.buildDemo({ actor: "test" })).status, 409, "no second demo");
   // A presenter changes things during a demo; reset restores the baseline.
   await d.collection("products").deleteMany({ orgId: oid, sku: { $in: ["MLK-1L", "EGG-12"] } });
