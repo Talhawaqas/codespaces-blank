@@ -9,7 +9,7 @@ audience: [enterprise-it, business-workspace-admin]
 status: live
 version: current
 tags: [business-workspace, organizations, permissions, documents]
-lastVerifiedAt: "2026-12-13"
+lastVerifiedAt: "2026-12-16"
 relatedDocs: [security-layer, appointments-email-marketing, education-os, hospitality-os, ai-bookkeeper, customer-portal]
 ---
 
@@ -45,6 +45,30 @@ Packages are requested from inside Business OS ("Request activation") and paid a
 - Use it in a web browser, in the desktop app for Windows, Mac (Apple Silicon and Intel) or Linux, or on Android. Download the desktop apps at [inayanetwork.com/download](/download). Step-by-step pictures: the [Business OS User Guide (PDF)](/docs/inaya-business-os-user-guide.pdf).
 - "? Help" opens the support assistant: it checks your account, fixes common problems (a missing company name, the wrong business type, a lost invitation) after an owner or admin confirms, and emails anything else to the support team, who reply within one working day. Press **+** to add a screenshot or a short video (up to 60 seconds); the assistant reads it only if you tick the box to let it (see [Customer Portal, Screenshots and short videos](/docs/products/customer-portal#screenshots-and-short-videos)).
 - The **Business AI** (the assistant inside the workspace) can answer questions about every module you can open: sales and customers, shop counter, customer growth, online store, customer service tickets, work and repair orders, purchasing and supplier payments, stock, stock control and production, accounting, staff, time, rota and commissions, payroll, documents, tasks and projects, reports, security, compliance, storage and IT, integrations, Customization Studio, and the industry editions. It only reads what you are allowed to see, and anything that would change a record is proposed for a person to approve (December 2026).
+
+## Pictures of the main screens
+
+![Home screen](/docs/help/home.png)
+
+*Home: what needs you today, the setup checklist and quick actions (+ Invoice, + Customer, + Expense).*
+
+![Billing screen](/docs/help/billing.png)
+
+*Billing: download your company data at any time, see your current plan, and pick a package. Payment by NayaPay or bank transfer.*
+
+![Point of Sale screen](/docs/help/pos.png)
+
+*Point of Sale: search or scan a product, tap to add it to the sale, then Pay (F9). Stock goes down with each sale.*
+
+![Inventory screen](/docs/help/inventory.png)
+
+*Inventory: every product with its SKU, barcode and stock on hand. Use + New product, Scan or Transfer stock.*
+
+![Help and Support screen](/docs/help/help.png)
+
+*Help & Support: our hours, the migration guide, and the form to send a request to the Inaya team.*
+
+Moving from another system? See [Switch to Inaya](/docs/products/switch-to-inaya).
 
 ## Business Operations modules
 
