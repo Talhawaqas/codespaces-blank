@@ -9,10 +9,11 @@
 //       DRY RUN: shows how many records would be added back to those collections
 //   ... add --apply to write them. Use --collections all for every collection.
 //
-// Needs MONGODB_URI, BLOB_READ_WRITE_TOKEN and DB_BACKUP_ENCRYPTION_KEY (the same key the backups were made with).
+//   A Supabase copy is restored the same way: pass its name, e.g. supabase:2026-12-17/inaya-db-....bin
+// Needs MONGODB_URI, BLOB_READ_WRITE_TOKEN (or the Supabase URL + service key for a supabase: copy) and DB_BACKUP_ENCRYPTION_KEY (the same key the backups were made with).
 
 import { MongoClient, BSON } from "mongodb";
-import { readBackup } from "../src/lib/dbBackup.js";
+import { readBackup, listSupabaseBackups } from "../src/lib/dbBackup.js";
 
 const { EJSON } = BSON;
 const args = process.argv.slice(2);
@@ -23,9 +24,11 @@ const db = client.db("inaya_network_corporate");
 try {
   if (args.includes("--list")) {
     const meta = await db.collection("_meta").findOne({ _id: "dbBackups" });
-    for (const r of meta?.runs || []) console.log(`${r.takenAt}  ${r.collections} collections  ${r.documents} records  orgs=${r.orgs}  ${r.pathname}`);
+    for (const r of meta?.runs || []) console.log(`${r.takenAt}  ${r.collections} collections  ${r.documents} records  orgs=${r.orgs}  ${r.pathname}${r.supabase?.ok ? `  (copy: ${r.supabase.path})` : ""}`);
+    const sbList = await listSupabaseBackups().catch(() => []);
+    if (sbList.length) { console.log("Supabase copies:"); for (const p of sbList) console.log(`  ${p}`); }
   } else {
-    const url = args.find((a) => a.startsWith("http") || a.startsWith("db-backups/"));
+    const url = args.find((a) => a.startsWith("http") || a.startsWith("db-backups/") || a.startsWith("supabase:"));
     const colArg = args[args.indexOf("--collections") + 1];
     if (!url || !colArg || args.indexOf("--collections") < 0) throw new Error("Usage: db-restore.mjs <backup-pathname-or-url> --collections <a,b|all> [--apply]");
     const wanted = colArg === "all" ? null : new Set(colArg.split(","));
