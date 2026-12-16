@@ -6,8 +6,11 @@
 //    message can reach a real person; the company has no payment connection, so nothing can be charged.
 //  - Its owner is on a reserved test domain, so the existing cleanup rules (adminCleanup.deletableCompany) are the only way
 //    it is ever deleted, and they refuse anything else. Reset deletes it and builds it again from the same data.
-//  - Presenters (the founder, Account Managers) are added as admins by email; they sign in as usual.
+//  - Every presenter (the founder, an Account Manager) gets their OWN copy, so demos can run at the same time without
+//    seeing each other's sales, and a reset only touches that presenter's copy. A reset empties the copy in place and loads
+//    the starting data again, so the presenter stays signed in and on the same company.
 
+import { createHash } from "node:crypto";
 import { getOrgCollections, ensureOrgIndexes, normalizeEmail, isValidEmail, toObjectId } from "./orgs.js";
 import { connectToDatabase } from "./mongodb.js";
 import { planSwitch, runSwitch } from "./switchover.js";
@@ -17,6 +20,11 @@ import { updateSettings as updateCommerceSettings } from "./commerce/store.js";
 export const DEMO_OWNER = "demo-owner@inaya-demo.test";
 export const DEMO_NAME = "Crescent Home & Grocery (demo)";
 const MAX_PRESENTERS = 20;
+const DEMO_DOMAIN = "inaya-demo.test";
+/** Pure. The fictional owner address of a presenter's copy (reserved test domain, never mailed). */
+export const copyOwner = (presenter) => `demo-${createHash("sha256").update(normalizeEmail(presenter)).digest("hex").slice(0, 12)}@${DEMO_DOMAIN}`;
+/** Pure. The copy's company name, e.g. "Crescent Home & Grocery (demo · jane)". */
+export const copyName = (presenter) => `Crescent Home & Grocery (demo · ${normalizeEmail(presenter).split("@")[0].slice(0, 24)})`;
 
 const SUPPLIERS = [
   ["Northfield Dairy Co.", "orders@northfield-dairy.test", "+1 555 0101"], ["Green Valley Produce", "sales@greenvalley.test", "+1 555 0102"],
@@ -62,71 +70,128 @@ export function demoRecords() {
 
 export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length, employees: EMPLOYEES.length };
 
-async function findDemo() { const { orgs } = await getOrgCollections(); return orgs.findOne({ ownerEmail: DEMO_OWNER, isDemo: true }); }
+const DEMO_FILTER = { isDemo: true, ownerEmail: { $regex: "@inaya-demo\\.test$" } };
+const oidOf = (id) => (/^[a-f0-9]{24}$/i.test(String(id || "")) ? toObjectId(String(id)) : null);
+async function log(action, orgId, actor, extra = {}) {
+  const { db } = await connectToDatabase();
+  await db.collection("billing_requests").insertOne({ kind: "admin_demo", action, at: new Date().toISOString(), by: actor, orgId: String(orgId || ""), ...extra });
+}
+
+/** Every demo copy, newest first. Read-only. */
+export async function listDemos() {
+  const { orgs, orgMembers, products } = await getOrgCollections();
+  const list = await orgs.find(DEMO_FILTER).sort({ createdAt: -1 }).toArray();
+  return Promise.all(list.map(async (o) => {
+    const members = (await orgMembers.find({ orgId: o._id, email: { $ne: o.ownerEmail } }).project({ email: 1 }).toArray()).map((m) => m.email);
+    return { orgId: String(o._id), name: o.name, presenter: o.demoPresenter || null, presenters: members, shared: !o.demoPresenter, createdAt: o.createdAt, resetAt: o.demoResetAt || null, productCount: await products.countDocuments({ orgId: o._id }).catch(() => 0) };
+  }));
+}
 
 /** Status for the admin page. Read-only. */
 export async function demoStatus() {
-  const org = await findDemo(); if (!org) return { exists: false };
-  const { orgMembers, products, crmContacts } = await getOrgCollections();
-  const presenters = (await orgMembers.find({ orgId: org._id, email: { $ne: DEMO_OWNER } }).project({ email: 1, role: 1 }).toArray()).map((m) => m.email);
-  const [productCount, contactCount] = await Promise.all([products.countDocuments({ orgId: org._id }).catch(() => 0), crmContacts.countDocuments({ orgId: org._id }).catch(() => 0)]);
-  return { exists: true, orgId: String(org._id), name: org.name, createdAt: org.createdAt, resetAt: org.demoResetAt || null, presenters, productCount, contactCount };
+  const copies = await listDemos();
+  return { exists: copies.length > 0, copies, presenters: [...new Set(copies.flatMap((c) => c.presenters))] };
 }
 
 function cleanPresenters(list) {
   const out = [...new Set((Array.isArray(list) ? list : String(list || "").split(/[\s,;]+/)).map(normalizeEmail).filter(Boolean))];
   const bad = out.filter((e) => !isValidEmail(e)); if (bad.length) return { error: `Not an email: ${bad.slice(0, 3).join(", ")}` };
   if (out.length > MAX_PRESENTERS) return { error: `At most ${MAX_PRESENTERS} presenters.` };
-  return { emails: out.filter((e) => e !== DEMO_OWNER) };
+  return { emails: out.filter((e) => !e.endsWith(`@${DEMO_DOMAIN}`)) };
 }
 
-async function deleteDemo(org) {
-  if (!org?.isDemo || !deletableCompany(org).ok) return { error: "Refused: that is not the demo company.", status: 403 };
+/** Deletes every record of a demo copy. keepShell=true keeps the company and its members (reset in place). */
+async function wipe(org, { keepShell = false } = {}) {
+  if (!org?.isDemo || !deletableCompany(org).ok || !String(org.ownerEmail || "").endsWith(`@${DEMO_DOMAIN}`)) return { error: "Refused: that is not a demo company.", status: 403 };
   const { db } = await connectToDatabase(); const oid = org._id; const filter = { $or: [{ orgId: oid }, { orgId: String(oid) }] };
-  const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !/^system\./.test(n) && n !== "orgs");
+  const skip = keepShell ? new Set(["orgs", "org_members"]) : new Set(["orgs"]);
+  const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !/^system\./.test(n) && !skip.has(n));
   let records = 0;
   for (let i = 0; i < names.length; i += 16) records += (await Promise.all(names.slice(i, i + 16).map((n) => db.collection(n).deleteMany(filter).then((r) => r.deletedCount || 0).catch(() => 0)))).reduce((a, b) => a + b, 0);
-  await db.collection("orgs").deleteOne({ _id: oid, isDemo: true, ownerEmail: DEMO_OWNER });
+  if (!keepShell) await db.collection("orgs").deleteOne({ _id: oid, isDemo: true, ownerEmail: org.ownerEmail });
   return { records };
 }
 
+/** Loads the starting data into a demo copy through Switch to Inaya. */
+async function seed(orgId, ownerEmail) {
+  const { orgMembers } = await getOrgCollections();
+  const membership = await orgMembers.findOne({ orgId: toObjectId(String(orgId)), email: ownerEmail });
+  const plan = await planSwitch({ orgId: String(orgId), membership, actorEmail: ownerEmail, converted: demoRecords(), source: "Demo data" });
+  if (plan.error) return { error: `Demo data could not be planned: ${plan.error}`, status: 500 };
+  const run = await runSwitch({ orgId: String(orgId), membership, actorEmail: ownerEmail, planId: plan.plan.id });
+  // A US shop: the till sells in US dollars on New York time.
+  await updateCommerceSettings({ orgId: String(orgId), membership, actorEmail: ownerEmail, input: { currency: "USD", timezone: "America/New_York" } });
+  if (run.error) return { error: `Demo data could not be loaded: ${run.error}`, status: 500 };
+  return { status: run.plan?.status || null, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
+}
+
+async function createCopy(presenter, actor) {
+  const { orgs, orgMembers } = await getOrgCollections(); const now = new Date().toISOString(); const owner = copyOwner(presenter);
+  const orgId = (await orgs.insertOne({ commercePricingVersion: 2, name: copyName(presenter), ownerEmail: owner, demoPresenter: presenter, vertical: "general", plan: null, planUpdatedAt: null, requiresPlanSelection: false, isDemo: true, features: { FEATURE_COMMERCE: true }, demoResetAt: null, createdAt: now })).insertedId;
+  await orgMembers.insertMany([
+    { orgId, email: owner, role: "owner", departmentIds: [], status: "active", invitedAt: now, joinedAt: now },
+    { orgId, email: presenter, role: "admin", departmentIds: [], status: "active", invitedAt: now, joinedAt: now, demoPresenter: true },
+  ]);
+  const s = await seed(orgId, owner); if (s.error) return s;
+  await log("demo_created", orgId, actor, { presenter });
+  return { orgId: String(orgId), presenter, ...s };
+}
+
 /**
- * Creates the demo company, or with reset=true deletes it and builds it again (presenters are kept unless new ones are given).
- * Returns what was built.
+ * Gives each presenter their own demo copy (skips those who already have one).
+ * buildDemo({ presenters }) is kept as the entry point; reset=true resets every copy instead.
  */
 export async function buildDemo({ presenters = null, reset = false, actor = "admin" } = {}) {
   await ensureOrgIndexes();
-  const existing = await findDemo();
-  let keep = existing ? (await (await getOrgCollections()).orgMembers.find({ orgId: existing._id, email: { $ne: DEMO_OWNER } }).project({ email: 1 }).toArray()).map((m) => m.email) : [];
-  if (presenters !== null) { const p = cleanPresenters(presenters); if (p.error) return { error: p.error, status: 400 }; keep = p.emails; }
-  if (existing && !reset) return { error: "The demo company already exists. Use Reset to rebuild it.", status: 409 };
-  let removed = 0;
-  if (existing) { const d = await deleteDemo(existing); if (d.error) return d; removed = d.records; }
-
-  const { orgs, orgMembers } = await getOrgCollections(); const now = new Date().toISOString();
-  const orgId = (await orgs.insertOne({ commercePricingVersion: 2, name: DEMO_NAME, ownerEmail: DEMO_OWNER, vertical: "general", plan: null, planUpdatedAt: null, requiresPlanSelection: false, isDemo: true, features: { FEATURE_COMMERCE: true }, demoResetAt: existing ? now : null, createdAt: now })).insertedId;
-  const ownerMembership = { orgId, email: DEMO_OWNER, role: "owner", departmentIds: [], status: "active", invitedAt: now, joinedAt: now };
-  await orgMembers.insertOne(ownerMembership);
-  if (keep.length) await orgMembers.insertMany(keep.map((email) => ({ orgId, email, role: "admin", departmentIds: [], status: "active", invitedAt: now, joinedAt: now, demoPresenter: true })));
-
-  const plan = await planSwitch({ orgId: String(orgId), membership: ownerMembership, actorEmail: DEMO_OWNER, converted: demoRecords(), source: "Demo data" });
-  if (plan.error) return { error: `Demo data could not be planned: ${plan.error}`, status: 500 };
-  const run = await runSwitch({ orgId: String(orgId), membership: ownerMembership, actorEmail: DEMO_OWNER, planId: plan.plan.id });
-  // A US shop: the till sells in US dollars on New York time.
-  await updateCommerceSettings({ orgId: String(orgId), membership: ownerMembership, actorEmail: DEMO_OWNER, input: { currency: "USD", timezone: "America/New_York" } });
-  if (run.error) return { error: `Demo data could not be loaded: ${run.error}`, status: 500 };
-  const { db } = await connectToDatabase();
-  await db.collection("billing_requests").insertOne({ kind: "admin_demo", action: existing ? "demo_reset" : "demo_created", at: now, by: actor, orgId: String(orgId), presenters: keep.length, removedRecords: removed });
-  return { ok: true, orgId: String(orgId), reset: !!existing, removedRecords: removed, presenters: keep, status: run.plan?.status || null, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
+  if (reset && presenters === null) return resetAll({ actor });
+  const p = cleanPresenters(presenters ?? []); if (p.error) return { error: p.error, status: 400 };
+  if (!p.emails.length) return { error: "Add at least one presenter email.", status: 400 };
+  const { orgs } = await getOrgCollections();
+  const built = []; const existing = [];
+  for (const email of p.emails) {
+    const have = await orgs.findOne({ ...DEMO_FILTER, demoPresenter: email });
+    if (have) { if (reset) { const r = await resetDemo({ orgId: String(have._id), actor }); if (r.error) return r; } existing.push(email); continue; }
+    const r = await createCopy(email, actor); if (r.error) return r; built.push(r);
+  }
+  return { ok: true, built, existing, reset: !!reset };
 }
 
-/** Removes the demo company completely (the founder confirms on the page). */
-export async function removeDemo({ actor = "admin" } = {}) {
-  const org = await findDemo(); if (!org) return { ok: true, removed: false };
-  const d = await deleteDemo(org); if (d.error) return d;
-  const { db } = await connectToDatabase();
-  await db.collection("billing_requests").insertOne({ kind: "admin_demo", action: "demo_removed", at: new Date().toISOString(), by: actor, orgId: String(org._id), removedRecords: d.records });
-  return { ok: true, removed: true, records: d.records };
+/** Empties one copy and loads the starting data again; the company id, name and presenter stay. */
+export async function resetDemo({ orgId, actor = "admin" } = {}) {
+  const oid = oidOf(orgId); if (!oid) return { error: "orgId is required.", status: 400 };
+  const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: oid, ...DEMO_FILTER });
+  if (!org) return { error: "Demo company not found.", status: 404 };
+  const w = await wipe(org, { keepShell: true }); if (w.error) return w;
+  const s = await seed(oid, org.ownerEmail); if (s.error) return s;
+  await orgs.updateOne({ _id: oid }, { $set: { demoResetAt: new Date().toISOString() } });
+  await log("demo_reset", oid, actor, { removedRecords: w.records });
+  return { ok: true, orgId: String(oid), reset: true, removedRecords: w.records, ...s };
+}
+
+export async function resetAll({ actor = "admin" } = {}) {
+  const copies = await listDemos(); let removedRecords = 0;
+  for (const c of copies) { const r = await resetDemo({ orgId: c.orgId, actor }); if (r.error) return r; removedRecords += r.removedRecords; }
+  return { ok: true, reset: true, copies: copies.length, removedRecords };
+}
+
+/** A presenter resets their own copy from inside the workspace. Only a presenter of that demo copy may. */
+export async function presenterReset({ orgId, email }) {
+  const oid = oidOf(orgId); if (!oid) return { error: "orgId is required.", status: 400 };
+  const { orgs, orgMembers } = await getOrgCollections(); const org = await orgs.findOne({ _id: oid, ...DEMO_FILTER });
+  if (!org) return { error: "This is not a demo company.", status: 403 };
+  const m = await orgMembers.findOne({ orgId: oid, email: normalizeEmail(email), status: "active" });
+  if (!m || m.email === org.ownerEmail || !(m.demoPresenter || org.demoPresenter === m.email)) return { error: "Only a presenter of this demo company can reset it.", status: 403 };
+  return resetDemo({ orgId: String(oid), actor: m.email });
+}
+
+/** Removes one copy (orgId) or every copy. */
+export async function removeDemo({ orgId = null, actor = "admin" } = {}) {
+  const { orgs } = await getOrgCollections();
+  const list = orgId ? [await orgs.findOne({ _id: oidOf(orgId), ...DEMO_FILTER })].filter(Boolean) : await orgs.find(DEMO_FILTER).toArray();
+  if (!list.length) return { ok: true, removed: false };
+  let records = 0;
+  for (const org of list) { const d = await wipe(org); if (d.error) return d; records += d.records; await log("demo_removed", org._id, actor, { removedRecords: d.records }); }
+  return { ok: true, removed: true, copies: list.length, records };
 }
 
 export { toObjectId };

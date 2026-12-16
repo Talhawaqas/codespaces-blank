@@ -364,6 +364,7 @@ export default function BusinessPage({ initialSignedOut = false }) {
       {currentMembership && needsPlanSelection && (
         <PlanSelectionGate email={session.email} membership={currentMembership} onLogout={handleLogout} />
       )}
+      {currentMembership && !needsPlanSelection && currentMembership.demoPresenter ? <DemoResetBar orgId={currentMembership.orgId} /> : null}
       {currentMembership && !needsPlanSelection && (
         <OrgProvider
           key={currentMembership.orgId}
@@ -392,6 +393,28 @@ export default function BusinessPage({ initialSignedOut = false }) {
 
 // ============================================================
 // PLAN SELECTION GATE — shown instead of the Dashboard for a newly
+// S5: a presenter's own demo copy. One button puts it back to the starting data; other presenters' copies are untouched.
+function DemoResetBar({ orgId }) {
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const reset = async () => {
+    if (!window.confirm("Reset your demo company? Everything done in it since the last reset is removed and the starting data is loaded again.")) return;
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch("/api/orgs/demo-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `Reset failed (${r.status}).`);
+      window.location.reload();
+    } catch (e) { setErr(e.message); setBusy(false); }
+  };
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 bg-amber-400/10 border-b border-amber-400/20 text-[12px] text-amber-200" role="region" aria-label="Demo company">
+      <span>Demo company: only you use this copy. Nothing here reaches a real person or takes a payment.</span>
+      <button type="button" onClick={reset} disabled={busy} className="px-2.5 py-1 rounded bg-amber-300 text-black font-bold disabled:opacity-50">{busy ? "Resetting…" : "Reset demo"}</button>
+      {err ? <span className="text-red-300" role="alert">{err}</span> : null}
+    </div>
+  );
+}
+
 // created company (orgs/create/route.js sets requiresPlanSelection:true
 // going forward) until its owner picks a plan or starts its free trial.
 // Pre-existing orgs never have this field set, so they're unaffected —

@@ -49,6 +49,8 @@ export async function GET(req) {
         opsRole: m.opsRole || null,
         // Restricted members work in their own portal (e.g. /ops); the Business OS client sends them there.
         accessScope: m.accessScope || null,
+        // A presenter's own demo copy: the workspace shows a "Reset demo" bar.
+        demoPresenter: !!(org?.isDemo && (m.demoPresenter || org?.demoPresenter === m.email)),
       };
     }),
   });
