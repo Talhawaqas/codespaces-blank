@@ -11,6 +11,7 @@
 import { getOrgCollections } from "../orgs.js";
 import { col, K, scope, currentPolicy, audit, fail, need, oid, sid, PACKAGES, DAY } from "./core.js";
 import { nowIso } from "../commerce/store.js";
+import { affiliateDecision, MIN_PAYOUT } from "./affiliate.js";
 
 let indexed = false;
 async function ledger() {
@@ -20,7 +21,7 @@ async function ledger() {
 }
 const r2 = (n) => Math.round(n * 100) / 100;
 const payDate = (iso) => { const d = new Date(iso); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 15)).toISOString().slice(0, 10); };
-export const entryView = (e) => ({ id: sid(e._id), partnerId: sid(e.partnerId), earner: e.earner || "partner", earnerEmail: e.earnerEmail || null, batchId: sid(e.batchId), oppId: sid(e.oppId), customer: e.customerName, package: e.package, billing: e.billing, paymentId: e.paymentId || null, eligibleAmount: e.eligibleAmount, months: e.months || null, rate: e.rate, amount: e.amount, currency: e.currency, type: e.type, status: e.status, earnedAt: e.earnedAt, expectedPayDate: e.expectedPayDate, policyVersion: e.policyVersion, explanation: e.explanation, relatedId: sid(e.relatedId), approvedBy: e.approvedBy || null, payoutId: sid(e.payoutId) });
+export const entryView = (e) => ({ id: sid(e._id), partnerId: sid(e.partnerId), earner: e.earner || "partner", earnerEmail: e.earnerEmail || null, batchId: sid(e.batchId), oppId: sid(e.oppId), customer: e.customerName, package: e.package, billing: e.billing, paymentId: e.paymentId || null, eligibleAmount: e.eligibleAmount, months: e.months || null, rate: e.rate, amount: e.amount, currency: e.currency, type: e.type, status: e.status, earnedAt: e.earnedAt, holdUntil: e.holdUntil || null, expectedPayDate: e.expectedPayDate, policyVersion: e.policyVersion, explanation: e.explanation, relatedId: sid(e.relatedId), approvedBy: e.approvedBy || null, payoutId: sid(e.payoutId) });
 
 /** Eligibility of a payment date against the partner's termination record. */
 export function terminationAllows(partner, billing, confirmedAt, policy) {
@@ -48,7 +49,13 @@ export async function syncCommissions() {
       if (!(await c.findOne({ ...scope(), kind: K.ledger, dedupeKey: key }))) {
         const base = { ...scope(), kind: K.ledger, dedupeKey: key, partnerId: o.partnerId, oppId: o._id, customerOrgId: o.customer.orgId, customerName: o.customer.name, package: pkg, billing, paymentId: String(pay._id), currency: pay.currency, earnedAt: pay.confirmedAt, policyVersion: policy.version, createdAt: nowIso() };
         let entry;
-        if (!PACKAGES.includes(pkg)) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: `The ${pkg} package is not commissionable under the agreement.` };
+        if (partner.type === "affiliate") {
+          // Affiliate program (SOW 16 Dec 2026): first annual payment only, 30-day hold; termination rules as for partners.
+          const ab = (pay.billingCycle || lic.billingCycle) === "yearly" ? "annual" : "monthly";
+          const term = terminationAllows(partner, ab, pay.confirmedAt, policy);
+          const prior = await c.findOne({ ...scope(), kind: K.ledger, oppId: o._id, type: "earned", billing: "annual" });
+          entry = term.ok ? { ...base, billing: ab, ...affiliateDecision({ pkg, billing: ab, pay, annualDone: !!prior, referredAt: o.referredAt }) } : { ...base, billing: ab, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: `Not commissionable: payment ${term.why}.` };
+        } else if (!PACKAGES.includes(pkg)) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: `The ${pkg} package is not commissionable under the agreement.` };
         else if (Date.parse(pay.confirmedAt) < Date.parse(o.wonAt || o.customer.linkedAt) - 365 * DAY) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: "Payment predates this sale." };
         else {
           const term = terminationAllows(partner, billing, pay.confirmedAt, policy);
@@ -66,7 +73,7 @@ export async function syncCommissions() {
               : { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate, amount: 0, explanation: `The ${policy.monthlyMonths || 10} commissionable months are used up.` };
           }
         }
-        entry.expectedPayDate = entry.amount ? payDate(pay.confirmedAt) : null;
+        entry.expectedPayDate = entry.amount ? payDate(entry.holdUntil || pay.confirmedAt) : null;
         try { const r = await c.insertOne(entry); entry._id = r.insertedId; if (entry.amount) created++; else skipped++; await audit("system:commission", "SALES_COMMISSION_ENTRY", r.insertedId, { paymentId: String(pay._id), amount: entry.amount, type: entry.type }); } catch (e) { if (e.code !== 11000) throw e; }
       }
       if (pay.paymentStatus === "reversed") {
@@ -111,7 +118,9 @@ async function syncOpsLead({ c, policy, payments, subs, db }) {
   if (!ops?.email) return { created, reversed, skipped };
   const home = String(scope().orgId);
   const recent = await payments.find({ kind: "license_payment", amount: { $gt: 0 }, paymentStatus: { $in: ["confirmed", "reversed"] }, confirmedAt: { $gte: new Date(ops.startDate).toISOString() } }, { projection: { orgId: 1 } }).limit(20000).toArray();
-  const orgIds = [...new Map(recent.filter((p) => String(p.orgId) !== home).map((p) => [String(p.orgId), p.orgId])).values()];
+  // Founder decision 16 Dec 2026: the Ops Lead's 5% does not apply to customers referred by affiliates.
+  const affOrgs = new Set((await c.find({ ...scope(), kind: K.opp, affiliate: true, "customer.orgId": { $exists: true } }, { projection: { "customer.orgId": 1 } }).toArray()).map((o) => String(o.customer.orgId)));
+  const orgIds = [...new Map(recent.filter((p) => String(p.orgId) !== home && !affOrgs.has(String(p.orgId))).map((p) => [String(p.orgId), p.orgId])).values()];
   const names = new Map((await db.collection("orgs").find({ _id: { $in: orgIds } }, { projection: { name: 1 } }).toArray()).map((o) => [String(o._id), o.name]));
   for (const orgId of orgIds) {
     const lic = await subs.findOne({ orgId }, { projection: { planId: 1, billingCycle: 1 } }); if (!lic || !PACKAGES.includes(lic.planId)) continue;
@@ -172,7 +181,7 @@ export const batchView = (b) => ({ id: sid(b._id), payee: b.payee ? { kind: b.pa
 /** Owner only: approve individual lines (kept for single corrections; batches are the normal route). */
 export async function approveEntries(ctx, ids) {
   need(ctx, "owner"); const c = await ledger();
-  const r = await c.updateMany({ ...scope(), kind: K.ledger, _id: { $in: (ids || []).map(oid) }, status: "earned", batchId: null, earnerEmail: { $ne: ctx.email } }, { $set: { status: "approved", approvedBy: ctx.email, approvedAt: nowIso() } });
+  const r = await c.updateMany({ ...scope(), kind: K.ledger, _id: { $in: (ids || []).map(oid) }, status: "earned", batchId: null, earnerEmail: { $ne: ctx.email }, $or: [{ holdUntil: null }, { holdUntil: { $lte: nowIso() } }] }, { $set: { status: "approved", approvedBy: ctx.email, approvedAt: nowIso() } });
   await audit(ctx.email, "SALES_COMMISSION_APPROVED", null, { count: r.modifiedCount }); return { approved: r.modifiedCount };
 }
 
@@ -184,9 +193,10 @@ export async function prepareBatch(ctx, { payee, currency, note }) {
   const policy = await currentPolicy(); const pe = payee.kind === "ops" ? { kind: "ops", email: policy.opsLead?.email } : { kind: "partner", partnerId: oid(payee.partnerId) };
   if (pe.kind === "ops" && !pe.email) fail(409, "The team member's commission is not set up.", "NO_OPS");
   const cur = String(currency || "").toUpperCase(); if (!/^[A-Z]{3}$/.test(cur)) fail(400, "Choose the currency.", "CURRENCY");
-  const entries = await c.find({ ...scope(), kind: K.ledger, ...payeeFilter(pe), status: "earned", currency: cur, amount: { $ne: 0 }, batchId: null }).toArray();
+  const entries = await c.find({ ...scope(), kind: K.ledger, ...payeeFilter(pe), status: "earned", currency: cur, amount: { $ne: 0 }, batchId: null, $or: [{ holdUntil: null }, { holdUntil: { $lte: nowIso() } }] }).toArray();
   if (!entries.length) fail(409, "Nothing earned to pay in this currency.", "NOTHING_TO_PAY");
   const amount = r2(entries.reduce((n, e) => n + e.amount, 0)); if (amount <= 0) fail(409, "Reversals exceed commission; nothing to pay this time.", "NEGATIVE");
+  if (pe.kind === "partner" && MIN_PAYOUT[cur] && amount < MIN_PAYOUT[cur]) { const pp = await c.findOne({ ...scope(), kind: K.partner, _id: pe.partnerId }, { projection: { type: 1 } }); if (pp?.type === "affiliate") fail(409, `Below the affiliate minimum payout of ${cur} ${MIN_PAYOUT[cur]}; the balance carries forward.`, "BELOW_MINIMUM"); }
   const doc = { ...scope(), kind: K.payout, payee: pe, partnerId: pe.partnerId || null, currency: cur, amount, status: "prepared", entryIds: entries.map((e) => e._id), preparedBy: ctx.email, preparedAt: nowIso(), note: String(note || "").slice(0, 500) || null, createdAt: nowIso() };
   const r = await c.insertOne(doc);
   const u = await c.updateMany({ _id: { $in: doc.entryIds }, status: "earned", batchId: null }, { $set: { batchId: r.insertedId } });

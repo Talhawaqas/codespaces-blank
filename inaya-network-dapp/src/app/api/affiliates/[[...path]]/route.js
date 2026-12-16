@@ -1,0 +1,34 @@
+// app/api/affiliates/[[...path]]/route.js -- Affiliate & Partner Program API.
+// POST /apply is public (rate-limited). Everything else resolves the affiliate from the Inaya session; nothing a client
+// sends can widen what it sees, and no client value sets a commission or a partner.
+import { NextResponse } from "next/server";
+import { SalesError, partnerFromRequest, createSupport } from "../../../../lib/salesPortal/core.js";
+import * as A from "../../../../lib/salesPortal/affiliate.js";
+import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
+
+export const dynamic = "force-dynamic";
+const ok = (d) => NextResponse.json(d);
+function err(e) { if (e instanceof SalesError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status }); console.error("affiliates api:", e); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
+async function body(req) { try { return await req.json(); } catch { return {}; } }
+
+export async function GET(req) {
+  try { const p = await partnerFromRequest(req, { type: "affiliate" }); return ok(await A.dashboard(p)); } catch (e) { return err(e); }
+}
+
+export async function POST(req, { params }) {
+  try {
+    const path = (await params)?.path || []; const b = await body(req); const [a] = path;
+    if (a === "apply") {
+      try {
+        await checkRateLimit({ action: "affiliate-apply-ip", key: getClientIp(req), max: 5, windowMs: 60 * 60 * 1000 });
+        await checkRateLimit({ action: "affiliate-apply-email", key: String(b.email || "").toLowerCase().slice(0, 200), max: 3, windowMs: 24 * 60 * 60 * 1000 });
+      } catch { return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 }); }
+      return ok(await A.apply(b));
+    }
+    const p = await partnerFromRequest(req, { type: "affiliate" });
+    if (a === "terms") return ok(await A.acceptTerms(p, b));
+    if (a === "referrals") return ok(await A.registerReferral(p, b));
+    if (a === "support") return ok({ request: await createSupport(p, b) });
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  } catch (e) { return err(e); }
+}

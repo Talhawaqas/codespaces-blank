@@ -35,7 +35,7 @@ import { ORG_VERTICALS } from "../../../../lib/industry-config.js";
 
 export async function POST(req) {
   try {
-    const { orgName, ownerEmail: rawEmail, vertical: rawVertical } = await req.json();
+    const { orgName, ownerEmail: rawEmail, vertical: rawVertical, referralCode } = await req.json();
     const name = String(orgName || "").trim();
     if (!name) return NextResponse.json({ error: "Company name is required." }, { status: 400 });
     // Healthcare & Legal Expansion SOW — the company-type picker at signup.
@@ -111,6 +111,10 @@ export async function POST(req) {
         invitedAt: now,
         joinedAt: now,
       });
+      // Affiliate & Partner Program: attach a referral (link cookie or typed code) to the NEW company. Checked on the
+      // server; doubtful claims go to review; never blocks signup (attachAtSignup does not throw).
+      const A = await import("../../../../lib/salesPortal/affiliate.js");
+      if (A.affiliateOn()) await A.attachAtSignup({ orgId, orgName: name, ownerEmail, cookieCode: A.parseRefCookie(req.cookies?.get?.(A.REF_COOKIE)?.value)?.code || null, typedCode: A.normCode(referralCode) });
     }
 
     // Already signed in (e.g. Google) — identity is already verified, no
