@@ -24,6 +24,7 @@ const SECTIONS = [
   ["/admin/cleanup", "Cleanup (storage, test companies)"],
   ["/admin/status", "Public status page"],
   ["/admin/switchover", "Switch to Inaya (assisted)"],
+  ["/admin/demo-company", "Demo company"],
   ["/admin/billing", "Billing & invoices"],
   ["/admin/leads", "Leads (outreach)"],
   ["/admin/dataroom", "Data Room"],
