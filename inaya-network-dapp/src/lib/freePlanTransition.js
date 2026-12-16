@@ -22,6 +22,8 @@ export const HIGH_TOUCH = { members: 5, actions90d: 500, plans: ["business", "en
 // Internal / test accounts: Inaya's own domain and reserved test domains (RFC 2606/6761). Anything else that looks
 // internal is NOT guessed: the founder marks it exempt in the admin report (setTransitionExempt), which is audited.
 const INTERNAL_DOMAINS = ["inayanetwork.com"];
+/** Inaya's own company (sales/ops home company and the support desk company). */
+export const inayaOwnCompanyIds = () => [...new Set([process.env.SALES_HOME_ORG_ID || "6a77f7e863e4b60eafb658b3", process.env.INAYA_SUPPORT_ORG_ID].filter(Boolean).map(String))];
 const TEST_DOMAIN_RE = /\.(test|example|invalid|localhost)$|^example\.(com|org|net)$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -42,6 +44,8 @@ export function classifyCompany({ org, sub = null, pendingRequests = 0 }, now = 
   const email = String(org?.ownerEmail || "").trim().toLowerCase();
   const dom = domainOf(email);
   if (INTERNAL_DOMAINS.includes(dom) || TEST_DOMAIN_RE.test(dom)) return { category: "internal", reasons: ["internal_or_test_domain"] };
+  // Inaya's own company runs /ops, /sales and the support desk; restricting it would lock Inaya's staff out (16 Dec 2026).
+  if (org?._id && inayaOwnCompanyIds().includes(String(org._id))) return { category: "internal", reasons: ["inaya_own_company"] };
   if (org?.transitionExempt?.at) return { category: "exempt", reasons: ["admin_exempt"] };
 
   if (sub?.licenseId) {

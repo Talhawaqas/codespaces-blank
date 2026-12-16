@@ -125,3 +125,10 @@ test("CSV export is formula-safe and timestamped", async () => {
   assert.match(csv, /^# generated \d{4}-/);
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));
 });
+
+test("Inaya's own company (sales/ops home and support desk) is internal even with a Gmail owner", async () => {
+  const { classifyCompany, inayaOwnCompanyIds } = await import("../src/lib/freePlanTransition.js");
+  const home = inayaOwnCompanyIds()[0];
+  assert.deepEqual(classifyCompany({ org: { _id: home, ownerEmail: "founder@gmail.com", plan: null } }), { category: "internal", reasons: ["inaya_own_company"] });
+  assert.equal(classifyCompany({ org: { _id: "0123456789abcdef01234567", ownerEmail: "founder@gmail.com", plan: null } }).category, "eligible");
+});
