@@ -34,7 +34,8 @@ export default function FreePlanTransitionPage() {
     const on = r.category !== "exempt";
     const reason = on ? window.prompt(`Reason for exempting ${r.name} from the transition:`) : "";
     if (on && !reason) return;
-    try { await api("/api/admin/free-plan-transition", { orgId: r.orgId, exempt: on, reason }); await load(); } catch (e) { setErr(e.message); }
+    const until = on ? (window.prompt("Extend until which date? (YYYY-MM-DD, Pakistan time). Leave empty for a permanent exemption.") || "").trim() : "";
+    try { await api("/api/admin/free-plan-transition", { orgId: r.orgId, exempt: on, reason, until: until || null }); await load(); } catch (e) { setErr(e.message); }
   }
 
   async function noPay(r) {
@@ -79,7 +80,7 @@ export default function FreePlanTransitionPage() {
             <tr key={r.orgId} className="border-t border-white/5">
               <td className="p-2 text-white">{r.name}{r.newSinceLastReview && <span className="ml-1 text-[10px] text-sky-300">new</span>}</td>
               <td className="p-2">{r.contactEmail || "—"}</td>
-              <td className={`p-2 font-bold ${CAT[r.category]}`}>{r.category}</td>
+              <td className={`p-2 font-bold ${CAT[r.category]}`}>{r.category}{r.exemptUntil && r.category === "exempt" ? <span className="block font-normal text-[10px]">until {new Date(r.exemptUntil).toLocaleDateString()}</span> : null}</td>
               <td className="p-2">{r.reasons.join(", ")}</td>
               <td className="p-2">{r.segment ? <span title={r.segmentReason}>{SEG[r.segment]}</span> : "—"}</td>
               <td className="p-2">{r.members}</td><td className="p-2">{r.actions30d} / {r.actions90d}</td>

@@ -132,3 +132,17 @@ test("Inaya's own company (sales/ops home and support desk) is internal even wit
   assert.deepEqual(classifyCompany({ org: { _id: home, ownerEmail: "founder@gmail.com", plan: null } }), { category: "internal", reasons: ["inaya_own_company"] });
   assert.equal(classifyCompany({ org: { _id: "0123456789abcdef01234567", ownerEmail: "founder@gmail.com", plan: null } }).category, "eligible");
 });
+
+test("an extension keeps a company exempt only until its end date (end of that day, Pakistan time)", async () => {
+  const T = await import("../src/lib/freePlanTransition.js");
+  const base = { _id: "000000000000000000000abc", ownerEmail: "owner@customer-shop.com", plan: null, requiresPlanSelection: true };
+  const until = "2027-01-14T18:59:59.999Z"; // 14 Jan 2027 23:59:59.999 PKT
+  const org = { ...base, transitionExempt: { at: "2026-12-16T00:00:00Z", by: "admin", reason: "arranging payment", until } };
+  assert.deepEqual(T.classifyCompany({ org }, new Date("2027-01-10T00:00:00Z")), { category: "exempt", reasons: ["admin_extension"] });
+  const after = T.classifyCompany({ org }, new Date("2027-01-14T19:00:00Z"));
+  assert.equal(after.category, "eligible"); assert.ok(after.reasons.includes("extension_ended"));
+  assert.equal(T.classifyCompany({ org: { ...base, transitionExempt: { at: "x", reason: "r" } } }).category, "exempt", "no date = permanent");
+  assert.equal(T.extensionEnd("2027-01-14", new Date("2026-12-16T00:00:00Z")), until);
+  assert.equal(T.extensionEnd("2026-01-01", new Date("2026-12-16T00:00:00Z")), null, "past date refused");
+  assert.equal(T.extensionEnd("14/01/2027"), null);
+});

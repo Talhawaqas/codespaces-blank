@@ -46,7 +46,11 @@ export function classifyCompany({ org, sub = null, pendingRequests = 0 }, now = 
   if (INTERNAL_DOMAINS.includes(dom) || TEST_DOMAIN_RE.test(dom)) return { category: "internal", reasons: ["internal_or_test_domain"] };
   // Inaya's own company runs /ops, /sales and the support desk; restricting it would lock Inaya's staff out (16 Dec 2026).
   if (org?._id && inayaOwnCompanyIds().includes(String(org._id))) return { category: "internal", reasons: ["inaya_own_company"] };
-  if (org?.transitionExempt?.at) return { category: "exempt", reasons: ["admin_exempt"] };
+  // An exemption is permanent, or an extension that ends on `until` (founder, 16 Dec 2026: extensions case by case,
+  // no fixed limit). Once it ends the company is classified as if it had never been exempt.
+  const ex = org?.transitionExempt;
+  if (ex?.at && (!ex.until || now < new Date(ex.until))) return { category: "exempt", reasons: [ex.until ? "admin_extension" : "admin_exempt"] };
+  if (ex?.until) reasons.push("extension_ended");
 
   if (sub?.licenseId) {
     const eff = effectiveState(sub, now);
@@ -136,7 +140,7 @@ export async function buildTransitionReport({ now = new Date(), since = null, or
     const dup = email && emailCount.get(email) > 1;
     const seg = ["eligible", "review"].includes(category) ? segmentOf({ category, members: m, actions30d: n30, actions90d: n90, plan: org.plan || null }) : null;
     return {
-      orgId: id, name: org.name || "", contactEmail: email || null, category, reasons: dup ? [...reasons, "shared_contact_email"] : reasons,
+      orgId: id, name: org.name || "", contactEmail: email || null, exemptUntil: org.transitionExempt?.until || null, category, reasons: dup ? [...reasons, "shared_contact_email"] : reasons,
       segment: seg?.segment || null, segmentReason: seg?.reason || null, members: m, actions30d: n30, actions90d: n90,
       lastActivityAt: lastM.get(id)?.last || null, plan: org.plan || null, billingRegion: org.billingRegion || null,
       createdAt: org.createdAt || null, newSinceLastReview: !!(since && org.createdAt && ms(org.createdAt) > ms(since)),
@@ -176,16 +180,29 @@ export function reportCsv(report) {
   return [`# generated ${report.generatedAt}`, cols.join(","), ...report.rows.map(flat).map((r) => cols.map((c) => cell(r[c])).join(","))].join("\n");
 }
 
-/** Admin: mark (or clear) a company as exempt from the transition, with a reason. Audited. */
-export async function setTransitionExempt({ orgId, exempt, reason, actor }) {
+/** Pure. The moment an extension ends: the end of the given day (YYYY-MM-DD), Pakistan time. null if not a valid future date. */
+export function extensionEnd(day, now = new Date()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) return null;
+  const end = new Date(`${day}T23:59:59.999+05:00`);
+  return Number.isNaN(end.getTime()) || end <= now ? null : end.toISOString();
+}
+
+/**
+ * Admin: mark (or clear) a company as exempt from the transition, with a reason. Audited.
+ * `until` (YYYY-MM-DD, optional) makes it a time-limited extension: access stays open to the end of that day (PKT).
+ */
+export async function setTransitionExempt({ orgId, exempt, reason, until = null, actor }) {
   const { orgs } = await getOrgCollections();
   const { toObjectId } = await import("./orgs.js");
   const { logOrgActivity } = await import("./org-activity-log.js");
   const why = String(reason || "").trim().slice(0, 300);
   if (exempt && !why) return { error: "A reason is required.", status: 400 };
-  const r = await orgs.updateOne({ _id: toObjectId(orgId) }, exempt ? { $set: { transitionExempt: { at: new Date().toISOString(), by: actor, reason: why } } } : { $unset: { transitionExempt: "" } });
+  const end = until ? extensionEnd(until) : null;
+  if (until && !end) return { error: "The extension date must be a future date (YYYY-MM-DD).", status: 400 };
+  const r = await orgs.updateOne({ _id: toObjectId(orgId) }, exempt ? { $set: { transitionExempt: { at: new Date().toISOString(), by: actor, reason: why, ...(end ? { until: end } : {}) } } } : { $unset: { transitionExempt: "" } });
+  try { (await import("./licensing/gate.js")).invalidateFreeAccessCache(orgId); } catch { /* the 15 s cache expires on its own */ }
   if (!r.matchedCount) return { error: "Company not found.", status: 404 };
-  await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail: actor, action: exempt ? "TRANSITION_EXEMPT_SET" : "TRANSITION_EXEMPT_CLEARED", previousState: null, newState: null, metadata: { reason: why || null } }).catch(() => {});
+  await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail: actor, action: exempt ? "TRANSITION_EXEMPT_SET" : "TRANSITION_EXEMPT_CLEARED", previousState: null, newState: null, metadata: { reason: why || null, until: end } }).catch(() => {});
   return { ok: true };
 }
 
