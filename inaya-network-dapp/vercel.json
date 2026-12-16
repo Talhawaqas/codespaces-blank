@@ -164,5 +164,10 @@
       "path": "/api/cron/connect",
       "schedule": "*/5 * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main-8783hm": false
+    }
+  }
 }
