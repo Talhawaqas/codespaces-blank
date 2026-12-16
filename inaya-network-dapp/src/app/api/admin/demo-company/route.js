@@ -1,12 +1,14 @@
-// /api/admin/demo-company -- launch gap 7.1: the fictional demo company for showing Business OS (admin session only).
-//   GET                                         -> status
-//   POST { action: "create", presenters }       -> builds it (presenters: emails added as admins)
-//   POST { action: "reset", presenters? }       -> deletes and rebuilds it from the same fictional data
-//   POST { action: "remove", confirm: "REMOVE" } -> deletes it
+// /api/admin/demo-company -- the fictional demo company for showing Business OS (admin session only).
+// Each presenter has their own copy, so demos can run at the same time (S5).
+//   GET                                                   -> every copy
+//   POST { action: "create", presenters }                 -> a copy for each presenter who has none yet
+//   POST { action: "reset", orgId }                       -> resets one copy to the starting data (in place)
+//   POST { action: "reset" }                              -> resets every copy
+//   POST { action: "remove", confirm: "REMOVE", orgId? }  -> deletes one copy, or every copy
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
 import { adminActorName } from "../../../../lib/licensing/config.js";
-import { demoStatus, buildDemo, removeDemo, DEMO_COUNTS, DEMO_NAME } from "../../../../lib/demoCompany.js";
+import { demoStatus, buildDemo, resetDemo, resetAll, removeDemo, DEMO_COUNTS, DEMO_NAME } from "../../../../lib/demoCompany.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -23,7 +25,7 @@ export async function POST(req) {
   let b; try { b = await req.json(); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
   const actor = adminActorName();
   if (b?.action === "create") return out(await buildDemo({ presenters: b.presenters ?? [], actor }));
-  if (b?.action === "reset") return out(await buildDemo({ presenters: b.presenters ?? null, reset: true, actor }));
-  if (b?.action === "remove") { if (b.confirm !== "REMOVE") return out({ error: "Type REMOVE to confirm.", status: 400 }); return out(await removeDemo({ actor })); }
+  if (b?.action === "reset") return out(b.orgId ? await resetDemo({ orgId: b.orgId, actor }) : await resetAll({ actor }));
+  if (b?.action === "remove") { if (b.confirm !== "REMOVE") return out({ error: "Type REMOVE to confirm.", status: 400 }); return out(await removeDemo({ orgId: b.orgId || null, actor })); }
   return out({ error: "Unknown action.", status: 400 });
 }

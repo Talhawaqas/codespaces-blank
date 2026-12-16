@@ -16,39 +16,61 @@ test("demo data is fictional: every email on a reserved .test domain, every phon
   for (const p of json.match(/\+1 \d{3} \d{4}/g) || []) assert.match(p, /^\+1 555 /);
 });
 
-test("build, refuse a second build, reset back to the same baseline, keep presenters", async () => {
+test("each presenter gets their own copy; reset is in place and only touches that copy", async () => {
   await D.removeDemo({ actor: "test" });
   const r = await D.buildDemo({ presenters: "presenter-a@example.test, presenter-b@example.test", actor: "test" });
-  assert.equal(r.ok, true, r.error); assert.equal(r.status, "COMPLETED");
-  const st = await D.demoStatus(); assert.equal(st.exists, true); assert.equal(st.productCount, D.DEMO_COUNTS.products);
-  assert.deepEqual(st.presenters.sort(), ["presenter-a@example.test", "presenter-b@example.test"]);
-  const d = await db(); const oid = (await d.collection("orgs").findOne({ isDemo: true }))._id;
-  assert.equal(await d.collection("suppliers").countDocuments({ orgId: oid }), D.DEMO_COUNTS.suppliers);
-  assert.equal(await d.collection("org_members").countDocuments({ orgId: oid, role: "admin" }), 2);
-  const org = await d.collection("orgs").findOne({ _id: oid });
-  assert.equal(org.features?.FEATURE_COMMERCE, true, "the demo shop has Point of Sale switched on");
+  assert.equal(r.ok, true, r.error); assert.equal(r.built.length, 2); assert.equal(r.built[0].status, "COMPLETED");
+  const st = await D.demoStatus(); assert.equal(st.exists, true); assert.equal(st.copies.length, 2);
+  for (const c of st.copies) assert.equal(c.productCount, D.DEMO_COUNTS.products);
+  const d = await db();
+  const a = st.copies.find((c) => c.presenter === "presenter-a@example.test"); const b = st.copies.find((c) => c.presenter === "presenter-b@example.test");
+  const oa = (await import("../src/lib/orgs.js")).toObjectId(a.orgId); const ob = (await import("../src/lib/orgs.js")).toObjectId(b.orgId);
+  assert.equal(await d.collection("suppliers").countDocuments({ orgId: oa }), D.DEMO_COUNTS.suppliers);
+  assert.equal(await d.collection("org_members").countDocuments({ orgId: oa, role: "admin" }), 1, "only its own presenter");
+  assert.equal(await d.collection("org_members").countDocuments({ orgId: oa, email: "presenter-b@example.test" }), 0, "B is not in A's copy");
+  const org = await d.collection("orgs").findOne({ _id: oa });
+  assert.equal(org.features?.FEATURE_COMMERCE, true); assert.match(org.ownerEmail, /@inaya-demo\.test$/); assert.match(org.name, /presenter-a/);
   const { getSettings } = await import("../src/lib/commerce/store.js");
-  const cs = await getSettings(String(oid)); assert.equal(cs.currency, "USD"); assert.equal(cs.timezone, "America/New_York");
-  assert.equal((await D.buildDemo({ actor: "test" })).status, 409, "no second demo");
-  // A presenter changes things during a demo; reset restores the baseline.
-  await d.collection("products").deleteMany({ orgId: oid, sku: { $in: ["MLK-1L", "EGG-12"] } });
-  await d.collection("products").insertOne({ orgId: oid, sku: "JUNK", name: "Added in a demo" });
-  const again = await D.buildDemo({ reset: true, actor: "test" });
-  assert.equal(again.ok, true, again.error); assert.equal(again.reset, true); assert.ok(again.removedRecords > 0);
-  const st2 = await D.demoStatus(); assert.equal(st2.productCount, D.DEMO_COUNTS.products); assert.equal(st2.presenters.length, 2, "presenters kept");
-  assert.equal(await d.collection("products").countDocuments({ orgId: oid }), 0, "the old company's records are gone");
-  assert.equal(await d.collection("orgs").countDocuments({ isDemo: true }), 1);
-  assert.equal((await D.buildDemo({ presenters: "not-an-email", reset: true, actor: "test" })).status, 400);
+  const cs = await getSettings(a.orgId); assert.equal(cs.currency, "USD"); assert.equal(cs.timezone, "America/New_York");
+  // Adding the same presenter again builds nothing new.
+  const again = await D.buildDemo({ presenters: "presenter-a@example.test", actor: "test" });
+  assert.equal(again.built.length, 0); assert.deepEqual(again.existing, ["presenter-a@example.test"]);
+  // A changes things during a demo; B does too.
+  await d.collection("products").deleteMany({ orgId: oa, sku: { $in: ["MLK-1L", "EGG-12"] } });
+  await d.collection("products").insertOne({ orgId: oa, sku: "JUNK", name: "Added in A's demo" });
+  await d.collection("products").insertOne({ orgId: ob, sku: "BJUNK", name: "Added in B's demo" });
+  // A resets their own copy; the company id stays, so A stays on it.
+  const rr = await D.presenterReset({ orgId: a.orgId, email: "presenter-a@example.test" });
+  assert.equal(rr.ok, true, rr.error); assert.ok(rr.removedRecords > 0); assert.equal(rr.orgId, a.orgId);
+  assert.equal(await d.collection("products").countDocuments({ orgId: oa }), D.DEMO_COUNTS.products);
+  assert.equal(await d.collection("products").countDocuments({ orgId: oa, sku: "JUNK" }), 0);
+  assert.equal(await d.collection("org_members").countDocuments({ orgId: oa, email: "presenter-a@example.test" }), 1, "presenter kept");
+  assert.equal(await d.collection("products").countDocuments({ orgId: ob, sku: "BJUNK" }), 1, "B's copy untouched");
+  // Nobody else may reset A's copy.
+  assert.equal((await D.presenterReset({ orgId: a.orgId, email: "presenter-b@example.test" })).status, 403);
+  assert.equal((await D.presenterReset({ orgId: a.orgId, email: org.ownerEmail })).status, 403);
+  // Reset all (admin) restores B too.
+  const all = await D.resetAll({ actor: "test" }); assert.equal(all.ok, true); assert.equal(all.copies, 2);
+  assert.equal(await d.collection("products").countDocuments({ orgId: ob, sku: "BJUNK" }), 0);
+  assert.equal((await D.buildDemo({ presenters: "not-an-email", actor: "test" })).status, 400);
+  // Remove one copy only.
+  const rm = await D.removeDemo({ orgId: b.orgId, actor: "test" }); assert.equal(rm.copies, 1);
+  assert.equal((await D.listDemos()).length, 1); assert.equal(await d.collection("products").countDocuments({ orgId: ob }), 0);
 });
 
-test("only the demo company can be deleted by it", async () => {
-  const d = await db();
+test("a presenter reset is refused on a real company, even if a member is flagged", async () => {
+  const d = await db(); const { toObjectId } = await import("../src/lib/orgs.js");
   const real = (await d.collection("orgs").insertOne({ name: "Real Co", ownerEmail: "owner@realco.com", isDemo: true, createdAt: new Date().toISOString() })).insertedId;
+  await d.collection("org_members").insertOne({ orgId: real, email: "presenter-a@example.test", role: "admin", status: "active", demoPresenter: true });
+  await d.collection("products").insertOne({ orgId: real, sku: "REAL", name: "Real product" });
   try {
-    await D.removeDemo({ actor: "test" }); // removes the genuine demo (test-domain owner)
-    assert.equal(await d.collection("orgs").countDocuments({ _id: real }), 1, "a company with a real owner is never touched, even if flagged");
+    assert.equal((await D.presenterReset({ orgId: String(real), email: "presenter-a@example.test" })).status, 403);
+    assert.equal((await D.resetDemo({ orgId: String(real), actor: "test" })).status, 404);
+    await D.removeDemo({ actor: "test" });
+    assert.equal(await d.collection("orgs").countDocuments({ _id: real }), 1, "a company with a real owner is never touched");
+    assert.equal(await d.collection("products").countDocuments({ orgId: real }), 1);
     assert.equal((await D.demoStatus()).exists, false);
-  } finally { await d.collection("orgs").deleteOne({ _id: real }); }
+  } finally { await d.collection("orgs").deleteOne({ _id: real }); await d.collection("org_members").deleteMany({ orgId: real }); await d.collection("products").deleteMany({ orgId: real }); void toObjectId; }
 });
 
 test("production never mails reserved demo/test addresses; real addresses are unaffected", async () => {
