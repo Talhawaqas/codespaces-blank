@@ -1,6 +1,7 @@
 // app/status/page.js -- public service status (Launch Readiness 4.3). Server-rendered from lib/publicStatus.js.
 // Shows each area's state and the incident / maintenance notes the founder wrote. No internal details.
 import { getPublicStatus } from "../../lib/publicStatus.js";
+import { getUptimeSummary } from "../../lib/uptime.js";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Service status | Inaya Network", description: "Current status of Inaya Business OS services, incidents and planned maintenance." };
@@ -17,6 +18,7 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString("en-US", { timeZone: "
 export default async function StatusPage() {
   let s;
   try { s = await getPublicStatus(); } catch { s = null; }
+  const up = await getUptimeSummary().catch(() => null);
   const overall = s?.overall || "degraded";
   const [bannerText, bannerTone] = s ? BANNER[overall] : ["We can't check service status right now. Please try again in a few minutes.", BANNER.degraded[1]];
   const labelFor = Object.fromEntries((s?.areas || []).map((a) => [a.key, a.label]));
@@ -47,6 +49,20 @@ export default async function StatusPage() {
             ))}
           </ul>
         ) : null}
+        <h2 className="text-lg font-bold mt-10 mb-3">Uptime</h2>
+        {up?.since ? (
+          <div className="border border-white/10 rounded-xl p-4">
+            <div className="flex flex-wrap gap-6">
+              <p><span className="block text-2xl font-black text-white">{up.last30 != null ? `${up.last30.toFixed(2)}%` : "–"}</span><span className="text-[12px] text-[#94a3b8]">last 30 days</span></p>
+              <p><span className="block text-2xl font-black text-white">{up.last90 != null ? `${up.last90.toFixed(2)}%` : "–"}</span><span className="text-[12px] text-[#94a3b8]">last 90 days</span></p>
+              <p><span className="block text-2xl font-black text-white">{up.target}%</span><span className="text-[12px] text-[#94a3b8]">our monthly target</span></p>
+            </div>
+            <div className="flex gap-[2px] mt-4 h-8 items-end" aria-label="Uptime per day, oldest first">
+              {up.days.map((d) => <span key={d.day} title={`${d.day}: ${d.percent != null ? d.percent.toFixed(2) + "%" : "no data"}`} className={`flex-1 h-full rounded-sm ${d.percent == null ? "bg-white/10" : d.percent >= up.target ? "bg-emerald-400" : d.percent >= 99 ? "bg-amber-400" : "bg-red-500"}`} />)}
+            </div>
+            <p className="text-[12px] text-[#64748b] mt-3">Measured every minute since {when(up.since)}: the database must answer and the public site must load. A failed check counts as down, and so do two or more missed checks in a row. Times are UTC days.</p>
+          </div>
+        ) : <p className="text-sm text-[#94a3b8]">Minute-by-minute uptime measurement is starting. Figures appear here after the first day.</p>}
         <h2 className="text-lg font-bold mt-10 mb-3">Current incidents and maintenance</h2>
         {open.length ? <ul className="space-y-3">{open.map((n) => <Note key={n.id} n={n} />)}</ul> : <p className="text-sm text-[#94a3b8]">Nothing to report.</p>}
         <h2 className="text-lg font-bold mt-10 mb-3">Recent history</h2>

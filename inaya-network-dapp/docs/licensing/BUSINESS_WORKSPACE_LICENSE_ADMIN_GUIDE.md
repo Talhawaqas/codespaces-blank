@@ -22,7 +22,7 @@ Renewal rule: a payment always extends from the previous paid-through date, also
 
 ## Grace period and suspension
 - A payment is due at the end of its due date (PKT). Next, the company is in grace for **14 days** with normal access. Owners and Admins get a notice when the payment becomes overdue and then **a reminder every day** (e-mail and in-app): "X days remaining until your license is suspended", with the exact deadline; the last day says "1 day remaining". Each day is sent once, even if the job runs again.
-- At the end of grace the company is suspended **only if automatic suspension is on** (`LICENSE_AUTO_SUSPEND=on`). While it is off (current production setting) the register shows "suspension due (dry run)" and access stays normal.
+- At the end of grace the company is suspended **only if automatic suspension is on** (`LICENSE_AUTO_SUSPEND=on`; on in production since 17 Nov 2026). While it is off the register shows "suspension due (dry run)" and access stays normal.
 - **Extend grace**: 1–30 days with a reason; lifts an automatic suspension if the new deadline is in the future.
 - **Suspend** manually (reason required). **Reactivate without payment** gives access until a chosen date (at most 30 days) with a reason.
 - Suspension never deletes anything. The company keeps Billing, Help & Support, data export and read-only document download.

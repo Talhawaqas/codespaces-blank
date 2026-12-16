@@ -182,7 +182,7 @@ export default function PricingPage() {
           </div>
           <div>
             <p className="text-white font-bold mb-1">All Plans Include</p>
-            <p>End-to-end encryption, decentralized infrastructure, 99.9% uptime.</p>
+            <p>End-to-end encryption, decentralized infrastructure, <a href="/status" className="underline">99.9% uptime</a>.</p>
           </div>
         </div>
         ) : (
@@ -201,7 +201,7 @@ export default function PricingPage() {
           </div>
           <div>
             <p className="text-white font-bold mb-1">All Plans Include</p>
-            <p>End-to-end encryption, decentralized infrastructure, 99.9% uptime.</p>
+            <p>End-to-end encryption, decentralized infrastructure, <a href="/status" className="underline">99.9% uptime</a>.</p>
           </div>
         </div>
         )}

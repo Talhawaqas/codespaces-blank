@@ -167,6 +167,10 @@
     {
       "path": "/api/cron/founders-journey",
       "schedule": "17 21 * * *"
+    },
+    {
+      "path": "/api/cron/uptime",
+      "schedule": "* * * * *"
     }
   ],
   "git": {
