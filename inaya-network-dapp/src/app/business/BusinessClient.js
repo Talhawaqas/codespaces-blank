@@ -563,6 +563,10 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
   // is what stops a generic company's workspace from showing modules that
   // don't apply to their business at all.
   const [vertical, setVertical] = useState("general");
+  // Affiliate & Partner Program: a partner code from the referral link (?ref=) or typed by the customer. Optional; the
+  // server checks it and never takes a commission or partner from the browser.
+  const [refCode, setRefCode] = useState(""); const [showRef, setShowRef] = useState(false);
+  useEffect(() => { const r = new URLSearchParams(window.location.search).get("ref"); if (r && /^[A-Za-z0-9]{4,12}$/.test(r)) { setRefCode(r.toUpperCase()); setShowRef(true); } }, []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -684,7 +688,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
     setFallbackUrl("");
     try {
       if (mode === "create") {
-        const data = await api("/api/orgs/create", { method: "POST", body: JSON.stringify({ orgName, ownerEmail: email, vertical }) });
+        const data = await api("/api/orgs/create", { method: "POST", body: JSON.stringify({ orgName, ownerEmail: email, vertical, ...(refCode ? { referralCode: refCode } : {}) }) });
         setMessage(data.emailSent ? "Company created — check your email for a sign-in link." : "Company created.");
         if (data.loginUrl) setFallbackUrl(data.loginUrl);
       } else {
@@ -831,6 +835,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
                   <option value="education">School / college (Education OS)</option>
                   <option value="hospitality">Restaurant / cafe / catering (Hospitality OS)</option>
                 </select>
+                {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-secondary)] underline">Referred by an Inaya partner?</button>}
               </>
             )}
             <input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="you@company.com" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
@@ -1039,6 +1044,10 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
 function CreateCompanyPrompt({ email, onCreated, onLogout }) {
   const [orgName, setOrgName] = useState("");
   const [vertical, setVertical] = useState("general");
+  // Affiliate & Partner Program: a partner code from the referral link (?ref=) or typed by the customer. Optional; the
+  // server checks it and never takes a commission or partner from the browser.
+  const [refCode, setRefCode] = useState(""); const [showRef, setShowRef] = useState(false);
+  useEffect(() => { const r = new URLSearchParams(window.location.search).get("ref"); if (r && /^[A-Za-z0-9]{4,12}$/.test(r)) { setRefCode(r.toUpperCase()); setShowRef(true); } }, []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -1047,7 +1056,7 @@ function CreateCompanyPrompt({ email, onCreated, onLogout }) {
     setSubmitting(true);
     setError("");
     try {
-      await api("/api/orgs/create", { method: "POST", body: JSON.stringify({ orgName, vertical }) });
+      await api("/api/orgs/create", { method: "POST", body: JSON.stringify({ orgName, vertical, ...(refCode ? { referralCode: refCode } : {}) }) });
       onCreated();
     } catch (err) {
       setError(err.message);
@@ -1085,6 +1094,7 @@ function CreateCompanyPrompt({ email, onCreated, onLogout }) {
           <option value="education">School / college (Education OS)</option>
                 <option value="hospitality">Restaurant / cafe / catering (Hospitality OS)</option>
         </select>
+        {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-secondary)] underline">Referred by an Inaya partner?</button>}
         <button disabled={submitting} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">
           {submitting ? "Creating…" : "Create company"}
         </button>

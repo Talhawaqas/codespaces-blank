@@ -16,7 +16,8 @@ import { getOrgCollections, normalizeEmail, isValidEmail } from "../orgs.js";
 import { nowIso } from "../commerce/store.js";
 import { col, K, scope, fail, need, oid, sid, t, audit, dupKeys, protection, currentPolicy, leadView, partnerView, FREE_MAIL, partnerById, DAY } from "./core.js";
 
-export const AFFILIATE_TERMS_VERSION = "1.0 (16 Dec 2026)";
+import { AFFILIATE_TERMS_VERSION } from "./affiliateTerms.js";
+export { AFFILIATE_TERMS_VERSION };
 export const REF_COOKIE = "inaya_ref";
 export const REF_DAYS = 90;
 export const HOLD_DAYS = 30;
