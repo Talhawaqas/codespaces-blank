@@ -49,10 +49,12 @@ export async function audit(actor, action, recordId, metadata = {}) {
 async function sessionEmail(req) { const s = await getSession(getRawSessionToken(req)); return s ? normalizeEmail(s.email) : null; }
 
 /** Partner context from the session. Suspended/offboarded partners are refused on every call. */
-export async function partnerFromRequest(req) {
+export async function partnerFromRequest(req, { type = "am" } = {}) {
   const email = await sessionEmail(req); if (!email) fail(401, "Please sign in.", "NO_SESSION");
   const c = await col(); const p = await c.findOne({ ...scope(), kind: K.partner, email });
-  if (!p) fail(403, "This email is not an Inaya sales partner.", "NOT_PARTNER");
+  // Account Managers (type "am", the default) and affiliates (type "affiliate") never use each other's portal.
+  if (!p || (p.type || "am") !== type) fail(403, type === "affiliate" ? "This email is not an approved Inaya affiliate." : "This email is not an Inaya sales partner.", "NOT_PARTNER");
+  if (["applied", "rejected"].includes(p.status)) fail(403, "Your application has not been approved.", "NOT_APPROVED");
   if (["suspended", "offboarded"].includes(p.status)) fail(403, "Your sales partner access is not active. Contact Inaya.", "PARTNER_INACTIVE");
   return p;
 }
@@ -78,7 +80,7 @@ export const need = (ctx, role) => { const ok = role === "owner" ? ctx.isOwner :
 /** Used by /api/orgs/login/request: an active sales partner may receive a sign-in link. */
 export async function isSignInPartner(email) {
   const c = await col(); const p = await c.findOne({ ...scope(), kind: K.partner, email: normalizeEmail(email) });
-  return !!p && !["suspended", "offboarded"].includes(p.status);
+  return !!p && (p.type || "am") === "am" && !["suspended", "offboarded"].includes(p.status);
 }
 
 // ---------------------------------------------------------------- partners (management)
@@ -93,13 +95,14 @@ export async function invitePartner(ctx, { name, email }) {
   try { const { sendSalesInviteEmail } = await import("./mail.js"); await sendSalesInviteEmail({ to: e, name: doc.name }); } catch (err) { console.error("sales invite email failed:", err.message); }
   return partnerView({ ...doc, _id: r.insertedId }, true);
 }
-export async function listPartners(ctx) { const c = await col(); return (await c.find({ ...scope(), kind: K.partner }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length })); }
+export async function listPartners(ctx) { const c = await col(); return (await c.find({ ...scope(), kind: K.partner, type: { $ne: "affiliate" } }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length })); }
 
 async function partnerById(id) { const c = await col(); const p = await c.findOne({ ...scope(), kind: K.partner, _id: oid(id) }); if (!p) fail(404, "Partner not found.", "NOT_FOUND"); return p; }
 
 /** Lifecycle: activate (all checklist items done), suspend (revokes sessions), reinstate, offboard (records termination). */
 export async function setPartnerStatus(ctx, id, { action, reason, endDate, terminationType }) {
   need(ctx, "manager"); const p = await partnerById(id); const c = await col(); const why = t(reason, 500);
+  if (p.type === "affiliate") fail(409, "Manage affiliates from the Affiliates tab.", "AFFILIATE");
   const set = { updatedAt: nowIso(), updatedBy: ctx.email };
   if (action === "activate") {
     const open = (p.checklist || []).filter((x) => !x.done && x.key !== "activation"); if (open.length) fail(409, `Onboarding is not complete: ${open.map((x) => x.label).join("; ")}.`, "ONBOARDING_OPEN");
@@ -146,10 +149,10 @@ export async function updateProfile(p, input) {
 export async function touchLogin(p) { const c = await col(); await c.updateOne({ _id: p._id }, { $set: { lastLoginAt: nowIso() } }); }
 
 // ---------------------------------------------------------------- sales library + acknowledgements
-export const materialView = (m) => ({ id: sid(m._id), title: m.title, category: m.category, description: m.description || "", url: m.url || null, body: m.body || "", version: m.version, status: m.status, required: !!m.required, ackKey: m.ackKey || null, effectiveFrom: m.effectiveFrom || null, updatedAt: m.updatedAt || m.createdAt });
+export const materialView = (m) => ({ id: sid(m._id), title: m.title, category: m.category, description: m.description || "", url: m.url || null, body: m.body || "", version: m.version, status: m.status, required: !!m.required, ackKey: m.ackKey || null, effectiveFrom: m.effectiveFrom || null, audience: m.audience || "am", updatedAt: m.updatedAt || m.createdAt });
 export async function saveMaterial(ctx, input) {
   need(ctx, "manager"); const c = await col();
-  const fields = { title: t(input.title, 160), category: t(input.category, 60) || "General", description: t(input.description, 600), body: t(input.body, 20000), url: /^https:\/\//.test(String(input.url || "")) ? String(input.url).slice(0, 500) : null, required: !!input.required, ackKey: ["commission_ack", "conduct_ack", "lead_policy_ack"].includes(input.ackKey) ? input.ackKey : null, effectiveFrom: input.effectiveFrom || null };
+  const fields = { title: t(input.title, 160), category: t(input.category, 60) || "General", description: t(input.description, 600), body: t(input.body, 20000), url: /^https:\/\//.test(String(input.url || "")) ? String(input.url).slice(0, 500) : null, required: !!input.required, ackKey: ["commission_ack", "conduct_ack", "lead_policy_ack"].includes(input.ackKey) ? input.ackKey : null, effectiveFrom: input.effectiveFrom || null, audience: ["am", "affiliate", "all"].includes(input.audience) ? input.audience : "am" };
   if (!fields.title) fail(400, "Give the material a title.", "TITLE");
   if (input.id) {
     const prev = await c.findOne({ ...scope(), kind: K.material, _id: oid(input.id) }); if (!prev) fail(404, "Material not found.", "NOT_FOUND");
@@ -163,7 +166,7 @@ export async function saveMaterial(ctx, input) {
   await audit(ctx.email, "SALES_MATERIAL_PUBLISHED", r.insertedId, { title: doc.title }); return materialView({ ...doc, _id: r.insertedId });
 }
 export async function archiveMaterial(ctx, id) { need(ctx, "manager"); const c = await col(); await c.updateOne({ ...scope(), kind: K.material, _id: oid(id) }, { $set: { status: "archived", archivedAt: nowIso() } }); await audit(ctx.email, "SALES_MATERIAL_ARCHIVED", id); return { ok: true }; }
-export async function listMaterials({ includeArchived = false } = {}) { const c = await col(); return (await c.find({ ...scope(), kind: K.material, ...(includeArchived ? {} : { status: "current" }) }).sort({ category: 1, title: 1 }).toArray()).map(materialView); }
+export async function listMaterials({ includeArchived = false, audience } = {}) { const c = await col(); const aud = audience === "affiliate" ? { audience: { $in: ["affiliate", "all"] } } : audience === "am" ? { audience: { $in: [null, "am", "all"] } } : {}; return (await c.find({ ...scope(), kind: K.material, ...aud, ...(includeArchived ? {} : { status: "current" }) }).sort({ category: 1, title: 1 }).toArray()).map(materialView); }
 export async function acknowledge(p, materialId) {
   const c = await col(); const m = await c.findOne({ ...scope(), kind: K.material, _id: oid(materialId), status: "current" }); if (!m) fail(404, "Material not found.", "NOT_FOUND");
   await c.updateOne({ ...scope(), kind: K.ack, partnerId: p._id, materialId: m._id, version: m.version }, { $setOnInsert: { ...scope(), kind: K.ack, partnerId: p._id, materialId: m._id, seriesId: m.seriesId || m._id, version: m.version, at: nowIso() } }, { upsert: true });
@@ -195,7 +198,7 @@ export async function registerLead(p, input) {
   if (!f.company || !f.country) fail(400, "Company name and country are required.", "REQUIRED");
   // Founder decision 30 Nov 2026: partners sell outside Pakistan; Inaya sells there directly for now.
   const host = String(f.website || "").replace(/^[a-z]+:\/\//i, "").split("/")[0].toLowerCase();
-  if (/^\s*(pakistan|pk)\s*$/i.test(f.country) || /\.pk$/.test(host) || /\.pk$/i.test(String(f.contactEmail || ""))) fail(400, "Pakistan is outside your territory: Inaya sells there directly. If you have a Pakistan lead, tell Inaya through Support.", "OUT_OF_TERRITORY");
+  if ((p.type || "am") === "am" && /^\s*(pakistan|pk)\s*$/i.test(f.country) || /\.pk$/.test(host) || /\.pk$/i.test(String(f.contactEmail || ""))) fail(400, "Pakistan is outside your territory: Inaya sells there directly. If you have a Pakistan lead, tell Inaya through Support.", "OUT_OF_TERRITORY");
   if (!f.website && !f.contactEmail) fail(400, "Give the company website or a business email so the lead can be checked.", "NEED_KEY");
   if (f.contactEmail && !isValidEmail(f.contactEmail)) fail(400, "The business email isn't valid.", "BAD_EMAIL");
   const keys = dupKeys({ company: f.company, country: f.country, website: f.website, email: f.contactEmail });
@@ -342,4 +345,4 @@ export async function savePolicy(ctx, policy) {
   for (const pk of PACKAGES) for (const b of ["annual", "monthly"]) { const r = Number(next.rates[pk]?.[b]); if (!(r >= 0 && r <= 0.5)) fail(400, "Rates must be between 0% and 50%.", "RATE"); }
   const c = await col(); await c.insertOne({ ...scope(), kind: K.policy, version: next.version, policy: next, createdAt: nowIso(), createdBy: ctx.email }); await audit(ctx.email, "SALES_POLICY_VERSION", null, { version: next.version }); return next;
 }
-export { oid, sid, scope, DAY };
+export { oid, sid, scope, DAY, t, normDomain, FREE_MAIL, partnerById };

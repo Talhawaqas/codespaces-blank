@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import * as S from "../../../../lib/salesPortal/core.js";
 import * as C from "../../../../lib/salesPortal/commission.js";
+import * as A from "../../../../lib/salesPortal/affiliate.js";
 import { getOrgCollections } from "../../../../lib/orgs.js";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export async function GET(req) {
     const out = { me: ctx, stages: S.STAGES, policy: await S.currentPolicy() };
     out.partners = await S.listPartners(ctx);
     if (isMgr) Object.assign(out, { leads: await S.allLeads(ctx), opps: await S.allOpps(ctx), support: await S.allSupport(ctx), materials: await S.listMaterials({ includeArchived: true }), announcements: await S.listAnnouncements(null), customers: await customers() });
+    if (isMgr) Object.assign(out, { affiliates: await A.listAffiliates(ctx), affiliateQueue: await A.reviewQueue(ctx), affiliateProgramOn: A.affiliateOn() });
     if (ctx.roles.includes("prep")) { out.ledger = await C.allEntries(ctx); out.batches = await C.listBatches(ctx); out.opsLead = out.policy.opsLead ? { email: out.policy.opsLead.email, name: out.policy.opsLead.name } : null; }
     if (!ctx.isOwner && out.policy) out.policy = { ...out.policy, opsLead: out.policy.opsLead ? { name: out.policy.opsLead.name, email: out.policy.opsLead.email } : null };
     return ok(out);
@@ -34,6 +36,8 @@ export async function GET(req) {
 export async function POST(req, { params }) {
   try {
     const path = (await params)?.path || []; const ctx = await S.managerFromRequest(req); const b = await body(req); const [a, id, sub] = path;
+    if (a === "affiliates" && sub === "review") return ok({ affiliate: await A.reviewAffiliate(ctx, id, b) });
+    if (a === "referrals" && sub === "decide") return ok(await A.decideAttribution(ctx, id, b));
     if (a === "partners" && !id) return ok({ partner: await S.invitePartner(ctx, b) });
     if (a === "partners" && sub === "status") return ok({ partner: await S.setPartnerStatus(ctx, id, b) });
     if (a === "partners" && sub === "checklist") return ok({ checklist: await S.setChecklistItem(ctx, id, b.key, b.done !== false, b.note) });
