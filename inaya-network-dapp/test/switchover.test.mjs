@@ -79,7 +79,9 @@ test("run: everything created in order; running again adds nothing", async () =>
   const conv = [shopify, shopifyCustomers, qbVendors, zoho].map(F.convertFile);
   const p2 = await S.planSwitch({ orgId, membership: owner, actorEmail: owner.email, converted: conv });
   const r2 = await S.runSwitch({ orgId, membership: owner, actorEmail: owner.email, planId: p2.plan.id });
-  assert.equal(r2.plan.results.filter((x) => x.type !== "stock").reduce((n, x) => n + x.created, 0), 0);
+  assert.equal(r2.plan.results.reduce((n, x) => n + x.created, 0), 0, "nothing added, stock included");
+  const st2 = r2.plan.results.find((x) => x.type === "stock"); assert.equal(st2.duplicates, 2, "stock for products already in Inaya is left out, not added again");
+  assert.match(p2.plan.steps.find((x) => x.type === "stock").note || "", /already in Inaya, so their stock is not changed/);
   assert.equal(await c.products.countDocuments({ orgId: oid }), 3);
   assert.equal(await c.crmContacts.countDocuments({ orgId: oid }), 3);
   const again = await S.runSwitch({ orgId, membership: owner, actorEmail: owner.email, planId: globalThis.planId });

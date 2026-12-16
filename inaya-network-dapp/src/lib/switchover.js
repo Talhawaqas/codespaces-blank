@@ -54,6 +54,17 @@ async function ensureBasics({ orgId, departmentId, needsWarehouse, actorEmail, d
 }
 
 /** Owner/admin of the company, or an Inaya admin session the owner has allowed in. Returns { membership, actorEmail }. */
+const norm = (v) => String(v ?? "").trim().toLowerCase();
+/** SKUs in this switch's product file that already belong to a product in Inaya (compared case-insensitively). */
+async function existingProductSkus(orgId, tables) {
+  if (!tables.product || !tables.stock) return [];
+  const skus = [...new Set(tables.product.rows.map((r) => String(r[0] ?? "").trim()).filter(Boolean))]; if (!skus.length) return [];
+  const { products } = await getOrgCollections();
+  const found = await products.find({ orgId: toObjectId(orgId), deletedAt: null }, { projection: { sku: 1 } }).toArray();
+  const have = new Set(found.map((p) => norm(p.sku)));
+  return skus.map(norm).filter((k) => have.has(k));
+}
+
 export async function switchAccess({ orgId, membership, actorEmail, assisted = false }) {
   if (!assisted) { if (!canManageOrg(membership)) return fail("Only the owner or an admin can move data into Inaya.", 403); return { membership, actorEmail }; }
   const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { switchoverGrant: 1 } });
@@ -108,8 +119,13 @@ export async function planSwitch({ orgId, membership, actorEmail, converted: sen
     }
     steps.push(step);
   }
+  // A product that is already in Inaya is skipped, so its opening stock from the old system must be skipped too: adding
+  // it would change stock the company already counts ("nothing already in Inaya is changed").
+  const keepStockSkus = await existingProductSkus(orgId, tables);
+  const stockStep = steps.find((x) => x.type === "stock");
+  if (stockStep && keepStockSkus.length) { const n = tables.stock.rows.filter((r) => keepStockSkus.includes(norm(r[0]))).length; if (n) stockStep.note = `${stockStep.note ? `${stockStep.note} ` : ""}${n} ${n === 1 ? "row is" : "rows are"} left out: ${n === 1 ? "that product is" : "those products are"} already in Inaya, so ${n === 1 ? "its" : "their"} stock is not changed.`; }
   const { migrationRuns } = await getOrgCollections(); const now = nowIso();
-  const doc = { orgId: toObjectId(orgId), kind: "switchover", status: "PLANNED", source: clean(source, 80) || null, assisted: !!assisted, departmentId: basics.departmentId, setup: basics.created,
+  const doc = { orgId: toObjectId(orgId), kind: "switchover", status: "PLANNED", keepStockSkus, source: clean(source, 80) || null, assisted: !!assisted, departmentId: basics.departmentId, setup: basics.created,
     files: converted.map(fileView), tables, steps, planHash: hashOf(tables), createdByEmail: acc.actorEmail, createdAt: now, updatedAt: now };
   const id = (await migrationRuns.insertOne(doc)).insertedId;
   await logOrgActivity({ orgId, recordType: "DATA_IMPORT", recordId: id, actorEmail: acc.actorEmail, action: "SWITCHOVER_PLANNED", previousState: null, newState: "PLANNED", metadata: { assisted: !!assisted, steps: steps.map((s) => `${s.type}:${s.rows}`) } }).catch(() => {});
@@ -128,8 +144,12 @@ export async function runSwitch({ orgId, membership, actorEmail, planId, assiste
   const basics = await ensureBasics({ orgId, departmentId: plan.departmentId, needsWarehouse: !!plan.tables.stock, actorEmail: acc.actorEmail, dryRun: false });
   if (basics.error) { await migrationRuns.updateOne({ _id: plan._id }, { $set: { status: "FAILED", error: basics.error, updatedAt: nowIso() } }); return basics; }
   const results = []; let stopped = null;
+  const keep = new Set(plan.keepStockSkus || []);
   for (const type of STEP_ORDER) {
-    const t = plan.tables[type]; if (!t) continue;
+    let t = plan.tables[type]; if (!t) continue;
+    let keptOut = 0;
+    if (type === "stock" && keep.size) { const rows = t.rows.filter((r) => !keep.has(norm(r[0]))); keptOut = t.rows.length - rows.length; t = { ...t, rows }; }
+    if (type === "stock" && keptOut && !t.rows.length) { results.push({ type, label: IMPORT_TYPES[type].label, status: "COMPLETED", created: 0, duplicates: keptOut, rowErrors: 0, failed: 0, runIds: [], problems: [], note: "Those products were already in Inaya, so their stock was not changed." }); continue; }
     if (stopped && (type === "stock")) { results.push({ type, label: IMPORT_TYPES[type].label, status: "SKIPPED", note: "Products did not finish, so stock was not added." }); continue; }
     const parts = chunks(t.rows); const res = { type, label: IMPORT_TYPES[type].label, status: "COMPLETED", created: 0, duplicates: 0, rowErrors: 0, failed: 0, runIds: [], problems: [] };
     for (let i = 0; i < parts.length; i++) {
@@ -144,6 +164,7 @@ export async function runSwitch({ orgId, membership, actorEmail, planId, assiste
       }
       if (r.error) { res.status = "FAILED"; res.error = r.error; break; }
     }
+    if (keptOut) { res.duplicates += keptOut; res.note = `${keptOut} ${keptOut === 1 ? "row was" : "rows were"} left out: already in Inaya, so the stock was not changed.`; }
     if (type === "product" && res.status === "FAILED") stopped = type;
     results.push(res);
   }

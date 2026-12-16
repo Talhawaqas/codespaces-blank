@@ -12,6 +12,7 @@ import { getOrgCollections, ensureOrgIndexes, normalizeEmail, isValidEmail, toOb
 import { connectToDatabase } from "./mongodb.js";
 import { planSwitch, runSwitch } from "./switchover.js";
 import { deletableCompany } from "./adminCleanup.js";
+import { updateSettings as updateCommerceSettings } from "./commerce/store.js";
 
 export const DEMO_OWNER = "demo-owner@inaya-demo.test";
 export const DEMO_NAME = "Crescent Home & Grocery (demo)";
@@ -103,7 +104,7 @@ export async function buildDemo({ presenters = null, reset = false, actor = "adm
   if (existing) { const d = await deleteDemo(existing); if (d.error) return d; removed = d.records; }
 
   const { orgs, orgMembers } = await getOrgCollections(); const now = new Date().toISOString();
-  const orgId = (await orgs.insertOne({ commercePricingVersion: 2, name: DEMO_NAME, ownerEmail: DEMO_OWNER, vertical: "general", plan: null, planUpdatedAt: null, requiresPlanSelection: false, isDemo: true, demoResetAt: existing ? now : null, createdAt: now })).insertedId;
+  const orgId = (await orgs.insertOne({ commercePricingVersion: 2, name: DEMO_NAME, ownerEmail: DEMO_OWNER, vertical: "general", plan: null, planUpdatedAt: null, requiresPlanSelection: false, isDemo: true, features: { FEATURE_COMMERCE: true }, demoResetAt: existing ? now : null, createdAt: now })).insertedId;
   const ownerMembership = { orgId, email: DEMO_OWNER, role: "owner", departmentIds: [], status: "active", invitedAt: now, joinedAt: now };
   await orgMembers.insertOne(ownerMembership);
   if (keep.length) await orgMembers.insertMany(keep.map((email) => ({ orgId, email, role: "admin", departmentIds: [], status: "active", invitedAt: now, joinedAt: now, demoPresenter: true })));
@@ -111,6 +112,8 @@ export async function buildDemo({ presenters = null, reset = false, actor = "adm
   const plan = await planSwitch({ orgId: String(orgId), membership: ownerMembership, actorEmail: DEMO_OWNER, converted: demoRecords(), source: "Demo data" });
   if (plan.error) return { error: `Demo data could not be planned: ${plan.error}`, status: 500 };
   const run = await runSwitch({ orgId: String(orgId), membership: ownerMembership, actorEmail: DEMO_OWNER, planId: plan.plan.id });
+  // A US shop: the till sells in US dollars on New York time.
+  await updateCommerceSettings({ orgId: String(orgId), membership: ownerMembership, actorEmail: DEMO_OWNER, input: { currency: "USD", timezone: "America/New_York" } });
   if (run.error) return { error: `Demo data could not be loaded: ${run.error}`, status: 500 };
   const { db } = await connectToDatabase();
   await db.collection("billing_requests").insertOne({ kind: "admin_demo", action: existing ? "demo_reset" : "demo_created", at: now, by: actor, orgId: String(orgId), presenters: keep.length, removedRecords: removed });
