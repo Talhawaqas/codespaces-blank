@@ -39,12 +39,25 @@ test("a monitor gap of several minutes counts as downtime", async () => {
   setUptimeStore(null);
 });
 
-test("without a store nothing is recorded and /status shows no figures", async () => {
+test("MongoDB store (_meta, no new collection): minutes, day totals and summary round-trip", async () => {
   setUptimeStore(null);
-  const save = [process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY];
-  delete process.env.NEXT_PUBLIC_SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  assert.equal((await runUptimeCheck({ probes: ok })).recorded, false);
-  assert.equal(await getUptimeSummary(), null);
-  if (save[0]) process.env.NEXT_PUBLIC_SUPABASE_URL = save[0];
-  if (save[1]) process.env.SUPABASE_SERVICE_ROLE_KEY = save[1];
+  const { connectToDatabase } = await import("../src/lib/mongodb.js");
+  const { db } = await connectToDatabase();
+  await db.collection("_meta").deleteMany({ _id: { $gte: "uptime:", $lt: "uptime;" } });
+  for (let i = 0; i < 6; i++) await runUptimeCheck({ now: T0 + i * MIN + 1000, probes: i === 3 ? bad : ok, alert: async () => {} });
+  const sum = await getUptimeSummary({ now: T0 + 6 * MIN });
+  assert.equal(sum.since, new Date(T0).toISOString());
+  assert.equal(sum.last30, 80); // 1 of 5 finished minutes failed
+  const names = await db.listCollections({ name: /uptime/i }).toArray();
+  assert.equal(names.length, 0);
+  await db.collection("_meta").deleteMany({ _id: { $gte: "uptime:", $lt: "uptime;" } });
+});
+
+test("when the store can't be written (database down), the founder is alerted at most every 15 minutes", async () => {
+  const broken = { ...memoryStore(), putMinute: async () => { throw new Error("db down"); } };
+  setUptimeStore(broken);
+  const alerts = [];
+  for (let i = 0; i < 30; i++) await runUptimeCheck({ now: T0 + i * MIN, probes: { db: async () => false, web: async () => false }, alert: async (a) => alerts.push(a.kind) });
+  assert.deepEqual(alerts, ["down", "down"]);
+  setUptimeStore(null);
 });

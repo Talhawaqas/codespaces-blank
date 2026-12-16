@@ -8,9 +8,9 @@
 //   - a checked minute that failed counts as down;
 //   - minutes with no check count as down when two or more in a row are missing (the platform or the monitor itself
 //     was down); a single missing minute between two checks is cron timing and is not counted either way.
-// Rows live in Supabase Postgres (tables uptime_minutes, uptime_days; migration supabase/migrations/uptime_0001_init.sql),
-// NOT in MongoDB: the record must survive a database outage, and MongoDB Atlas is at its collection limit.
-// Minute rows are kept 100 days; one row per day (uptime_days) is kept for the long view.
+// Stored in MongoDB's existing _meta collection (no new collection; Atlas is at its limit). A database outage can't be
+// written down, but the missing minutes are counted as downtime, so it still shows. Minute detail is kept 100 days;
+// the per-day totals are kept for the long view. Alerts during a database outage: see runUptimeCheck.
 // Three failed minutes in a row e-mail the founder once; the first good minute after that e-mails "recovered".
 // The public sees percentages and per-day bars only. Never hosts, error text or timings.
 
@@ -25,35 +25,36 @@ const iso = (t) => new Date(t).toISOString();
 const dayKey = (t) => iso(t).slice(0, 10);
 
 // ---------- storage ----------
-function supabaseStore() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) return null;
-  const h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-  const call = async (path, init = {}) => {
-    const r = await fetch(`${url}/rest/v1/${path}`, { ...init, headers: { ...h, ...(init.headers || {}) }, signal: AbortSignal.timeout(10_000) });
-    if (!r.ok) throw new Error(`uptime store ${r.status}`);
-    return r.status === 204 || init.method === "DELETE" ? null : r.json().catch(() => null);
-  };
+// One document per UTC day in the existing key-value collection _meta (_id "uptime:YYYY-MM-DD"; no new collection):
+//   m: { "<minute of day>": 1 | 0 }, expected, down (the day's totals). Plus _id "uptime:first" { at } = monitoring start.
+// If the database is down the minute can't be written, and the gap itself is counted as downtime (rule above).
+function mongoStore() {
+  const col = async () => { const { connectToDatabase } = await import("./mongodb.js"); const { db } = await connectToDatabase(); return db.collection("_meta"); };
+  const idOf = (t) => `uptime:${dayKey(t)}`;
   return {
-    async putMinute(row) { await call("uptime_minutes", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(row) }); },
-    async minutes(from, to) {
-      const out = [];
-      for (let off = 0; ; off += 1000) {
-        const page = await call(`uptime_minutes?select=minute,ok&minute=gte.${iso(from)}&minute=lt.${iso(to)}&order=minute.asc&limit=1000&offset=${off}`);
-        out.push(...(page || []));
-        if (!page || page.length < 1000) break;
-      }
-      return out.map((r) => ({ minute: Date.parse(r.minute), ok: !!r.ok }));
+    async putMinute(row) {
+      const t = Date.parse(row.minute); const c = await col();
+      await c.updateOne({ _id: idOf(t) }, { $set: { [`m.${Math.round((t - dayStart(t)) / MIN)}`]: row.ok ? 1 : 0, day: dayKey(t) } }, { upsert: true });
+      await c.updateOne({ _id: "uptime:first" }, { $min: { at: t } }, { upsert: true });
     },
-    async firstMinute() { const r = await call("uptime_minutes?select=minute&order=minute.asc&limit=1"); return r?.[0] ? Date.parse(r[0].minute) : null; },
-    async putDay(row) { await call("uptime_days", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(row) }); },
-    async days(fromDay) { return (await call(`uptime_days?select=day,expected,down&day=gte.${fromDay}&order=day.asc`)) || []; },
-    async pruneMinutes(before) { await call(`uptime_minutes?minute=lt.${iso(before)}`, { method: "DELETE" }); },
+    async minutes(from, to) {
+      const ids = []; for (let d = dayStart(from); d < to; d += DAY) ids.push(idOf(d));
+      const docs = await (await col()).find({ _id: { $in: ids } }, { projection: { m: 1, day: 1 } }).toArray();
+      const out = [];
+      for (const doc of docs) { const base = Date.parse(doc.day + "T00:00:00Z"); for (const [k, v] of Object.entries(doc.m || {})) { const t = base + Number(k) * MIN; if (t >= from && t < to) out.push({ minute: t, ok: v === 1 }); } }
+      return out.sort((a, b) => a.minute - b.minute);
+    },
+    async firstMinute() { const d = await (await col()).findOne({ _id: "uptime:first" }); return d?.at ?? null; },
+    async putDay(row) { await (await col()).updateOne({ _id: `uptime:${row.day}` }, { $set: { day: row.day, expected: row.expected, down: row.down } }, { upsert: true }); },
+    async days(fromDay) {
+      return (await (await col()).find({ _id: { $gte: `uptime:${fromDay}`, $lt: "uptime:9" }, expected: { $exists: true } }, { projection: { day: 1, expected: 1, down: 1 } }).sort({ _id: 1 }).toArray())
+        .map(({ day, expected, down }) => ({ day, expected, down }));
+    },
+    async pruneMinutes(before) { await (await col()).updateMany({ _id: { $gte: "uptime:0", $lt: idOf(before) } }, { $unset: { m: "" } }); },
   };
 }
 
-/** In-memory store for tests and local copies without Supabase. */
+/** In-memory store for tests. */
 export function memoryStore() {
   const m = new Map(); const d = new Map();
   return {
@@ -68,7 +69,7 @@ export function memoryStore() {
 
 let override = null;
 export function setUptimeStore(s) { override = s; }
-const store = () => override || supabaseStore();
+const store = () => override || mongoStore();
 
 // ---------- counting ----------
 /** Down minutes in [from, to): failed checks, plus missing minutes in runs of 2 or more. */
@@ -122,11 +123,15 @@ async function defaultAlert({ kind, since }) {
  */
 export async function runUptimeCheck({ now = Date.now(), probes = { db: dbProbe, web: webProbe }, alert = defaultAlert } = {}) {
   const s = store();
-  if (!s) return { recorded: false, reason: "no store configured" };
   const minute = floorMin(now);
   const [db, web] = await Promise.all([probes.db(), probes.web()]);
   const ok = db && web;
-  await s.putMinute({ minute: iso(minute), ok, db_ok: db, web_ok: web });
+  try { await s.putMinute({ minute: iso(minute), ok, db_ok: db, web_ok: web }); }
+  catch {
+    // Can't record (database down). Nothing to de-duplicate against, so alert at most every 15 minutes.
+    if (!ok && Math.round(minute / MIN) % 15 === 0) await alert({ kind: "down", since: iso(minute) }).catch(() => {});
+    return { recorded: false, ok, db, web, alerted: !ok && Math.round(minute / MIN) % 15 === 0 ? "down" : null };
+  }
 
   const recent = await s.minutes(minute - 4 * MIN, minute + MIN);
   const state = (t) => recent.find((r) => r.minute === t)?.ok;
