@@ -1,5 +1,5 @@
 // src/lib/payroll/rules.js -- Payroll country presets and pure tax/contribution maths (owner decision 27 Nov 2026:
-// engine + presets for Pakistan, UAE, US and Central Asia). Everything here is PURE (no database) so it is unit-tested
+// engine + presets for Pakistan, UAE, US and Central Asia; Saudi Arabia and Qatar added 16 Dec 2026). Everything here is PURE (no database) so it is unit-tested
 // against worked examples. Each preset names its source and the date it was checked; a company must review and confirm
 // a preset before its first payroll run, and can override every rate. Inaya calculates; it never files taxes.
 //
@@ -71,6 +71,37 @@ export function azSocial(gross) {
   return { employee: r2(employee), employer: r2(employer), unemploymentEach: r2(0.005 * g), healthEach: r2(health) };
 }
 
+// ---------------------------------------------------------------- Saudi Arabia (GOSI, Labor Law)
+// No personal income tax. GOSI on the contributory wage (basic + housing allowance, capped at SAR 45,000 a month).
+// Saudi nationals: annuities (pension) + SANED unemployment, each side; occupational hazards 2% employer for everyone.
+// Social Insurance Law (Royal Decree M/273, in force 3 July 2024): Saudis first registered on or after that date pay a
+// rising annuities rate, +0.5 point each July from July 2025 until 11% each side. Every rate can be overridden.
+export const SA_2026 = { annuityRate: 0.09, sanedRate: 0.0075, hazardsRate: 0.02, wageCap: 45000 };
+/** Annuities rate (each side) for a Saudi first registered on/after 3 July 2024, for a pay month (year, month 1-12). */
+export function saNewEntrantAnnuityRate(year, month) {
+  const steps = (Number(year) - 2025) + (Number(month) >= 7 ? 1 : 0); // July 2025 = first step
+  return Math.round(Math.min(0.11, 0.09 + 0.005 * Math.max(0, steps)) * 10000) / 10000;
+}
+const HOUSING = /housing|accommodation|سكن/i;
+const QA_SOCIAL = /housing|accommodation|social|سكن|اجتماعي/i;
+/** Contributory wage: basic plus the allowances whose name matches `re` (unless the profile sets one). */
+export function contributoryWage(profile = {}, basic, re) {
+  if (pos(profile.contributoryWage) > 0) return pos(profile.contributoryWage);
+  return pos(basic) + (profile.allowances || []).filter((a) => re.test(String(a.name || ""))).reduce((n, a) => n + pos(a.amount), 0);
+}
+/** Saudi end-of-service award (Labor Law Arts 84-85). wageMonthly: last wage (basic + housing by default). */
+export function saudiEndOfService({ wageMonthly, years }) {
+  const y = pos(years); const w = pos(wageMonthly);
+  const full = r2(w * 0.5 * Math.min(y, 5) + w * pos(y - 5));
+  const resignShare = y < 2 ? 0 : y < 5 ? 1 / 3 : y < 10 ? 2 / 3 : 1;
+  return { termination: full, resignation: r2(full * resignShare) };
+}
+/** Qatar end-of-service gratuity (Labour Law 14 of 2004, Art. 54): at least 3 weeks' basic wage per year; none under 1 year. */
+export function qatarGratuity({ basicMonthly, years, daysPerYear = 21 }) {
+  const y = pos(years); if (y < 1) return 0;
+  return r2((pos(basicMonthly) * 12 / 365) * pos(daysPerYear) * y);
+}
+
 // ---------------------------------------------------------------- presets
 export const PRESETS = {
   PK: {
@@ -84,6 +115,18 @@ export const PRESETS = {
     source: "No personal income tax. End-of-service gratuity under Federal Decree-Law 33 of 2021 (21 days' basic wage per year for the first 5 years, 30 days after, capped at 2 years' wages). GPSSA pension for UAE nationals (employee 11%, employer 12.5%). WPS salary file (SIF). Confirm with MOHRE, GPSSA and your WPS agent/bank.",
     defaults: { gpssa: { employeeRate: 0.11, employerRate: 0.125 }, gratuityAccrual: true, overtimeMultiplier: 1.25, standardMonthlyHours: 208 },
     notes: ["Gratuity is accrued monthly as an employer cost and paid at the end of service.", "The WPS SIF file needs your establishment ID and your bank/agent routing code; your bank may require small format changes."],
+  },
+  SA: {
+    country: "SA", name: "Saudi Arabia", currency: "SAR", taxYearStartMonth: 1, version: "SA-2026-v1", checkedOn: "2026-12-16",
+    source: "No personal income tax. GOSI on basic + housing allowance (cap SAR 45,000 a month): Saudi nationals pay annuities 9% each side (Saudis first registered on or after 3 July 2024: rising 0.5 point each July from 2025 to 11%) and SANED 0.75% each side; occupational hazards 2% employer for all staff. End-of-service award under Labor Law Art. 84 (half a month's wage a year for the first 5 years, a full month after; reduced on resignation under Art. 85). Confirm the rates on your GOSI establishment account and with your adviser.",
+    defaults: { gosi: { ...SA_2026, newEntrantRate: null }, eosAccrual: true, overtimeMultiplier: 1.5, standardMonthlyHours: 208 },
+    notes: ["Tick 'Saudi national' on each Saudi employee's pay; tick 'joined GOSI on or after 3 July 2024' for Saudis registered for the first time under the new law.", "The contributory wage is basic salary plus allowances named 'housing'. Set a contributory wage on the employee's pay to override it.", "The end-of-service award is accrued monthly as an employer cost; the calculator shows the amount on termination and on resignation.", "Inaya makes a bank salary file (CSV). It does not submit to GOSI or Mudad (WPS) for you."],
+  },
+  QA: {
+    country: "QA", name: "Qatar", currency: "QAR", taxYearStartMonth: 1, version: "QA-2026-v1", checkedOn: "2026-12-16",
+    source: "No personal income tax. Social insurance (Law 1 of 2022) for Qatari nationals: employee 7%, employer 14% of basic + social and housing allowances, cap QAR 100,000 a month. End-of-service gratuity for other staff under Labour Law 14 of 2004, Art. 54: at least 3 weeks' basic wage per year after one year of service. Confirm with the General Retirement and Social Insurance Authority and your adviser.",
+    defaults: { qaSocial: { employeeRate: 0.07, employerRate: 0.14, wageCap: 100000 }, gratuityAccrual: true, gratuityDaysPerYear: 21, overtimeMultiplier: 1.25, standardMonthlyHours: 208 },
+    notes: ["Tick 'Qatari national' on each Qatari employee's pay. Other GCC nationals follow their home country's scheme: enter it as a fixed deduction.", "Gratuity is accrued monthly as an employer cost. If your contracts give more than 3 weeks a year, change the days in settings.", "Inaya makes a bank salary file (CSV). It does not submit the Qatar WPS file for you."],
   },
   US: {
     country: "US", name: "United States", currency: "USD", taxYearStartMonth: 1, version: "US-2026-v1", checkedOn: "2026-11-27",
@@ -146,6 +189,18 @@ export function statutory(ctx) {
   } else if (country === "AE") {
     if (profile.uaeNational) { const g = settings.gpssa || {}; add(emp, "GPSSA", "GPSSA pension (employee)", pos(basic) * pos(g.employeeRate)); add(er, "GPSSA_ER", "GPSSA pension (employer)", pos(basic) * pos(g.employerRate)); }
     else if (settings.gratuityAccrual !== false) { const yrs = pos(profile.serviceYears); add(er, "GRATUITY", "End-of-service gratuity accrual", (pos(basic) * 12 / 365) * (yrs >= 5 ? 30 : 21) / 12); }
+  } else if (country === "SA") {
+    const gs = { ...SA_2026, ...(settings.gosi || {}) }; const w = Math.min(contributoryWage(profile, basic, HOUSING), pos(gs.wageCap) || Infinity);
+    if (profile.saudiNational) {
+      const ann = profile.gosiNewEntrant ? (pos(gs.newEntrantRate) || saNewEntrantAnnuityRate(year, monthIndex)) : pos(gs.annuityRate);
+      add(emp, "GOSI_ANN", `GOSI annuities (${r2(ann * 100)}%)`, w * ann); add(er, "GOSI_ANN_ER", `GOSI annuities, employer (${r2(ann * 100)}%)`, w * ann);
+      add(emp, "SANED", "SANED unemployment insurance", w * pos(gs.sanedRate)); add(er, "SANED_ER", "SANED unemployment insurance (employer)", w * pos(gs.sanedRate));
+    }
+    add(er, "GOSI_OH", "GOSI occupational hazards (employer)", w * pos(gs.hazardsRate));
+    if (settings.eosAccrual !== false) { const yrs = pos(profile.serviceYears); add(er, "EOS", "End-of-service award accrual", contributoryWage(profile, basic, HOUSING) * (yrs >= 5 ? 1 : 0.5) / 12); }
+  } else if (country === "QA") {
+    if (profile.qatariNational) { const q = { employeeRate: 0.07, employerRate: 0.14, wageCap: 100000, ...(settings.qaSocial || {}) }; const w = Math.min(contributoryWage(profile, basic, QA_SOCIAL), pos(q.wageCap) || Infinity); add(emp, "QA_SI", "Social insurance (employee)", w * pos(q.employeeRate)); add(er, "QA_SI_ER", "Social insurance (employer)", w * pos(q.employerRate)); }
+    else if (settings.gratuityAccrual !== false) add(er, "GRATUITY", "End-of-service gratuity accrual", (pos(basic) * 12 / 365) * pos(settings.gratuityDaysPerYear ?? 21) / 12);
   } else if (country === "US") {
     const ppy = pos(settings.periodsPerYear) || 12;
     tax = r2(usFederalWithholding({ wages: regular, periodsPerYear: ppy, w4: profile.w4 || {} }) + oneOff * 0.22); // one-off pay: IRS optional flat rate for supplemental wages

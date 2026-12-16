@@ -8,8 +8,8 @@ contentType: Product Guide
 audience: [business-admin, hr, finance]
 status: live
 version: current
-tags: [payroll, payslip, salary, wages, tax, eobi, provident fund, gratuity, wps, sif, withholding, fica, kazakhstan, uzbekistan, azerbaijan, uae, pakistan, united states, bank file, loans, advances]
-lastVerifiedAt: "2026-11-29"
+tags: [payroll, payslip, salary, wages, tax, eobi, provident fund, gratuity, wps, sif, withholding, fica, kazakhstan, uzbekistan, azerbaijan, uae, saudi arabia, qatar, gosi, saned, pakistan, united states, bank file, loans, advances]
+lastVerifiedAt: "2026-12-16"
 relatedDocs: [business-workspace, inaya-connect, sign-in-and-package-features]
 ---
 
@@ -25,6 +25,8 @@ Inaya calculates pay from the rules you confirm. **It does not file tax returns 
 |---|---|
 | Pakistan | Salaried income tax (tax year 2027 slabs, spread over the July–June tax year), EOBI on the minimum wage, provident fund, provincial social security |
 | United Arab Emirates | No income tax; end-of-service gratuity accrual and estimate; GPSSA pension for UAE/GCC nationals; WPS salary file (SIF) |
+| Saudi Arabia | No income tax; GOSI on basic + housing (cap SAR 45,000): annuities and SANED for Saudi nationals (new-law rates for Saudis first registered from 3 July 2024), occupational hazards 2% for all staff; end-of-service award accrual and estimate (Labor Law Arts 84-85, termination and resignation) |
+| Qatar | No income tax; social insurance for Qatari nationals (7% employee, 14% employer on basic + social and housing allowances); end-of-service gratuity accrual and estimate for other staff (at least 3 weeks' basic a year, Labour Law Art. 54) |
 | United States | Federal income tax withholding (IRS Publication 15-T 2026, Form W-4 2020 or later), social security to $184,500, Medicare and Additional Medicare, FUTA; state/local tax at the rate you enter per employee |
 | Kazakhstan | IIT 10%/15% (cumulative), standard deduction, OPV, VOSMS; employer OPVR, social contributions, OOSMS and social tax (2026) |
 | Uzbekistan | Income tax 12% and employer social tax 12%; IT Park residents 7.5% and no social tax |
@@ -70,3 +72,5 @@ This uses Inaya Connect (Business and Enterprise). Create a **Utility** template
 - US state and local income tax is a rate you enter, not calculated from state tables. When the Form W-4 Step 2 box is ticked, withholding is an approximation.
 - Pakistan tax assumes regular monthly salary; one-off bonuses are taxed in the month paid. Tax credits, exemptions and multiple employers are not handled automatically: adjust with a deduction or one-off line.
 - Gratuity in the UAE is an estimate under Decree-Law 33 of 2021; check unpaid leave and contract terms before paying.
+- Saudi Arabia: confirm the GOSI rates on your establishment account (the SANED and new-law annuity rates can be changed in Payroll › Settings). Inaya does not submit to GOSI or Mudad; WPS is through your bank or Mudad.
+- Qatar: Inaya does not submit the WPS file; other GCC nationals follow their home country's scheme, entered as a fixed deduction.
