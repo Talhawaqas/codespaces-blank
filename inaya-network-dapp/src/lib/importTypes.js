@@ -25,4 +25,21 @@ export const IMPORT_TYPES = {
     accountCode: ["Account code", true, ["account code", "code", "account"]], debit: ["Debit", false, ["debit", "dr"]], credit: ["Credit", false, ["credit", "cr"]], memo: ["Note", false, ["memo", "note", "description"]],
     accountName: ["Account name", false, ["account name", "name"]], accountType: ["Account type", false, ["account type", "type", "class"]],
   } },
+  // Phase 2 (17 Dec): money still owed when the business moves, and its past sales. These never post to the books:
+  // the totals are already in the opening balances (lib/ledger.js skips opening/historical records).
+  open_invoice: { label: "Open customer invoices", needsDepartment: true, fields: {
+    customer: ["Customer", true, ["customer", "customer name", "client", "bill to", "contact", "name"]], invoiceNumber: ["Invoice number", false, ["invoice number", "invoice no", "invoice", "number", "invoice #"]],
+    issueDate: ["Invoice date", false, ["invoice date", "date", "issue date"]], dueDate: ["Due date", false, ["due date", "due"]],
+    amount: ["Amount due", true, ["amount due", "balance due", "balance", "open balance", "outstanding", "amount"]], currency: ["Currency", false, ["currency"]], note: ["Note", false, ["note", "memo", "description"]],
+  } },
+  open_bill: { label: "Open supplier bills", needsDepartment: true, fields: {
+    supplier: ["Supplier", true, ["supplier", "vendor", "supplier name", "vendor name", "payee", "name"]], billNumber: ["Bill number", false, ["bill number", "bill no", "bill", "reference", "number"]],
+    billDate: ["Bill date", false, ["bill date", "date"]], dueDate: ["Due date", false, ["due date", "due"]],
+    amount: ["Amount due", true, ["amount due", "balance due", "balance", "open balance", "outstanding", "amount"]], currency: ["Currency", false, ["currency"]], category: ["Category", false, ["category", "account"]],
+  } },
+  sales_history: { label: "Sales history", needsDepartment: true, fields: {
+    date: ["Date", true, ["date", "sale date", "invoice date", "order date", "created at"]], amount: ["Total", true, ["total", "amount", "net sales", "gross sales", "sales", "order total"]],
+    reference: ["Reference", false, ["reference", "receipt", "order", "order number", "invoice number", "number", "name"]], customer: ["Customer", false, ["customer", "customer name", "client", "email"]],
+    currency: ["Currency", false, ["currency"]], note: ["Note", false, ["note", "memo", "description", "item", "items"]],
+  } },
 };

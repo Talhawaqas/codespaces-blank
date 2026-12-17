@@ -290,9 +290,9 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
   for (const inv of invList) {
     const label = `Invoice ${inv.invoiceNumber || inv._id}`;
     const amount = Number(inv.total) || 0;
-    if (amount <= 0) continue;
+    if (amount <= 0 || inv.historical) continue; // imported sales history: reference only, already in the opening balances
     const sentKey = `INVOICE:${inv._id}:SENT`;
-    if (["SENT", "OVERDUE", "PAID"].includes(inv.status)) {
+    if (["SENT", "OVERDUE", "PAID"].includes(inv.status) && !inv.opening) { // an opening invoice's receivable is in the opening balances
       add("INVOICE", inv, "SENT", when(inv, "INVOICE_SENT", inv.issueDate), `${label} issued`, usdLines(amount, inv.currency, ACCOUNTS.AR, ACCOUNTS.SALES, label));
     }
     if (inv.status === "PAID") {
@@ -307,7 +307,7 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
     const amount = Number(exp.amount) || 0;
     if (amount <= 0) continue;
     const memo = `${exp.vendor || "Expense"}${exp.category ? ` (${exp.category})` : ""}`;
-    add("EXPENSE", exp, "APPROVED", when(exp, "EXPENSE_APPROVED", exp.expenseDate), memo, usdLines(amount, exp.currency, ACCOUNTS.OPEX, ACCOUNTS.AP, memo));
+    if (!exp.opening) add("EXPENSE", exp, "APPROVED", when(exp, "EXPENSE_APPROVED", exp.expenseDate), memo, usdLines(amount, exp.currency, ACCOUNTS.OPEX, ACCOUNTS.AP, memo)); // opening bill: the payable is in the opening balances
   }
   for (const pay of payList) {
     const amount = Number(pay.amount) || 0;

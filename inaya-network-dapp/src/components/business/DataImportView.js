@@ -10,11 +10,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, Note, Err, Btn, Select, Table, fmtTime } from "./nas/ui";
 import { parseCsv } from "../../lib/csvParse.js";
 
-const ORDER = ["product", "customer", "supplier", "stock", "employee", "opening_balance"];
+const ORDER = ["product", "customer", "supplier", "stock", "employee", "opening_balance", "open_invoice", "open_bill", "sales_history"];
 const HINT = {
   product: "Products first, so opening stock can find them by SKU.",
   stock: "Import products and create your warehouses first. Every row must be right: opening stock is saved all rows or none.",
-  opening_balance: "One row per account. Debits must equal credits. Saved as one journal entry, all rows or none. Use account codes from Finance → Chart of accounts (e.g. 1000 Cash, 1100 Receivables, 2000 Payables, 3000 Owner's equity).",
+  opening_balance: "One row per account. Debits must equal credits. Saved as one journal entry, all rows or none. Use account codes from Finance → Chart of accounts (e.g. 1000 Cash, 1100 Receivables, 2000 Payables, 3000 Owner's equity), or your old system's account names with an Account type column: missing accounts are created.",
+  open_invoice: "Invoices your customers still owe. Import customers first. They show as unpaid and can be marked paid; they don't post to the books again because the total is already in your opening balances.",
+  open_bill: "Bills you still owe suppliers. Import suppliers first. Paying one later records the payment; the bill itself isn't posted again (it's in your opening balances).",
+  sales_history: "Past sales, for reference and reports. They are shown as paid and never posted to the books.",
   employee: "Employees start as Onboarding. To give someone a sign-in, invite them under Members.",
 };
 

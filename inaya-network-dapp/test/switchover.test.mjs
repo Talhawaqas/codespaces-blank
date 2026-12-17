@@ -56,6 +56,18 @@ test("files are recognised and converted (pure)", () => {
   assert.equal(chosen.system, "Chosen by you"); assert.deepEqual([chosen.records.customer[0].name, chosen.records.customer[0].email, chosen.records.customer[0].phone], ["Ann Lee", "ann@example.test", "555-0100"]);
 });
 
+test("big moves split into parts; invoices come after their customers (pure)", () => {
+  const recs = (n, k) => Array.from({ length: n }, (_, i) => ({ [k]: `x${i}` }));
+  const conv = [{ name: "c.csv", records: { customer: recs(25000, "name") } }, { name: "p.csv", records: { product: recs(40000, "sku") } }, { name: "i.csv", records: { open_invoice: recs(10, "customer") } }];
+  const parts = F.splitForSwitch(conv);
+  const sizes = parts.map((p) => p.reduce((n, f) => n + Object.values(f.records)[0].length, 0));
+  assert.ok(sizes.every((n) => n <= 30000), JSON.stringify(sizes)); assert.equal(sizes.reduce((a, b) => a + b, 0), 65010);
+  const firstInv = parts.findIndex((p) => p.some((f) => f.records.open_invoice)); const lastCust = parts.findLastIndex((p) => p.some((f) => f.records.customer));
+  assert.ok(firstInv > lastCust, "invoices in a later part than customers");
+  assert.equal(F.splitForSwitch([{ name: "a", records: { customer: recs(3, "name") } }]).length, 1, "small moves stay one part");
+  assert.equal(F.splitForSwitch(Array.from({ length: 70 }, (_, i) => ({ name: `f${i}`, records: { customer: recs(1, "name") } }))).length, 3, "at most 30 files a part");
+});
+
 test("plan: checks without saving; staff refused; unknown file reported", async () => {
   const conv = [shopify, shopifyCustomers, qbVendors, zoho, junk].map(F.convertFile);
   assert.equal((await S.planSwitch({ orgId, membership: staff, actorEmail: staff.email, converted: conv })).status, 403);
