@@ -69,18 +69,26 @@ const has = (headers, names) => { const set = new Set(headers.map(norm)); return
 
 /** Pure. Which system and kind of records a file is. Returns { profile } or { generic: type } or { unknown: true }. */
 export function recognizeFile({ name = "", headers = [] }) {
+  // An open-invoice or open-bill list (a "Customer" or "Vendor" column plus invoice columns) is not a customer
+  // or supplier list, even when it came from QuickBooks: invoice columns win over a system's contact export.
+  const money = has(headers, ["due date"]) || has(headers, ["invoice number"]) || has(headers, ["invoice no"]) || has(headers, ["bill number"]) || has(headers, ["amount due"]) || has(headers, ["balance due"]);
+  if (money) { const g = recognizeGeneric(name, headers); const k = ["open_invoice", "open_bill"].find((t) => g.generic === t || (g.fits || g.candidates || []).includes(t)); if (k) return { generic: k }; }
   const matches = PROFILES.filter((p) => has(headers, p.detect));
   if (matches.length) {
     const scored = matches.map((p) => ({ p, score: p.detect.length * 2 + (p.hint || []).filter((h) => has(headers, [h])).length }));
     scored.sort((a, b) => b.score - a.score);
     return { profile: scored[0].p };
   }
-  // Generic CSV/Excel: the type whose required columns all match Inaya's import headers; the file name breaks ties.
+  return recognizeGeneric(name, headers);
+}
+
+// Generic CSV/Excel: the type whose required columns all match Inaya's import headers; the file name breaks ties.
+function recognizeGeneric(name, headers) {
   const fits = Object.entries(IMPORT_TYPES).filter(([, t]) => Object.entries(t.fields).filter(([, f]) => f[1]).every(([field, [label, , syn]]) => {
     const names = [label, field, ...syn].map(norm); return headers.some((h) => names.includes(norm(h)));
   })).map(([k]) => k);
   const byName = fits.find((k) => norm(name).includes(k.replace("_", " ")) || norm(name).includes(norm(IMPORT_TYPES[k].label)));
-  if (byName || fits.length === 1) return { generic: byName || fits[0] };
+  if (byName || fits.length === 1) return { generic: byName || fits[0], fits };
   return { unknown: true, candidates: fits };
 }
 

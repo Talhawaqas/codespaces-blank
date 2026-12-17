@@ -57,6 +57,10 @@ test("files are recognised and converted (pure)", () => {
 });
 
 test("big moves split into parts; invoices come after their customers (pure)", () => {
+  // Open invoices/bills from QuickBooks carry a Customer/Vendor column: invoice columns win over the contact export.
+  assert.equal(F.recognizeFile({ name: "open-invoices.csv", headers: ["Customer", "Invoice number", "Invoice date", "Due date", "Amount due"] }).generic, "open_invoice");
+  assert.equal(F.recognizeFile({ name: "bills.csv", headers: ["Vendor", "Bill number", "Due date", "Amount due"] }).generic, "open_bill");
+  assert.equal(F.recognizeFile({ name: "c.csv", headers: ["Customer", "Open balance", "Billing address"] }).profile.id, "quickbooks_customers");
   const recs = (n, k) => Array.from({ length: n }, (_, i) => ({ [k]: `x${i}` }));
   const conv = [{ name: "c.csv", records: { customer: recs(25000, "name") } }, { name: "p.csv", records: { product: recs(40000, "sku") } }, { name: "i.csv", records: { open_invoice: recs(10, "customer") } }];
   const parts = F.splitForSwitch(conv);
