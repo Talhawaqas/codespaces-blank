@@ -12,6 +12,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, Note, Err, Btn, fmtTime } from "./nas/ui";
 import { parseCsv } from "../../lib/csvParse.js";
 import { convertFile, EXPORT_HELP, splitForSwitch } from "../../lib/switchoverFormats.js";
+import { uploadDocumentFile, abandonChunkedUpload } from "../viewer/documentFiles";
+
+// Attached documents from the old system (PDF invoices, scanned receipts, contracts) go to Documents,
+// encrypted on this device with a passkey the customer chooses -- the same upload as Documents itself.
+export const DOC_RE = /\.(pdf|jpe?g|png|webp|gif|heic|heif|tiff?|docx?|txt|zip)$/i;
 
 const LABEL = { supplier: "Suppliers", customer: "Customers", product: "Products", stock: "Opening stock", employee: "Employees", opening_balance: "Opening balances", open_invoice: "Open customer invoices", open_bill: "Open supplier bills", sales_history: "Sales history" };
 const STATUS = { PLANNED: "Checked, not moved yet", RUNNING: "Moving…", COMPLETED: "Done", PARTIAL: "Done with some rows left out", FAILED: "Not moved" };
@@ -47,8 +52,10 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
   const load = useCallback(() => fetch(`${base}?orgId=${orgId}`, { cache: "no-store" }).then((r) => r.json()).then((d) => (d.error ? setError(d.error) : setInfo(d))).catch(() => setError("Could not load this page.")), [base, orgId]);
   useEffect(() => { load(); if (!admin) fetch(`/api/orgs/online/channels?orgId=${orgId}`).then((r) => r.json()).then((d) => setChannels((d.channels || []).filter((c) => c.status !== "DISCONNECTED"))).catch(() => {}); }, [load, admin, orgId]);
 
+  const [docs, setDocs] = useState([]); const [passkey, setPasskey] = useState(""); const [docResult, setDocResult] = useState(null);
   async function pick(e) {
-    setError(""); setPlan(null); const files = [...(e.target.files || [])].slice(0, 300); const out = [];
+    setError(""); setPlan(null); setDocResult(null); const all = [...(e.target.files || [])].slice(0, 300); const out = [];
+    setDocs(all.filter((f) => DOC_RE.test(f.name))); const files = all.filter((f) => !DOC_RE.test(f.name));
     for (const f of files) {
       try { const rows = await readTable(f); raw.current[out.length] = { name: f.name, headers: rows[0] || [], rows: rows.slice(1) }; out.push(convertFile(raw.current[out.length])); }
       catch (err) { raw.current[out.length] = null; out.push({ name: f.name, unknown: true, message: err.message, records: {} }); }
@@ -86,8 +93,28 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
       const k = m[r.type] || (m[r.type] = { ...r, created: 0, duplicates: 0, rowErrors: 0, failed: 0, problems: [] });
       k.created += r.created || 0; k.duplicates += r.duplicates || 0; k.rowErrors += r.rowErrors || 0; k.failed += r.failed || 0; k.problems.push(...(r.problems || []).slice(0, 10)); if (r.status !== "COMPLETED") k.status = r.status; return m; }, {})) } : current;
     setPart(null); setPlan(merged);
+    if (docs.length && !admin) await moveDocs(merged.departmentId || current.departmentId || null);
     setMsg(merged.status === "COMPLETED" ? `Everything has been moved into Inaya${done.length > 1 ? ` (in ${done.length} parts)` : ""}.` : "Finished. Some rows were left out; see below."); load();
   });
+  // Documents: into Documents > (the switch's department, else the first one, else "Main") > "Moved from <old system>".
+  async function moveDocs(departmentId) {
+    if (!docs.length) return null;
+    const j = async (url, body) => { const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, ...body }) } : { cache: "no-store" }); const d = await r.json().catch(() => ({})); if (!r.ok || d.error) throw Object.assign(new Error(d.error || `Request failed (${r.status}).`), { status: r.status }); return d; };
+    let dept = departmentId;
+    if (!dept) { const list = (await j(`/api/orgs/departments?orgId=${orgId}`)).departments || []; dept = list[0]?.id || (await j("/api/orgs/departments", { name: "Main" })).id; }
+    const name = `Moved from ${(source || "old system").trim().slice(0, 60)}`;
+    const proj = ((await j(`/api/orgs/projects?orgId=${orgId}&departmentId=${dept}`)).projects || []).find((p) => p.name === name) || (await j("/api/orgs/projects", { departmentId: dept, name }));
+    const res = { moved: 0, already: 0, failed: [], folder: name };
+    for (const f of docs) {
+      try {
+        const u = await uploadDocumentFile(f, passkey, { orgId });
+        try { await j("/api/orgs/documents", { departmentId: dept, projectId: proj.id, filename: f.name, fileHash: u.fileHash, sizeBytes: u.sizeBytes, cidAlpha: u.cidAlpha, cidBeta: u.cidBeta, chunkedUploadToken: u.chunkedUploadToken }); res.moved++; }
+        catch (err) { abandonChunkedUpload(orgId, u.chunkedUploadToken); if (err.status === 409) res.already++; else throw err; }
+      } catch (err) { res.failed.push(`${f.name}: ${err.message}`); }
+    }
+    setDocResult(res); return res;
+  }
+  const docsOnly = () => act(async () => { const r = await moveDocs(null); setMsg(`${r.moved} document${r.moved === 1 ? "" : "s"} moved into Documents.`); });
   const assist = (allow) => act(async () => { await post({ action: "assist", allow }); setMsg(allow ? `Inaya can set this up for you for the next 7 days.` : "Permission withdrawn."); load(); });
 
   const recognised = converted.filter((f) => !f.unknown);
@@ -122,7 +149,7 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
       </Card>
 
       <Card title="2. Add the files">
-        <input type="file" multiple accept=".csv,.xlsx,.xls,text/csv" onChange={pick} aria-label="Export files" className="text-sm" />
+        <input type="file" multiple accept=".csv,.xlsx,.xls,text/csv,.pdf,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.tif,.tiff,.doc,.docx,.txt,.zip,image/*,application/pdf" onChange={pick} aria-label="Export files" className="text-sm" />
         {channels.length > 0 && (
           <div className="space-y-1 text-sm">{channels.map((ch) => (
             <label key={ch.id} className="flex items-center gap-2"><input type="checkbox" checked={useStore.includes(ch.id)} onChange={(e) => setUseStore((p) => (e.target.checked ? [...p, ch.id] : p.filter((x) => x !== ch.id)))} />Also read products from my connected store: {ch.name || ch.address} ({ch.platform === "SHOPIFY" ? "Shopify" : "WooCommerce"})</label>
@@ -134,6 +161,13 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
               <option value="">This file is...</option>{Object.entries(LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</span>,
             f.unknown ? "-" : Object.entries(f.records || {}).map(([k, v]) => `${LABEL[k]} ${v.length}`).join(", ")])} />
         )}
+        {docs.length > 0 && (admin
+          ? <Note tone="warn">{docs.length} document{docs.length === 1 ? "" : "s"} (PDFs, scans) left out: documents are encrypted with the company&apos;s own passkey, so the company uploads them itself.</Note>
+          : <div className="space-y-1 text-sm">
+            <p><b>Documents:</b> {docs.length} file{docs.length === 1 ? "" : "s"} (PDFs, scans, images) will go to Documents, in a folder called &quot;Moved from {source || "old system"}&quot;. They are encrypted on this device first.</p>
+            <input aria-label="Passkey for the documents" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="Passkey for the documents (you need it to open them)" className="w-full max-w-sm rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm" />
+            {!canPlan && <Btn small busy={busy} disabled={!passkey} onClick={docsOnly}>Move the documents</Btn>}
+          </div>)}
         <Btn busy={busy} disabled={!canPlan} onClick={check}>Check everything (nothing is saved)</Btn>
       </Card>
 
@@ -149,8 +183,15 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
               <ul className="mt-2 space-y-1">{steps.flatMap((s) => (s.sampleProblems || s.problems || []).map((p, i) => <li key={`${s.type}-${i}`}>{s.label}, row {p.row}: {[...(p.errors || []), p.duplicate, p.error].filter(Boolean).join(" ")}</li>))}</ul>
             </details>
           )}
-          {plan.status === "PLANNED" && <Btn busy={busy} disabled={steps.some((s) => s.check === "problem")} onClick={run}>Move everything into Inaya</Btn>}
+          {plan.status === "PLANNED" && <Btn busy={busy} disabled={steps.some((s) => s.check === "problem") || (docs.length > 0 && !admin && !passkey)} onClick={run}>Move everything into Inaya</Btn>}
           {plan.status === "PLANNED" && steps.some((s) => s.check === "problem") && <Note tone="warn">Fix the files marked above and check again. Nothing has been saved.</Note>}
+        </Card>
+      )}
+
+      {docResult && (
+        <Card title="Documents">
+          <p className="text-sm">{docResult.moved} moved into Documents &gt; {docResult.folder}{docResult.already ? `, ${docResult.already} already there` : ""}{docResult.failed.length ? `, ${docResult.failed.length} not moved` : ""}.</p>
+          {docResult.failed.length > 0 && <ul className="text-xs text-amber-300 space-y-1">{docResult.failed.map((x) => <li key={x}>{x}</li>)}</ul>}
         </Card>
       )}
 
