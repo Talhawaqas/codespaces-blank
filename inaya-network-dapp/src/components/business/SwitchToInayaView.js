@@ -8,7 +8,7 @@
 //   - /admin/switchover (Inaya success manager), only for companies that turned that on.
 // Files are read in this browser; only the needed columns are sent. The server re-checks every row (lib/switchover.js).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, Note, Err, Btn, fmtTime } from "./nas/ui";
 import { parseCsv } from "../../lib/csvParse.js";
 import { convertFile, EXPORT_HELP } from "../../lib/switchoverFormats.js";
@@ -41,7 +41,7 @@ async function readTable(file) {
 export default function SwitchToInayaView({ orgId, admin = false }) {
   const base = admin ? "/api/admin/switchover" : "/api/orgs/switchover";
   const [info, setInfo] = useState(null); const [channels, setChannels] = useState([]); const [useStore, setUseStore] = useState([]);
-  const [source, setSource] = useState(""); const [converted, setConverted] = useState([]); const [plan, setPlan] = useState(null);
+  const [source, setSource] = useState(""); const [converted, setConverted] = useState([]); const [plan, setPlan] = useState(null); const raw = useRef([]);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [msg, setMsg] = useState("");
 
   const load = useCallback(() => fetch(`${base}?orgId=${orgId}`, { cache: "no-store" }).then((r) => r.json()).then((d) => (d.error ? setError(d.error) : setInfo(d))).catch(() => setError("Could not load this page.")), [base, orgId]);
@@ -50,10 +50,15 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
   async function pick(e) {
     setError(""); setPlan(null); const files = [...(e.target.files || [])].slice(0, 30); const out = [];
     for (const f of files) {
-      try { const rows = await readTable(f); out.push(convertFile({ name: f.name, headers: rows[0] || [], rows: rows.slice(1) })); }
-      catch (err) { out.push({ name: f.name, unknown: true, message: err.message, records: {} }); }
+      try { const rows = await readTable(f); raw.current[out.length] = { name: f.name, headers: rows[0] || [], rows: rows.slice(1) }; out.push(convertFile(raw.current[out.length])); }
+      catch (err) { raw.current[out.length] = null; out.push({ name: f.name, unknown: true, message: err.message, records: {} }); }
     }
     setConverted(out);
+  }
+  // A customised export Inaya did not recognise: the customer says what it holds and it is read again on this device.
+  function choose(i, as) {
+    const r = raw.current[i]; if (!r) return; setPlan(null);
+    setConverted((list) => list.map((f, k) => (k === i ? (as ? convertFile({ ...r, as }) : convertFile(r)) : f)));
   }
 
   async function post(body) {
@@ -104,7 +109,9 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
           ))}</div>
         )}
         {converted.length > 0 && (
-          <Table columns={["File", "Recognised as", "Records"]} rows={converted.map((f) => [f.name, f.unknown ? <span className="text-amber-300">{f.message}</span> : `${f.system}: ${f.what}`,
+          <Table columns={["File", "Recognised as", "Records"]} rows={converted.map((f, i) => [f.name, <span key="a">{f.unknown ? <span className="text-amber-300">{f.message}</span> : `${f.system}: ${f.what}`}
+            {raw.current[i] && (f.unknown || f.system === "Chosen by you") && <select aria-label={`What ${f.name} holds`} className="ml-2 text-xs bg-transparent border border-[var(--inaya-border)] rounded px-1" value={f.system === "Chosen by you" ? Object.keys(f.records || {})[0] || "" : ""} onChange={(e) => choose(i, e.target.value)}>
+              <option value="">This file is...</option>{Object.entries(LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</span>,
             f.unknown ? "-" : Object.entries(f.records || {}).map(([k, v]) => `${LABEL[k]} ${v.length}`).join(", ")])} />
         )}
         <Btn busy={busy} disabled={!canPlan} onClick={check}>Check everything (nothing is saved)</Btn>

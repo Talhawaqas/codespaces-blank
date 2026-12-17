@@ -88,7 +88,8 @@ export function recognizeFile({ name = "", headers = [] }) {
 export function convertFile(file) {
   const headers = (file.headers || []).map((h) => String(h ?? ""));
   const rows = (file.rows || []).filter((r) => Array.isArray(r) && r.some((c) => String(c ?? "").trim() !== ""));
-  const rec = recognizeFile({ name: file.name, headers });
+  // file.as: the customer said what the file holds (a customised export Inaya did not recognise).
+  const rec = file.as && IMPORT_TYPES[file.as] ? { generic: file.as, chosen: true } : recognizeFile({ name: file.name, headers });
   const get = makeGetter(headers);
   const out = {};
   if (rec.profile) {
@@ -117,12 +118,15 @@ export function convertFile(file) {
     const map = {}; const used = new Set();
     for (const [field, [label, , syn]] of Object.entries(t.fields)) {
       const names = [label, field, ...syn].map(norm);
-      const i = headers.findIndex((h, k) => !used.has(k) && names.includes(norm(h))); if (i >= 0) { map[field] = i; used.add(i); }
+      let i = headers.findIndex((h, k) => !used.has(k) && names.includes(norm(h)));
+      // A chosen type also accepts renamed columns that contain a known name ("Customer full name" -> name).
+      if (i < 0 && rec.chosen) i = headers.findIndex((h, k) => !used.has(k) && names.some((n) => n.length >= 4 && norm(h).includes(n)));
+      if (i >= 0) { map[field] = i; used.add(i); }
     }
     out[rec.generic] = rows.map((r) => Object.fromEntries(Object.keys(t.fields).map((f) => [f, Number.isInteger(map[f]) ? String(r[map[f]] ?? "").trim() : ""])));
-    return { name: clean(file.name), system: "Spreadsheet", what: t.label.toLowerCase(), profile: "generic", records: out };
+    return { name: clean(file.name), system: rec.chosen ? "Chosen by you" : "Spreadsheet", what: t.label.toLowerCase(), profile: "generic", records: out };
   }
-  return { name: clean(file.name), unknown: true, message: rec.candidates?.length ? `Could be ${rec.candidates.map((k) => IMPORT_TYPES[k].label.toLowerCase()).join(" or ")}: rename the file to say which (e.g. customers.csv), or use Settings > Import data.` : "Not recognised. Use Settings > Import data to choose the columns yourself.", records: {} };
+  return { name: clean(file.name), unknown: true, message: rec.candidates?.length ? `Could be ${rec.candidates.map((k) => IMPORT_TYPES[k].label.toLowerCase()).join(" or ")}: choose what it holds below.` : "Not recognised. Choose what it holds below.", records: {} };
 }
 
 /** Pure. Merges converted files into one table per type, in Inaya's import column order, dropping exact repeats. */
