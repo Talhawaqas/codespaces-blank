@@ -94,6 +94,21 @@ test("opening balances: must balance; posted once as one entry; trial balance re
   assert.ok(/6200\.5/.test(tot), "trial balance carries the imported totals: " + tot.slice(0, 300));
 });
 
+test("opening balances from another system: accounts matched by name, missing ones created from their type", async () => {
+  const noType = await I.previewImport({ orgId, membership: owner, type: "opening_balance", table: csv(`Account,Debit,Credit\nShop fit-out,400,`) });
+  assert.match(noType.rows[0].errors[0], /Add an "Account type" column/);
+  const t = csv(`Account,Account Type,Debit,Credit\nCash,Bank,100,\nShop fit-out,Fixed Asset,400,\nBank loan,Long Term Liability,,300\nOwner's Equity,Equity,,200\nShop fit-out,Fixed Asset,50,\nTax expense,Expense,,50`);
+  const pv = await I.previewImport({ orgId, membership: owner, type: "opening_balance", table: t });
+  assert.equal(pv.summary.errors, 0, JSON.stringify(pv.rows.map((r) => r.errors)));
+  assert.equal(pv.rows[0].record.accountCode, "1000", "Cash matched by name");
+  assert.equal(pv.rows[1].record.accountCode, pv.rows[4].record.accountCode, "same new account used twice in one file");
+  const r = await I.commitImport({ orgId, membership: owner, actorEmail, type: "opening_balance", table: t });
+  assert.ok(!r.error, JSON.stringify(r)); assert.equal(r.run.reconciliation.posted, true);
+  const accs = await (await getOrgCollections()).ledgerAccounts.find({ orgId: oid, name: { $in: ["Shop fit-out", "Bank loan", "Tax expense"] } }).toArray();
+  assert.deepEqual(accs.map((a) => `${a.name}:${a.type}`).sort(), ["Bank loan:LIABILITY", "Shop fit-out:ASSET", "Tax expense:EXPENSE"]);
+  assert.equal(I.accountTypeOf("Sales Tax Payable"), "LIABILITY"); assert.equal(I.accountTypeOf("Other Income"), "REVENUE"); assert.equal(I.accountTypeOf("nonsense"), null);
+});
+
 test("customers, suppliers, employees: emails checked, duplicates by email or name skipped", async () => {
   const cu = await I.commitImport({ orgId, membership: owner, actorEmail, type: "customer", departmentId: dept, table: csv(`Name,Email\nAcme ${RUN},a-${RUN}@example.com\nBad,not-an-email\nAcme again,A-${RUN}@EXAMPLE.com`) });
   assert.equal(cu.run.counts.created, 1); assert.equal(cu.run.counts.rowErrors, 1); assert.equal(cu.run.counts.skippedDuplicates, 1);

@@ -50,6 +50,10 @@ test("files are recognised and converted (pure)", () => {
   const z = F.convertFile(zoho);
   assert.equal(z.records.customer.length, 1); assert.equal(z.records.supplier.length, 1);
   assert.ok(F.convertFile(junk).unknown);
+  const custom = { name: "export_2024.csv", headers: ["Customer full name", "E-mail", "Mobile no"], rows: [["Ann Lee", "ann@example.test", "555-0100"]] };
+  assert.ok(F.convertFile(custom).unknown, "a customised export is not guessed");
+  const chosen = F.convertFile({ ...custom, as: "customer" });
+  assert.equal(chosen.system, "Chosen by you"); assert.deepEqual([chosen.records.customer[0].name, chosen.records.customer[0].email, chosen.records.customer[0].phone], ["Ann Lee", "ann@example.test", "555-0100"]);
 });
 
 test("plan: checks without saving; staff refused; unknown file reported", async () => {

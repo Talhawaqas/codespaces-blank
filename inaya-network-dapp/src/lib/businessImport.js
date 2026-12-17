@@ -23,7 +23,7 @@ import { logOrgActivity } from "./org-activity-log.js";
 import { validateUnitFields } from "./inventory-units.js";
 import { validateCatalogueFields } from "./commerce/catalogue.js";
 import { recordStockMovement, withStockTransaction } from "./inventory.js";
-import { listAccounts, postEntry, ensureChartOfAccounts } from "./ledger.js";
+import { createAccount, listAccounts, postEntry, ensureChartOfAccounts } from "./ledger.js";
 import { ensureOnboardingChecklist } from "./hr-structure.js";
 
 export const MAX_ROWS = 5000;
@@ -74,13 +74,35 @@ function mapRows(type, table, mapping) {
 
 const hashOf = (x) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
 
+// Another system's chart of accounts: match by code, then by name; otherwise create the account when the
+// file says its type. Codes that clash or aren't 3-6 digits get the next free code in the type's range.
+const TYPE_WORDS = [["ASSET", /asset|bank|cash|receivable|inventory|prepaid|fixed/], ["LIABILITY", /liabilit|payable|credit card|loan|accrued/],
+  ["EQUITY", /equity|capital|retained|owner|drawing/], ["REVENUE", /revenue|income|sales/], ["EXPENSE", /expense|cost|cogs|overhead/]];
+const RANGE = { ASSET: 1000, LIABILITY: 2000, EQUITY: 3000, REVENUE: 4000, EXPENSE: 5000 };
+export function accountTypeOf(v) { const t = norm(v); if (!t) return null; const hit = TYPE_WORDS.find(([, re]) => re.test(t)); return hit ? hit[0] : null; }
+function resolveAccount({ code, name, type, accounts, byName, planned, chart }) {
+  if (code && accounts.has(code)) return { code };
+  for (const n of [name, code]) { if (n && byName.has(norm(n))) return { code: byName.get(norm(n)) }; }
+  const key = norm(name || code); if (!key) return { error: "Say which account (code or name)." };
+  if (planned.has(key)) return { code: planned.get(key).code, create: planned.get(key) };
+  const t = accountTypeOf(type);
+  if (!t) return { error: `Unknown account "${name || code}". Add an "Account type" column (asset, liability, equity, income or expense) so Inaya creates it, or use a code from your chart of accounts.` };
+  const taken = new Set([...accounts, ...[...planned.values()].map((p) => p.code)]);
+  let c = code && /^\d{3,6}$/.test(code) && !taken.has(code) ? code : null;
+  if (!c) { let n = RANGE[t] + 10; while (taken.has(String(n)) && n < RANGE[t] + 990) n += 10; c = String(n); }
+  const create = { code: c, name: (name || code).slice(0, 120), type: t }; planned.set(key, create); return { code: c, create };
+}
+
 // --------------------------------------------------------------------------- row checks (no writes)
 async function checkRows({ orgId, type, records, departmentId }) {
   const c = await getOrgCollections(); const oid = toObjectId(orgId);
   const out = []; const seen = new Map(); const totals = {};
   const dupKey = (r) => ({ product: r.sku && `sku:${norm(r.sku)}`, customer: (r.email && `email:${norm(r.email)}`) || (r.name && `name:${norm(r.name)}`), supplier: (r.contactEmail && `email:${norm(r.contactEmail)}`) || (r.name && `name:${norm(r.name)}`),
     employee: (r.contactEmail && `email:${norm(r.contactEmail)}`) || (r.fullName && `name:${norm(r.fullName)}`), stock: r.sku && `sku:${norm(r.sku)}|${norm(r.warehouse)}|${norm(r.lotNumber)}`, opening_balance: null }[type]);
-  const accounts = type === "opening_balance" ? new Set((await listAccounts(orgId)).map((a) => a.code)) : null;
+  const chart = type === "opening_balance" ? await listAccounts(orgId) : [];
+  const accounts = type === "opening_balance" ? new Set(chart.map((a) => a.code)) : null;
+  const byName = new Map(chart.map((a) => [norm(a.name), a.code]));
+  const planned = new Map(); // accounts this file creates: key -> { code, name, type }
   const warehouses = type === "stock" ? await c.warehouses.find({ orgId: oid }).toArray() : [];
   if (type === "opening_balance") { totals.debit = 0; totals.credit = 0; }
   if (type === "stock") totals.quantity = 0;
@@ -112,7 +134,8 @@ async function checkRows({ orgId, type, records, departmentId }) {
       if (!errors.length) totals.quantity += r.quantity;
     } else if (type === "opening_balance") {
       r.accountCode = str(v.accountCode, 20); r.debit = num(v.debit) ?? 0; r.credit = num(v.credit) ?? 0; r.memo = str(v.memo, 200);
-      if (!r.accountCode || !accounts.has(r.accountCode)) errors.push(`Unknown account "${r.accountCode || ""}". Use a code from your chart of accounts.`);
+      const acc = resolveAccount({ code: r.accountCode, name: str(v.accountName, 120), type: v.accountType, accounts, byName, planned, chart });
+      if (acc.error) errors.push(acc.error); else { r.accountCode = acc.code; if (acc.create) r.newAccount = acc.create; }
       if (Number.isNaN(r.debit) || Number.isNaN(r.credit) || r.debit < 0 || r.credit < 0) errors.push("Debit and credit must be numbers, 0 or more.");
       else if ((r.debit > 0) === (r.credit > 0)) errors.push("Fill either Debit or Credit, not both and not neither.");
       if (!errors.length) { totals.debit += Math.round(r.debit * 100); totals.credit += Math.round(r.credit * 100); }
@@ -193,6 +216,8 @@ export async function commitImport({ orgId, membership, actorEmail, type, table,
       });
       for (const x of ready) results.push({ row: x.row, result: "created" });
     } else if (type === "opening_balance") {
+      const made = new Set();
+      for (const x of ready) { const a = x.record.newAccount; if (a && !made.has(a.code)) { made.add(a.code); const c = await createAccount({ orgId, ...a, actorEmail }); if (c.error && c.status !== 409) throw new Error(`Account ${a.code}: ${c.error}`); } }
       const lines = ready.map((x) => ({ accountCode: x.record.accountCode, debit: x.record.debit || 0, credit: x.record.credit || 0, ...(x.record.memo ? { memo: x.record.memo } : {}) }));
       const p = await postEntry({ orgId, date: now, memo: `Opening balances (import${fileName ? `: ${str(fileName, 80)}` : ""})`, lines, source: { type: "import", id: String(runId), event: "opening_balances" }, actorEmail });
       if (p.error) throw new Error(p.error);

@@ -23,5 +23,6 @@ export const IMPORT_TYPES = {
   } },
   opening_balance: { label: "Opening balances", needsDepartment: false, fields: {
     accountCode: ["Account code", true, ["account code", "code", "account"]], debit: ["Debit", false, ["debit", "dr"]], credit: ["Credit", false, ["credit", "cr"]], memo: ["Note", false, ["memo", "note", "description"]],
+    accountName: ["Account name", false, ["account name", "name"]], accountType: ["Account type", false, ["account type", "type", "class"]],
   } },
 };
