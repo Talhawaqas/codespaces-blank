@@ -23,6 +23,8 @@ import { logOrgActivity } from "./org-activity-log.js";
 import { validateUnitFields } from "./inventory-units.js";
 import { validateCatalogueFields } from "./commerce/catalogue.js";
 import { recordStockMovement, withStockTransaction } from "./inventory.js";
+import { isSupportedCurrency } from "./currency.js";
+import { getDocumentSettings } from "./documentAutomation/settings.js";
 import { createAccount, listAccounts, postEntry, ensureChartOfAccounts } from "./ledger.js";
 import { ensureOnboardingChecklist } from "./hr-structure.js";
 
@@ -43,7 +45,9 @@ export function templateCsv(type) {
   const t = IMPORT_TYPES[type]; if (!t) return null;
   const examples = { product: ["SKU-001", "Example product", "", "9.99", "5", ""], customer: ["Example Customer", "customer@example.com", "+1 555 0100", "Example Co", "", "Net 30", ""],
     supplier: ["Example Supplier", "orders@example.com", "+1 555 0101", ""], stock: ["SKU-001", "25", "Main warehouse", "", ""], employee: ["Example Person", "Cashier", "person@example.com", "", "2027-01-01"],
-    opening_balance: ["1000", "5000", "", "Cash at bank"] };
+    opening_balance: ["1000", "5000", "", "Cash at bank", "", ""],
+    open_invoice: ["Example Customer", "INV-1001", "2026-11-20", "2026-12-20", "250.00", "", ""], open_bill: ["Example Supplier", "B-77", "2026-11-28", "2026-12-28", "120.00", "", ""],
+    sales_history: ["2026-10-02", "48.50", "R-5512", "", "", ""] };
   const esc = (v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return [Object.values(t.fields).map((f) => f[0]), examples[type]].map((r) => r.map(esc).join(",")).join("\n") + "\n";
 }
@@ -98,7 +102,7 @@ async function checkRows({ orgId, type, records, departmentId }) {
   const c = await getOrgCollections(); const oid = toObjectId(orgId);
   const out = []; const seen = new Map(); const totals = {};
   const dupKey = (r) => ({ product: r.sku && `sku:${norm(r.sku)}`, customer: (r.email && `email:${norm(r.email)}`) || (r.name && `name:${norm(r.name)}`), supplier: (r.contactEmail && `email:${norm(r.contactEmail)}`) || (r.name && `name:${norm(r.name)}`),
-    employee: (r.contactEmail && `email:${norm(r.contactEmail)}`) || (r.fullName && `name:${norm(r.fullName)}`), stock: r.sku && `sku:${norm(r.sku)}|${norm(r.warehouse)}|${norm(r.lotNumber)}`, opening_balance: null }[type]);
+    employee: (r.contactEmail && `email:${norm(r.contactEmail)}`) || (r.fullName && `name:${norm(r.fullName)}`), stock: r.sku && `sku:${norm(r.sku)}|${norm(r.warehouse)}|${norm(r.lotNumber)}`, opening_balance: null, open_invoice: r.number && `inv:${norm(r.number)}`, open_bill: r.number && `bill:${norm(r.supplier)}|${norm(r.number)}`, sales_history: r.number ? `sale:${norm(r.number)}` : `sale:${r.date}|${r.amount}|${norm(r.customer)}` }[type]);
   const chart = type === "opening_balance" ? await listAccounts(orgId) : [];
   const accounts = type === "opening_balance" ? new Set(chart.map((a) => a.code)) : null;
   const byName = new Map(chart.map((a) => [norm(a.name), a.code]));
@@ -139,6 +143,23 @@ async function checkRows({ orgId, type, records, departmentId }) {
       if (Number.isNaN(r.debit) || Number.isNaN(r.credit) || r.debit < 0 || r.credit < 0) errors.push("Debit and credit must be numbers, 0 or more.");
       else if ((r.debit > 0) === (r.credit > 0)) errors.push("Fill either Debit or Credit, not both and not neither.");
       if (!errors.length) { totals.debit += Math.round(r.debit * 100); totals.credit += Math.round(r.credit * 100); }
+    } else if (type === "open_invoice" || type === "open_bill" || type === "sales_history") {
+      const party = type === "open_bill" ? "supplier" : "customer";
+      r[party] = str(v[party], 200); r.amount = num(v.amount); r.currency = (str(v.currency, 3) || "").toUpperCase() || null; r.note = str(v.note, 500);
+      const d1 = type === "sales_history" ? "date" : type === "open_bill" ? "billDate" : "issueDate";
+      for (const f of [d1, "dueDate"]) { if (!v[f] && f === "dueDate") continue; const d = v[f] ? new Date(String(v[f])) : null; if (v[f] && Number.isNaN(d?.getTime())) errors.push(`"${v[f]}" is not a date.`); else if (d) r[f] = d.toISOString().slice(0, 10); }
+      if (type === "sales_history" && !r.date) errors.push("Date is required.");
+      if (r.amount === null || Number.isNaN(r.amount) || r.amount <= 0) errors.push("The amount must be a number above 0.");
+      if (r.currency && !isSupportedCurrency(r.currency)) errors.push(`Currency "${r.currency}" is not supported.`);
+      r.number = str(type === "open_invoice" ? v.invoiceNumber : type === "open_bill" ? v.billNumber : v.reference, 64); r.category = str(v.category, 60);
+      if (type !== "sales_history" && !r[party]) errors.push(`Say which ${party}.`);
+      if (r[party] && !errors.length) {
+        const key = normalizeEmail(r[party]) || r[party]; const found = type === "open_bill"
+          ? await c.suppliers.findOne({ orgId: oid, deletedAt: null, $or: [{ contactEmail: key }, { name: r[party] }] })
+          : await c.crmContacts.findOne({ orgId: oid, deletedAt: null, $or: [{ email: key }, { name: r[party] }] });
+        if (found) r.partyId = found._id; else if (type !== "sales_history") errors.push(`No ${party} called "${r[party]}". Import ${party === "customer" ? "customers" : "suppliers"} first.`);
+      }
+      if (!errors.length) totals.amount = Math.round(((totals.amount || 0) + r.amount) * 100) / 100;
     }
     // duplicates: inside the file, then against existing records
     let duplicate = null; const k = errors.length ? null : dupKey(r);
@@ -151,6 +172,11 @@ async function checkRows({ orgId, type, records, departmentId }) {
         const q = r.email ? { email: r.email } : { name: r.name }; if (await c.crmContacts.findOne({ orgId: oid, deletedAt: null, ...q })) duplicate = "This customer already exists; it will not be changed.";
       } else if (type === "supplier") {
         const q = r.contactEmail ? { contactEmail: r.contactEmail } : { name: r.name }; if (await c.suppliers.findOne({ orgId: oid, deletedAt: null, ...q })) duplicate = "This supplier already exists; it will not be changed.";
+      } else if (type === "open_invoice" || type === "sales_history") {
+        const q = type === "open_invoice" ? (r.number ? { invoiceNumber: r.number } : null) : { importKey: dupKey(r) };
+        if (q && (await c.invoices.findOne({ orgId: oid, deletedAt: null, ...q }))) duplicate = type === "open_invoice" ? `Invoice "${r.number}" already exists.` : "This sale is already in the history.";
+      } else if (type === "open_bill") {
+        if (r.number && (await c.expenses.findOne({ orgId: oid, deletedAt: null, importKey: dupKey(r) }))) duplicate = `Bill "${r.number}" from ${r.supplier} already exists.`;
       } else if (type === "employee") {
         const q = r.contactEmail ? { contactEmail: r.contactEmail } : { fullName: r.fullName }; if (await c.employees.findOne({ orgId: oid, deletedAt: null, ...q })) duplicate = "This employee already exists; it will not be changed.";
       }
@@ -252,7 +278,27 @@ async function insertMaster({ c, oid, type, r, departmentId, actorEmail, now, ru
     try { await ensureOnboardingChecklist({ orgId: String(oid), employee: { _id: id, orgId: oid, employmentStatus: "ONBOARDING" }, actorEmail }); } catch { /* created on first view, as in the HR route */ }
     return id;
   }
+  if (type === "open_invoice" || type === "sales_history") {
+    const hist = type === "sales_history"; const cur = r.currency || (await defaultCurrency(oid));
+    const day = (hist ? r.date : r.issueDate) || now.slice(0, 10);
+    return (await c.invoices.insertOne({ ...base, contactId: r.partyId || null, customerName: r.customer || null,
+      invoiceNumber: r.number || `${hist ? "HIST" : "OPEN"}-${runId.toString().slice(-6).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+      issueDate: day, dueDate: r.dueDate || day, lineItems: [{ description: r.note || (hist ? "Sale (imported history)" : "Balance brought forward"), quantity: 1, unitPrice: r.amount }],
+      subtotal: r.amount, total: r.amount, currency: cur, status: hist ? "PAID" : (r.dueDate && r.dueDate < now.slice(0, 10) ? "OVERDUE" : "SENT"),
+      ...(hist ? { historical: true } : { opening: true }), importKey: hist ? `sale:${r.number ? norm(r.number) : `${r.date}|${r.amount}|${norm(r.customer)}`}` : null,
+      notes: hist ? "Imported sales history: shown for reference, not posted to the books." : "Brought forward from the previous system: the amount is already in the opening balances." })).insertedId;
+  }
+  if (type === "open_bill") {
+    const cur = r.currency || (await defaultCurrency(oid));
+    return (await c.expenses.insertOne({ ...base, vendor: r.supplier, supplierId: r.partyId || null, category: r.category || "Opening bill", amount: r.amount, currency: cur,
+      expenseDate: r.billDate || now.slice(0, 10), dueDate: r.dueDate || null, reference: r.number || null, status: "APPROVED", opening: true, importKey: r.number ? `bill:${norm(r.supplier)}|${norm(r.number)}` : null,
+      description: "Brought forward from the previous system: the amount is already in the opening balances." })).insertedId;
+  }
   throw new Error("unknown type");
+}
+async function defaultCurrency(oid) {
+  try { const s = await getDocumentSettings(String(oid)); const cur = s?.billingProfile?.currency || s?.currency; if (cur && isSupportedCurrency(cur)) return cur; } catch { /* fall back */ }
+  return "USD";
 }
 
 const runView = (r) => r && ({ id: String(r._id), type: r.recordType, label: IMPORT_TYPES[r.recordType]?.label || r.recordType, fileName: r.fileName || null, status: r.status, recordsTotal: r.recordsTotal, counts: r.counts || null,

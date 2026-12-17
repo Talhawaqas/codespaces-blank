@@ -3,7 +3,7 @@
 // are uploaded) and again on the server (lib/switchover.js re-checks everything through the import engine).
 import { IMPORT_TYPES } from "./importTypes.js";
 
-export const STEP_ORDER = ["supplier", "customer", "product", "stock", "employee", "opening_balance"];
+export const STEP_ORDER = ["supplier", "customer", "product", "stock", "employee", "opening_balance", "open_invoice", "open_bill", "sales_history"];
 const norm = (s) => String(s ?? "").toLowerCase().replace(/\*/g, "").replace(/[_\s]+/g, " ").trim();
 const clean = (s, n = 200) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 const stripHtml = (s) => String(s ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -171,3 +171,24 @@ export const EXPORT_HELP = {
   Odoo: ["Products: Inventory > Products > select all > Action > Export (include Internal Reference, Name, Sales Price, Quantity On Hand)."],
   Other: ["Any CSV or Excel file with a header row: products, customers, suppliers, stock, employees or opening balances. Name the file after what it holds (customers.csv) if it's ambiguous."],
 };
+
+/** Pure. A big move is split into parts the server can finish one at a time (each part at most maxFiles files and
+ *  maxRows records). Parts follow STEP_ORDER, so customers and suppliers are in Inaya before their open invoices
+ *  and bills, and products before their stock. One part when everything fits. */
+export function splitForSwitch(converted, { maxFiles = 30, maxRows = 30000 } = {}) {
+  const pieces = [];
+  for (const type of STEP_ORDER) for (const f of converted || []) {
+    const recs = f?.records?.[type]; if (!Array.isArray(recs) || !recs.length) continue;
+    for (let i = 0; i < recs.length; i += maxRows) pieces.push({ ...f, records: { [type]: recs.slice(i, i + maxRows) } });
+  }
+  const parts = []; let cur = []; let rows = 0;
+  const DEPENDENT = new Set(["open_invoice", "open_bill", "sales_history"]); // need their customers/suppliers saved first
+  for (const p of pieces) {
+    const n = Object.values(p.records)[0].length; const type = Object.keys(p.records)[0];
+    const needsNewPart = DEPENDENT.has(type) && cur.some((c) => !DEPENDENT.has(Object.keys(c.records)[0]));
+    if (cur.length && (needsNewPart || cur.length >= maxFiles || rows + n > maxRows)) { parts.push(cur); cur = []; rows = 0; }
+    cur.push(p); rows += n;
+  }
+  if (cur.length) parts.push(cur);
+  return parts.length ? parts : [[]];
+}

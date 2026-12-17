@@ -11,9 +11,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, Note, Err, Btn, fmtTime } from "./nas/ui";
 import { parseCsv } from "../../lib/csvParse.js";
-import { convertFile, EXPORT_HELP } from "../../lib/switchoverFormats.js";
+import { convertFile, EXPORT_HELP, splitForSwitch } from "../../lib/switchoverFormats.js";
 
-const LABEL = { supplier: "Suppliers", customer: "Customers", product: "Products", stock: "Opening stock", employee: "Employees", opening_balance: "Opening balances" };
+const LABEL = { supplier: "Suppliers", customer: "Customers", product: "Products", stock: "Opening stock", employee: "Employees", opening_balance: "Opening balances", open_invoice: "Open customer invoices", open_bill: "Open supplier bills", sales_history: "Sales history" };
 const STATUS = { PLANNED: "Checked, not moved yet", RUNNING: "Moving…", COMPLETED: "Done", PARTIAL: "Done with some rows left out", FAILED: "Not moved" };
 
 function Table({ columns, rows }) {
@@ -48,7 +48,7 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
   useEffect(() => { load(); if (!admin) fetch(`/api/orgs/online/channels?orgId=${orgId}`).then((r) => r.json()).then((d) => setChannels((d.channels || []).filter((c) => c.status !== "DISCONNECTED"))).catch(() => {}); }, [load, admin, orgId]);
 
   async function pick(e) {
-    setError(""); setPlan(null); const files = [...(e.target.files || [])].slice(0, 30); const out = [];
+    setError(""); setPlan(null); const files = [...(e.target.files || [])].slice(0, 300); const out = [];
     for (const f of files) {
       try { const rows = await readTable(f); raw.current[out.length] = { name: f.name, headers: rows[0] || [], rows: rows.slice(1) }; out.push(convertFile(raw.current[out.length])); }
       catch (err) { raw.current[out.length] = null; out.push({ name: f.name, unknown: true, message: err.message, records: {} }); }
@@ -66,8 +66,28 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
     const d = await r.json().catch(() => ({})); if (!r.ok || d.error) throw new Error(d.error || `Request failed (${r.status}).`); return d;
   }
   const act = async (fn) => { setBusy(true); setError(""); setMsg(""); try { await fn(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
-  const check = () => act(async () => { const d = await post({ action: "plan", converted: converted.filter((f) => !f.unknown), source: source || null, storeChannelIds: useStore }); setPlan(d.plan); });
-  const run = () => act(async () => { const d = await post({ action: "run", planId: plan.id }); setPlan(d.plan); setMsg(d.plan.status === "COMPLETED" ? "Everything has been moved into Inaya." : "Finished. Some rows were left out; see below."); load(); });
+  // Big moves run in parts (lib/switchoverFormats.js splitForSwitch): part 1 is checked here; "Move" runs each part,
+  // checking the next one only after the previous has finished, so its customers and products already exist.
+  const parts = useRef([]); const [part, setPart] = useState(null);
+  const planPart = async (i) => (await post({ action: "plan", converted: parts.current[i], source: source || null, storeChannelIds: i === 0 ? useStore : [] })).plan;
+  const check = () => act(async () => { parts.current = splitForSwitch(converted.filter((f) => !f.unknown)); setPart(parts.current.length > 1 ? { i: 0, n: parts.current.length } : null); setPlan(await planPart(0)); });
+  const run = () => act(async () => {
+    const n = parts.current.length || 1; let current = plan; const done = [];
+    for (let i = part?.i || 0; i < n; i++) {
+      if (i > (part?.i || 0)) {
+        current = await planPart(i);
+        if ((current.steps || []).some((x) => x.check === "problem")) { setPart({ i, n }); setPlan(current); setMsg(`Parts 1 to ${i} are in Inaya. Part ${i + 1} of ${n} needs fixes before it can move.`); load(); return; }
+      }
+      const d = await post({ action: "run", planId: current.id }); done.push(d.plan);
+      if (d.plan.status !== "COMPLETED") { current = d.plan; break; }
+      current = d.plan;
+    }
+    const merged = done.length > 1 ? { ...current, status: done.every((p) => p.status === "COMPLETED") ? "COMPLETED" : "PARTIAL", results: Object.values(done.flatMap((p) => p.results || []).reduce((m, r) => {
+      const k = m[r.type] || (m[r.type] = { ...r, created: 0, duplicates: 0, rowErrors: 0, failed: 0, problems: [] });
+      k.created += r.created || 0; k.duplicates += r.duplicates || 0; k.rowErrors += r.rowErrors || 0; k.failed += r.failed || 0; k.problems.push(...(r.problems || []).slice(0, 10)); if (r.status !== "COMPLETED") k.status = r.status; return m; }, {})) } : current;
+    setPart(null); setPlan(merged);
+    setMsg(merged.status === "COMPLETED" ? `Everything has been moved into Inaya${done.length > 1 ? ` (in ${done.length} parts)` : ""}.` : "Finished. Some rows were left out; see below."); load();
+  });
   const assist = (allow) => act(async () => { await post({ action: "assist", allow }); setMsg(allow ? `Inaya can set this up for you for the next 7 days.` : "Permission withdrawn."); load(); });
 
   const recognised = converted.filter((f) => !f.unknown);
@@ -118,7 +138,7 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
       </Card>
 
       {plan && (
-        <Card title={`3. ${plan.status === "PLANNED" ? "Check the plan, then move" : "Result"}`} right={<span className="text-xs text-[var(--inaya-text-muted)]">{STATUS[plan.status] || plan.status}</span>}>
+        <Card title={`3. ${plan.status === "PLANNED" ? `Check the plan, then move${part ? ` (part ${part.i + 1} of ${part.n}; the other parts are checked and moved one after another)` : ""}` : "Result"}`} right={<span className="text-xs text-[var(--inaya-text-muted)]">{STATUS[plan.status] || plan.status}</span>}>
           {plan.setup?.length > 0 && <Note>{plan.status === "PLANNED" ? "Inaya will first create" : "Inaya created"} {plan.setup.join(" and ")}.</Note>}
           <Table columns={plan.results ? ["Step", "Added", "Already there", "Rows with problems", "Status"] : ["Step", "Rows", "Check"]}
             rows={steps.map((s) => plan.results

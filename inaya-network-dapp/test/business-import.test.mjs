@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 delete process.env.RESEND_API_KEY;
 const { getOrgCollections } = await import("../src/lib/orgs.js");
 const I = await import("../src/lib/businessImport.js");
-const { trialBalance } = await import("../src/lib/ledger.js");
+const { trialBalance, syncLedger } = await import("../src/lib/ledger.js");
 const { totalStockForProduct } = await import("../src/lib/inventory.js");
 const clientPromise = (await import("../src/lib/mongodb.js")).default;
 
@@ -24,7 +24,7 @@ before(async () => {
 });
 after(async () => {
   const c = await getOrgCollections();
-  for (const k of ["products", "crmContacts", "suppliers", "employees", "warehouses", "stockLevels", "stockMovements", "journalEntries", "departments", "migrationRuns"]) await c[k]?.deleteMany({ orgId: oid }).catch(() => {});
+  for (const k of ["invoices", "expenses", "products", "crmContacts", "suppliers", "employees", "warehouses", "stockLevels", "stockMovements", "journalEntries", "departments", "migrationRuns"]) await c[k]?.deleteMany({ orgId: oid }).catch(() => {});
   await c.db.collection("ledger_accounts").deleteMany({ orgId: oid }).catch(() => {});
   await c.orgs.deleteMany({ _id: oid });
   await (await clientPromise).close().catch(() => {});
@@ -122,4 +122,30 @@ test("customers, suppliers, employees: emails checked, duplicates by email or na
   assert.match(missingDept.error, /department/);
   const h = await I.listImports({ orgId, membership: owner });
   assert.ok(h.imports.length >= 6); assert.ok(h.imports.every((x) => x.status));
+});
+
+test("open invoices, open bills and sales history: linked to their customer/supplier, never posted to the books twice", async () => {
+  const c = await getOrgCollections();
+  await I.commitImport({ orgId, membership: owner, actorEmail, type: "customer", table: csv(`Name,Email\nBilal Traders ${RUN},bilal-${RUN}@example.com`), departmentId: dept });
+  await I.commitImport({ orgId, membership: owner, actorEmail, type: "supplier", table: csv(`Name,Email\nKarachi Supplies ${RUN},ks-${RUN}@example.com`), departmentId: dept });
+  const inv = csv(`Customer,Invoice number,Invoice date,Due date,Amount due\nBilal Traders ${RUN},OLD-${RUN}-1,2026-11-01,2026-11-30,250\nNobody ${RUN},OLD-${RUN}-2,2026-11-01,,10\nBilal Traders ${RUN},OLD-${RUN}-1,2026-11-01,,250`);
+  const pv = await I.previewImport({ orgId, membership: owner, type: "open_invoice", table: inv, departmentId: dept });
+  assert.match(pv.rows[1].errors[0], /No customer called/); assert.match(pv.rows[2].duplicate, /Same as row 2/);
+  const ok = csv(`Customer,Invoice number,Invoice date,Due date,Amount due\nbilal-${RUN}@example.com,OLD-${RUN}-1,2026-11-01,2026-11-30,250\nBilal Traders ${RUN},OLD-${RUN}-3,2026-12-01,2099-01-31,75.5`);
+  const r = await I.commitImport({ orgId, membership: owner, actorEmail, type: "open_invoice", table: ok, departmentId: dept });
+  assert.ok(!r.error, JSON.stringify(r)); assert.equal(r.run.counts.created, 2);
+  const invs = await c.invoices.find({ orgId: oid, opening: true }).sort({ invoiceNumber: 1 }).toArray();
+  assert.deepEqual(invs.map((x) => [x.status, x.total, !!x.contactId]), [["OVERDUE", 250, true], ["SENT", 75.5, true]]);
+  const b = await I.commitImport({ orgId, membership: owner, actorEmail, type: "open_bill", table: csv(`Vendor,Bill number,Bill date,Amount due\nKarachi Supplies ${RUN},B-${RUN},2026-11-20,120`), departmentId: dept });
+  assert.ok(!b.error, JSON.stringify(b)); assert.equal(b.run.counts.created, 1);
+  const again = await I.previewImport({ orgId, membership: owner, type: "open_bill", table: csv(`Vendor,Bill number,Amount due\nKarachi Supplies ${RUN},B-${RUN},120`), departmentId: dept });
+  assert.match(again.rows[0].duplicate, /already exists/);
+  const h = await I.commitImport({ orgId, membership: owner, actorEmail, type: "sales_history", table: csv(`Date,Total,Receipt\n2026-10-02,48.5,R-${RUN}-1\n2026-10-03,12,R-${RUN}-2`), departmentId: dept });
+  assert.ok(!h.error, JSON.stringify(h)); assert.equal(h.run.counts.created, 2);
+  assert.equal(await c.invoices.countDocuments({ orgId: oid, historical: true, status: "PAID" }), 2);
+  const before = await c.journalEntries.countDocuments({ orgId: oid });
+  await syncLedger(orgId);
+  const posted = await c.journalEntries.find({ orgId: oid, "source.type": { $in: ["INVOICE", "EXPENSE"] } }).toArray();
+  assert.equal(posted.length, 0, "opening invoices, opening bills and history are not posted again: " + JSON.stringify(posted.map((e) => e.memo)));
+  assert.ok((await c.journalEntries.countDocuments({ orgId: oid })) >= before);
 });
