@@ -124,8 +124,11 @@ export async function runDbBackup({ supabaseClient = undefined } = {}) {
   });
   const sbCopy = await copyToSupabase({ day, fileName, buf: encrypted, client: supabaseClient });
   if (!sbCopy.ok) console.warn(`[db-backup] Supabase copy not made: ${sbCopy.error}`);
+  // Restore check: read the Supabase copy back, decrypt it and rebuild every record, then compare with what was saved.
+  const restoreCheck = sbCopy.ok ? await verifyRestore(sbCopy.path, counts, { supabaseClient }) : null;
+  if (restoreCheck) console[restoreCheck.ok ? "log" : "warn"](`[db-backup] restore check ${restoreCheck.ok ? "passed" : "FAILED"}: ${restoreCheck.collections} collections, ${restoreCheck.documents} documents read back${restoreCheck.ok ? ", all match" : `; ${restoreCheck.error || restoreCheck.mismatches.slice(0, 5).join("; ")}`}`);
   const documents = Object.values(counts).reduce((a, b) => a + b, 0);
-  const summary = { takenAt, url: blob.url, pathname: blob.pathname, bytes: plain.length, collections: names.length, documents, orgs: counts.orgs ?? 0, orgMembers: counts.org_members ?? 0, supabase: sbCopy.ok ? { ok: true, path: sbCopy.path } : { ok: false, error: sbCopy.error } };
+  const summary = { restoreCheck: restoreCheck && { ok: restoreCheck.ok, documents: restoreCheck.documents, collections: restoreCheck.collections }, takenAt, url: blob.url, pathname: blob.pathname, bytes: plain.length, collections: names.length, documents, orgs: counts.orgs ?? 0, orgMembers: counts.org_members ?? 0, supabase: sbCopy.ok ? { ok: true, path: sbCopy.path } : { ok: false, error: sbCopy.error } };
   await db.collection("_meta").updateOne(
     { _id: "dbBackups" },
     { $push: { runs: { $each: [summary], $slice: -30 } }, $set: { lastSuccessAt: takenAt } },
@@ -143,6 +146,27 @@ export async function runDbBackup({ supabaseClient = undefined } = {}) {
   } while (cursor);
   if (old.length) await del(old);
   return { ...summary, pruned: old.length };
+}
+
+/** Restore check (read-only): downloads a backup, decrypts it (the AES-GCM tag proves it is unaltered), rebuilds every
+ *  record exactly as a restore would insert it, and compares the counts per collection with `expected`. Never throws. */
+export async function verifyRestore(pathnameOrUrl, expected, { supabaseClient = undefined } = {}) {
+  try {
+    const text = await readBackup(pathnameOrUrl, { supabaseClient });
+    const got = {}; let documents = 0;
+    for (const line of text.split("\n")) {
+      if (!line) continue;
+      const { c, d } = JSON.parse(line);
+      const doc = EJSON.deserialize(d, { relaxed: false });
+      if (!c || !doc || typeof doc !== "object") throw new Error(`unreadable record in line ${documents + 1}`);
+      got[c] = (got[c] || 0) + 1; documents++;
+    }
+    const names = new Set([...Object.keys(expected), ...Object.keys(got)]);
+    const mismatches = [...names].filter((n) => (expected[n] || 0) !== (got[n] || 0)).map((n) => `${n}: saved ${expected[n] || 0}, read back ${got[n] || 0}`);
+    return { ok: mismatches.length === 0, collections: names.size, documents, mismatches };
+  } catch (err) {
+    return { ok: false, collections: 0, documents: 0, mismatches: [], error: err.message };
+  }
 }
 
 /** Downloads a backup (pathname or URL) from the private Blob store and returns the decrypted NDJSON text. */

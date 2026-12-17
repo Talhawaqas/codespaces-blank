@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 
 process.env.DB_BACKUP_ENCRYPTION_KEY = randomBytes(32).toString("base64"); // throwaway test key
-const { copyToSupabase, listSupabaseBackups, readBackup, encryptBackup, SUPABASE_BUCKET } = await import("../src/lib/dbBackup.js");
+const { copyToSupabase, listSupabaseBackups, readBackup, encryptBackup, verifyRestore, SUPABASE_BUCKET } = await import("../src/lib/dbBackup.js");
 
 function fakeSupabase({ failUpload = false } = {}) {
   const files = new Map(); let bucket = null;
@@ -45,4 +45,21 @@ test("a failed or missing Supabase never throws (main backup continues)", async 
   assert.equal(bad.ok, false); assert.match(bad.error, /quota/);
   const none = await copyToSupabase({ day: "2026-12-17", fileName: "f.bin", buf: Buffer.from("z"), client: null });
   assert.equal(none.ok, false); assert.equal(none.skipped, true);
+});
+
+test("restore check: the Supabase copy reads back and every record rebuilds; a changed or short copy fails", async () => {
+  const sb = fakeSupabase();
+  const lines = [
+    JSON.stringify({ c: "orgs", d: { _id: { $oid: "6b234acb7c323db19b552e33" }, name: "A", createdAt: { $date: { $numberLong: "1797474934698" } } } }),
+    JSON.stringify({ c: "orgs", d: { _id: { $oid: "6b234acb7c323db19b552e34" }, name: "B" } }),
+    JSON.stringify({ c: "invoices", d: { _id: { $oid: "6b234acb7c323db19b552e35" }, amount: { $numberDouble: "80.5" } } }),
+  ].join("\n");
+  const r = await copyToSupabase({ day: "2026-12-17", fileName: "full.bin", buf: encryptBackup(gzipSync(Buffer.from(lines))), client: sb });
+  const ok = await verifyRestore(r.path, { orgs: 2, invoices: 1, empty_one: 0 }, { supabaseClient: sb });
+  assert.deepEqual([ok.ok, ok.documents, ok.collections], [true, 3, 3]);
+  const short = await verifyRestore(r.path, { orgs: 3, invoices: 1 }, { supabaseClient: sb });
+  assert.equal(short.ok, false); assert.match(short.mismatches[0], /orgs: saved 3, read back 2/);
+  const buf = sb.files.get("2026-12-17/full.bin"); buf[buf.length - 1] ^= 1; // one changed byte
+  const bad = await verifyRestore(r.path, { orgs: 2, invoices: 1 }, { supabaseClient: sb });
+  assert.equal(bad.ok, false); assert.ok(bad.error);
 });
