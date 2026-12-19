@@ -21,6 +21,7 @@ const ok24 = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
 
 /** Receipts not yet turned into expenses, newest first, with the open review item (if any). */
 export async function listReceipts(ctx = null) {
+  const R = await import("./records.js"); await R.ensureRefs().catch((e) => console.error("ops refs:", e.message));
   const c = await db(); const oid = toObjectId(org());
   let docs = await c.bkDocuments.find({ orgId: oid, postedExpenseId: { $exists: false }, status: { $in: ["RECEIVED", "EXTRACTED", "NEEDS_REVIEW", "DUPLICATE", "FAILED"] } }).sort({ createdAt: -1 }).limit(100).toArray();
   // Only receipts the caller can act on: their account sits in one of the caller's departments (the owner sees all).
@@ -30,7 +31,7 @@ export async function listReceipts(ctx = null) {
   }
   const items = docs.length ? await c.bkReviewItems.find({ orgId: oid, recordKind: "DOCUMENT", recordId: { $in: docs.map((d) => d._id) }, status: "OPEN" }).project({ recordId: 1, type: 1, reason: 1 }).toArray() : [];
   const byDoc = new Map(items.map((i) => [String(i.recordId), i]));
-  return docs.map((d) => ({ id: String(d._id), filename: d.filename, status: d.status, type: d.documentType, createdAt: d.createdAt, vendor: d.fields?.vendor?.value || "", total: d.fields?.total?.value ?? "", currency: d.fields?.currency?.value || "", date: d.fields?.invoiceDate?.value || "", confidence: d.extractionConfidence ?? null, missing: d.missing || [], reviewItemId: byDoc.get(String(d._id)) ? String(byDoc.get(String(d._id))._id) : null, reason: byDoc.get(String(d._id))?.reason || null }));
+  return docs.map((d) => ({ id: String(d._id), ref: d.opsRef || null, notFinancial: R.notFinancial(d), filename: d.filename, status: d.status, type: d.documentType, createdAt: d.createdAt, vendor: d.fields?.vendor?.value || "", total: d.fields?.total?.value ?? "", currency: d.fields?.currency?.value || "", date: d.fields?.invoiceDate?.value || "", confidence: d.extractionConfidence ?? null, missing: d.missing || [], reviewItemId: byDoc.get(String(d._id)) ? String(byDoc.get(String(d._id))._id) : null, reason: byDoc.get(String(d._id))?.reason || null }));
 }
 
 export async function uploadReceipt(ctx, { filename, contentType, contentBase64, sourceId }) {

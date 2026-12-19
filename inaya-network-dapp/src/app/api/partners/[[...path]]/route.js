@@ -55,6 +55,7 @@ export async function POST(req, { params }) {
     if (a === "batches" && sub === "paid") return ok(await C.recordBatchPaid(ctx, id, b));
     if (a === "commission" && id === "approve") return ok(await C.approveEntries(ctx, b.ids));
     if (a === "commission" && id === "payout") return ok(await C.recordPayout(ctx, b));
+    if (a === "commission" && sub === "adjust") return ok({ entry: await C.manualAdjustment(ctx, id, b) });
     if (a === "commission" && sub === "partial-refund") return ok({ entry: await C.partialRefund(ctx, id, b) });
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   } catch (e) { return err(e); }

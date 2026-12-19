@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import * as O from "../../../../lib/opsPortal/core.js";
 import * as W from "../../../../lib/opsPortal/work.js";
+import * as R from "../../../../lib/opsPortal/records.js";
 import { SalesError } from "../../../../lib/salesPortal/core.js";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,18 @@ export async function GET(req, { params }) {
       if (format === "csv") return new NextResponse(O.reportCsv(r), { headers: { ...H, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="inaya-report-${period}.csv"`, "X-Content-Type-Options": "nosniff" } });
       return ok(r);
     }
+    const url = new URL(req.url); const period = url.searchParams.get("period") || null;
+    if (path[0] === "receipts" && path[1] && path[2] === "file") {
+      const f = await R.documentFile(ctx, path[1]); const inline = url.searchParams.get("download") !== "1" && /^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(f.contentType || "");
+      const name = String(f.filename || "document").replace(/[^\w.\- ]/g, "_");
+      return new NextResponse(f.buffer, { headers: { ...H, "Content-Type": f.contentType || "application/octet-stream", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${name}"`, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; object-src 'self'" } });
+    }
     if (path[0] === "receipts") return ok({ receipts: await W.listReceipts(ctx) });
+    if (path[0] === "export") { const x = await R.exportCsv(ctx, url.searchParams.get("type"), period); return new NextResponse(x.csv, { headers: { ...H, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${x.filename}"`, "X-Content-Type-Options": "nosniff" } }); }
+    if (path[0] === "register") return ok({ expenses: await R.expenseRegister(ctx, period), documents: await R.documentRegister(ctx, period) });
+    if (path[0] === "recon") return ok({ accounts: await R.reconciliation(ctx, period) });
+    if (path[0] === "billing" && path[1] === "workbook") { const w = await R.billingWorkbook(ctx); return new NextResponse(w.buffer, { headers: { ...H, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${w.filename}"`, "X-Content-Type-Options": "nosniff" } }); }
+    if (path[0] === "billing") return ok(await R.billingView(ctx));
     if (path[0] === "bank") return ok({ lines: await W.listBankLines() });
     return ok(await O.dashboard(ctx));
   } catch (e) { return err(e); }
@@ -40,6 +52,9 @@ export async function POST(req, { params }) {
     if (a === "receipts" && !id) return ok(await W.uploadReceipt(ctx, b));
     if (a === "receipts" && sub === "post") return ok(await W.postReceipt(ctx, id, b));
     if (a === "statements") return ok(await W.importStatement(ctx, b));
+    if (a === "expenses" && sub === "paid") return ok(await R.recordPayment(ctx, id, b));
+    if (a === "expenses" && sub === "attach") return ok(b.documentId ? await R.linkDocument(ctx, id, b.documentId) : await R.attachUpload(ctx, id, b));
+    if (a === "recon") return ok(await R.saveReconciliation(ctx, b));
     if (a === "bank" && sub === "confirm") return ok(await W.confirmLine(ctx, id));
     if (a === "bank" && sub === "expense") return ok(await W.expenseFromLine(ctx, id, b));
     if (a === "report" && id === "send") return ok(await O.sendReport(ctx, b.period));

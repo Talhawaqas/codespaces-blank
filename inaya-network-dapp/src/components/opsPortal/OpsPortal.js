@@ -9,6 +9,15 @@ const MAX_FILE = 3 * 1024 * 1024;
 const statusTone = (s) => ({ APPROVED: "green", PENDING_APPROVAL: "amber", DRAFT: "slate", REJECTED: "red", CANCELLED: "slate" }[s] || "slate");
 const statusText = (s) => ({ PENDING_APPROVAL: "Waiting for approval" }[s] || label(String(s || "").toLowerCase()));
 const fileB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = rej; r.readAsDataURL(f); });
+const PAY_TEXT = { PAID: "Paid", UNPAID: "Not paid yet", NOT_DUE: "Not due", NONE: "–" };
+const payTone = (s) => ({ PAID: "green", UNPAID: "amber" }[s] || "slate");
+const RECON_TEXT = { RECONCILED: "Reconciled", MATCHED: "Matched to bank", NOT_MATCHED: "Not matched" };
+const reconTone = (s) => ({ RECONCILED: "green", MATCHED: "blue" }[s] || "slate");
+const ACC_TEXT = { RECONCILED: "Reconciled", NO_STATEMENT: "No statement imported", NOT_RECONCILED: "Enter balances", DIFFERENCE: "Difference", LINES_OPEN: "Balanced, lines to match" };
+const accTone = (s) => ({ RECONCILED: "green", DIFFERENCE: "red", LINES_OPEN: "blue" }[s] || "amber");
+const fileUrl = (id, dl) => `/api/ops/receipts/${id}/file${dl ? "?download=1" : ""}`;
+const DocLinks = ({ docs }) => <span className="flex flex-col gap-0.5">{docs.map((x) => <span key={x.id} className="text-xs whitespace-nowrap"><a className="underline" href={fileUrl(x.id)} target="_blank" rel="noopener noreferrer">{x.ref || x.filename}</a> · <a className="underline text-slate-500" href={fileUrl(x.id, 1)}>download</a>{x.notFinancial && <Badge tone="amber">Not a receipt?</Badge>}</span>)}</span>;
+const ExportLinks = ({ types, period }) => <div className="flex flex-wrap gap-2">{types.map(([t, l]) => <a key={t} className="px-3 py-1.5 rounded-md text-sm border border-slate-300" href={`/api/ops/export?type=${t}${period ? `&period=${period}` : ""}`}>{l}</a>)}</div>;
 const fileText = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsText(f); });
 
 export default function OpsPortal() {
@@ -21,8 +30,8 @@ export default function OpsPortal() {
   if (!d) return <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
   const owner = d.me.role === "owner"; const open = (k) => d.todo.find((t) => t.key === k)?.count || null;
   const nav = owner
-    ? [["home", "Home"], ["approvals", "Approvals", (open("approve_expenses") || 0) + (open("approve_batches") || 0) || null], ["expenses", "Expenses"], ["close", "Month close & reports"], ["setup", "Team member setup"]]
-    : [["home", "Home"], ["expenses", "Expenses", open("drafts")], ["receipts", "Receipts", open("receipts")], ["bank", "Bank statements", open("unmatched")], ["close", "Month close & report"], ["sales", "Sales team"], ["mine", "My commission"], ["help", "How it works"]];
+    ? [["home", "Home"], ["approvals", "Approvals", (open("approve_expenses") || 0) + (open("approve_batches") || 0) || null], ["expenses", "Expenses"], ["close", "Month close & reports"], ["billing", "Customers & billing"], ["setup", "Team member setup"]]
+    : [["home", "Home"], ["expenses", "Expenses", open("drafts")], ["receipts", "Receipts", open("receipts")], ["bank", "Bank statements", open("unmatched")], ["close", "Month close & report", open("recon")], ["billing", "Customers & billing"], ["sales", "Sales team"], ["mine", "My commission"], ["help", "How it works"]];
   const signOut = async () => { await fetch("/api/orgs/logout", { method: "POST", credentials: "include" }).catch(() => {}); location.reload(); };
   const P = { d, act, say, load, setTab, owner };
   return (
@@ -34,6 +43,7 @@ export default function OpsPortal() {
       {tab === "bank" && <Bank {...P} />}
       {tab === "close" && <Close {...P} />}
       {tab === "sales" && <Sales {...P} />}
+      {tab === "billing" && <Billing {...P} />}
       {tab === "mine" && <Mine {...P} />}
       {tab === "setup" && owner && <Setup {...P} />}
       {tab === "help" && <Help />}
@@ -53,10 +63,13 @@ function Home({ d, setTab, owner }) {
   </>);
 }
 
-function Expenses({ d, act, owner }) {
+function Expenses({ d, act, owner, say }) {
   const blank = { expenseDate: new Date().toISOString().slice(0, 10), vendor: "", category: CATEGORIES[0], amount: "", currency: "PKR", departmentId: d.departments[0]?.id || "", description: "", paidFrom: "" };
-  const [f, setF] = useState(blank); const [filter, setFilter] = useState("open");
-  const list = d.expenses.filter((e) => (filter === "open" ? ["DRAFT", "PENDING_APPROVAL", "REJECTED"].includes(e.status) : filter === "all" ? true : e.status === filter));
+  const [f, setF] = useState(blank); const [filter, setFilter] = useState("open"); const [pay, setPay] = useState({}); const [xp, setXp] = useState("");
+  const list = d.expenses.filter((e) => (filter === "open" ? ["DRAFT", "PENDING_APPROVAL", "REJECTED"].includes(e.status) : filter === "unpaid" ? e.status === "APPROVED" && e.payment === "UNPAID" : filter === "all" ? true : e.status === filter));
+  const accounts = d.sources.filter((x) => x.type === "BANK_ACCOUNT").map((x) => x.name);
+  const attach = async (e, file) => { if (!file) return; if (file.size > MAX_FILE) return say(`${file.name} is larger than 3 MB.`, true); const r = await act(`/api/ops/expenses/${e.id}/attach`, { filename: file.name, contentType: file.type || "application/pdf", contentBase64: await fileB64(file) }, null); if (r) say(r.linked ? `Attached to ${e.ref || "the expense"}.` : "That file was uploaded before and belongs to another expense.", !r.linked); };
+  const months = [...new Set(d.expenses.map((e) => String(e.expenseDate || "").slice(0, 7)).filter(Boolean))].sort().reverse();
   const tr = (e, action, okText, confirmText) => act(`/api/orgs/finance/expenses/${e.id}/transition`, { orgId: d.orgId, action }, okText, confirmText);
   const create = async (body) => act("/api/orgs/finance/expenses", { orgId: d.orgId, ...body }, "Saved as a draft. Add the receipt, then submit it.");
   return (<>
@@ -71,15 +84,24 @@ function Expenses({ d, act, owner }) {
       <div className="sm:col-span-2"><Field label="What it was for"><Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
       <div className="flex items-end"><Btn type="submit" disabled={!f.departmentId}>Save draft</Btn></div></form>
       <p className="text-xs text-slate-500 mt-2">Have the receipt? Use <b>Receipts</b> instead: upload it and the expense is filled in for you, with the receipt attached.</p></Card>}
-    <Card title="Expenses" action={<div className="w-44"><Select value={filter} onChange={(e) => setFilter(e.target.value)} options={[["open", "Open"], ["APPROVED", "Approved"], ["all", "All"]]} /></div>}>
-      <Table empty="No expenses here." cols={["Date", "Vendor", "Category", "Amount", "Receipt", "Status", ""]} rows={list.map((e) => [date(e.expenseDate), <span key="v">{e.vendor}{e.description && <span className="block text-xs text-slate-500 max-w-[240px]">{e.description}</span>}</span>, e.category, money(e.amount, e.currency), e.receipt ? <Badge key="r" tone="green">Yes</Badge> : <Badge key="r" tone="amber">Missing</Badge>, <span key="s"><Badge tone={statusTone(e.status)}>{statusText(e.status)}</Badge>{e.note && <span className="block text-xs text-slate-600 mt-0.5">“{e.note}”</span>}</span>,
-        owner ? "" : <span key="a" className="flex flex-wrap gap-1">{e.status === "DRAFT" && <Btn onClick={() => tr(e, "submit", "Sent to the owner for approval.", e.receipt ? null : "This expense has no receipt. Submit anyway? Add a note in the description saying why.")}>Submit</Btn>}{["DRAFT", "PENDING_APPROVAL"].includes(e.status) && <Btn kind="secondary" onClick={() => tr(e, "cancel", "Cancelled.", "Cancel this expense? It stays in the record as cancelled.")}>Cancel</Btn>}{e.status === "REJECTED" && <Btn kind="secondary" onClick={() => create({ departmentId: e.departmentId, vendor: e.vendor, category: e.category, amount: e.amount, currency: e.currency, expenseDate: String(e.expenseDate).slice(0, 10), description: `Corrected copy. ${e.description || ""}`.trim() })}>Record corrected copy</Btn>}</span>])} />
-      <p className="text-xs text-slate-500 mt-2">Nothing is deleted. Cancelled and rejected expenses stay in the record (agreement clause 3.4).</p></Card>
+    <Card title="Expenses" action={<div className="w-48"><Select value={filter} onChange={(e) => setFilter(e.target.value)} options={[["open", "Open"], ["unpaid", "Approved, not paid"], ["APPROVED", "Approved"], ["all", "All"]]} /></div>}>
+      <Table empty="No expenses here." cols={["Ref", "Date", "Vendor", "Category", "Amount", "Documents", "Approval", "Payment", "Bank", ""]} rows={list.map((e) => [<span key="ref" className="text-xs font-mono whitespace-nowrap">{e.ref || "–"}</span>, date(e.expenseDate), <span key="v">{e.vendor}{e.description && <span className="block text-xs text-slate-500 max-w-[240px]">{e.description}</span>}</span>, e.category, money(e.amount, e.currency),
+        <span key="r">{e.documents?.length ? <DocLinks docs={e.documents} /> : e.receipt ? <Badge tone="green">Yes</Badge> : <Badge tone="amber">Missing</Badge>}{!owner && !["REJECTED", "CANCELLED"].includes(e.status) && <label className="block text-xs underline cursor-pointer mt-0.5">+ attach<input type="file" accept="application/pdf,image/jpeg,image/png" className="hidden" onChange={(x) => attach(e, x.target.files?.[0])} /></label>}</span>,
+        <span key="s"><Badge tone={statusTone(e.status)}>{statusText(e.status)}</Badge>{e.note && <span className="block text-xs text-slate-600 mt-0.5">“{e.note}”</span>}</span>,
+        <span key="p"><Badge tone={payTone(e.payment)}>{PAY_TEXT[e.payment] || "–"}</Badge>{e.paid && <span className="block text-xs text-slate-500">{date(e.paid.at)}{e.paid.account ? ` · ${e.paid.account}` : ""}{e.paid.reference ? ` · ${e.paid.reference}` : ""}</span>}</span>,
+        <Badge key="b" tone={reconTone(e.recon)}>{RECON_TEXT[e.recon] || "–"}</Badge>,
+        owner ? "" : <span key="a" className="flex flex-wrap gap-1">{e.status === "APPROVED" && e.payment === "UNPAID" && (pay[e.id] ? <span className="flex flex-wrap gap-1 items-center"><Input type="date" className="max-w-[140px]" value={pay[e.id].paidAt} onChange={(x) => setPay({ ...pay, [e.id]: { ...pay[e.id], paidAt: x.target.value } })} /><Input className="max-w-[140px]" list="ops-accounts" placeholder="Paid from" value={pay[e.id].account} onChange={(x) => setPay({ ...pay, [e.id]: { ...pay[e.id], account: x.target.value } })} /><Input className="max-w-[130px]" placeholder="Reference" value={pay[e.id].reference} onChange={(x) => setPay({ ...pay, [e.id]: { ...pay[e.id], reference: x.target.value } })} /><Btn disabled={!pay[e.id].account} onClick={async () => { if (await act(`/api/ops/expenses/${e.id}/paid`, pay[e.id], "Recorded as paid.")) setPay({ ...pay, [e.id]: null }); }}>Save</Btn></span> : <Btn kind="secondary" onClick={() => setPay({ ...pay, [e.id]: { paidAt: new Date().toISOString().slice(0, 10), account: accounts[0] || "", reference: "" } })}>Record payment</Btn>)}{e.status === "DRAFT" && <Btn onClick={() => tr(e, "submit", "Sent to the owner for approval.", e.receipt ? null : "This expense has no receipt. Submit anyway? Add a note in the description saying why.")}>Submit</Btn>}{["DRAFT", "PENDING_APPROVAL"].includes(e.status) && <Btn kind="secondary" onClick={() => tr(e, "cancel", "Cancelled.", "Cancel this expense? It stays in the record as cancelled.")}>Cancel</Btn>}{e.status === "REJECTED" && <Btn kind="secondary" onClick={() => create({ departmentId: e.departmentId, vendor: e.vendor, category: e.category, amount: e.amount, currency: e.currency, expenseDate: String(e.expenseDate).slice(0, 10), description: `Corrected copy. ${e.description || ""}`.trim() })}>Record corrected copy</Btn>}</span>])} />
+      <datalist id="ops-accounts">{accounts.map((a) => <option key={a} value={a} />)}</datalist>
+      <p className="text-xs text-slate-500 mt-2">Three separate statuses: <b>Approval</b> (the owner), <b>Payment</b> (recorded when the money left), <b>Bank</b> (matched to a statement line, reconciled once the month's balances agree). Nothing is deleted. Cancelled and rejected expenses stay in the record (agreement clause 3.4).</p></Card>
+    <Card title="Download registers" action={<div className="w-40"><Select value={xp} onChange={(e) => setXp(e.target.value)} options={[["", "All months"], ...months.map((m) => [m, m])]} /></div>}>
+      <ExportLinks period={xp} types={[["expenses", "Expense register (CSV)"], ["documents", "Supporting documents (CSV)"]]} />
+      <p className="text-xs text-slate-500 mt-2">Opens in Excel or Google Sheets. Every download is logged and marked confidential.</p></Card>
   </>);
 }
 
 function Receipts({ d, act, say }) {
-  const [rows, setRows] = useState(null); const [busy, setBusy] = useState(false); const [edit, setEdit] = useState({});
+  const [rows, setRows] = useState(null); const [busy, setBusy] = useState(false); const [edit, setEdit] = useState({}); const [to, setTo] = useState({});
+  const openExp = d.expenses.filter((e) => ["DRAFT", "PENDING_APPROVAL", "APPROVED"].includes(e.status)).slice(0, 200);
   const reload = useCallback(async () => { try { setRows((await api("/api/ops/receipts")).receipts); } catch (e) { say(e.message, true); } }, [say]);
   useEffect(() => { reload(); }, [reload]);
   const upload = async (files) => { setBusy(true); for (const f of [...files]) { if (f.size > MAX_FILE) { say(`${f.name} is larger than 3 MB. Take a smaller photo or a PDF.`, true); continue; } const r = await act("/api/ops/receipts", { filename: f.name, contentType: f.type || "application/pdf", contentBase64: await fileB64(f) }, null); if (r?.duplicate) say(`${f.name} was uploaded before.`, true); } setBusy(false); await reload(); say("Uploaded. Check what was read, then create the expense."); };
@@ -88,9 +110,11 @@ function Receipts({ d, act, say }) {
   return (<>
     <Card title="Upload receipts"><label className={`block border-2 border-dashed rounded-lg p-6 text-center text-sm cursor-pointer ${busy ? "opacity-50" : "hover:bg-slate-50"} border-slate-300`}><input type="file" accept="application/pdf,image/jpeg,image/png" multiple className="hidden" disabled={busy || !d.sources.some((s) => s.type === "UPLOAD")} onChange={(e) => upload(e.target.files)} />{busy ? "Uploading…" : d.sources.some((s) => s.type === "UPLOAD") ? "Tap to take a photo or choose PDFs / images (up to 3 MB each)" : "The receipts account isn't set up yet. Ask the owner to finish setup."}</label>
       <p className="text-xs text-slate-500 mt-2">The Bookkeeper reads the vendor, amount and date. You check them, then create the expense: it starts as a draft with the receipt attached.</p></Card>
-    <Card title="Receipts to check">{rows === null ? <Empty>Loading…</Empty> : <Table empty="No receipts waiting." cols={["Uploaded", "File", "Vendor", "Amount", "Currency", "Date", "Category", ""]} rows={rows.map((r) => [date(r.createdAt), <span key="f" className="text-xs">{r.filename}{r.status === "DUPLICATE" && <Badge tone="amber">Duplicate</Badge>}{r.reason && <span className="block text-amber-700">{r.reason}</span>}</span>,
+    <Card title="Receipts to check">{rows === null ? <Empty>Loading…</Empty> : <Table empty="No receipts waiting." cols={["Uploaded", "File", "Vendor", "Amount", "Currency", "Date", "Category", ""]} rows={rows.map((r) => [date(r.createdAt), <span key="f" className="text-xs"><span className="font-mono">{r.ref}</span> <a className="underline" href={fileUrl(r.id)} target="_blank" rel="noopener noreferrer">{r.filename}</a>{r.status === "DUPLICATE" && <Badge tone="amber">Duplicate</Badge>}{r.notFinancial && <Badge tone="amber">Not a receipt or invoice?</Badge>}{r.reason && <span className="block text-amber-700">{r.reason}</span>}</span>,
       <Input key="v" value={v(r, "vendor")} onChange={(e) => set(r, "vendor", e.target.value)} />, <Input key="t" type="number" step="0.01" value={v(r, "total")} onChange={(e) => set(r, "total", e.target.value)} />, <Select key="c" value={v(r, "currency") || "PKR"} onChange={(e) => set(r, "currency", e.target.value)} options={CURRENCIES.map((c) => [c, c])} />, <Input key="d" type="date" value={String(v(r, "date")).slice(0, 10)} onChange={(e) => set(r, "date", e.target.value)} />, <Select key="g" value={edit[r.id]?.category || CATEGORIES[0]} onChange={(e) => set(r, "category", e.target.value)} options={CATEGORIES.map((c) => [c, c])} />,
-      <Btn key="p" disabled={r.status === "DUPLICATE"} onClick={async () => { if (await act(`/api/ops/receipts/${r.id}/post`, { vendor: v(r, "vendor"), total: v(r, "total"), currency: v(r, "currency") || "PKR", date: String(v(r, "date")).slice(0, 10), category: edit[r.id]?.category || CATEGORIES[0] }, "Expense created as a draft. Submit it from Expenses.")) reload(); }}>Create expense</Btn>])} />}</Card>
+      <span key="p" className="flex flex-col gap-1"><Btn disabled={r.status === "DUPLICATE"} onClick={async () => { if (await act(`/api/ops/receipts/${r.id}/post`, { vendor: v(r, "vendor"), total: v(r, "total"), currency: v(r, "currency") || "PKR", date: String(v(r, "date")).slice(0, 10), category: edit[r.id]?.category || CATEGORIES[0] }, "Expense created as a draft. Submit it from Expenses.")) reload(); }}>Create expense</Btn>
+        {openExp.length > 0 && <span className="flex gap-1"><Select value={to[r.id] || ""} onChange={(e) => setTo({ ...to, [r.id]: e.target.value })} options={[["", "…or attach to"], ...openExp.map((e) => [e.id, `${e.ref || ""} ${e.vendor} ${money(e.amount, e.currency)}`])]} /><Btn kind="secondary" disabled={!to[r.id]} onClick={async () => { if (await act(`/api/ops/expenses/${to[r.id]}/attach`, { documentId: r.id }, "Attached to the expense.")) reload(); }}>Attach</Btn></span>}</span>])} />}
+      <p className="text-xs text-slate-500 mt-2">Each upload gets a reference (RCP-…). A file marked <b>Not a receipt or invoice?</b> could not be read as one: open it, and if it isn't financial, leave it out of the books.</p></Card>
   </>);
 }
 
@@ -111,17 +135,32 @@ function Bank({ d, act, say }) {
   </>);
 }
 
-function Close({ d, act, owner }) {
+function Close({ d, act, owner, say }) {
   const prev = d.period; const [period, setPeriod] = useState(prev); const scan = period === prev ? d.bank.scan : null;
+  const [recon, setRecon] = useState(null); const [bal, setBal] = useState({});
+  const loadRecon = useCallback(async () => { try { setRecon((await api(`/api/ops/recon?period=${period}`)).accounts); } catch (e) { say(e.message, true); } }, [period, say]);
+  useEffect(() => { loadRecon(); }, [loadRecon]);
+  const b = (r, k) => bal[r.sourceId]?.[k] ?? (r[k] ?? "");
+  const setB = (r, k, v) => setBal({ ...bal, [r.sourceId]: { ...(bal[r.sourceId] || {}), [k]: v } });
   const months = Array.from({ length: 12 }, (_, i) => { const dt = new Date(Date.UTC(Number(prev.slice(0, 4)), Number(prev.slice(5, 7)) - 1 - i, 1)); return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`; }).filter((x) => x >= "2026-12"); // records start 1 Dec 2026
   const sent = d.reports.filter((r) => r.period === period);
   return (<>
     <Card title="Month" action={<div className="w-40"><Select value={period} onChange={(e) => setPeriod(e.target.value)} options={months.map((x) => [x, x])} /></div>}>
       {scan ? <><p className="text-sm mb-2">{scan.ready ? <Badge tone="green">Ready: nothing blocking</Badge> : <Badge tone="amber">{scan.blocking} item(s) blocking</Badge>}</p>
-        <Table cols={["Check", "Count", "Status"]} rows={scan.checklist.map((k) => [k.label, k.count, <Badge key="s" tone={k.status === "OK" ? "green" : k.status === "BLOCKING" ? "red" : "amber"}>{label(k.status.toLowerCase())}</Badge>])} empty="" />
+        <Table cols={["Check", "Count", "Status"]} rows={[...scan.checklist, ...(d.bank.checks || [])].map((k) => [k.label, k.count, <Badge key="s" tone={k.status === "OK" ? "green" : k.status === "BLOCKING" ? "red" : "amber"}>{label(k.status.toLowerCase())}</Badge>])} empty="" />
         {!owner && <div className="flex flex-wrap gap-2 mt-3"><Btn kind="secondary" onClick={() => act("/api/orgs/finance/bookkeeper/periods/" + period + "/start", { orgId: d.orgId }, "Month-close started.")}>Start month close</Btn><Btn kind="secondary" onClick={() => act("/api/orgs/finance/bookkeeper/periods/" + period + "/close", { orgId: d.orgId }, "Month marked as reviewed.", "Mark this month as reviewed? Do this once everything is matched.")}>Mark month reviewed</Btn></div>}
         <p className="text-xs text-slate-500 mt-2">{scan.note}</p></> : <p className="text-sm text-slate-600">The checklist shows the month being closed ({prev}). Reports are available for any month.</p>}
     </Card>
+    <Card title={`Account reconciliation: ${period}`} action={<Btn kind="secondary" onClick={loadRecon}>Refresh</Btn>}>
+      {recon === null ? <Empty>Loading…</Empty> : <Table empty="No bank or payment accounts are set up yet." cols={["Account", "Opening", "Money in", "Money out", "Expected closing", "Statement closing", "Difference", "Status", ""]} rows={recon.map((r) => [<span key="a">{r.account}{r.currency && <span className="text-xs text-slate-500"> ({r.currency})</span>}<span className="block text-xs text-slate-500">{r.lines} line(s){r.unmatched ? `, ${r.unmatched} not matched` : ""}</span></span>,
+        owner ? (r.opening ?? "–") : <span key="o"><Input className="min-w-[120px] max-w-[130px]" type="number" step="0.01" value={b(r, "opening")} onChange={(e) => setB(r, "opening", e.target.value)} />{r.openingFrom === "last month" && !bal[r.sourceId]?.opening && <span className="block text-xs text-slate-500">from last month</span>}</span>,
+        money(r.moneyIn, r.currency || "PKR"), money(r.moneyOut, r.currency || "PKR"), r.expected === null ? "–" : money(r.expected, r.currency || "PKR"),
+        owner ? (r.closing ?? "–") : <span key="c"><Input className="min-w-[120px] max-w-[130px]" type="number" step="0.01" placeholder={r.statementBalance ?? ""} value={b(r, "closing")} onChange={(e) => setB(r, "closing", e.target.value)} />{r.statementBalance !== null && <span className="block text-xs text-slate-500">statement shows {r.statementBalance}</span>}</span>,
+        r.difference === null ? "–" : <span key="d" className={Math.abs(r.difference) >= 0.005 ? "text-red-700 font-semibold" : "text-emerald-700"}>{money(r.difference, r.currency || "PKR")}</span>,
+        <span key="s"><Badge tone={accTone(r.status)}>{ACC_TEXT[r.status] || r.status}</Badge>{r.note && <span className="block text-xs text-slate-600">“{r.note}”</span>}{r.savedBy && <span className="block text-xs text-slate-400">{r.savedBy} · {date(r.savedAt)}</span>}</span>,
+        owner ? "" : <span key="x" className="flex flex-col gap-1"><Input className="max-w-[160px]" placeholder="Note (explain a difference)" value={b(r, "note")} onChange={(e) => setB(r, "note", e.target.value)} /><Btn onClick={async () => { if (await act("/api/ops/recon", { sourceId: r.sourceId, period, opening: b(r, "opening"), closing: b(r, "closing"), note: b(r, "note") }, "Reconciliation saved.")) { setBal({ ...bal, [r.sourceId]: undefined }); loadRecon(); } }}>Save</Btn></span>])} />}
+      <div className="mt-3"><ExportLinks period={period} types={[["reconciliation", "Reconciliation (CSV)"], ["expenses", "Expenses for the month (CSV)"], ["documents", "Supporting documents (CSV)"]]} /></div>
+      <p className="text-xs text-slate-500 mt-2">For each account: the opening balance (carried from last month once saved), money in and out from the imported statement, and the closing balance printed on the statement. A difference means a line is missing or wrong: find it, or explain it in the note. Earlier saves are kept.</p></Card>
     <Card title={`Report for ${period}`}>
       <div className="flex flex-wrap gap-2"><a className="px-3 py-1.5 rounded-md text-sm border border-slate-300" href={`/api/ops/report?period=${period}&format=pdf`}>Download PDF</a><a className="px-3 py-1.5 rounded-md text-sm border border-slate-300" href={`/api/ops/report?period=${period}&format=csv`}>Download spreadsheet</a>
         {!owner && <Btn onClick={() => act("/api/ops/report/send", { period }, "Report emailed to the owner.", `Email the ${period} report to the owner now?`)}>Send to the owner</Btn>}</div>
@@ -174,11 +213,31 @@ function Setup({ d, act }) {
   </>);
 }
 
+function Billing({ say }) {
+  const [b, setB] = useState(null); const [view, setView] = useState("licenses");
+  useEffect(() => { api("/api/ops/billing").then(setB).catch((e) => say(e.message, true)); }, [say]);
+  if (!b) return <Card title="Customers & billing"><Empty>Loading…</Empty></Card>;
+  const s = b.summary || {};
+  const views = [["licenses", `Subscriptions (${b.licenses.length})`], ["payments", `Payments received (${b.payments.length})`], ["refunds", `Refunds (${b.refunds.length})`], ["invoices", `Invoices (${b.invoices.length})`], ["vendors", `Vendors (${b.vendors.length})`]];
+  return (<>
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">Read only. You can look and download; refunds, invoices and subscription changes are made by the owner in the admin area.</div>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3"><Stat k="Subscriptions" v={s.total ?? b.licenses.length} sub={`${s.active || 0} active · ${s.gracePeriod || 0} in grace`} /><Stat k="Renewals due (30 days)" v={s.renewalsDue || 0} /><Stat k="Suspended" v={s.suspended || 0} /><Stat k="Monthly / yearly" v={`${s.monthly || 0} / ${s.yearly || 0}`} /></div>
+    <div className="flex flex-wrap gap-2">{views.map(([k, l]) => <Btn key={k} kind={view === k ? "primary" : "secondary"} onClick={() => setView(k)}>{l}</Btn>)}<a className="px-3 py-1.5 rounded-md text-sm border border-slate-300" href="/api/ops/billing/workbook">Download workbook (Excel)</a></div>
+    {view === "licenses" && <Card title="Customer subscriptions"><Table empty="No subscriptions." cols={["Company", "Package", "Billing", "Amount", "Status", "Paid through", "Next due", "Last payment"]} rows={b.licenses.map((r) => [r.companyName, r.plan, label(r.billingCycle || ""), money(r.amount, r.currency), <Badge key="s" tone={r.status === "active" ? "green" : r.status === "grace_period" ? "amber" : r.status === "suspended" ? "red" : "slate"}>{r.statusLabel}</Badge>, date(r.paidThroughDate), date(r.nextPaymentDueDate), date(r.lastPaymentAt)])} /></Card>}
+    {view === "payments" && <Card title="Payments received"><Table empty="No payments." cols={["Recorded", "Company", "Amount", "Method", "Reference", "Status", "Confirmed"]} rows={b.payments.map((p) => [date(p.receivedAt || p.createdAt), p.company, money(p.amount, p.currency), label(p.method || ""), <span key="r" className="text-xs">{p.reference || "–"}</span>, <Badge key="s" tone={p.status === "confirmed" ? "green" : "amber"}>{label(p.status || "")}</Badge>, date(p.confirmedAt)])} /></Card>}
+    {view === "refunds" && <Card title="Refunds and reversals"><Table empty="No refunds." cols={["Date", "Company", "Amount", "Method", "Reference", "Reason"]} rows={b.refunds.map((p) => [date(p.createdAt), p.company, money(p.amount, p.currency), label(p.method || ""), <span key="r" className="text-xs">{p.reference || "–"}</span>, <span key="w" className="text-xs">{p.reason || "–"}</span>])} /></Card>}
+    {view === "invoices" && <Card title="Customer invoices"><Table empty="No invoices sent yet." cols={["Number", "Issued", "Due", "Company", "Package", "Amount", "Months", "Request"]} rows={b.invoices.map((i) => [<span key="n" className="font-mono text-xs">{i.number}</span>, date(i.issuedAt), date(i.dueAt), i.company, `${i.plan || ""} (${i.interval || ""})`, money(i.total, i.currency), i.months || 1, label(i.requestStatus || "")])} /></Card>}
+    {view === "vendors" && <Card title="Vendors (Inaya's suppliers)"><Table empty="No vendors recorded yet." cols={["Name", "Email", "Phone", "Currency", "Terms"]} rows={b.vendors.map((v) => [v.name, v.email || "–", v.phone || "–", v.currency || "–", v.terms || "–"])} /></Card>}
+  </>);
+}
+
 function Help() {
   const steps = [
-    ["Every expense", "Upload the receipt under Receipts, check the vendor, amount and date, and create the expense. No receipt? Record it under Expenses and say why. Then submit it: the owner approves or rejects."],
+    ["Every expense", "Upload the receipt under Receipts, check the vendor, amount and date, and create the expense. It gets a reference (EXP-…) and the receipt keeps its own (RCP-…); the two stay linked. No receipt? Record it under Expenses and attach the document later with “+ attach”. Then submit it: the owner approves or rejects."],
+    ["When it's paid", "Once the owner has approved and paid an expense, press Record payment: the date, the account it left and the transfer reference. Matching the bank line later marks it as matched; the month's reconciliation marks it reconciled."],
     ["Once a month", "The owner sends the statement files (CSV) for each account. Import each under Bank statements. Most lines match automatically. Confirm the suggestions, and record unexplained payments as expenses."],
-    ["By the 10th", "Clear the month-close checklist, mark the month reviewed, and send the report to the owner from Month close & report."],
+    ["By the 10th", "In Month close & report: enter each account's opening and closing balance from the statement and save (a difference must be found or explained), clear the checklist, mark the month reviewed, download the registers you need, and send the report to the owner."],
+    ["Any time", "Customers & billing shows subscriptions, payments received, refunds, invoices and vendors. It is read only: changes are made by the owner."],
     ["By the 15th", "In the Partner Console, prepare a payout batch for each Account Manager, and for your own commission. The owner approves and pays; you record the transfer reference."],
     ["Every day", "Review Account Manager leads and keep an eye on their pipeline in the Partner Console."],
   ];

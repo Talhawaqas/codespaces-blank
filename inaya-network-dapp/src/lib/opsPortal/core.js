@@ -67,14 +67,16 @@ async function bk() { const { getBookkeeperCollections } = await import("../book
 
 export async function dashboard(ctx, now = new Date()) {
   const { db, departments, expenses } = await getOrgCollections(); const org = oid(); const period = closingPeriod(now);
+  const R = await import("./records.js"); await R.ensureRefs().catch((e) => console.error("ops refs:", e.message));
   const [depts, exps] = await Promise.all([
     departments.find({ orgId: org }).project({ name: 1 }).toArray(),
     expenses.find({ orgId: org, deletedAt: null }).sort({ expenseDate: -1 }).limit(2000).toArray(),
   ]);
   const ids = exps.map((e) => e._id);
   const withAttachment = new Set((ids.length ? await db.collection("attachments").find({ orgId: org, relatedRecordType: "EXPENSE", relatedRecordId: { $in: [...ids, ...ids.map(String)] } }).project({ relatedRecordId: 1 }).toArray() : []).map((a) => String(a.relatedRecordId)));
-  const hasReceipt = (e) => !!e.bookkeeperDocumentId || withAttachment.has(String(e._id));
-  const expenseView = (e) => ({ id: String(e._id), departmentId: String(e.departmentId), vendor: e.vendor, category: e.category, amount: e.amount, currency: e.currency, expenseDate: e.expenseDate, description: e.description || null, status: e.status, createdBy: e.createdByEmail, receipt: hasReceipt(e), source: e.source || null, note: e.decisionNote || e.reviewNote || null });
+  let links = new Map(); try { links = await R.expenseLinks(exps.slice(0, 500)); } catch (e) { console.error("ops links:", e.message); }
+  const hasReceipt = (e) => !!e.bookkeeperDocumentId || withAttachment.has(String(e._id)) || !!links.get(String(e._id))?.documents?.length;
+  const expenseView = (e) => { const l = links.get(String(e._id)) || {}; return { id: String(e._id), ref: e.opsRef || null, departmentId: String(e.departmentId), vendor: e.vendor, category: e.category, amount: e.amount, currency: e.currency, expenseDate: e.expenseDate, description: e.description || null, status: e.status, createdBy: e.createdByEmail, receipt: hasReceipt(e), documents: l.documents || [], payment: l.payment || (e.status === "APPROVED" ? "UNPAID" : "NOT_DUE"), paid: l.paid || null, recon: l.recon || "NOT_MATCHED", source: e.source || null, note: e.decisionNote || e.reviewNote || null }; };
 
   let sources = [], unmatched = 0, openReview = 0, docsToCheck = 0, scan = null, periods = [];
   try {
@@ -103,6 +105,12 @@ export async function dashboard(ctx, now = new Date()) {
 
   const reports = await (await ccol()).find({ orgId: org, kind: K.report }).sort({ sentAt: -1 }).limit(24).toArray();
   const views = exps.map(expenseView);
+  let recon = [], notFinancialDocs = 0;
+  try {
+    recon = await R.reconciliation(ctx, period);
+    const c = await bk(); notFinancialDocs = (await c.bkDocuments.find({ orgId: org, postedExpenseId: { $exists: false }, status: { $ne: "PROCESSED" } }).project({ documentType: 1, status: 1, fields: 1 }).limit(500).toArray()).filter(R.notFinancial).length;
+  } catch (e) { console.error("ops recon:", e.message); }
+  const checks = R.opsChecklist({ period, expenses: views, recon, documents: Array.from({ length: notFinancialDocs }, () => ({ notFinancial: true })) });
   const inPeriod = views.filter((e) => String(e.expenseDate || "").slice(0, 7) === period);
   const todo = [
     { key: "drafts", label: "Expenses in draft: add the receipt and submit them", count: views.filter((e) => e.status === "DRAFT").length, tab: "expenses", who: "preparer" },
@@ -110,6 +118,9 @@ export async function dashboard(ctx, now = new Date()) {
     { key: "no_receipt", label: `Expenses in ${period} with no receipt`, count: inPeriod.filter((e) => !e.receipt && e.status !== "CANCELLED").length, tab: "expenses", who: "preparer" },
     { key: "receipts", label: "Receipts read by the Bookkeeper, waiting to be checked and posted", count: docsToCheck, tab: "receipts", who: "preparer" },
     { key: "unmatched", label: "Bank lines not yet matched to an expense or invoice", count: unmatched, tab: "bank", who: "preparer" },
+    { key: "unpaid", label: "Approved expenses not yet recorded as paid", count: views.filter((e) => e.status === "APPROVED" && e.payment === "UNPAID").length, tab: "expenses", who: "preparer" },
+    { key: "recon", label: `Accounts to reconcile for ${period} (statement missing, balances not entered, or a difference)`, count: recon.filter((r) => ["NO_STATEMENT", "NOT_RECONCILED", "DIFFERENCE"].includes(r.status)).length, tab: "close", who: "preparer" },
+    { key: "not_financial", label: "Uploaded files that don't look like a receipt or invoice", count: notFinancialDocs, tab: "receipts", who: "preparer" },
     { key: "review", label: "Bookkeeping questions to resolve", count: openReview, tab: "bank", who: "preparer" },
     { key: "leads", label: "Account Manager leads waiting for review", count: leadsWaiting, href: "/partners", who: "preparer" },
     { key: "commission", label: "Commission earned and not yet in a payout batch", count: ledger.filter((e) => e.status === "earned" && e.amount !== 0 && !e.batchId).length, href: "/partners", who: "preparer" },
@@ -123,7 +134,7 @@ export async function dashboard(ctx, now = new Date()) {
     me: { email: ctx.email, role: ctx.role, isOwner: ctx.isOwner }, orgId: String(org), period, deadlines: deadlines(now, { salesActive }),
     departments: depts.filter((d) => ctx.role === "owner" || (ctx.membership?.departmentIds || []).some((x) => String(x) === String(d._id))).map((d) => ({ id: String(d._id), name: d.name })), sources, todo,
     expenses: views.slice(0, 500), periodSummary: { period, count: inPeriod.length, byStatus: inPeriod.reduce((o, e) => ((o[e.status] = (o[e.status] || 0) + 1), o), {}), total: sum(inPeriod.filter((e) => ["APPROVED", "PENDING_APPROVAL"].includes(e.status))), noReceipt: inPeriod.filter((e) => !e.receipt && e.status !== "CANCELLED").length },
-    bank: { unmatched, openReview, docsToCheck, scan, periods },
+    bank: { unmatched, openReview, docsToCheck, scan, periods, recon, checks },
     sales: { teamActive: salesActive, leadsWaiting, earnedUnbatched: sum(ledger.filter((e) => e.status === "earned" && !e.batchId)), batches },
     myCommission: mine, reports: reports.map((r) => ({ period: r.period, sentAt: r.sentAt, sentBy: r.sentBy, to: r.to })),
   };
@@ -225,8 +236,9 @@ export async function buildReport(ctx, period) {
       ["Account Manager leads waiting", String(d.sales.leadsWaiting)],
     ],
     categories: Object.entries(byCat).map(([k, v]) => { const [cat, cur] = k.split("|"); return [cat, cur, v.toFixed(2)]; }),
-    expenses: exps.map((e) => [String(e.expenseDate || "").slice(0, 10), e.vendor, e.category, `${e.currency} ${Number(e.amount).toFixed(2)}`, e.status.replace(/_/g, " ").toLowerCase(), e.receipt ? "yes" : "NO"]),
-    checklist: (d.bank.scan?.checklist || []).map((k) => [k.label, String(k.count), k.status]),
+    expenses: exps.map((e) => [e.ref || "", String(e.expenseDate || "").slice(0, 10), e.vendor, e.category, `${e.currency} ${Number(e.amount).toFixed(2)}`, e.status.replace(/_/g, " ").toLowerCase(), String(e.payment || "").replace(/_/g, " ").toLowerCase(), String(e.recon || "").replace(/_/g, " ").toLowerCase(), e.receipt ? (e.documents || []).map((x) => x.ref).filter(Boolean).join(" ") || "yes" : "NO"]),
+    checklist: [...(d.bank.scan?.checklist || []), ...((period === d.period && d.bank.checks) || [])].map((k) => [k.label, String(k.count), k.status]),
+    reconciliation: (period === d.period ? d.bank.recon || [] : []).map((x) => [x.account, x.currency || "", x.opening ?? "", x.moneyIn.toFixed(2), x.moneyOut.toFixed(2), x.expected ?? "", x.closing ?? "", x.difference ?? "", x.status.replace(/_/g, " ").toLowerCase()]),
     commission: Object.entries(byPayee).map(([k, v]) => { const [who, cur] = k.split("|"); return [partners.get(who) || who, cur, v.toFixed(2)]; }),
     batches: d.sales.batches.filter((b) => String(b.preparedAt || "").slice(0, 7) >= period).map((b) => [String(b.preparedAt || "").slice(0, 10), b.payee.kind === "ops" ? "Finance & Sales Ops Lead" : partners.get(b.payee.partnerId) || "Partner", `${b.currency} ${Number(b.amount).toFixed(2)}`, b.status, b.reference || ""]),
   };
@@ -237,8 +249,9 @@ export function reportCsv(r) {
   const block = (title, head, rows) => { L.push(q(title)); L.push(head.map(q).join(",")); rows.forEach((x) => L.push(x.map(q).join(","))); L.push(""); };
   block(`Inaya Network: finance & sales report ${r.period}`, ["Item", "Value"], r.summary);
   block("Expenses by category (approved + waiting)", ["Category", "Currency", "Total"], r.categories);
-  block("Expenses", ["Date", "Vendor", "Category", "Amount", "Status", "Receipt"], r.expenses);
+  block("Expenses", ["Reference", "Date", "Vendor", "Category", "Amount", "Approval", "Payment", "Reconciliation", "Documents"], r.expenses);
   block("Month-close checklist", ["Check", "Count", "Status"], r.checklist);
+  block("Account reconciliation", ["Account", "Currency", "Opening", "Money in", "Money out", "Expected closing", "Statement closing", "Difference", "Status"], r.reconciliation || []);
   block("Commission earned", ["Payee", "Currency", "Amount"], r.commission);
   block("Payout batches", ["Prepared", "Pay to", "Amount", "Status", "Reference"], r.batches);
   L.push(q(`Confidential. Prepared by ${r.preparedBy} on ${r.preparedAt.slice(0, 10)} from Inaya Business OS.`));
@@ -270,7 +283,8 @@ export async function reportPdf(r) {
     table("Month-close checklist (bank and receipts)", ["Check", "Count", "Status"], [0.65, 0.12, 0.23], r.checklist);
     table("Commission earned this month", ["Payee", "Currency", "Amount"], [0.5, 0.2, 0.3], r.commission);
     table("Payout batches", ["Prepared", "Pay to", "Amount", "Status", "Reference"], [0.15, 0.3, 0.2, 0.15, 0.2], r.batches);
-    table("All expenses", ["Date", "Vendor", "Category", "Amount", "Status", "Receipt"], [0.13, 0.27, 0.2, 0.17, 0.15, 0.08], r.expenses);
+    table("Account reconciliation", ["Account", "Cur.", "Opening", "In", "Out", "Expected", "Statement", "Diff.", "Status"], [0.18, 0.06, 0.11, 0.1, 0.1, 0.11, 0.11, 0.09, 0.14], r.reconciliation || []);
+    table("All expenses", ["Ref", "Date", "Vendor", "Category", "Amount", "Approval", "Payment", "Recon.", "Docs"], [0.13, 0.09, 0.16, 0.12, 0.12, 0.11, 0.09, 0.09, 0.09], r.expenses);
     footer(); doc.end();
   });
 }
