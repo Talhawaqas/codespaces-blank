@@ -30,8 +30,8 @@ export default function OpsPortal() {
   if (!d) return <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
   const owner = d.me.role === "owner"; const open = (k) => d.todo.find((t) => t.key === k)?.count || null;
   const nav = owner
-    ? [["home", "Home"], ["approvals", "Approvals", (open("approve_expenses") || 0) + (open("approve_batches") || 0) || null], ["expenses", "Expenses"], ["close", "Month close & reports"], ["billing", "Customers & billing"], ["setup", "Team member setup"]]
-    : [["home", "Home"], ["expenses", "Expenses", open("drafts")], ["receipts", "Receipts", open("receipts")], ["bank", "Bank statements", open("unmatched")], ["close", "Month close & report", open("recon")], ["billing", "Customers & billing"], ["sales", "Sales team"], ["mine", "My commission"], ["help", "How it works"]];
+    ? [["home", "Home"], ["approvals", "Approvals", (open("approve_expenses") || 0) + (open("approve_batches") || 0) || null], ["expenses", "Expenses"], ["close", "Month close & reports"], ["billing", "Customers & billing"], ["setup", "Team member setup"], ["ask", "Ask the assistant"]]
+    : [["home", "Home"], ["expenses", "Expenses", open("drafts")], ["receipts", "Receipts", open("receipts")], ["bank", "Bank statements", open("unmatched")], ["close", "Month close & report", open("recon")], ["billing", "Customers & billing"], ["sales", "Sales team"], ["mine", "My commission"], ["help", "How it works"], ["ask", "Ask the assistant"]];
   const signOut = async () => { await fetch("/api/orgs/logout", { method: "POST", credentials: "include" }).catch(() => {}); location.reload(); };
   const P = { d, act, say, load, setTab, owner };
   return (
@@ -47,6 +47,7 @@ export default function OpsPortal() {
       {tab === "mine" && <Mine {...P} />}
       {tab === "setup" && owner && <Setup {...P} />}
       {tab === "help" && <Help />}
+      {tab === "ask" && <Assistant />}
       <Msg m={m} />
     </Shell>
   );
@@ -229,6 +230,20 @@ function Billing({ say }) {
     {view === "invoices" && <Card title="Customer invoices"><Table empty="No invoices sent yet." cols={["Number", "Issued", "Due", "Company", "Package", "Amount", "Months", "Request"]} rows={b.invoices.map((i) => [<span key="n" className="font-mono text-xs">{i.number}</span>, date(i.issuedAt), date(i.dueAt), i.company, `${i.plan || ""} (${i.interval || ""})`, money(i.total, i.currency), i.months || 1, label(i.requestStatus || "")])} /></Card>}
     {view === "vendors" && <Card title="Vendors (Inaya's suppliers)"><Table empty="No vendors recorded yet." cols={["Name", "Email", "Phone", "Currency", "Terms"]} rows={b.vendors.map((v) => [v.name, v.email || "–", v.phone || "–", v.currency || "–", v.terms || "–"])} /></Card>}
   </>);
+}
+
+const STARTERS = ["How do I record an expense without a receipt?", "How do I reconcile NayaPay for the month?", "What do I still need to do before the 10th?", "How do I prepare a commission payout batch?"];
+function Assistant() {
+  const [msgs, setMsgs] = useState([]); const [q, setQ] = useState(""); const [busy, setBusy] = useState(false);
+  const send = async (text) => { const t = String(text || "").trim(); if (!t || busy) return; const next = [...msgs, { role: "user", text: t }]; setMsgs(next); setQ(""); setBusy(true);
+    try { const r = await api("/api/ops/assistant", { method: "POST", body: JSON.stringify({ question: t, history: msgs.slice(-6) }) }); setMsgs([...next, { role: "assistant", text: r.answer }]); }
+    catch (e) { setMsgs([...next, { role: "assistant", text: e.message, error: true }]); } setBusy(false); };
+  return <Card title="Ask the assistant">
+    <p className="text-sm text-slate-600 mb-3">Ask how to do anything in this portal. It knows the steps and your current to-do list. It can't see customer details or change anything.</p>
+    {!msgs.length && <div className="flex flex-wrap gap-2 mb-3">{STARTERS.map((s) => <button key={s} className="text-xs rounded-full border border-slate-300 px-3 py-1 hover:bg-slate-50 text-left" onClick={() => send(s)}>{s}</button>)}</div>}
+    <div className="space-y-2 mb-3">{msgs.map((m, i) => <div key={i} className={`rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${m.role === "user" ? "bg-slate-900 text-white ml-8" : m.error ? "bg-red-50 text-red-800 mr-8" : "bg-slate-100 mr-8"}`}>{m.text}</div>)}{busy && <div className="text-sm text-slate-500">Thinking…</div>}</div>
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(q); }}><Input value={q} maxLength={1000} placeholder="e.g. How do I attach a receipt to an expense?" onChange={(e) => setQ(e.target.value)} /><Btn type="submit" disabled={busy || !q.trim()}>Ask</Btn></form>
+    <p className="text-xs text-slate-500 mt-2">AI answers can be wrong. For money decisions, check with the owner.</p></Card>;
 }
 
 function Help() {
