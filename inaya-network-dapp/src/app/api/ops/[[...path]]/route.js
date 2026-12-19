@@ -55,6 +55,7 @@ export async function POST(req, { params }) {
     if (a === "expenses" && sub === "paid") return ok(await R.recordPayment(ctx, id, b));
     if (a === "expenses" && sub === "attach") return ok(b.documentId ? await R.linkDocument(ctx, id, b.documentId) : await R.attachUpload(ctx, id, b));
     if (a === "recon") return ok(await R.saveReconciliation(ctx, b));
+    if (a === "assistant") { const AS = await import("../../../../lib/opsPortal/assistant.js"); return ok(await AS.ask(ctx, b)); }
     if (a === "bank" && sub === "confirm") return ok(await W.confirmLine(ctx, id));
     if (a === "bank" && sub === "expense") return ok(await W.expenseFromLine(ctx, id, b));
     if (a === "report" && id === "send") return ok(await O.sendReport(ctx, b.period));

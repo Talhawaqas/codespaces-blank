@@ -136,3 +136,15 @@ test("read-only billing view: subscriptions, payments, refunds, invoices and ven
   assert.ok(b.vendors.some((v) => v.name === `Hostinger ${RUN}`));
   assert.ok(b.refunds.every((p) => p.status === "reversal")); assert.ok(b.payments.every((p) => p.status !== "reversal"));
 });
+
+test("assistant: answers from the guide and the caller's counts, no customer data, never acts", async () => {
+  const AI = await import("../src/lib/workflows/ai.js"); const AS = await import("../src/lib/opsPortal/assistant.js");
+  let seen = null; AI.__setAiProvider(async (x) => { seen = x; return { text: "1. Go to Receipts.\n2. Upload the file.", functionCalls: [] }; });
+  try {
+    const r = await AS.ask(prep, { question: "How do I add a receipt?", history: [{ role: "user", text: "hi" }, { role: "assistant", text: "Hello" }] });
+    assert.match(r.answer, /Receipts/);
+    assert.match(seen.system, /GUIDE:/); assert.match(seen.system, /Month being closed/); assert.doesNotMatch(seen.system, /Hostinger|billing@vendor/, "no record details reach the model");
+    assert.equal(seen.contents.at(-1).parts[0].text, "How do I add a receipt?"); assert.equal(seen.contents[1].role, "model");
+    await assert.rejects(AS.ask(prep, { question: " " }), /question/);
+  } finally { AI.__setAiProvider(null); }
+});
