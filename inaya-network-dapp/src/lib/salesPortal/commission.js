@@ -161,6 +161,20 @@ export async function partialRefund(ctx, entryId, { refundAmount, reason }) {
   const r = await c.insertOne(adj); await audit(ctx.email, "SALES_COMMISSION_ADJUSTMENT", r.insertedId, { original: String(orig._id), refund: amt }); return entryView({ ...adj, _id: r.insertedId });
 }
 
+/** A manual correction on one commission line (e.g. a pricing exception agreed with the owner): a separate signed "adjustment"
+ *  line, linked to the original, with the reason. It goes into the next payout batch, which only the owner approves. Nobody can
+ *  adjust their own commission. The original line is never changed. */
+export async function manualAdjustment(ctx, entryId, { amount, reason }) {
+  need(ctx, "prep"); const c = await ledger(); const policy = await currentPolicy();
+  const orig = await c.findOne({ ...scope(), kind: K.ledger, _id: oid(entryId) }); if (!orig) fail(404, "Commission entry not found.", "NOT_FOUND");
+  if (orig.earnerEmail && orig.earnerEmail === ctx.email) fail(403, "You can't adjust your own commission. Ask the owner.", "SELF");
+  const amt = r2(Number(amount)); if (!Number.isFinite(amt) || amt === 0) fail(400, "Enter the adjustment: positive adds, negative takes away.", "AMOUNT");
+  if (Math.abs(amt) > Math.max(Math.abs(orig.amount || 0) * 2, 1)) fail(400, "That is more than twice the original line. Check the amount, or ask the owner.", "TOO_LARGE");
+  const why = String(reason || "").trim(); if (why.length < 5) fail(400, "Give the reason (it is shown to the owner and on the statement).", "REASON");
+  const adj = { ...scope(), kind: K.ledger, earner: orig.earner || "partner", earnerEmail: orig.earnerEmail || null, partnerId: orig.partnerId, oppId: orig.oppId, customerOrgId: orig.customerOrgId, customerName: orig.customerName, package: orig.package, billing: orig.billing, paymentId: orig.paymentId, currency: orig.currency, type: "adjustment", status: "earned", eligibleAmount: 0, rate: orig.rate, amount: amt, relatedId: orig._id, earnedAt: nowIso(), expectedPayDate: payDate(nowIso()), policyVersion: policy.version, explanation: `Manual adjustment of ${orig.currency} ${amt}: ${why.slice(0, 300)}`, createdBy: ctx.email, createdAt: nowIso() };
+  const r = await c.insertOne(adj); await audit(ctx.email, "SALES_COMMISSION_MANUAL_ADJUSTMENT", r.insertedId, { original: String(orig._id), amount: amt, reason: why.slice(0, 300) }); return entryView({ ...adj, _id: r.insertedId });
+}
+
 export async function partnerStatement(partnerId) {
   await syncCommissions(); const c = await ledger();
   const entries = (await c.find({ ...scope(), kind: K.ledger, partnerId: oid(partnerId) }).sort({ earnedAt: -1 }).toArray()).map(entryView);
