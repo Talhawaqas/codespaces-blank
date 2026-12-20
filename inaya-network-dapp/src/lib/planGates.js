@@ -47,6 +47,8 @@ export const PLAN_FEATURES = {
   // No new price: the SOW's proposed white-label add-on is not authorized, so white-label is Enterprise-only for now.
   branchBranding: { min: "business", label: "Branch brand kits", isNew: true },
   whiteLabel: { min: "enterprise", label: "White-label (remove \"Powered by Inaya Network\")", isNew: true },
+  // Inaya Code SOW (Phase 1, 20 Dec 2026): private git hosting. Business and Enterprise, behind FEATURE_INAYA_CODE (default off).
+  inayaCode: { min: "business", label: "Inaya Code (private git repositories)", isNew: true },
   qualityAtp: { min: "enterprise", label: "Quality control & available-to-promise", isNew: true }, // owner decision 7 Dec 2026: Enterprise, or Professional / Business with the $29 add-on // owner decisions 27 Nov 2026: Enterprise, or Business with the $79 / PKR 10,000 add-on (addOns.js)
 };
 
@@ -61,6 +63,7 @@ export const FLAG_PLAN_FEATURE = {
   FEATURE_QUALITY_ATP: "qualityAtp",
   FEATURE_AI_GATEWAY: "aiGateway",
   FEATURE_PAYROLL_TAX_PROVIDERS: "aiGateway",
+  FEATURE_INAYA_CODE: "inayaCode",
 };
 /** Package switches that are on by default once the package includes them (a company can still switch them off). */
 // Power BI (owner approval 27 Nov 2026): on for Enterprise, and for Business once the add-on is bought.

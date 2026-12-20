@@ -50,6 +50,8 @@ export const FEATURES = [
   // ERX (Inaya proposes, a person or an owner's rule decides, the normal service carries it out): pilot-first,
   // switched on by Inaya per company. Default off. Each workflow inside it is off too until the company chooses a mode.
   "FEATURE_ERX",
+  // Inaya Code (private git hosting, Business + Enterprise): pilot-first, switched on by Inaya per company. Default off.
+  "FEATURE_INAYA_CODE",
 ];
 
 const ON = new Set(["1", "on", "true", "yes"]);
