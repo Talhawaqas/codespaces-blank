@@ -23,6 +23,7 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   try {
     const path = (await params)?.path || []; const p = await S.partnerFromRequest(req); const b = await body(req); const [a, id, sub] = path;
+    if (a === "assistant") { const AS = await import("../../../../lib/salesPortal/assistant.js"); return ok(await AS.ask(p, b)); }
     if (a === "profile") return ok({ partner: await S.updateProfile(p, b) });
     if (a === "checklist") return ok({ checklist: await S.setChecklistItem(null, p, b.key, b.done !== false, b.note) });
     if (a === "ack") return ok(await S.acknowledge(p, b.materialId));
