@@ -9,6 +9,13 @@ import { handleBookkeeper } from "../bookkeeper/api.js";
 import { homeOrgId } from "../salesPortal/core.js";
 import { fail, audit, moveOpenSourceWork } from "./core.js";
 import { canAccessDepartment } from "../orgGates.js";
+import { canonical, tidy } from "./names.js";
+
+// The spelling already on file for a vendor/category, so a typo in case or spacing never starts a "new" one.
+async function onFile(field, value, oid) {
+  const v = tidy(value); if (!v) return v;
+  try { const { expenses } = await getOrgCollections(); return canonical(v, await expenses.distinct(field, { orgId: oid, deletedAt: null })); } catch { return v; }
+}
 
 const org = () => homeOrgId();
 async function bk(ctx, method, path, { body = {}, query = {} } = {}) {
@@ -47,6 +54,7 @@ export async function uploadReceipt(ctx, { filename, contentType, contentBase64,
 export async function postReceipt(ctx, id, { vendor, total, currency, date, category }) {
   if (!ok24(id)) fail(400, "Unknown receipt.", "BAD_ID");
   const c = await db(); const oid = toObjectId(org());
+  vendor = await onFile("vendor", vendor, oid); category = await onFile("category", category, oid);
   let doc = await c.bkDocuments.findOne({ _id: toObjectId(id), orgId: oid }); if (!doc) fail(404, "Receipt not found.", "NOT_FOUND");
   // A receipt left behind in its account's old department moves with the account first (only if the caller works in that department).
   const src = doc.sourceId ? await c.bkSources.findOne({ _id: doc.sourceId, orgId: oid }) : null;
@@ -105,6 +113,7 @@ export async function expenseFromLine(ctx, id, { vendor, category, departmentId 
   const c = await db(); const oid = toObjectId(org());
   const t = await c.bkTransactions.findOne({ _id: toObjectId(id), orgId: oid }); if (!t) fail(404, "Line not found.", "NOT_FOUND");
   if (t.direction !== "DEBIT") fail(409, "Only money going out can become an expense.", "NOT_DEBIT");
+  vendor = await onFile("vendor", vendor || t.counterparty || t.description, oid); category = await onFile("category", category, oid);
   await followAccount(ctx, c, oid, t); t.departmentId = (await c.bkTransactions.findOne({ _id: t._id }))?.departmentId || t.departmentId;
   const { expenses, departments } = await getOrgCollections();
   const dept = ok24(departmentId) ? await departments.findOne({ _id: toObjectId(departmentId), orgId: oid }) : await departments.findOne({ _id: t.departmentId, orgId: oid });
