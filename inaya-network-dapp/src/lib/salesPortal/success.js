@@ -11,6 +11,7 @@ import { ObjectId } from "mongodb";
 import { normalizeEmail, isValidEmail } from "../orgs.js";
 import { clean, nowIso } from "../commerce/store.js";
 import { col, homeOrgId, fail, audit, need, partnerFromRequest, partnerView } from "./core.js";
+import { payoutSummary } from "./payout.js";
 
 export const KIND = "sp_cs_account";
 export const PARTNER = "sp_partner";
@@ -87,7 +88,7 @@ export const csmFromRequest = (req) => partnerFromRequest(req, { type: "csm" });
 export async function isSignInCsm(email) { const c = await col(); const p = await c.findOne({ ...scope(), kind: PARTNER, type: "csm", email: normalizeEmail(email) }); return !!p && !["suspended", "offboarded"].includes(p.status); }
 export async function listCsms(ctx) {
   need(ctx, "manager"); const c = await col();
-  return (await c.find({ ...scope(), kind: PARTNER, type: "csm" }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length }));
+  return (await c.find({ ...scope(), kind: PARTNER, type: "csm" }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), payout: payoutSummary(p), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length }));
 }
 
 // ---------------------------------------------------------------- accounts (assignment by Inaya)

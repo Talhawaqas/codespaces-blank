@@ -8,6 +8,7 @@ import { ObjectId } from "mongodb";
 import { getOrgCollections, getRawSessionToken, getSession, getMembership, normalizeEmail, isValidEmail, toObjectId } from "../orgs.js";
 import { ccol, clean, nowIso } from "../commerce/store.js";
 import { logOrgActivity } from "../org-activity-log.js";
+import { payoutSummary } from "./payout.js";
 
 export const homeOrgId = () => process.env.SALES_HOME_ORG_ID || "6a77f7e863e4b60eafb658b3";
 export const K = { partner: "sp_partner", onboard: "sp_onboard", material: "sp_material", ack: "sp_ack", lead: "sp_lead", opp: "sp_opp", task: "sp_task", activity: "sp_activity", support: "sp_support", announce: "sp_announce", policy: "sp_policy", ledger: "sp_ledger", payout: "sp_payout" };
@@ -95,7 +96,7 @@ export async function invitePartner(ctx, { name, email }) {
   try { const { sendSalesInviteEmail } = await import("./mail.js"); await sendSalesInviteEmail({ to: e, name: doc.name }); } catch (err) { console.error("sales invite email failed:", err.message); }
   return partnerView({ ...doc, _id: r.insertedId }, true);
 }
-export async function listPartners(ctx) { const c = await col(); return (await c.find({ ...scope(), kind: K.partner, type: { $nin: ["affiliate", "csm"] } }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length })); }
+export async function listPartners(ctx) { const c = await col(); return (await c.find({ ...scope(), kind: K.partner, type: { $nin: ["affiliate", "csm"] } }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), payout: payoutSummary(p), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length })); }
 
 async function partnerById(id) { const c = await col(); const p = await c.findOne({ ...scope(), kind: K.partner, _id: oid(id) }); if (!p) fail(404, "Partner not found.", "NOT_FOUND"); return p; }
 
