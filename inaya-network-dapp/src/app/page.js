@@ -23,7 +23,7 @@ import DappRoadmap from '../components/DappRoadmap';
 import AccentGraphic from '../components/AccentGraphic';
 import Skeleton from '../components/Skeleton';
 import ThemeSwitcher from '../components/ThemeSwitcher';
-import { CHAIN_IDS, ensureChain } from '../lib/chains';
+import { CHAIN_IDS, ensureChain, getChain } from '../lib/chains';
 import { STORAGE_USDT_PER_TB_MONTH, ACCOUNT_FEE_USDT_PER_YEAR, EGRESS_INAYA_PER_HALF_TB, CORPORATE_RESERVE_TIERS, NODE_SHARE_PERCENT, COMPETITOR_PRICES, competitorAnnualCost, formatUsdt } from '../lib/dappPricing';
 import { track } from '@vercel/analytics';
 import { registerWalletSigner, walletFetch } from '../lib/walletPassClient';
@@ -3748,7 +3748,7 @@ export default function Home() {
         // ensureCorrectNetwork() switch/add-chain flow moves the wallet to
         // BSC Testnet afterwards.
         optionalChains: [97],
-        rpcMap: { 97: BSC_TESTNET_PARAMS.rpcUrls[0] },
+        rpcMap: { 97: getChain(CHAIN_IDS.BSC_TESTNET).rpcUrl },
         showQrModal: true,
         metadata: {
           name: 'Inaya Network',
