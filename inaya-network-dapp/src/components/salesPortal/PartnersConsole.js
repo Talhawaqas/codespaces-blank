@@ -83,10 +83,10 @@ function Partners({ d, act }) {
       <div className="flex items-end"><Btn type="submit">Invite</Btn></div></form>
       <p className="text-xs text-slate-500 mt-2">Partners sign in at inayanetwork.com/sales with this email. They get no access to Business OS.</p></Card>
     <Card title="Partners"><Table empty="No partners yet." cols={["Name", "Email", "Status", "Onboarding", "Agreement", ""]} rows={d.partners.map((x) => [x.name, x.email, <Badge key="s" tone={tone(x.status)}>{label(x.status)}</Badge>, `${x.checklistDone}/${x.checklistTotal}`, x.agreement ? date(x.agreement.signedAt) : "–", <Btn key="o" kind="secondary" onClick={() => setSel(x.id)}>Manage</Btn>])} /></Card>
-    {p && <PartnerDetail key={p.id} p={p} act={act} />}
+    {p && <PartnerDetail key={p.id} p={p} act={act} canReveal={d.me.roles.includes("finance")} />}
   </>);
 }
-function PartnerDetail({ p, act }) {
+function PartnerDetail({ p, act, canReveal }) {
   const [full, setFull] = useState(null); const [ag, setAg] = useState({ signedAt: "", reference: "", documentUrl: "" }); const [off, setOff] = useState({ terminationType: "resigned", endDate: "", reason: "" }); const [why, setWhy] = useState("");
   useEffect(() => { api("/api/partners").then((r) => setFull(r.partners.find((x) => x.id === p.id))); }, [p.id, p.status, p.checklistDone]);
   const reload = async (...a) => { const r = await act(...a); const fresh = await api("/api/partners"); setFull(fresh.partners.find((x) => x.id === p.id)); return r; };
@@ -99,6 +99,8 @@ function PartnerDetail({ p, act }) {
         <p className="text-xs font-semibold text-slate-500 mt-4 mb-2">RECORD SIGNED AGREEMENT</p>
         <div className="grid grid-cols-2 gap-2"><Input type="date" value={ag.signedAt} onChange={(e) => setAg({ ...ag, signedAt: e.target.value })} /><Input placeholder="Reference (e.g. e-signature id)" value={ag.reference} onChange={(e) => setAg({ ...ag, reference: e.target.value })} /><Input className="col-span-2" placeholder="Secure link to the signed copy (https://…)" value={ag.documentUrl} onChange={(e) => setAg({ ...ag, documentUrl: e.target.value })} /></div>
         <Btn className="mt-2" kind="secondary" onClick={() => reload(`/api/partners/partners/${p.id}/agreement`, ag, "Agreement recorded.")}>Record agreement</Btn>
+        <p className="text-xs font-semibold text-slate-500 mt-4 mb-2">PAYOUT DETAILS</p>
+        <PayoutDetails id={p.id} payout={full?.payout} act={reload} canReveal={canReveal} />
       </div>
       <div className="space-y-4"><p className="text-xs font-semibold text-slate-500">ACCOUNT</p>
         <p className="text-sm">Status: <Badge tone={tone(p.status)}>{label(p.status)}</Badge> · last sign-in {date(p.lastLoginAt)}</p>
@@ -114,6 +116,33 @@ function PartnerDetail({ p, act }) {
       </div>
     </div>
   </Card>;
+}
+const PAY_METHODS = [["bank_usd", "Bank transfer (USD)"], ["bank_pkr", "Bank transfer (PKR)"], ["bank_other", "Bank transfer (other currency)"], ["wise", "Wise"], ["payoneer", "Payoneer"], ["upwork", "Upwork"], ["other", "Other"]];
+/** Payout details: masked on screen; the account number is sealed server-side and shown only on an audited Reveal (finance). */
+export function PayoutDetails({ id, payout, act, canReveal }) {
+  const blank = { method: "bank_usd", currency: "USD", beneficiary: "", beneficiaryAddress: "", bankName: "", bankAddress: "", swift: "", correspondentSwift: "", routing: "", account: "", notes: "" };
+  const [edit, setEdit] = useState(false); const [f, setF] = useState(blank); const [shown, setShown] = useState(null);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const open = () => { const x = payout || {}; setF({ ...blank, ...Object.fromEntries(Object.entries(x).filter(([k, v]) => k in blank && v)), account: "" }); setEdit(true); };
+  const reveal = async () => { try { const r = await api(`/api/partners/partners/${id}/payout-reveal`, { method: "POST", body: "{}" }); setShown(r.account); setTimeout(() => setShown(null), 60000); } catch (e) { alert(e.message); } };
+  const save = async (e) => { e.preventDefault(); if (await act(`/api/partners/partners/${id}/payout`, f, "Payout details saved (account number encrypted).")) { setEdit(false); setShown(null); } };
+  if (edit) return <form onSubmit={save} className="border border-slate-200 rounded-md p-3 space-y-2">
+    <div className="grid grid-cols-2 gap-2"><Select value={f.method} onChange={set("method")} options={PAY_METHODS} /><Select value={f.currency} onChange={set("currency")} options={["USD", "PKR", "EUR", "GBP"].map((c) => [c, c])} /></div>
+    <Input required placeholder="Beneficiary (account holder) name *" value={f.beneficiary} onChange={set("beneficiary")} />
+    <Input placeholder="Beneficiary address" value={f.beneficiaryAddress} onChange={set("beneficiaryAddress")} />
+    <Input autoComplete="off" placeholder={payout?.hasAccount ? `Account / IBAN (leave blank to keep ••••${payout.accountLast4})` : "Account number / IBAN"} value={f.account} onChange={set("account")} />
+    <div className="grid grid-cols-2 gap-2"><Input placeholder="Bank name" value={f.bankName} onChange={set("bankName")} /><Input placeholder="SWIFT / BIC" value={f.swift} onChange={set("swift")} /></div>
+    <div className="grid grid-cols-2 gap-2"><Input placeholder="Correspondent SWIFT (if any)" value={f.correspondentSwift} onChange={set("correspondentSwift")} /><Input placeholder="Routing / sort code (if any)" value={f.routing} onChange={set("routing")} /></div>
+    <Input placeholder="Bank address" value={f.bankAddress} onChange={set("bankAddress")} /><Input placeholder="Notes (e.g. Wise email, reference to quote)" value={f.notes} onChange={set("notes")} />
+    <div className="flex gap-2"><Btn type="submit">Save</Btn><Btn kind="secondary" type="button" onClick={() => setEdit(false)}>Cancel</Btn></div></form>;
+  if (!payout) return <div className="text-sm text-slate-500">No payout details yet. <button className="underline" onClick={open}>Add</button></div>;
+  const m = PAY_METHODS.find(([k]) => k === payout.method)?.[1] || payout.method;
+  return <div className="text-sm space-y-0.5">
+    <p><b>{payout.beneficiary}</b> · {m} · {payout.currency}</p>
+    {payout.hasAccount && <p>Account: <span className="font-mono">{shown || `••••${payout.accountLast4}`}</span> {canReveal && !shown && <button className="underline text-xs" onClick={reveal}>Reveal</button>}</p>}
+    {(payout.bankName || payout.swift) && <p className="text-slate-600">{[payout.bankName, payout.swift && `SWIFT ${payout.swift}`, payout.correspondentSwift && `via ${payout.correspondentSwift}`].filter(Boolean).join(" · ")}</p>}
+    {payout.notes && <p className="text-xs text-slate-500">{payout.notes}</p>}
+    <p className="text-xs text-slate-400">Updated {date(payout.updatedAt)} by {payout.updatedBy} · <button className="underline" onClick={open}>Edit</button></p></div>;
 }
 function ChecklistLoader() { return <p className="text-xs text-slate-400">Loading…</p>; }
 
@@ -249,7 +278,7 @@ function CustomerSuccess({ d, act }) {
   const feeRows = []; for (const a of accounts) for (const h of ["first", "second"]) { const x = a.fee?.[h]; if (!x || x.status === "none") continue; feeRows.push({ a, h, x }); }
   return (<>
     {mgr && <Card title="Customer Success Managers">
-      {csms.length ? <Table cols={["Name", "Email", "Status", "Onboarding", ""]} rows={csms.map((c) => [c.name, c.email, <Badge key="s" tone={tone(c.status)}>{label(c.status)}</Badge>, <details key="o"><summary className="cursor-pointer text-sm">{c.checklistDone}/{c.checklistTotal}</summary><ul className="mt-1 space-y-1">{c.checklist.map((x) => <li key={x.key} className="text-xs flex items-center gap-2">{x.done ? "✓" : "○"} {x.label}{!x.done && x.by === "management" && x.key !== "activation" && <button className="underline" onClick={() => act(`/api/partners/partners/${c.id}/checklist`, { key: x.key, done: true }, "Done.")}>mark done</button>}</li>)}</ul></details>,
+      {csms.length ? <Table cols={["Name", "Email", "Status", "Onboarding", "Payout", ""]} rows={csms.map((c) => [c.name, c.email, <Badge key="s" tone={tone(c.status)}>{label(c.status)}</Badge>, <details key="o"><summary className="cursor-pointer text-sm">{c.checklistDone}/{c.checklistTotal}</summary><ul className="mt-1 space-y-1">{c.checklist.map((x) => <li key={x.key} className="text-xs flex items-center gap-2">{x.done ? "✓" : "○"} {x.label}{!x.done && x.by === "management" && x.key !== "activation" && <button className="underline" onClick={() => act(`/api/partners/partners/${c.id}/checklist`, { key: x.key, done: true }, "Done.")}>mark done</button>}</li>)}</ul></details>, <details key="pay"><summary className="cursor-pointer text-sm">{c.payout ? `${c.payout.currency}${c.payout.accountLast4 ? ` ••••${c.payout.accountLast4}` : ""}` : "Add"}</summary><div className="mt-1 min-w-[18rem]"><PayoutDetails id={c.id} payout={c.payout} act={act} canReveal={d.me.roles.includes("finance")} /></div></details>,
         <span key="a" className="flex gap-2">{c.status !== "active" && c.status !== "offboarded" && <Btn kind="secondary" onClick={() => act(`/api/partners/partners/${c.id}/status`, { action: "activate" }, "Activated.")}>Activate</Btn>}{c.status === "active" && <Btn kind="secondary" onClick={() => { const r = window.prompt("Reason for suspending"); if (r) act(`/api/partners/partners/${c.id}/status`, { action: "suspend", reason: r }, "Suspended."); }}>Suspend</Btn>}</span>])} /> : <Empty>No Customer Success Managers yet.</Empty>}
       <form className="grid sm:grid-cols-3 gap-3 mt-3" onSubmit={async (e) => { e.preventDefault(); if (await act(`${U}/csms`, inv, "Invitation sent. They sign in at inayanetwork.com/success.")) setInv({ name: "", email: "" }); }}>
         <Field label="Name"><Input required value={inv.name} onChange={(e) => setInv({ ...inv, name: e.target.value })} /></Field><Field label="Email"><Input required type="email" value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} /></Field><div className="flex items-end"><Btn type="submit">Invite to /success</Btn></div></form>

@@ -7,6 +7,7 @@ import * as S from "../../../../lib/salesPortal/core.js";
 import * as C from "../../../../lib/salesPortal/commission.js";
 import * as A from "../../../../lib/salesPortal/affiliate.js";
 import * as CS from "../../../../lib/salesPortal/success.js";
+import * as PO from "../../../../lib/salesPortal/payout.js";
 import { getOrgCollections } from "../../../../lib/orgs.js";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,8 @@ export async function POST(req, { params }) {
     if (a === "referrals" && sub === "decide") return ok(await A.decideAttribution(ctx, id, b));
     if (a === "partners" && !id) return ok({ partner: await S.invitePartner(ctx, b) });
     if (a === "partners" && sub === "status") return ok({ partner: await S.setPartnerStatus(ctx, id, b) });
+    if (a === "partners" && sub === "payout") return ok({ payout: await PO.setPayoutDetails(ctx, id, b) });
+    if (a === "partners" && sub === "payout-reveal") return ok(await PO.revealPayoutAccount(ctx, id));
     if (a === "partners" && sub === "checklist") return ok({ checklist: await S.setChecklistItem(ctx, id, b.key, b.done !== false, b.note) });
     if (a === "partners" && sub === "agreement") return ok({ agreement: await S.recordAgreement(ctx, id, b) });
     if (a === "leads" && sub === "review") return ok({ lead: await S.reviewLead(ctx, id, b) });
