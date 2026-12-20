@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import * as S from "../../../../lib/salesPortal/core.js";
 import * as C from "../../../../lib/salesPortal/commission.js";
 import * as A from "../../../../lib/salesPortal/affiliate.js";
+import * as CS from "../../../../lib/salesPortal/success.js";
 import { getOrgCollections } from "../../../../lib/orgs.js";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,8 @@ export async function GET(req) {
     out.partners = await S.listPartners(ctx);
     if (isMgr) Object.assign(out, { leads: await S.allLeads(ctx), opps: await S.allOpps(ctx), support: await S.allSupport(ctx), materials: await S.listMaterials({ includeArchived: true }), announcements: await S.listAnnouncements(null), customers: await customers() });
     if (isMgr) Object.assign(out, { affiliates: await A.listAffiliates(ctx), affiliateQueue: await A.reviewQueue(ctx), affiliateProgramOn: A.affiliateOn() });
+    if (isMgr) out.csms = await CS.listCsms(ctx);
+    if (isMgr || ctx.roles.includes("prep")) out.csAccounts = await CS.allAccounts(ctx);
     if (ctx.roles.includes("prep")) { out.ledger = await C.allEntries(ctx); out.batches = await C.listBatches(ctx); out.opsLead = out.policy.opsLead ? { email: out.policy.opsLead.email, name: out.policy.opsLead.name } : null; }
     if (!ctx.isOwner && out.policy) out.policy = { ...out.policy, opsLead: out.policy.opsLead ? { name: out.policy.opsLead.name, email: out.policy.opsLead.email } : null };
     return ok(out);
@@ -36,6 +39,15 @@ export async function GET(req) {
 export async function POST(req, { params }) {
   try {
     const path = (await params)?.path || []; const ctx = await S.managerFromRequest(req); const b = await body(req); const [a, id, sub] = path;
+    if (a === "success") {
+      const [, x, y, z] = path;
+      if (x === "csms") return ok({ csm: await CS.inviteCsm(ctx, b) });
+      if (x === "accounts" && !y) return ok({ account: await CS.assignCustomer(ctx, b) });
+      if (x === "accounts" && z === "second-half") return ok({ account: await CS.decideSecondHalf(ctx, y, b) });
+      if (x === "accounts" && z === "approve") return ok({ account: await CS.approveFee(ctx, y, b) });
+      if (x === "accounts" && z === "paid") return ok({ account: await CS.recordFeePaid(ctx, y, b) });
+      if (x === "accounts" && z === "cancel") return ok({ account: await CS.cancelAccount(ctx, y, b) });
+    }
     if (a === "affiliates" && sub === "review") return ok({ affiliate: await A.reviewAffiliate(ctx, id, b) });
     if (a === "referrals" && sub === "decide") return ok(await A.decideAttribution(ctx, id, b));
     if (a === "partners" && !id) return ok({ partner: await S.invitePartner(ctx, b) });

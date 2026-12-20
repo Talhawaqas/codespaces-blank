@@ -31,6 +31,7 @@ export const JUSTIFIED = {
   "orgs/logout": "Signing out.",
   "orgs/login/request": "Requesting a sign-in link (no company data).",
   "orgs/login/consume": "Consuming a sign-in link: creates the session and redirects to an allow-listed page (the affiliate portal path matched the scan); no company data.",
+  "success/[[...path]]": "Inaya Customer Success portal: Inaya's own contractor workspace, not a customer company's licensed data; every call needs csmFromRequest (partner type csm) and returns only the customers assigned to that manager.",
   "affiliates/[[...path]]": "Inaya Affiliate & Partner Program: Inaya's own referral programme, not customer company data; apply is public and rate-limited, everything else needs partnerFromRequest(type affiliate) on every call and returns only that affiliate's own records.",
   "orgs/mfa/status": "The signed-in person's own MFA status (no company data).",
   "orgs/pending-approvals": "The signed-in person's own pending join requests (no company data).",

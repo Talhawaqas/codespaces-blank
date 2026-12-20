@@ -135,16 +135,16 @@ function Commissions() {
   </>);
 }
 
-function Library({ d, act }) {
+export function Library({ d, act, base = "/api/sales", emptyTitle = "Sales Library" }) {
   const cats = [...new Set(d.materials.map((m) => m.category))];
-  return cats.length ? cats.map((c) => <Card key={c} title={c}>{d.materials.filter((m) => m.category === c).map((m) => { const acked = d.acks.includes(`${m.id}:${m.version}`); return <div key={m.id} className="py-2 border-b border-slate-100 last:border-0"><div className="flex items-center justify-between gap-2"><p className="text-sm font-medium">{m.title} <span className="text-xs text-slate-400">v{m.version}</span> {m.required && <Badge tone={acked ? "green" : "amber"}>{acked ? "Acknowledged" : "Required"}</Badge>}</p><span className="flex gap-2">{m.url && <a href={m.url} target="_blank" rel="noreferrer" className="text-sm underline">Open</a>}{m.required && !acked && <Btn kind="secondary" onClick={() => act("/api/sales/ack", { materialId: m.id }, "Acknowledged.")}>I've read this</Btn>}</span></div>{m.description && <p className="text-sm text-slate-600 mt-1">{m.description}</p>}{m.body && <p className="text-sm text-slate-700 mt-1 whitespace-pre-line">{m.body}</p>}</div>; })}</Card>) : <Card title="Sales Library"><Empty>Inaya hasn't published materials yet.</Empty></Card>;
+  return cats.length ? cats.map((c) => <Card key={c} title={c}>{d.materials.filter((m) => m.category === c).map((m) => { const acked = d.acks.includes(`${m.id}:${m.version}`); return <div key={m.id} className="py-2 border-b border-slate-100 last:border-0"><div className="flex items-center justify-between gap-2"><p className="text-sm font-medium">{m.title} <span className="text-xs text-slate-400">v{m.version}</span> {m.required && <Badge tone={acked ? "green" : "amber"}>{acked ? "Acknowledged" : "Required"}</Badge>}</p><span className="flex gap-2">{m.url && <a href={m.url} target="_blank" rel="noreferrer" className="text-sm underline">Open</a>}{m.required && !acked && <Btn kind="secondary" onClick={() => act(`${base}/ack`, { materialId: m.id }, "Acknowledged.")}>I've read this</Btn>}</span></div>{m.description && <p className="text-sm text-slate-600 mt-1">{m.description}</p>}{m.body && <p className="text-sm text-slate-700 mt-1 whitespace-pre-line">{m.body}</p>}</div>; })}</Card>) : <Card title={emptyTitle}><Empty>Inaya hasn't published materials yet.</Empty></Card>;
 }
 
-function Support({ d, act }) {
-  const [f, setF] = useState({ category: "Product question", subject: "", description: "", priority: "normal" });
+export function Support({ d, act, base = "/api/sales", categories = ["Product question", "Pricing or exception", "Lead dispute", "Commission", "Demo help", "Account", "Other"] }) {
+  const [f, setF] = useState({ category: categories[0], subject: "", description: "", priority: "normal" });
   return (<>
-    <Card title="Ask Inaya"><form className="grid sm:grid-cols-3 gap-3" onSubmit={async (e) => { e.preventDefault(); if (await act("/api/sales/support", f, "Request sent.")) setF({ ...f, subject: "", description: "" }); }}>
-      <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} options={["Product question", "Pricing or exception", "Lead dispute", "Commission", "Demo help", "Account", "Other"]} /></Field>
+    <Card title="Ask Inaya"><form className="grid sm:grid-cols-3 gap-3" onSubmit={async (e) => { e.preventDefault(); if (await act(`${base}/support`, f, "Request sent.")) setF({ ...f, subject: "", description: "" }); }}>
+      <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} options={categories} /></Field>
       <Field label="Subject"><Input required value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field>
       <Field label="Priority"><Select value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })} options={["low", "normal", "high"]} /></Field>
       <div className="sm:col-span-3"><Field label="Details"><Text required value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
@@ -153,34 +153,34 @@ function Support({ d, act }) {
   </>);
 }
 
-function Onboarding({ d, act, setTab }) {
+export function Onboarding({ d, act, setTab, base = "/api/sales", libraryKeys = ["commission_ack", "conduct_ack", "lead_policy_ack"] }) {
   const done = d.checklist.filter((c) => c.done).length;
   return <Card title={`My onboarding: ${done} of ${d.checklist.length} done`}>
     <div className="h-2 bg-slate-100 rounded-full mb-4"><div className="h-2 rounded-full" style={{ width: `${(done / Math.max(1, d.checklist.length)) * 100}%`, background: "#b8862f" }} /></div>
     <ul className="space-y-2">{d.checklist.map((c) => <li key={c.key} className="flex items-center justify-between gap-2 text-sm border-b border-slate-100 pb-2"><span className="flex items-center gap-2"><span className={`w-4 h-4 rounded-full border ${c.done ? "bg-emerald-500 border-emerald-500" : "border-slate-300"}`} />{c.label}{c.by === "management" && <span className="text-xs text-slate-400">· done by Inaya</span>}</span>
-      {!c.done && c.by === "partner" && (["commission_ack", "conduct_ack", "lead_policy_ack"].includes(c.key) ? <Btn kind="secondary" onClick={() => setTab("library")}>Read in library</Btn> : c.key === "profile" ? <Btn kind="secondary" onClick={() => setTab("profile")}>Complete profile</Btn> : <Btn kind="secondary" onClick={() => act("/api/sales/checklist", { key: c.key, done: true }, "Marked complete.")}>Mark complete</Btn>)}</li>)}</ul>
+      {!c.done && c.by === "partner" && (libraryKeys.includes(c.key) ? <Btn kind="secondary" onClick={() => setTab("library")}>Read in library</Btn> : c.key === "profile" ? <Btn kind="secondary" onClick={() => setTab("profile")}>Complete profile</Btn> : <Btn kind="secondary" onClick={() => act(`${base}/checklist`, { key: c.key, done: true }, "Marked complete.")}>Mark complete</Btn>)}</li>)}</ul>
     <p className="text-xs text-slate-500 mt-3">Agreement signing is recorded by Inaya after you sign the agreement it sends you; a checkbox here is not a signature.</p>
   </Card>;
 }
 
-function Profile({ d, act }) {
+export function Profile({ d, act, base = "/api/sales" }) {
   const [f, setF] = useState({ name: d.partner.name || "", title: d.partner.title || "", phone: d.partner.phone || "", country: d.partner.country || "", timeZone: d.partner.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone });
-  return <Card title="Profile & Settings"><form className="grid sm:grid-cols-2 gap-3 max-w-2xl" onSubmit={(e) => { e.preventDefault(); act("/api/sales/profile", f, "Profile saved."); }}>
+  return <Card title="Profile & Settings"><form className="grid sm:grid-cols-2 gap-3 max-w-2xl" onSubmit={(e) => { e.preventDefault(); act(`${base}/profile`, f, "Profile saved."); }}>
     {[["name", "Full name"], ["title", "Professional title"], ["phone", "Phone / WhatsApp"], ["country", "Country"], ["timeZone", "Time zone"]].map(([k, l]) => <Field key={k} label={l}><Input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
     <Field label="Sign-in email"><Input value={d.partner.email} disabled /></Field>
     <div><Btn type="submit">Save</Btn></div></form></Card>;
 }
 
 const STARTERS = ["How do I register a lead so it's protected?", "Give me a 30-second pitch for a restaurant owner", "What discovery questions should I ask on a first call?", "How much do I earn on an Enterprise customer paying yearly?", "Draft a follow-up email after a demo", "What should I do next today?"];
-function Assistant() {
+export function Assistant({ base = "/api/sales", starters = STARTERS, title = "Sales assistant", intro = "Ask about the product, prices, your commission, how to use this portal, or get help preparing a call or a follow-up message. It knows your own leads, pipeline and tasks as counts only. It can't see customer details or change anything.", placeholder = "e.g. How do I answer 'we already use Excel'?", footer = "AI answers can be wrong. Check prices and terms in the Sales Library, and ask Inaya through Support before promising anything." }) {
   const [msgs, setMsgs] = useState([]); const [q, setQ] = useState(""); const [busy, setBusy] = useState(false);
   const send = async (text) => { const t = String(text || "").trim(); if (!t || busy) return; const next = [...msgs, { role: "user", text: t }]; setMsgs(next); setQ(""); setBusy(true);
-    try { const r = await api("/api/sales/assistant", { method: "POST", body: JSON.stringify({ question: t, history: msgs.slice(-6) }) }); setMsgs([...next, { role: "assistant", text: r.answer }]); }
+    try { const r = await api(`${base}/assistant`, { method: "POST", body: JSON.stringify({ question: t, history: msgs.slice(-6) }) }); setMsgs([...next, { role: "assistant", text: r.answer }]); }
     catch (e) { setMsgs([...next, { role: "assistant", text: e.message, error: true }]); } setBusy(false); };
-  return <Card title="Sales assistant">
-    <p className="text-sm text-slate-600 mb-3">Ask about the product, prices, your commission, how to use this portal, or get help preparing a call or a follow-up message. It knows your own leads, pipeline and tasks as counts only. It can't see customer details or change anything.</p>
-    {!msgs.length && <div className="flex flex-wrap gap-2 mb-3">{STARTERS.map((s) => <button key={s} className="text-xs rounded-full border border-slate-300 px-3 py-1 hover:bg-slate-50 text-left" onClick={() => send(s)}>{s}</button>)}</div>}
+  return <Card title={title}>
+    <p className="text-sm text-slate-600 mb-3">{intro}</p>
+    {!msgs.length && <div className="flex flex-wrap gap-2 mb-3">{starters.map((s) => <button key={s} className="text-xs rounded-full border border-slate-300 px-3 py-1 hover:bg-slate-50 text-left" onClick={() => send(s)}>{s}</button>)}</div>}
     <div className="space-y-2 mb-3">{msgs.map((m, i) => <div key={i} className={`rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${m.role === "user" ? "bg-slate-900 text-white ml-8" : m.error ? "bg-red-50 text-red-800 mr-8" : "bg-slate-100 mr-8"}`}>{m.text}</div>)}{busy && <div className="text-sm text-slate-500">Thinking…</div>}</div>
-    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(q); }}><Input value={q} maxLength={1000} placeholder="e.g. How do I answer 'we already use Excel'?" onChange={(e) => setQ(e.target.value)} /><Btn type="submit" disabled={busy || !q.trim()}>Ask</Btn></form>
-    <p className="text-xs text-slate-500 mt-2">AI answers can be wrong. Check prices and terms in the Sales Library, and ask Inaya through Support before promising anything.</p></Card>;
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(q); }}><Input value={q} maxLength={1000} placeholder={placeholder} onChange={(e) => setQ(e.target.value)} /><Btn type="submit" disabled={busy || !q.trim()}>Ask</Btn></form>
+    <p className="text-xs text-slate-500 mt-2">{footer}</p></Card>;
 }

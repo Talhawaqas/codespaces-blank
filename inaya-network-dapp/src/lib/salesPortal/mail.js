@@ -23,3 +23,14 @@ export async function sendAffiliateEmail(kind, { to, name }) {
   if (!m) return null;
   return sendEmail({ to, subject: m[0], text: `Hi ${n},\n\n${m[1]}\n\nInaya Network`, html: `<p>Hi ${n},</p><p>${m[1].replace(portal, `<a href="${portal}">${portal}</a>`)}</p><p>Inaya Network</p>` });
 }
+
+/** Customer Success emails: invitation and "a customer was assigned to you". No customer details in the email. */
+export async function sendSuccessEmail(kind, { to, name }) {
+  const n = String(name || "").replace(/[<>&]/g, ""); const portal = `${site()}/success`;
+  const m = {
+    invite: ["Your Inaya Customer Success portal", `Inaya Network has invited you to the Inaya Customer Success portal, where you'll see the customers assigned to you, their onboarding checklist and deadlines, and your fees. Open ${portal} and sign in with this email address; we'll email you a secure sign-in link.`],
+    assigned: ["A new Inaya customer is assigned to you", `A new customer has been assigned to you. Please hold the kickoff call within 3 business days. Open ${portal} to see the details.`],
+  }[kind];
+  if (!m) return null;
+  return sendEmail({ to, subject: m[0], text: `Hi ${n},\n\n${m[1]}\n\nInaya Network`, html: `<p>Hi ${n},</p><p>${m[1].replace(portal, `<a href="${portal}">${portal}</a>`)}</p><p>Inaya Network</p>` });
+}

@@ -142,7 +142,7 @@ export async function dashboard(ctx, now = new Date()) {
 
 // ---------------------------------------------------------------- setup (owner): the team member's access, his commission terms, bookkeeping accounts
 /** True once at least one Account Manager (sales partner) is active. Until then there is no commission to pay. */
-export async function salesTeamActive() { return !!(await (await ccol()).findOne({ orgId: oid(), kind: "sp_partner", status: "active" }, { projection: { _id: 1 } })); }
+export async function salesTeamActive() { return !!(await (await ccol()).findOne({ orgId: oid(), kind: "sp_partner", status: "active", type: { $nin: ["affiliate", "csm"] } }, { projection: { _id: 1 } })); }
 
 export function presetMembership({ email, departmentIds }) {
   return { email, role: "member", financeRole: "staff", financePreparer: true, salesRole: "manager", accessScope: SCOPE, departmentIds };

@@ -35,7 +35,7 @@ export async function POST(req) {
   try {
     const { email: rawEmail, returnTo: rawReturnTo } = await req.json();
     // Optional return path after sign-in: only Inaya's own OAuth consent pages (AI Gateway, Power BI), never another site.
-    const returnTo = typeof rawReturnTo === "string" && (/^\/business\/(ai-authorize|powerbi-authorize)\?[^\s]{0,4000}$/.test(rawReturnTo) || /^\/(sales|partners|ops|affiliates\/portal)$/.test(rawReturnTo)) && !rawReturnTo.includes("//") ? rawReturnTo : null;
+    const returnTo = typeof rawReturnTo === "string" && (/^\/business\/(ai-authorize|powerbi-authorize)\?[^\s]{0,4000}$/.test(rawReturnTo) || /^\/(sales|partners|ops|success|affiliates\/portal)$/.test(rawReturnTo)) && !rawReturnTo.includes("//") ? rawReturnTo : null;
     const email = normalizeEmail(rawEmail);
     if (!email || !isValidEmail(email)) {
       return NextResponse.json({ error: "A valid email is required." }, { status: 400 });
@@ -60,7 +60,7 @@ export async function POST(req) {
     const { orgMembers, magicLinks } = await getOrgCollections();
 
     // Inaya Sales Partner Portal: an active sales partner may sign in without any company membership (no Business OS access).
-    const hasActiveMembership = (await orgMembers.findOne({ email, status: "active" })) || (returnTo === "/sales" && (await (await import("../../../../../lib/salesPortal/core.js")).isSignInPartner(email))) || (returnTo === "/affiliates/portal" && (await (await import("../../../../../lib/salesPortal/affiliate.js")).isSignInAffiliate(email)));
+    const hasActiveMembership = (await orgMembers.findOne({ email, status: "active" })) || (returnTo === "/sales" && (await (await import("../../../../../lib/salesPortal/core.js")).isSignInPartner(email))) || (returnTo === "/affiliates/portal" && (await (await import("../../../../../lib/salesPortal/affiliate.js")).isSignInAffiliate(email))) || (returnTo === "/success" && (await (await import("../../../../../lib/salesPortal/success.js")).isSignInCsm(email)));
     // An invited person whose invitation link ran out (it lasts 30 minutes) is still "invited", not "active".
     // Without this they could never get in: the page said "sent" and nothing was sent. They now get an
     // invitation-purpose link for the most recent pending invite (accepting it makes them active, see consume).

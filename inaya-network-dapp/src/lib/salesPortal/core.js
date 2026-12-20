@@ -53,7 +53,7 @@ export async function partnerFromRequest(req, { type = "am" } = {}) {
   const email = await sessionEmail(req); if (!email) fail(401, "Please sign in.", "NO_SESSION");
   const c = await col(); const p = await c.findOne({ ...scope(), kind: K.partner, email });
   // Account Managers (type "am", the default) and affiliates (type "affiliate") never use each other's portal.
-  if (!p || (p.type || "am") !== type) fail(403, type === "affiliate" ? "This email is not an approved Inaya affiliate." : "This email is not an Inaya sales partner.", "NOT_PARTNER");
+  if (!p || (p.type || "am") !== type) fail(403, type === "affiliate" ? "This email is not an approved Inaya affiliate." : type === "csm" ? "This email is not on Inaya's Customer Success team." : "This email is not an Inaya sales partner.", "NOT_PARTNER");
   if (["applied", "rejected"].includes(p.status)) fail(403, "Your application has not been approved.", "NOT_APPROVED");
   if (["suspended", "offboarded"].includes(p.status)) fail(403, "Your sales partner access is not active. Contact Inaya.", "PARTNER_INACTIVE");
   return p;
@@ -95,7 +95,7 @@ export async function invitePartner(ctx, { name, email }) {
   try { const { sendSalesInviteEmail } = await import("./mail.js"); await sendSalesInviteEmail({ to: e, name: doc.name }); } catch (err) { console.error("sales invite email failed:", err.message); }
   return partnerView({ ...doc, _id: r.insertedId }, true);
 }
-export async function listPartners(ctx) { const c = await col(); return (await c.find({ ...scope(), kind: K.partner, type: { $ne: "affiliate" } }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length })); }
+export async function listPartners(ctx) { const c = await col(); return (await c.find({ ...scope(), kind: K.partner, type: { $nin: ["affiliate", "csm"] } }).sort({ createdAt: -1 }).toArray()).map((p) => ({ ...partnerView(p, true), checklist: p.checklist || [], checklistDone: (p.checklist || []).filter((x) => x.done).length, checklistTotal: (p.checklist || []).length })); }
 
 async function partnerById(id) { const c = await col(); const p = await c.findOne({ ...scope(), kind: K.partner, _id: oid(id) }); if (!p) fail(404, "Partner not found.", "NOT_FOUND"); return p; }
 
@@ -152,7 +152,7 @@ export async function touchLogin(p) { const c = await col(); await c.updateOne({
 export const materialView = (m) => ({ id: sid(m._id), title: m.title, category: m.category, description: m.description || "", url: m.url || null, body: m.body || "", version: m.version, status: m.status, required: !!m.required, ackKey: m.ackKey || null, effectiveFrom: m.effectiveFrom || null, audience: m.audience || "am", updatedAt: m.updatedAt || m.createdAt });
 export async function saveMaterial(ctx, input) {
   need(ctx, "manager"); const c = await col();
-  const fields = { title: t(input.title, 160), category: t(input.category, 60) || "General", description: t(input.description, 600), body: t(input.body, 20000), url: /^https:\/\//.test(String(input.url || "")) ? String(input.url).slice(0, 500) : null, required: !!input.required, ackKey: ["commission_ack", "conduct_ack", "lead_policy_ack"].includes(input.ackKey) ? input.ackKey : null, effectiveFrom: input.effectiveFrom || null, audience: ["am", "affiliate", "all"].includes(input.audience) ? input.audience : "am" };
+  const fields = { title: t(input.title, 160), category: t(input.category, 60) || "General", description: t(input.description, 600), body: t(input.body, 20000), url: /^https:\/\//.test(String(input.url || "")) ? String(input.url).slice(0, 500) : null, required: !!input.required, ackKey: ["commission_ack", "conduct_ack", "lead_policy_ack"].includes(input.ackKey) ? input.ackKey : null, effectiveFrom: input.effectiveFrom || null, audience: ["am", "affiliate", "csm", "all"].includes(input.audience) ? input.audience : "am" };
   if (!fields.title) fail(400, "Give the material a title.", "TITLE");
   if (input.id) {
     const prev = await c.findOne({ ...scope(), kind: K.material, _id: oid(input.id) }); if (!prev) fail(404, "Material not found.", "NOT_FOUND");
@@ -166,7 +166,7 @@ export async function saveMaterial(ctx, input) {
   await audit(ctx.email, "SALES_MATERIAL_PUBLISHED", r.insertedId, { title: doc.title }); return materialView({ ...doc, _id: r.insertedId });
 }
 export async function archiveMaterial(ctx, id) { need(ctx, "manager"); const c = await col(); await c.updateOne({ ...scope(), kind: K.material, _id: oid(id) }, { $set: { status: "archived", archivedAt: nowIso() } }); await audit(ctx.email, "SALES_MATERIAL_ARCHIVED", id); return { ok: true }; }
-export async function listMaterials({ includeArchived = false, audience } = {}) { const c = await col(); const aud = audience === "affiliate" ? { audience: { $in: ["affiliate", "all"] } } : audience === "am" ? { audience: { $in: [null, "am", "all"] } } : {}; return (await c.find({ ...scope(), kind: K.material, ...aud, ...(includeArchived ? {} : { status: "current" }) }).sort({ category: 1, title: 1 }).toArray()).map(materialView); }
+export async function listMaterials({ includeArchived = false, audience } = {}) { const c = await col(); const aud = audience === "affiliate" ? { audience: { $in: ["affiliate", "all"] } } : audience === "csm" ? { audience: { $in: ["csm", "all"] } } : audience === "am" ? { audience: { $in: [null, "am", "all"] } } : {}; return (await c.find({ ...scope(), kind: K.material, ...aud, ...(includeArchived ? {} : { status: "current" }) }).sort({ category: 1, title: 1 }).toArray()).map(materialView); }
 export async function acknowledge(p, materialId) {
   const c = await col(); const m = await c.findOne({ ...scope(), kind: K.material, _id: oid(materialId), status: "current" }); if (!m) fail(404, "Material not found.", "NOT_FOUND");
   await c.updateOne({ ...scope(), kind: K.ack, partnerId: p._id, materialId: m._id, version: m.version }, { $setOnInsert: { ...scope(), kind: K.ack, partnerId: p._id, materialId: m._id, seriesId: m.seriesId || m._id, version: m.version, at: nowIso() } }, { upsert: true });

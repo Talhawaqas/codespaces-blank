@@ -1,7 +1,8 @@
 // test/sales-assistant.test.mjs -- Sales Partner Portal assistant: status is counts only (no names, emails, amounts).
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 const AS = await import("../src/lib/salesPortal/assistant.js");
+after(async () => { try { await (await (await import("../src/lib/mongodb.js")).default).close(); } catch {} });
 
 test("statusLines gives counts and rates, never lead or customer details", () => {
   const now = Date.parse("2026-12-20T00:00:00Z");
