@@ -14,12 +14,12 @@ export default function SalesPortal() {
   if (!d) return <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
   const active = d.partner.status === "active"; const openTasks = d.tasks.filter((t) => t.status === "open");
   const overdue = openTasks.filter((t) => new Date(t.dueAt) < new Date()).length; const onboardingLeft = d.checklist.filter((c) => !c.done).length;
-  const nav = [["overview", "Overview"], ["leads", "My Leads"], ["pipeline", "Pipeline"], ["tasks", "Tasks & Follow-ups", overdue || null], ["commissions", "Commissions"], ["library", "Sales Library"], ["support", "Support"], ["onboarding", "My Onboarding", onboardingLeft || null], ["profile", "Profile & Settings"]];
+  const nav = [["overview", "Overview"], ["leads", "My Leads"], ["pipeline", "Pipeline"], ["tasks", "Tasks & Follow-ups", overdue || null], ["commissions", "Commissions"], ["library", "Sales Library"], ["support", "Support"], ["onboarding", "My Onboarding", onboardingLeft || null], ["profile", "Profile & Settings"], ["assistant", "Sales assistant"]];
   const signOut = async () => { await fetch("/api/orgs/logout", { method: "POST", credentials: "include" }).catch(() => {}); location.reload(); };
   const P = { d, act, say, active, setTab };
   return (
     <Shell title="Inaya Sales Partner Portal" subtitle="Account Manager workspace" nav={nav} tab={tab} setTab={setTab} user={`${d.partner.name} · ${label(d.partner.status)}`} onSignOut={signOut}>
-      {!active && tab !== "onboarding" && tab !== "profile" && tab !== "library" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Your account is <b>{label(d.partner.status)}</b>. Finish <button className="underline" onClick={() => setTab("onboarding")}>My Onboarding</button>; Inaya activates you before you can register leads.</div>}
+      {!active && tab !== "onboarding" && tab !== "profile" && tab !== "library" && tab !== "assistant" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Your account is <b>{label(d.partner.status)}</b>. Finish <button className="underline" onClick={() => setTab("onboarding")}>My Onboarding</button>; Inaya activates you before you can register leads.</div>}
       {tab === "overview" && <Overview {...P} overdue={overdue} />}
       {tab === "leads" && <Leads {...P} />}
       {tab === "pipeline" && <Pipeline {...P} />}
@@ -29,6 +29,7 @@ export default function SalesPortal() {
       {tab === "support" && <Support {...P} />}
       {tab === "onboarding" && <Onboarding {...P} />}
       {tab === "profile" && <Profile {...P} />}
+      {tab === "assistant" && <Assistant />}
       <Msg m={m} />
     </Shell>
   );
@@ -168,4 +169,18 @@ function Profile({ d, act }) {
     {[["name", "Full name"], ["title", "Professional title"], ["phone", "Phone / WhatsApp"], ["country", "Country"], ["timeZone", "Time zone"]].map(([k, l]) => <Field key={k} label={l}><Input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
     <Field label="Sign-in email"><Input value={d.partner.email} disabled /></Field>
     <div><Btn type="submit">Save</Btn></div></form></Card>;
+}
+
+const STARTERS = ["How do I register a lead so it's protected?", "Give me a 30-second pitch for a restaurant owner", "What discovery questions should I ask on a first call?", "How much do I earn on an Enterprise customer paying yearly?", "Draft a follow-up email after a demo", "What should I do next today?"];
+function Assistant() {
+  const [msgs, setMsgs] = useState([]); const [q, setQ] = useState(""); const [busy, setBusy] = useState(false);
+  const send = async (text) => { const t = String(text || "").trim(); if (!t || busy) return; const next = [...msgs, { role: "user", text: t }]; setMsgs(next); setQ(""); setBusy(true);
+    try { const r = await api("/api/sales/assistant", { method: "POST", body: JSON.stringify({ question: t, history: msgs.slice(-6) }) }); setMsgs([...next, { role: "assistant", text: r.answer }]); }
+    catch (e) { setMsgs([...next, { role: "assistant", text: e.message, error: true }]); } setBusy(false); };
+  return <Card title="Sales assistant">
+    <p className="text-sm text-slate-600 mb-3">Ask about the product, prices, your commission, how to use this portal, or get help preparing a call or a follow-up message. It knows your own leads, pipeline and tasks as counts only. It can't see customer details or change anything.</p>
+    {!msgs.length && <div className="flex flex-wrap gap-2 mb-3">{STARTERS.map((s) => <button key={s} className="text-xs rounded-full border border-slate-300 px-3 py-1 hover:bg-slate-50 text-left" onClick={() => send(s)}>{s}</button>)}</div>}
+    <div className="space-y-2 mb-3">{msgs.map((m, i) => <div key={i} className={`rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${m.role === "user" ? "bg-slate-900 text-white ml-8" : m.error ? "bg-red-50 text-red-800 mr-8" : "bg-slate-100 mr-8"}`}>{m.text}</div>)}{busy && <div className="text-sm text-slate-500">Thinking…</div>}</div>
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(q); }}><Input value={q} maxLength={1000} placeholder="e.g. How do I answer 'we already use Excel'?" onChange={(e) => setQ(e.target.value)} /><Btn type="submit" disabled={busy || !q.trim()}>Ask</Btn></form>
+    <p className="text-xs text-slate-500 mt-2">AI answers can be wrong. Check prices and terms in the Sales Library, and ask Inaya through Support before promising anything.</p></Card>;
 }
