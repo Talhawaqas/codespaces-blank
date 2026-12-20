@@ -3,7 +3,7 @@
 **SOW:** Inaya Code: Private Git Repository Hosting, v1.0 (29 Nov 2026)
 **Side:** Inaya Network dApp (inayanetwork.com), not Business OS screens
 **Date:** 20 Dec 2026
-**Status:** Phase 0 complete in a sandbox. This report waits for founder approval (the §3.4 gate). No product code was changed and nothing was deployed.
+**Status:** Phase 0 complete. **Approved by the founder on 20 Dec 2026: Forgejo selected (D0).** D1–D7 are still open. No product code was changed and nothing was deployed.
 
 Read with:
 - `inaya-code-architecture-decision-record.md`: the decision and the recommendation.
