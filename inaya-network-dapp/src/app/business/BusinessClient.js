@@ -136,6 +136,7 @@ const ComplianceReadinessView = dynamic(() => import("../../components/business/
 const CustomizationStudio = dynamic(() => import("../../components/business/admin/CustomizationStudio"), { ssr: false, loading: () => null });
 const BrandingPanel = dynamic(() => import("../../components/business/admin/BrandingPanel"), { ssr: false, loading: () => null });
 const PowerBiView = dynamic(() => import("../../components/business/PowerBiView"), { ssr: false, loading: () => null });
+const InayaCodeView = dynamic(() => import("../../components/business/InayaCodeView"), { ssr: false, loading: () => null });
 const PayrollTaxView = dynamic(() => import("../../components/business/PayrollTaxView"), { ssr: false, loading: () => null });
 const AiAssistantsView = dynamic(() => import("../../components/business/AiAssistantsView"), { ssr: false, loading: () => null });
 const PayrollView = dynamic(() => import("../../components/business/PayrollView"), { ssr: false, loading: () => null });
@@ -1647,6 +1648,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     resilienceTesting: { title: "Resilience Testing", description: "Disaster-recovery test results, RTO/RPO compliance, and test history." },
     integrations: { title: "Integrations", description: "Connect external identity, productivity, and financial systems." },
     powerBi: { title: "Microsoft Power BI", description: "Read-only Power BI reports on your Inaya data (Enterprise)." },
+    inayaCode: { title: "Inaya Code", description: "Private git repositories for your company's code (Business and Enterprise)." },
     payrollTax: { title: "Payroll & Tax Providers", description: "Connect Employment Hero and HMRC VAT: sync, reconcile with your books, and file VAT with a second approval." },
     aiAssistants: { title: "AI Assistants", description: "Connect ChatGPT or Claude to your live Inaya data, under your permissions and approvals." },
     payroll: { title: "Payroll", description: "Monthly payroll with tax, contributions, loans, approval, payslips and bank files." },
@@ -1803,6 +1805,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "resilienceTesting" && <ResilienceView orgId={orgId} />}
       {activeView === "integrations" && <IntegrationsView orgId={orgId} email={email} />}
       {activeView === "powerBi" && <PowerBiView orgId={orgId} />}
+      {activeView === "inayaCode" && <InayaCodeView orgId={orgId} canManage={canManage} />}
       {activeView === "aiAssistants" && <AiAssistantsView orgId={orgId} />}
       {activeView === "payrollTax" && <PayrollTaxView orgId={orgId} />}
       {activeView === "payroll" && <PayrollView orgId={orgId} />}

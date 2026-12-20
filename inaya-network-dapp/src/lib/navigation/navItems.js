@@ -90,6 +90,7 @@ export const NAV_ITEMS = [
   { key: "integrations", label: "Integrations", icon: "integrations", manageOnly: true, group: "enterprise" },
   { key: "apiKeys", label: "API Keys", icon: "integrations", manageOnly: true, group: "enterprise" },
   { key: "powerBi", label: "Microsoft Power BI", icon: "integrations", group: "enterprise" },
+  { key: "inayaCode", label: "Inaya Code", icon: "integrations", group: "enterprise" },
   { key: "aiAssistants", label: "AI Assistants (ChatGPT, Claude)", icon: "integrations", group: "enterprise" },
   { key: "payrollTax", label: "Payroll & Tax Providers", icon: "integrations", group: "enterprise", manageOnly: true },
   { key: "storageControlPlane", label: "Storage Control Plane", icon: "health", manageOnly: true, group: "enterprise" },
