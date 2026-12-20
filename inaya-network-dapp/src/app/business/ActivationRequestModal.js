@@ -13,7 +13,7 @@ import { formatMoney } from "../../lib/regionalPricing";
 const field = "w-full bg-[var(--inaya-input,transparent)] border border-[var(--inaya-overlay-15)] rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 
 export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pilot = false, onClose, onDone, initialMessage = "" }) {
-  const [form, setForm] = useState({ name: "", phone: "", companySize: "", preferredContact: "whatsapp", paymentMethod: "bank_transfer", message: initialMessage || "" });
+  const [form, setForm] = useState({ name: "", phone: "", companySize: "", preferredContact: "whatsapp", paymentMethod: "bank_transfer", message: initialMessage || "", referralCode: "" });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -48,6 +48,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orgId, planId: plan.id, interval: "month", extraUsers, pilot, paymentMethod: form.paymentMethod, addOns: ["professional", "business"].includes(plan.id) ? addOns : {},
+          ...(form.referralCode.trim() ? { referralCode: form.referralCode.trim().toUpperCase() } : {}),
           contact: { name: form.name, phone: form.phone, companySize: form.companySize || null, preferredContact: form.preferredContact, message: form.message },
         }),
       });
@@ -128,6 +129,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
               <option value="phone">Call me</option>
               <option value="email">Email me</option>
             </select>
+            <input value={form.referralCode} onChange={set("referralCode")} placeholder="Referral code, if someone referred you (optional)" className={field} maxLength={12} autoCapitalize="characters" />
             <textarea value={form.message} onChange={set("message")} placeholder="Anything we should know? (optional)" rows={3} className={field} maxLength={2000} />
 
             {error && <p className="text-red-400 text-xs">{error}</p>}

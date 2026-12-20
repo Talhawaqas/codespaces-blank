@@ -37,6 +37,9 @@ export async function POST(req) {
     const result = region === "PK" ? await requestPkPlan({ ...args, pilot: !!pilot }) : await requestUsdPlan({ ...args, currency: currencyOfRegion(region) });
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
 
+    // Affiliate code added at the package request (signed up on another device than the link): review queue only.
+    if (body.referralCode) { const A = await import("../../../../../lib/salesPortal/affiliate.js"); await A.claimAfterSignup({ orgId, code: body.referralCode }); }
+
     // File the email into the Customers folder once it has arrived, without delaying the response.
     after(() => fileActivationRequestsSoon().catch((err) => console.error("activation-request: filing failed:", err.message)));
     return NextResponse.json({ ...result, region });

@@ -221,7 +221,7 @@ function OpsLeadSettings({ p, act }) {
 }
 
 // ---------------------------------------------------------------- Affiliate & Partner Program (SOW 16 Dec 2026)
-const DUP = { self_referral: "Self-referral", existing_customer: "Existing customer", another_partner: "Another partner's protected lead", inaya_contact: "Inaya's own pipeline", two_codes: "Two different codes", another_partner_name: "Another partner" };
+const DUP = { self_referral: "Self-referral", existing_customer: "Existing customer", another_partner: "Another partner's protected lead", inaya_contact: "Inaya's own pipeline", two_codes: "Two different codes", added_after_signup: "Code added after signup (check with the customer)", another_partner_name: "Another partner" };
 function Affiliates({ d, act }) {
   const [view, setView] = useState("applications"); const affs = d.affiliates || [], q = d.affiliateQueue || [];
   const ask = (msg) => { const r = window.prompt(msg); return r === null ? null : r.trim(); };
