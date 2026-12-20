@@ -1,0 +1,50 @@
+RESULT|forgejo|P0|PASS|engine up: {"message":"Only signed in user is allowed to call APIs."}
+RESULT|forgejo|S1|PASS|private repo created
+RESULT|forgejo|S2|PASS|clone over HTTPS(HTTP in PoC)
+RESULT|forgejo|S3|PASS|commit+push
+RESULT|forgejo|S4|PASS|second dev fetch/pull sees commit
+RESULT|forgejo|S5|PASS|read-only cloned, push refused
+RESULT|forgejo|S6|PASS|unassigned user clone refused
+RESULT|forgejo|S7|PASS|orgB user: repo GET 404, search hits 0, orgA repo list 200/0
+RESULT|forgejo|S8|PASS|revoked token refused immediately
+RESULT|forgejo|S9|PASS|team removal and account suspension both block Git
+RESULT|forgejo|S11|PASS|30MB+2000 files: push 2.242970167s, fresh clone .442994442s (30M .git)
+RESULT|forgejo|S12|PASS|3 parallel pushes to different branches all ok; same branch: 1 accepted, 2 rejected as non-fast-forward (no corruption)
+RESULT|forgejo|S12b|PASS|20 simultaneous clones all complete and verify (7.837564777s total)
+RESULT|forgejo|P1|PASS|push killed mid-transfer, retry succeeded after 1 extra attempt(s), server head matches
+RESULT|forgejo|P2|PASS|graceful restart + kill -9 restart; git fsck --full clean
+RESULT|forgejo|S10|PASS|import kept all 8 refs (branches+tags); token occurrences in logs/db: 0
+RESULT|forgejo|S20|PASS|access tokens found in engine logs: 0
+RESULT|forgejo|B1|PASS|engine dump ok in .202608652s (141M)
+ELAPSED|forgejo|42s
+RESULT|forgejo|B2|PASS|encrypted+stored+read-back verified: {"step":"backup","ok":true,"format":"inaya-chunked-v1","pieces":9,"objects":22,"mb":147.3,"ms":1645}
+RESULT|forgejo|B3|PASS|{"step":"negative","otherTenant":"blocked: manifest belongs to another tenant","tamperedManifest":"blocked: manifest signature invalid","wrongKey":"blocked: Could not decrypt this document. Check the passkey and try again.","tamperedPiece":"blocked: A piece of this file failed its integrity check.","tamperedStoredManifest":"blocked: stored alpha manifest does not match its recorded CID","missingPiece":"blocked: ENOENT: no such file or directory, open '/home/poc/icode/bucket-forgej","singleShardHoldsPlaintext":"no"}
+RESULT|forgejo|B4|PASS|restored from storage into clean location (original volume deleted): {"step":"restore","ok":true,"mb":147.3,"ms":859}
+RESULT|forgejo|B4b|PASS|database imported from the dump with SQLite 3.53.1: 7 users
+RESULT|forgejo|B5|PASS|git fsck --full clean on 2 repos; all 16 branch/tag refs identical to before backup
+RESULT|forgejo|B6|PASS|restored engine serves the repo: clone ok, 5 commits on main, permissions and tokens restored
+RESULT|gitea|P0|PASS|engine up: {"message":"Only signed in user is allowed to call APIs."}
+RESULT|gitea|S1|PASS|private repo created
+RESULT|gitea|S2|PASS|clone over HTTPS(HTTP in PoC)
+RESULT|gitea|S3|PASS|commit+push
+RESULT|gitea|S4|PASS|second dev fetch/pull sees commit
+RESULT|gitea|S5|PASS|read-only cloned, push refused
+RESULT|gitea|S6|PASS|unassigned user clone refused
+RESULT|gitea|S7|PASS|orgB user: repo GET 404, search hits 0, orgA repo list 200/0
+RESULT|gitea|S8|PASS|revoked token refused immediately
+RESULT|gitea|S9|PASS|team removal and account suspension both block Git
+RESULT|gitea|S11|PASS|30MB+2000 files: push 2.202440511s, fresh clone .558103732s (30M .git)
+RESULT|gitea|S12|PASS|3 parallel pushes to different branches all ok; same branch: 1 accepted, 2 rejected as non-fast-forward (no corruption)
+RESULT|gitea|S12b|PASS|20 simultaneous clones all complete and verify (8.531744285s total)
+RESULT|gitea|P1|PASS|push killed mid-transfer, retry succeeded after 1 extra attempt(s), server head matches
+RESULT|gitea|P2|PASS|graceful restart + kill -9 restart; git fsck --full clean
+RESULT|gitea|S10|PASS|import kept all 8 refs (branches+tags); token occurrences in logs/db: 0
+RESULT|gitea|S20|PASS|access tokens found in engine logs: 0
+RESULT|gitea|B1|PASS|engine dump ok in .412204904s (135M)
+ELAPSED|gitea|40s
+RESULT|gitea|B2|PASS|encrypted+stored+read-back verified: {"step":"backup","ok":true,"format":"inaya-chunked-v1","pieces":9,"objects":22,"mb":140.5,"ms":1448}
+RESULT|gitea|B3|PASS|{"step":"negative","otherTenant":"blocked: manifest belongs to another tenant","tamperedManifest":"blocked: manifest signature invalid","wrongKey":"blocked: Could not decrypt this document. Check the passkey and try again.","tamperedPiece":"blocked: A piece of this file failed its integrity check.","tamperedStoredManifest":"blocked: stored alpha manifest does not match its recorded CID","missingPiece":"blocked: ENOENT: no such file or directory, open '/home/poc/icode/bucket-gitea-","singleShardHoldsPlaintext":"no"}
+RESULT|gitea|B4|PASS|restored from storage into clean location (original volume deleted): {"step":"restore","ok":true,"mb":140.5,"ms":799}
+RESULT|gitea|B4b|PASS|database imported from the dump with SQLite 3.53.1: 7 users
+RESULT|gitea|B5|PASS|git fsck --full clean on 2 repos; all 16 branch/tag refs identical to before backup
+RESULT|gitea|B6|PASS|restored engine serves the repo: clone ok, 5 commits on main, permissions and tokens restored
