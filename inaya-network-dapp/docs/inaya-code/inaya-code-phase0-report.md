@@ -3,7 +3,7 @@
 **SOW:** Inaya Code: Private Git Repository Hosting, v1.0 (29 Nov 2026)
 **Side:** Inaya Network dApp (inayanetwork.com), not Business OS screens
 **Date:** 20 Dec 2026
-**Status:** Phase 0 complete. **Approved by the founder on 20 Dec 2026: Forgejo selected (D0).** D1–D7 are still open. No product code was changed and nothing was deployed.
+**Status:** Phase 0 complete. **Approved by the founder on 20 Dec 2026: Forgejo selected (D0).** **D1–D7 accepted as recommended on 20 Dec 2026**; server quotes requested for D6 (nothing bought yet). No product code was changed and nothing was deployed.
 
 Read with:
 - `inaya-code-architecture-decision-record.md`: the decision and the recommendation.
@@ -168,3 +168,13 @@ This is not a production approval. The §8.3 release gate still applies in full.
 | **D5** | Sidebar placement: "For business" or "Apps & tools" | For business |
 | **D6** | **Hosting spend**: one small VM (2–4 vCPU, 8 GB RAM, 100+ GB disk) for the Git host, plus a domain record. Today's stack (Vercel/Atlas/Filebase) cannot run it. | Approve one VM, size confirmed after quotes. Nothing is bought without your OK. |
 | **D7** | Run the B2–B6 backup flow against the **real Filebase bucket** on the deployed host. The sandbox has no storage credentials, so it used a local stand-in through the format's documented test hook. | Yes, first task of Phase 1 |
+
+### D6 server quotes (Hostinger catalog, 20 Dec 2026, USD; not ordered)
+
+| Plan | vCPU / RAM / disk | Monthly billing | 1-year billing | 2-year billing |
+|---|---|---|---|---|
+| KVM 1 | 1 / 4 GB / 50 GB | $8.99 first month, then $19.49/mo | $83.88 first year, then $155.88/yr | $155.76 first term, then $287.76 |
+| **KVM 2 (recommended)** | 2 / 8 GB / 100 GB | $11.99 first month, then $24.49/mo | **$119.88 first year (~$10/mo)**, then $203.88/yr | $215.76 first term, then $359.76 |
+| KVM 4 | 4 / 16 GB / 200 GB | $19.99 first month, then $42.99/mo | $179.88 first year, then $371.88/yr | $311.76 first term, then $695.76 |
+
+The account has no VPS today. The `code.inayanetwork.com` DNS record costs nothing extra. Backups go to the existing Filebase bucket.
