@@ -129,6 +129,21 @@ test("manual referral: cross-device fallback credits a registered business that 
   const s = await signup(`Bakery ${RUN}`, `owner@bakery-${RUN}.test`); assert.equal(s.r.attributed, true); assert.equal(s.r.source, "registered");
 });
 
+test("late claim: a code added at the package request goes to review, once, within 30 days, never if already attributed", async () => {
+  const d = await db(); const c = await S.col();
+  const s = await signup(`Phone Co ${RUN}`, `ph-${RUN}@phoneco.test`); assert.equal(s.r.reason, "no_referral");
+  assert.equal((await A.claimAfterSignup({ orgId: s.orgId, code: "ZZZZZZ" })).claimed, false);
+  const r = await A.claimAfterSignup({ orgId: s.orgId, code: codeA.toLowerCase() }); assert.equal(r.claimed, true, JSON.stringify(r)); assert.equal(r.reason, "added_after_signup");
+  assert.equal(await c.countDocuments({ orgId: HOME, kind: "sp_opp", "customer.orgId": s.orgId }), 0, "not credited automatically");
+  assert.equal((await A.claimAfterSignup({ orgId: s.orgId, code: codeB })).reason, "already_claimed");
+  const q = await A.reviewQueue(mgr); const l = q.find((x) => x.customerOrg?.orgId === String(s.orgId)); assert.equal(l.dupReason, "added_after_signup");
+  await A.decideAttribution(mgr, l.id, { decision: "approve", note: "Customer confirmed the affiliate's video" });
+  assert.equal(await c.countDocuments({ orgId: HOME, kind: "sp_opp", "customer.orgId": s.orgId, partnerId: pa._id }), 1);
+  assert.equal((await A.claimAfterSignup({ orgId: cAnnual, code: codeB })).reason, "already_attributed");
+  const old = new ObjectId(); customers.push(old); await d.collection("orgs").insertOne({ _id: old, name: `Old ${RUN}`, createdAt: new Date(Date.now() - 40 * DAY).toISOString() });
+  assert.equal((await A.claimAfterSignup({ orgId: old, code: codeA })).reason, "too_late");
+});
+
 test("commission: annual only, 15%/20%, PKR included, once, idempotent, 30-day hold, minimum payout, refund reversal", async () => {
   const now = Date.now();
   await backdate(cAnnual, 60); await pay(cAnnual, 1990, { at: new Date(now - 40 * DAY) }); // past the hold

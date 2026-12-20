@@ -161,7 +161,7 @@ export function parseRefCookie(v) { const m = /^([A-Z0-9]{4,12})\.(\d{10,14})$/.
  * Called once when a NEW company is created. Never throws (signup must not fail because of a referral).
  * Returns { attributed, review, reason } for logging/tests.
  */
-export async function attachAtSignup({ orgId, orgName, ownerEmail, cookieCode, typedCode }) {
+export async function attachAtSignup({ orgId, orgName, ownerEmail, cookieCode, typedCode, lateClaim = false }) {
   try {
     if (!affiliateOn()) return { attributed: false, reason: "program_off" };
     const email = normalizeEmail(ownerEmail || ""); const c = await col(); const policy = await currentPolicy(); const { orgMembers, db } = await getOrgCollections();
@@ -170,6 +170,7 @@ export async function attachAtSignup({ orgId, orgName, ownerEmail, cookieCode, t
     let aff = fromCookie || fromTyped; let source = fromCookie ? "link" : fromTyped ? "code" : null; let reason = null;
     if (fromCookie && fromTyped && String(fromCookie._id) !== String(fromTyped._id)) reason = "two_codes";
     let ownLead = null;
+    if (!aff && lateClaim) return { attributed: false, reason: "unknown_code" };
     if (!aff) {
       // Cross-device fallback: a business the affiliate registered by hand, matched on the owner's email or company domain.
       const cand = await c.find({ ...scope(), kind: K.lead, dupKeys: { $in: keys.filter((k) => !k.startsWith("n:")) }, status: "approved" }).toArray();
@@ -185,6 +186,8 @@ export async function attachAtSignup({ orgId, orgName, ownerEmail, cookieCode, t
       if (others.some((o) => o.status !== "approved" || protection(o, policy).active)) reason = "another_partner";
     }
     if (!reason) { const d = emailDomain(email); const inaya = await db.collection("sales_leads").findOne({ $or: [{ email }, ...(d && !FREE_MAIL.has(d) ? [{ email: { $regex: "@" + d.replace(/\./g, "\\.") + "$", $options: "i" } }] : [])] }); if (inaya) reason = "inaya_contact"; }
+    // A code added after signup (e.g. the customer clicked the link on another device) is never credited automatically.
+    if (!reason && lateClaim) reason = "added_after_signup";
     const org = { orgId: oid(String(orgId)), name: orgName };
     let lead = ownLead;
     if (!lead) {
@@ -197,6 +200,29 @@ export async function attachAtSignup({ orgId, orgName, ownerEmail, cookieCode, t
     await linkAffiliateCustomer(lead, aff, org, "system:referral");
     return { attributed: true, leadId: String(lead._id), source };
   } catch (e) { console.error("affiliate attach:", e.message); return { attributed: false, reason: "error" }; }
+}
+
+export const LATE_CLAIM_DAYS = 30;
+/**
+ * A company that signed up without the link (another device or browser) adds the affiliate's code later, when it
+ * requests a package. Allowed within LATE_CLAIM_DAYS of signup, once, and only if the company isn't already attributed
+ * to any partner. Always goes to the review queue. Never throws (the package request must not fail because of it).
+ */
+export async function claimAfterSignup({ orgId, code, now = Date.now() }) {
+  try {
+    if (!affiliateOn()) return { claimed: false, reason: "program_off" };
+    const cc = normCode(code); if (!cc) return { claimed: false, reason: "bad_code" };
+    const { orgs, orgMembers } = await getOrgCollections(); const id = oid(String(orgId));
+    const org = await orgs.findOne({ _id: id }, { projection: { name: 1, createdAt: 1 } }); if (!org) return { claimed: false, reason: "no_org" };
+    const created = (org.createdAt && Date.parse(org.createdAt)) || id.getTimestamp().getTime();
+    if (now - created > LATE_CLAIM_DAYS * DAY) return { claimed: false, reason: "too_late" };
+    const c = await col();
+    if (await c.findOne({ ...scope(), kind: K.opp, "customer.orgId": id })) return { claimed: false, reason: "already_attributed" };
+    if (await c.findOne({ ...scope(), kind: K.lead, "customerOrg.orgId": id, status: { $nin: ["rejected"] } })) return { claimed: false, reason: "already_claimed" };
+    const owner = await orgMembers.findOne({ orgId: id, role: "owner" }, { projection: { email: 1 } });
+    const r = await attachAtSignup({ orgId: id, orgName: org.name, ownerEmail: owner?.email || "", cookieCode: null, typedCode: cc, lateClaim: true });
+    return { claimed: !!r.review, reason: r.reason || null };
+  } catch (e) { console.error("affiliate late claim:", e.message); return { claimed: false, reason: "error" }; }
 }
 
 async function linkAffiliateCustomer(lead, aff, org, by) {
