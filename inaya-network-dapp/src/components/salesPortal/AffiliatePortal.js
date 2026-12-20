@@ -5,6 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, money, date, label, Shell, Card, Btn, Input, Text, Field, Badge, tone, Empty, Stat, Table, useMsg, Msg, SignIn } from "./ui";
 import { AFFILIATE_TERMS } from "../../lib/salesPortal/affiliateTerms.js";
+import { Assistant } from "./SalesPortal";
+
+const STARTERS = ["How do I earn commission?", "Write a YouTube description with my link and a disclosure", "When will I get paid?", "Which businesses should I target?"];
 
 const totals = (o) => Object.entries(o || {}).map(([c, v]) => money(v, c)).join(" · ") || money(0, "USD");
 const CSTATUS = { pending_hold: ["Held 30 days", "amber"], eligible: ["Awaiting approval", "blue"], approved: ["Approved", "green"], paid: ["Paid", "green"], not_eligible: ["Not eligible", "slate"] };
@@ -19,7 +22,7 @@ export default function AffiliatePortal() {
   if (!d) return <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">Loading…</div>;
   const signOut = async () => { await fetch("/api/orgs/logout", { method: "POST", credentials: "include" }).catch(() => {}); location.reload(); };
   if (d.needsTerms) return <Terms d={d} act={act} m={m} signOut={signOut} />;
-  const nav = [["overview", "Overview"], ["referrals", "Referrals"], ["commissions", "Commissions & payouts"], ["resources", "Resources"], ["support", "Support"]];
+  const nav = [["overview", "Overview"], ["referrals", "Referrals"], ["commissions", "Commissions & payouts"], ["resources", "Resources"], ["support", "Support"], ["assistant", "Assistant"]];
   const P = { d, act, say, setTab };
   return (
     <Shell title="Inaya Affiliate Portal" subtitle="Affiliate & Partner Program" nav={nav} tab={tab} setTab={setTab} user={`${d.affiliate.name} · ${label(d.affiliate.status)}`} onSignOut={signOut}>
@@ -28,6 +31,7 @@ export default function AffiliatePortal() {
       {tab === "commissions" && <Commissions {...P} />}
       {tab === "resources" && <Resources {...P} />}
       {tab === "support" && <Support {...P} />}
+      {tab === "assistant" && <Assistant base="/api/affiliates" starters={STARTERS} title="Assistant" intro="Ask how the program works, how to use this portal, when you get paid, or get help writing a post or video description with your link. It knows your own referrals and commissions as counts only. It can't see business details or change anything." placeholder="e.g. Why is my commission held for 30 days?" footer="AI answers can be wrong. The Affiliate Terms always win. Ask Inaya through Support before promising anything." />}
       <Msg m={m} />
     </Shell>
   );

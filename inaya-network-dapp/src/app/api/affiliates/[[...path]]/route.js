@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { SalesError, partnerFromRequest, createSupport } from "../../../../lib/salesPortal/core.js";
 import * as A from "../../../../lib/salesPortal/affiliate.js";
+import { ask } from "../../../../lib/salesPortal/affiliateAssistant.js";
 import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,11 @@ export async function POST(req, { params }) {
     if (a === "terms") return ok(await A.acceptTerms(p, b));
     if (a === "referrals") return ok(await A.registerReferral(p, b));
     if (a === "support") return ok({ request: await createSupport(p, b) });
+    if (a === "assistant") {
+      try { await checkRateLimit({ action: "affiliate-assistant", key: String(p._id), max: 30, windowMs: 60 * 60 * 1000 }); } catch { return NextResponse.json({ error: "Too many questions. Try again in a while." }, { status: 429 }); }
+      if (p.agreement?.version !== A.AFFILIATE_TERMS_VERSION) return NextResponse.json({ error: "Accept the Affiliate Terms first." }, { status: 403 });
+      return ok(await ask(p, b));
+    }
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   } catch (e) { return err(e); }
 }
