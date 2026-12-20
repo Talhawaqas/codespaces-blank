@@ -1,6 +1,6 @@
 # ADR-IC-001: Inaya Code Git engine and storage architecture
 
-**Status:** Proposed. Waiting for founder approval (the SOW §3.4 gate).
+**Status:** Accepted. The founder approved the Phase 0 results and Forgejo on 20 Dec 2026 (SOW §3.4 gate passed). Decisions D1–D7 are still open.
 **Date:** 20 Dec 2026
 
 ## Context
