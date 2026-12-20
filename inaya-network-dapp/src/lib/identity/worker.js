@@ -106,5 +106,7 @@ export async function runIdentityWorker({ orgId = null, now = Date.now() } = {})
   await step("orphans", out, () => orphanScans({ now, orgId }));
   await step("directoryPull", out, () => scheduledPulls({ now, orgId }));
   await step("outboundEvents", out, () => processDeliveries({ orgId }));
+  // Inaya Code: delete expired/revoked git tokens in the engine and remove people who left (no-op when not configured).
+  if (!orgId) await step("inayaCode", out, async () => (await import("../code/service.js")).sweepCode());
   return out;
 }
