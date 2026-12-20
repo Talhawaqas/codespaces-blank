@@ -38,7 +38,7 @@ export function buildContentSecurityPolicy({ frameAncestors = ["'self'"], extraS
     "script-src": ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...(isDev ? ["'unsafe-eval'"] : []), ...SCRIPT_HOSTS, ...extraScriptHosts],
     "style-src": ["'self'", "'unsafe-inline'", "https://accounts.google.com", "https://fonts.googleapis.com"],
     "img-src": ["'self'", "data:", "blob:", "https:"],
-    "font-src": ["'self'", "data:", "https://fonts.gstatic.com"],
+    "font-src": ["'self'", "data:", "https://fonts.gstatic.com", "https://fonts.reown.com"],
     "media-src": ["'self'", "data:", "blob:", "https:"],
     "connect-src": ["'self'", "data:", "blob:", "https:", "wss:", ...(isDev ? ["ws:", "http://localhost:*", "http://127.0.0.1:*"] : [])],
     "frame-src": ["'self'", "data:", "blob:", "https:"],
