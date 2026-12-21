@@ -9,7 +9,7 @@ audience: [enterprise-it, business-workspace-admin]
 status: live
 version: current
 tags: [business-workspace, organizations, permissions, documents]
-lastVerifiedAt: "2026-12-16"
+lastVerifiedAt: "2026-12-21"
 relatedDocs: [security-layer, appointments-email-marketing, education-os, hospitality-os, ai-bookkeeper, customer-portal]
 ---
 
@@ -40,7 +40,10 @@ Packages are requested from inside Business OS ("Request activation") and paid a
 ## Your data and help
 
 - Owners and admins can download all of the company's records and documents as one ZIP file from Settings, then Billing.
-- Company records are backed up every day, encrypted.
+- Company records are backed up every day, encrypted, with a second encrypted copy kept for 14 days (December 2026).
+- See whether everything is working at [inayanetwork.com/status](/status): five areas, measured every minute.
+- US customers can call support on the number shown in Help & Support, Monday to Saturday, 9:00 AM to 12:00 PM New York time.
+- Bring in products, customers, suppliers, opening stock, employees and opening balances from a CSV or Excel file: Admin, then Company setup, then Import data. A checklist at the top of Settings ticks itself as you add real data.
 - A deleted document can be restored for 30 days; after that its stored bytes are removed for good, unless it is under a legal hold or retention date or another document still uses them (December 2026).
 - Use it in a web browser, in the desktop app for Windows, Mac (Apple Silicon and Intel) or Linux, or on Android. Download the desktop apps at [inayanetwork.com/download](/download). Step-by-step pictures: the [Business OS User Guide (PDF)](/docs/inaya-business-os-user-guide.pdf).
 - "? Help" opens the support assistant: it checks your account, fixes common problems (a missing company name, the wrong business type, a lost invitation) after an owner or admin confirms, and emails anything else to the support team, who reply within one working day. Press **+** to add a screenshot or a short video (up to 60 seconds); the assistant reads it only if you tick the box to let it (see [Customer Portal, Screenshots and short videos](/docs/products/customer-portal#screenshots-and-short-videos)).
@@ -90,7 +93,7 @@ Every mutation across Business Workspace calls into one shared, tamper-evident a
 
 ## Storage inside Business Workspace
 
-See [Storage Control Plane & Terraform Provider](/docs/products/storage-control-plane) for the volume/snapshot/backup-policy control panel, and [S3-Compatible Storage](/docs/products/s3-compatible-storage) for the underlying storage layer itself.
+See [Storage Control Plane & Terraform Provider](/docs/products/storage-control-plane) for the volume/snapshot/backup-policy control panel, and [S3-Compatible Storage](/docs/products/s3-compatible-storage) for the underlying storage layer itself. To move existing files from AWS S3, Azure Blob Storage or Google Cloud Storage, use the Inaya Migration Agent desktop app (Windows, Mac and Linux) from [inayanetwork.com/download](/download), with its [step-by-step guide (PDF)](/documents/inaya-pilot-guide-data-migration.pdf).
 
 ## Related
 

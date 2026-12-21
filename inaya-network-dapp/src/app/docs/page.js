@@ -100,6 +100,7 @@ export default function DocsHomePage() {
               ["/docs/inaya-dapp-getting-started-guide.pdf", "Inaya Network: Getting Started", "connect a wallet, sign up free, upload your first encrypted file"],
               ["/docs/inaya-business-os-user-guide.pdf", "Inaya Business OS User Guide", "every module with pictures, from creating your company to restaurants and IT"],
               ["/docs/inaya-node-operator-guide.pdf", "Node Operator Guide", "install the node app, register, rewards and troubleshooting"],
+              ["/documents/inaya-pilot-guide-data-migration.pdf", "Inaya Migration Agent Guide", "move files from AWS, Azure or Google Cloud into Inaya with the desktop app or command line"],
             ].map(([href, title, sub]) => (
               <li key={href}>
                 <a href={href} target="_blank" rel="noopener noreferrer" className="text-[#0B63E5] dark:text-[#5AA9FF] hover:underline font-medium">{title}</a>
