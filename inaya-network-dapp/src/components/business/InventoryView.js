@@ -144,7 +144,7 @@ function ProductsTab({ orgId, departments }) {
             <table className="w-full text-sm min-w-[560px]">
               <thead><tr className="text-left text-[12px] text-[var(--inaya-text-muted)]"><th className="font-medium py-2 px-2">{tw("product", "Product")}</th><th className="font-medium py-2 px-2 text-right">In stock</th><th className="font-medium py-2 px-2">Status</th><th className="py-2 px-2"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {filtered.map((p) => { const out = Number(p.totalStock) <= 0; const pill = p.openReorderRequestId ? ["Reorder drafted", "bg-sky-500/10 text-sky-600 border-sky-500/30"] : out ? ["Out of stock", "bg-red-500/10 text-red-600 border-red-500/30"] : p.lowStock ? ["Low stock", "bg-amber-400/15 text-amber-600 border-amber-500/30"] : ["In stock", "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"]; return (
+                {filtered.map((p) => { const out = Number(p.totalStock) <= 0; const pill = p.status === "DISCONTINUED" ? ["Discontinued", "bg-zinc-500/10 text-zinc-500 border-zinc-500/30"] : p.openReorderRequestId ? ["Reorder drafted", "bg-sky-500/10 text-sky-600 border-sky-500/30"] : out ? ["Out of stock", "bg-red-500/10 text-red-600 border-red-500/30"] : p.lowStock ? ["Low stock", "bg-amber-400/15 text-amber-600 border-amber-500/30"] : ["In stock", "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"]; return (
                   <tr key={p.id} className="border-t border-[var(--inaya-overlay-10)] hover:bg-[var(--inaya-overlay-5)]">
                     <td className="py-2.5 px-2"><span className="text-[var(--inaya-text-primary)] font-medium">{p.name}</span><p className="text-[var(--inaya-text-muted)] text-[12px] mt-0.5">SKU {p.sku}{p.barcode ? ` · ${p.barcode}` : ""}{p.trackLots ? " · batches" : ""}</p></td>
                     <td className="py-2.5 px-2 text-right tabular-nums text-[var(--inaya-text-primary)]">{p.totalStock}{p.unit && p.unit !== "each" ? ` ${p.unit}` : ""}</td>
@@ -452,6 +452,7 @@ function ProductDetailModal({ orgId, product, onClose, onChanged }) {
         <ProductStockSettings orgId={orgId} product={product} onChanged={onChanged} />
         <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">SKU {product.sku} · Reorder at {product.reorderThreshold}{product.barcode ? ` · Barcode ${product.barcode}` : ""} · Counted in {product.unit || "each"}{product.purchaseUnit ? ` · Bought by the ${product.purchaseUnit} of ${product.unitsPerPurchaseUnit}` : ""}</p>
         <UnitsEditor orgId={orgId} product={product} onChanged={onChanged} />
+        <ProductLifecycle orgId={orgId} product={product} totalStock={stock ? stock.levels.reduce((n, l) => n + Number(l.quantity || 0), 0) : null} onChanged={onChanged} onClose={onClose} />
         <BatchTrackingToggle orgId={orgId} productId={product.id} trackLots={trackLots} onChanged={(v) => { setTrackLots(v); load(); onChanged(); }} />
 
         {stock && (
@@ -535,6 +536,58 @@ function ProductDetailModal({ orgId, product, onClose, onChanged }) {
 // Low stock -> a DRAFT purchase request (never submitted on anyone's
 // behalf). refreshKey changes whenever stock reloads, so this re-reads the
 // product's live low-stock / in-flight state after a movement is recorded.
+// Discontinue / delete (founder request 22 Dec 2026). Discontinued products stay in lists and history but are hidden
+// from new sales orders; delete removes the product from lists (the record and its movements are kept for history) and
+// is allowed only at zero stock, for the owner or an admin (the server enforces both).
+function ProductLifecycle({ orgId, product, totalStock, onChanged, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const discontinued = product.status === "DISCONTINUED";
+  async function setStatus(status) {
+    setBusy(true); setError("");
+    try {
+      await api(`/api/orgs/inventory/products/${product.id}`, { method: "PATCH", body: JSON.stringify({ orgId, status }) });
+      onChanged(); onClose();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
+  }
+  async function remove() {
+    setBusy(true); setError("");
+    try {
+      await api(`/api/orgs/inventory/products/${product.id}?orgId=${orgId}`, { method: "DELETE" });
+      onChanged(); onClose();
+    } catch (err) { setError(err.message); setConfirming(false); } finally { setBusy(false); }
+  }
+  const hasStock = totalStock !== null && totalStock !== 0;
+  return (
+    <div className="space-y-2 border-t border-white/5 pt-3">
+      <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">Remove this product</p>
+      {!confirming ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => setStatus(discontinued ? "ACTIVE" : "DISCONTINUED")} className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-[var(--inaya-overlay-15)] text-[var(--inaya-text-primary)] disabled:opacity-50">
+            {discontinued ? "Make active again" : "Discontinue"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setConfirming(true)} className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-red-500/40 text-red-500 disabled:opacity-50">Delete product</button>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2">
+          {hasStock ? (
+            <p className="text-xs text-[var(--inaya-text-primary)]">This product still has <b>{totalStock}</b> in stock. Bring it to 0 first with <b>Stock out</b> or <b>Adjustment</b> below, or use <b>Discontinue</b> instead.</p>
+          ) : (
+            <p className="text-xs text-[var(--inaya-text-primary)]">Delete <b>{product.name}</b> (SKU {product.sku})? It disappears from your product lists. Past movements and documents keep their history, and this SKU can&apos;t be reused.</p>
+          )}
+          <div className="flex gap-2">
+            {!hasStock && <button type="button" disabled={busy} onClick={remove} className="text-[12px] font-bold px-3 py-1.5 rounded-lg bg-red-600 text-white disabled:opacity-50">{busy ? "Deleting…" : "Yes, delete"}</button>}
+            <button type="button" disabled={busy} onClick={() => setConfirming(false)} className="text-[12px] font-semibold px-3 py-1.5 rounded-lg border border-[var(--inaya-overlay-15)] text-[var(--inaya-text-primary)]">Cancel</button>
+          </div>
+        </div>
+      )}
+      {discontinued && !confirming && <p className="text-[11px] text-[var(--inaya-text-muted)]">Discontinued: kept in lists and history, hidden from new sales orders.</p>}
+      {error && <p className="text-red-400 text-xs">{error}</p>}
+    </div>
+  );
+}
+
 function ReorderSection({ orgId, productId, refreshKey, onChanged }) {
   const [info, setInfo] = useState(null);
   const [reorderQuantity, setReorderQuantity] = useState("");

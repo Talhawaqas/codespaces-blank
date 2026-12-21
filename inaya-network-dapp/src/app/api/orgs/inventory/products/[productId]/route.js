@@ -2,10 +2,11 @@
 //
 // GET single product (with totalStock/lowStock, same as the list route);
 // PATCH field edits including status (ACTIVE/DISCONTINUED); DELETE
-// soft-deletes. Department-access-only, collaborative record.
+// soft-deletes (owner/admin only, and only when total stock is 0). Department-access-only, collaborative record.
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../lib/orgs.js";
+import { canManageOrg } from "../../../../../../lib/orgGates.js";
 import { totalStockForProduct, isLowStock } from "../../../../../../lib/inventory.js";
 import { findOpenReorderRequest } from "../../../../../../lib/inventory-reorder.js";
 import { validateUnitFields, DEFAULT_UNIT } from "../../../../../../lib/inventory-units.js";
@@ -149,7 +150,17 @@ export async function DELETE(req, { params }) {
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     const result = await loadAuthorized(req, orgId, params.productId);
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
-    await result.products.updateOne({ _id: result.product._id }, { $set: { deletedAt: new Date().toISOString() } });
+    // Deleting is permanent for users (the record stays for history), so only owner/admin, and only at zero stock
+    // so the stock ledger and valuation never lose units (founder request 22 Dec 2026, from Simon's demo feedback).
+    if (!canManageOrg(result.auth.membership)) {
+      return NextResponse.json({ error: "Only the company owner or an admin can delete a product. You can mark it Discontinued instead." }, { status: 403 });
+    }
+    const total = await totalStockForProduct(orgId, result.product._id);
+    if (Number(total) !== 0) {
+      return NextResponse.json({ error: `This product still has ${total} in stock. Bring it to 0 first (Stock out or Adjustment), or mark it Discontinued.`, totalStock: total }, { status: 409 });
+    }
+    const now = new Date().toISOString();
+    await result.products.updateOne({ _id: result.product._id }, { $set: { deletedAt: now, deletedByEmail: result.auth.session?.email || null, updatedAt: now } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
     console.error("orgs/inventory/products/[productId] DELETE failed:", err);
