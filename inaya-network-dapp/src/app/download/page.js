@@ -146,6 +146,27 @@ const APPS = [
         instructions: "sudo dpkg -i Inaya-Node-*.deb" },
     ],
   },
+  {
+    id: "migration-agent",
+    name: "Inaya Migration Agent",
+    tagline: "Move files from AWS, Azure or Google Cloud",
+    guide: { href: "/documents/inaya-pilot-guide-data-migration.pdf", label: "Migration Agent Guide (PDF, step by step)" },
+    description: "Copies your files from Amazon S3, Azure Blob Storage or Google Cloud Storage into Inaya, with a progress bar and time left. Large files resume where they stopped if the connection drops, and files already moved are skipped on the next run. Your cloud keys stay on your computer.",
+    note: null,
+    webLink: { href: "/business", label: "inayanetwork.com/business" },
+    downloads: [
+      { os: "Windows", icon: "🪟", file: "/download/migration-agent?os=windows", label: "Download for Windows", sub: ".exe installer · x64",
+        instructions: "Run the installer. If Windows shows \"Windows protected your PC\", click More info → Run anyway (the app isn't code-signed yet)." },
+      { os: "macOS (Apple Silicon)", icon: "🍎", file: "/download/migration-agent?os=mac", label: "Download for Mac", sub: ".dmg · M1 and newer",
+        instructions: "Open the .dmg and drag Inaya Migration Agent into Applications.\nFirst launch: right-click the app → Open, or System Settings → Privacy & Security → Open Anyway." },
+      { os: "macOS (Intel)", icon: "🍎", file: "/download/migration-agent?os=mac-intel", label: "Download for Intel Mac", sub: ".dmg · Intel",
+        instructions: "Open the .dmg and drag Inaya Migration Agent into Applications.\nFirst launch: right-click the app → Open, or System Settings → Privacy & Security → Open Anyway." },
+      { os: "Linux (AppImage)", icon: "🐧", file: "/download/migration-agent?os=linux", label: "Download AppImage", sub: "AppImage · x86_64",
+        instructions: "Make it executable and run it:\nchmod +x Inaya-Migration-Agent-*.AppImage\n./Inaya-Migration-Agent-*.AppImage" },
+      { os: "Linux (.deb)", icon: "🐧", file: "/download/migration-agent?os=deb", label: "Download .deb", sub: ".deb · amd64",
+        instructions: "sudo dpkg -i Inaya-Migration-Agent-*.deb" },
+    ],
+  },
 ];
 
 /** Parses standard `sha256sum` output ("<hash>  <filename>" per line, filenames only —
@@ -189,7 +210,7 @@ export default function DownloadHubPage() {
           Inaya Sovereign Enterprise OS <span className="bg-gradient-to-r from-[#00f2fe] to-violet-400 bg-clip-text text-transparent">— Desktop Apps</span>
         </h1>
         <p className="text-[#94a3b8] text-sm mb-2 max-w-2xl">
-          Separate desktop apps for Windows, Mac and Linux — the dApp and Business Workspace each have their own installer, auto-updater, and OS Home screen (identity, notifications, search, trust &amp; health status), and node operators get the Inaya Node app. On Windows, the dApp and Business Workspace can pop a module out into its own window running alongside the main one. Pick the one you need below.
+          Separate desktop apps for Windows, Mac and Linux — the dApp and Business Workspace each have their own installer, auto-updater, and OS Home screen (identity, notifications, search, trust &amp; health status), node operators get the Inaya Node app, and businesses moving from AWS, Azure or Google Cloud get the Inaya Migration Agent. On Windows, the dApp and Business Workspace can pop a module out into its own window running alongside the main one. Pick the one you need below.
         </p>
         <p className="text-amber-400/80 text-xs font-mono mb-10">
           ⚠ Testnet release. If something looks wrong, please report it — that's exactly the feedback we need right now.

@@ -23,7 +23,7 @@ export const completeFeatureGuide = {
     kicker: "COMPLETE FEATURE GUIDE",
     title: "The Complete Inaya Network Guide",
     subtitle: "Step-by-step instructions for every feature — the web dApp, Business OS, mobile, desktop, and developer tools.",
-    docLine: "Document INAYA-GUIDE-2026-V1 · October 2026",
+    docLine: "Document INAYA-GUIDE-2026-V1 · Updated 21 December 2026",
   },
   docId: "INAYA-GUIDE-2026-V1",
   sections: [
@@ -657,7 +657,7 @@ export const completeFeatureGuide = {
         },
         {
           type: "note",
-          text: "Tested end to end against a real Linux VM appliance, real Windows SMB and Linux NFS clients, a real unclean shutdown, a real injected disk failure and rebuild, and real ransomware-pattern simulation — 128 tests across 6 suites, all passing, last verified 2026-09-25. Not validated on physical hardware — this is the largest stated gap, and SMART/temperature/UPS readings are honestly UNKNOWN on the virtual disks tested. NAS-to-NAS replication was only tested with both ends on the same host; cross-host replication isn't implemented yet. AD/LDAP identity, iSCSI, a local S3 gateway, and Kubernetes CSI are not implemented. Because Inaya's hosted website can't reach a NAS sitting on your own network, the backup worker has to run on your own infrastructure, not in the cloud.",
+          text: "Tested end to end against a real Linux VM appliance, real Windows SMB and Linux NFS clients, a real unclean shutdown, a real injected disk failure and rebuild, and real ransomware-pattern simulation — 128 tests across 6 suites, all passing, last verified 2026-09-25. Not validated on physical hardware — this is the largest stated gap, and SMART/temperature/UPS readings are honestly UNKNOWN on the virtual disks tested. December 2026: replication between two NAS machines over SSH (paired, host key pinned, checksum-verified), Azure Blob as a backup target, and Active Directory / LDAP sign-in were added. iSCSI, a local S3 gateway and Kubernetes CSI are not implemented. Because Inaya's hosted website can't reach a NAS sitting on your own network, the backup worker has to run on your own infrastructure, not in the cloud.",
         },
       ],
     },
@@ -668,7 +668,7 @@ export const completeFeatureGuide = {
         {
           type: "numbered",
           items: [
-            { heading: "Download Inaya Drive.", body: "From Business OS's download page, get the Inaya Drive helper for your operating system (Windows or Linux; macOS support is written but not yet validated on real hardware)." },
+            { heading: "Download Inaya Drive.", body: "From Business OS's download page, get the Inaya Drive helper for your operating system (Windows or Linux; Drive on macOS is written but not yet validated on real hardware)." },
             { heading: "Configure it with your storage credential.", body: "Run the helper with your S3-compatible Access Key ID/Secret Access Key from Section 32." },
             { heading: "Mount the drive.", body: "The helper mounts your organization's storage as a real drive letter (Windows) or mount point (Linux). Open it in your normal file explorer/finder." },
             { heading: "Use it like any drive.", body: "Create real folders, and read, write, rename, and delete files directly — changes sync through to Inaya's storage immediately, with the same encryption/sharding pipeline underneath." },
@@ -683,11 +683,11 @@ export const completeFeatureGuide = {
         {
           type: "numbered",
           items: [
-            { heading: "Install the Data Migration Agent.", body: "Download the standalone command-line migration tool." },
-            { heading: "Set your source credentials.", body: "Provide your existing AWS S3, Azure Blob, or Google Cloud Storage credentials as environment variables — they stay on your own machine and are never sent to or stored by Inaya." },
+            { heading: "Install the Migration Agent.", body: "Download the desktop app for Windows, Mac or Linux from inayanetwork.com/download (IT teams can use the same tool from the command line). The step-by-step Migration Agent Guide is on the same page." },
+            { heading: "Enter your source details.", body: "Pick Amazon S3, Azure Blob Storage or Google Cloud Storage and enter the bucket and keys. They stay on your own machine and are never sent to or stored by Inaya." },
             { heading: "Set your Inaya destination credentials.", body: "Provide the Access Key ID/Secret Access Key you issued in Section 32." },
-            { heading: "Run a dry run first.", body: "Use the tool's dry-run option to preview exactly what would be migrated, without moving any data yet." },
-            { heading: "Run the real migration.", body: "Run it for real. It's resumable — if it's interrupted, re-running it picks up where it left off without duplicating anything already moved, and verifies every object's integrity after transfer." },
+            { heading: "Test, then try.", body: "Press Test connection, then Try run to list exactly what would be moved, without moving anything yet." },
+            { heading: "Start moving.", body: "Press Start moving and follow the progress bar, speed and time left. If it is interrupted or you press Stop, start it again with the same details: files already moved are skipped and large files carry on from the last uploaded piece. Every file is checked after transfer." },
           ],
         },
       ],
@@ -752,7 +752,7 @@ export const completeFeatureGuide = {
         },
         {
           type: "note",
-          text: "The JDBC driver is real and compiled, with 7/7 integration tests passing against a live server. The ODBC driver is a real, compiled Windows DLL: 19/19 tests pass loading it directly, and — after four real driver/infrastructure bugs were found and fixed — it now genuinely registers and connects through the real Windows ODBC Driver Manager. Still open: running an actual query through the Driver Manager (as Excel or Power BI would) currently crashes — isolated, with a debug build and the Windows crash log, to a fault inside Microsoft's own odbc32.dll, not this driver's code. An Adabas connector has a real, working test environment, but its connector code isn't built yet; VSAM and IMS need native z/OS hardware and are deferred as a future feature. Write-back (INSERT/UPDATE/DELETE) and cross-source joins are intentionally phase-gated, not built this pass. Last verified 2026-09-29.",
+          text: "The JDBC driver is real and compiled, with 7/7 integration tests passing against a live server. The ODBC driver is a real, compiled Windows DLL: 19/19 tests pass loading it directly, and — after four real driver/infrastructure bugs were found and fixed — it now genuinely registers and connects through the real Windows ODBC Driver Manager. Still open: running an actual query through the Driver Manager (as Excel or Power BI would) currently crashes — isolated, with a debug build and the Windows crash log, to a fault inside Microsoft's own odbc32.dll, not this driver's code. Update (December 2026): an Adabas connector (read-only, verified against a real Adabas Community Edition database) and a VSAM/IMS connector for unloaded record files with COBOL copybooks are now built; live VSAM/IMS access needs a genuine z/OS environment and is not built. Write-back (INSERT/UPDATE/DELETE) and cross-source joins are intentionally phase-gated, not built this pass. Last verified 2026-09-29.",
         },
       ],
     },
@@ -922,14 +922,14 @@ export const completeFeatureGuide = {
         {
           type: "numbered",
           items: [
-            { heading: "Install Inaya Business OS desktop app.", body: "Download the Windows or Linux desktop app for Business OS from its download page. It's the same backend and features as the web version, in a native window." },
+            { heading: "Install Inaya Business OS desktop app.", body: "Download the Windows, Mac or Linux desktop app for Business OS from inayanetwork.com/download. It's the same backend and features as the web version, in a native window." },
             { heading: "Install the main dApp desktop app.", body: "Download the separate desktop app for the main wallet/vault/staking dApp, for the same reason — a native, always-available window instead of a browser tab." },
             { heading: "Mount Inaya Drive from the desktop app.", body: "Inaya Business OS desktop app can start and stop your Inaya Drive mount (Section 36) directly from its own interface, without a separate command-line step." },
           ],
         },
         {
           type: "note",
-          text: "October 2026: found and fixed a real bug in both desktop apps where the website could not actually call most of the app's native features (chat notifications, the tray unread count, pop-out module windows, Inaya Drive mount, DirectSync) because Tauri's security allowlist was never wired to grant them permission — the apps looked installed and open but much of the native integration silently did nothing. Fixed, rebuilt, and re-signed for both apps, Windows and Linux; every installed copy needs the new release to pick up the fix, since that allowlist is compiled into the app rather than loaded from the website. The apps' auto-update signing key was also rotated after the original key's password turned out to be unrecoverable, and a second bug was found and fixed where Inaya Business OS app's auto-updater had been silently checking the dApp's release instead of its own.",
+          text: "October 2026: found and fixed a real bug in both desktop apps where the website could not actually call most of the app's native features (chat notifications, the tray unread count, pop-out module windows, Inaya Drive mount, DirectSync) because Tauri's security allowlist was never wired to grant them permission — the apps looked installed and open but much of the native integration silently did nothing. December 2026: both desktop apps are also available for Mac (Apple Silicon and Intel), with passkey sign-in through Safari, plus the Inaya Node app and the Inaya Migration Agent app on the same download page. October fix: rebuilt and re-signed for both apps, Windows and Linux; every installed copy needs the new release to pick up the fix, since that allowlist is compiled into the app rather than loaded from the website. The apps' auto-update signing key was also rotated after the original key's password turned out to be unrecoverable, and a second bug was found and fixed where Inaya Business OS app's auto-updater had been silently checking the dApp's release instead of its own.",
         },
       ],
     },
@@ -1216,7 +1216,7 @@ export const completeFeatureGuide = {
         {
           type: "note",
           label: "Honest limits.",
-          text: "Not a point-of-sale system: it doesn't take payments, run a kitchen display or connect to delivery apps, so stock isn't reduced when dishes are sold. No payroll and no mobile screens yet. Allergen information is entered by the restaurant, which stays responsible for its accuracy.",
+          text: "December 2026: till sales now use each dish's linked recipe to reduce ingredient stock, and there is a kitchen display, table QR ordering, booking deposits by card through the restaurant's own Stripe or Safepay account, a waitlist wait estimate, staff meetings and two-way Google Calendar and Outlook sync. It does not connect to delivery apps. Allergen information is entered by the restaurant, which stays responsible for its accuracy.",
         },
       ],
     },
@@ -1241,7 +1241,32 @@ export const completeFeatureGuide = {
         {
           type: "note",
           label: "Honest limits.",
-          text: "There is no card checkout or automatic payment gateway for Inaya Business OS: payments are confirmed by the Inaya team when the transfer arrives.",
+          text: "There is no automatic checkout for Inaya Business OS: payments are confirmed by the Inaya team when they arrive. Invoices in US dollars, euros and pounds can also carry a single-use card payment link (via Payoneer) for amounts above 20. Visitors in Europe and the UK see euro and pound prices (for example Professional €39 or £35 a month). Companies that have not paid for a package are restricted from 1 January 2027.",
+        },
+      ],
+    },
+    {
+      number: "64",
+      title: "What's New in December 2026",
+      blocks: [
+        {
+          type: "lead",
+          text: "The main additions to Inaya Business OS and the desktop apps this month, in plain words. Everything still runs on testnet.",
+        },
+        {
+          type: "bullets",
+          items: [
+            "<b>Switch to Inaya.</b> Admin, then Company setup, then Switch to Inaya: move a company from its old system in one go, including customers, suppliers, products, account names, open invoices and bills, sales history and attached documents (stored encrypted in Documents). The owner can do it alone or let an Inaya success manager do it with their permission. If the company has more than one department, you choose which one the records go into.",
+            "<b>Import data.</b> Admin, then Company setup, then Import data: bring in products, customers, suppliers, opening stock, employees and opening balances from a CSV or Excel file, with a column check and a preview first.",
+            "<b>Set up your company checklist.</b> A checklist at the top of Settings (and Import data) ticks itself as you add real data.",
+            "<b>Customization Studio.</b> Your brand kit (logo, colours, company words and Home cards) with draft, preview, publish and roll back, custom fields on customers, suppliers, products, employees and orders, and your brand on invoices, quotes and receipts.",
+            "<b>Help with pictures.</b> Add a screenshot or a short video to a Help request; the AI support assistant reads it only if you allow it.",
+            "<b>Tablets and offline till.</b> Business OS installs as an app on a tablet, has larger touch targets, and the till keeps working through a short loss of connection.",
+            "<b>Quality-controlled stock.</b> Stock can be held for a quality check, tracked by lot, and the system explains how much it can promise to a customer and why.",
+            "<b>Payroll.</b> Saudi Arabia and Qatar rules added (alongside Pakistan, the UAE, the United States, Kazakhstan, Uzbekistan and Azerbaijan).",
+            "<b>Status and backups.</b> inayanetwork.com/status shows the health of five areas, measured every minute. Company records are backed up every day, with a second encrypted copy kept for 14 days.",
+            "<b>Desktop apps.</b> All desktop apps are now available for Windows, Mac and Linux at inayanetwork.com/download, including the new Inaya Migration Agent app for moving files from AWS, Azure or Google Cloud (Section 37).",
+          ],
         },
       ],
     },

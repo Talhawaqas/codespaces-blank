@@ -33,7 +33,7 @@ export const ecosystemOverview = {
       blocks: [
         {
           type: "lead",
-          text: "Inaya is one ecosystem built on two connected layers. The bottom layer is a real DePIN protocol — people encrypt their own files, independent operators store and verify them, and a blockchain anchors who owns what. The top layer is a set of applications — web, mobile, two desktop apps, and a business SaaS product — that most users interact with without ever knowing a blockchain is involved.",
+          text: "Inaya is one ecosystem built on two connected layers. The bottom layer is a real DePIN protocol — people encrypt their own files, independent operators store and verify them, and a blockchain anchors who owns what. The top layer is a set of applications — web, mobile, desktop apps for Windows, Mac and Linux, and a business SaaS product — that most users interact with without ever knowing a blockchain is involved.",
         },
         {
           type: "columns",
@@ -44,7 +44,7 @@ export const ecosystemOverview = {
             },
             {
               heading: "The application layer",
-              body: "Everything a person actually opens: the storage dApp, Inaya Business OS for companies (including its own operations, finance, and HR tooling), the mobile app, two desktop apps, a public security page, an investor data room, and four AI assistants — all talking to the same backend.",
+              body: "Everything a person actually opens: the storage dApp, Inaya Business OS for companies (including its own operations, finance, and HR tooling), the mobile app, desktop apps for Windows, Mac and Linux, a public security page, an investor data room, and four AI assistants — all talking to the same backend.",
             },
           ],
         },
@@ -205,7 +205,7 @@ export const ecosystemOverview = {
           type: "bullets",
           items: [
             "The mobile app is a full superset — everything the web dApp does, plus Inaya Business OS, Learn, and Security, in one app.",
-            "The two desktop apps are deliberately thin — each one is just the real website, running inside a lightweight native window with a system tray icon, native notifications, and auto-updates layered on top. There is no separate desktop-only feature set to keep in sync.",
+            "The dApp and Business OS desktop apps are deliberately thin — each one is just the real website, running inside a lightweight native window with a system tray icon, native notifications, and auto-updates layered on top. There is no separate desktop-only feature set to keep in sync.",
           ],
         },
       ],
@@ -521,7 +521,7 @@ export const ecosystemOverview = {
         {
           type: "bullets",
           items: [
-            "A local Data Migration Agent moves existing AWS S3, Azure Blob, or Google Cloud Storage data directly into Inaya — every credential stays on the customer's own machine, never touching Inaya's servers or browser. Interrupted runs resume safely; nothing is ever silently duplicated.",
+            "A local Data Migration Agent moves existing AWS S3, Azure Blob, or Google Cloud Storage data directly into Inaya — every credential stays on the customer's own machine, never touching Inaya's servers or browser. Interrupted runs resume safely; nothing is ever silently duplicated. Update (December 2026): the agent is also a desktop app for Windows, macOS and Linux (download page), with a progress bar and time left, a Stop button, and mid-file resume for files of 4 MB and over (uploaded in 4 MB parts, continued from the first missing part).",
             "Real backup/infrastructure tool compatibility, proven rather than assumed: rclone and Terraform both verified fully working end to end against the live endpoint, including Terraform's own full provision-and-tear-down lifecycle.",
             "Inaya Drive now mounts on Linux as well as Windows, with real empty-folder creation on both — the same New Folder action any normal drive supports, proven to survive killing and restarting the mount process entirely.",
             "Sign in to the storage endpoint directly with a Google account, mapped to existing organization permissions — no separate Google-only access tier.",
@@ -672,7 +672,7 @@ export const ecosystemOverview = {
         {
           type: "note",
           label: "What was genuinely not built.",
-          text: "Adabas, VSAM and IMS connectors — Adabas has a real, healthy test environment running in Docker, but VSAM/IMS require a genuine z/OS environment, a much larger undertaking. The RMS/OpenVMS connector's fixed-format binary and indexed files aren't supported yet, pending a compiled OpenVMS-side reader. Write-back and federated cross-source joins are deliberately out of scope for this pass. ODBC query execution specifically through the Windows Driver Manager still crashes, isolated to a fault inside Microsoft's own odbc32.dll rather than this driver.",
+          text: "Live VSAM and IMS access, which needs a genuine z/OS environment (update, December 2026: an Adabas connector, verified against a real Adabas Community Edition database, and a VSAM/IMS connector for unloaded record files with COBOL copybooks are now built). The RMS/OpenVMS connector's fixed-format binary and indexed files aren't supported yet, pending a compiled OpenVMS-side reader. Write-back and federated cross-source joins are deliberately out of scope for this pass. ODBC query execution specifically through the Windows Driver Manager still crashes, isolated to a fault inside Microsoft's own odbc32.dll rather than this driver.",
         },
         {
           type: "note",
@@ -701,7 +701,7 @@ export const ecosystemOverview = {
         {
           type: "note",
           label: "The one honest limit.",
-          text: "The supported profile is a Linux VM appliance; it has not been run on physical hardware, so SMART/temperature/UPS data are shown as UNKNOWN rather than invented — the largest remaining gap before selling hardware. Active Directory/LDAP, iSCSI and Kubernetes CSI are not implemented.",
+          text: "The supported profile is a Linux VM appliance; it has not been run on physical hardware, so SMART/temperature/UPS data are shown as UNKNOWN rather than invented — the largest remaining gap before selling hardware. Update (December 2026): NAS-to-NAS replication over SSH and Active Directory/LDAP sign-in are now implemented; iSCSI and Kubernetes CSI are not.",
         },
         {
           type: "note",
