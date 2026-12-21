@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 const F = await import("../src/lib/switchoverFormats.js");
 const S = await import("../src/lib/switchover.js");
 const { getOrgCollections } = await import("../src/lib/orgs.js");
+const { ObjectId } = await import("mongodb"); const toId = (x) => { try { return new ObjectId(x); } catch { return x; } };
 const clientPromise = (await import("../src/lib/mongodb.js")).default;
 
 const RUN = randomBytes(3).toString("hex");
@@ -106,6 +107,24 @@ test("run: everything created in order; running again adds nothing", async () =>
   assert.equal(await c.crmContacts.countDocuments({ orgId: oid }), 3);
   const again = await S.runSwitch({ orgId, membership: owner, actorEmail: owner.email, planId: globalThis.planId });
   assert.equal(again.alreadyDone, true);
+});
+
+test("two departments: the page lists them and the chosen one is used", async () => {
+  const c = await getOrgCollections();
+  const before = await c.departments.countDocuments({ orgId: oid });
+  const added = (await c.departments.insertMany([{ orgId: oid, name: "Shop", createdAt: new Date().toISOString() }, { orgId: oid, name: "Cafe", createdAt: new Date().toISOString() }])).insertedIds;
+  const second = added[0];
+  const list = await S.listSwitches({ orgId, membership: owner, actorEmail: owner.email });
+  assert.equal(list.departments.length, before + 2);
+  assert.ok(list.departments.some((d) => d.name === "Shop" && d.id === String(second)));
+  const conv = [shopify].map(F.convertFile);
+  const none = await S.planSwitch({ orgId, membership: owner, actorEmail: owner.email, converted: conv });
+  assert.match(none.error || "", /Choose which department/);
+  const ok = await S.planSwitch({ orgId, membership: owner, actorEmail: owner.email, converted: conv, departmentId: String(second) });
+  assert.ok(!ok.error, ok.error);
+  await c.departments.deleteMany({ _id: { $in: Object.values(added) } });
+  const saved = await c.migrationRuns.findOne({ _id: toId(ok.plan.id) });
+  assert.equal(String(saved.departmentId), String(second));
 });
 
 test("assisted: Inaya needs the owner's OK, which can be withdrawn", async () => {
