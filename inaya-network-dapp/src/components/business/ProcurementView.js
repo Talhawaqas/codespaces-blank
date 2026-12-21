@@ -14,7 +14,7 @@ import EmptyState from "../EmptyState";
 import ConfirmButton from "./ConfirmButton";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import { computePoTotals } from "../../lib/purchase-order-totals.js";
-import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
+import { useErpSection, useErpTabsHidden, useErpCreate, useNavRecord } from "./erp/ErpNavContext";
 import { PoControls } from "./StockControlViews";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
@@ -247,7 +247,8 @@ function RequestsTab({ orgId, departments }) {
     }
   }
 
-  const filtered = (requests || []).filter((r) => !search.trim() || r.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const linked = useNavRecord(); // a link to one request (?record=) shows it first, marked
+  const filtered = (requests || []).slice().sort((a, b) => (b.id === linked) - (a.id === linked)).filter((r) => !search.trim() || r.title.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
     <div className="space-y-4">
@@ -264,7 +265,7 @@ function RequestsTab({ orgId, departments }) {
         ) : (
           <div className="space-y-2">
             {filtered.map((r) => (
-              <div key={r.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3">
+              <div key={r.id} aria-current={r.id === linked || undefined} className={`flex items-center justify-between gap-3 bg-black/20 border rounded-lg p-3 ${r.id === linked ? "border-[#00f2fe]/50" : "border-white/5"}`}>
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{r.title}</span>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{r.estimatedCost ? `$${r.estimatedCost.toLocaleString()}` : "No estimate"}</p>

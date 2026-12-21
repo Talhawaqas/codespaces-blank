@@ -12,13 +12,13 @@ import { getOrgCollections } from "../orgs.js";
 import { availability, TRANSFER_KIND } from "../stock-control/availability.js";
 import { zonedDateKey, zonedToUtc } from "../engagement/time.js";
 import { ccol, oid, sid, r6 } from "./store.js";
+import { show, amount, day } from "./words.js";
 
 export const RULE = "shortage-7d-v1";
 export const WINDOW_DAYS = 7;
 const MEASURED = new Set(["kg", "g", "lb", "oz", "l", "ml", "litre", "liter", "m", "cm", "ft"]);
 export const roundUp = (q, unit) => (MEASURED.has(String(unit).toLowerCase()) ? Math.ceil(q * 1000 - 1e-6) / 1000 : Math.ceil(q - 1e-6));
 const roundDown = (q, unit) => (MEASURED.has(String(unit).toLowerCase()) ? Math.floor(q * 1000 + 1e-6) / 1000 : Math.floor(q + 1e-6));
-const show = (n) => String(Math.round(n * 100) / 100);
 export const addDays = (key, n) => new Date(Date.parse(`${key}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 
 /** Pure. The whole decision from plain numbers. */
@@ -93,7 +93,7 @@ export async function evaluate({ orgId, now = new Date(), transitDays = null, on
         inbound.push({ ref, id: sid(po._id), kind: "purchase order", status: po.status, quantity: open, eta: po.expectedDeliveryDate ? String(po.expectedDeliveryDate).slice(0, 10) : null, from: "a supplier", link: { view: "procurement", section: "orders", id: sid(po._id) } }); }
       for (const i of inbound) i.timing = !i.eta ? "undated" : i.eta < today ? "overdue" : lasts && i.eta > lasts ? "late" : "on time";
       const onTime = r6(inbound.filter((i) => i.timing === "on time").reduce((n, i) => n + i.quantity, 0)); const other = r6(inbound.filter((i) => i.timing !== "on time").reduce((n, i) => n + i.quantity, 0));
-      for (const i of inbound.filter((x) => x.timing !== "on time")) cautions.push({ code: `INBOUND_${i.timing.toUpperCase()}`, text: i.timing === "undated" ? `${i.ref} brings ${show(i.quantity)} ${unit} but has no arrival date.` : i.timing === "overdue" ? `${i.ref} for ${show(i.quantity)} ${unit} was due ${i.eta} and hasn't been received.` : `${i.ref} brings ${show(i.quantity)} ${unit} on ${i.eta}, after the stock runs out.` });
+      for (const i of inbound.filter((x) => x.timing !== "on time")) cautions.push({ code: `INBOUND_${i.timing.toUpperCase()}`, text: i.timing === "undated" ? `${i.ref} brings ${amount(i.quantity, unit)} but has no arrival date.` : i.timing === "overdue" ? `${i.ref} for ${amount(i.quantity, unit)} was due ${day(i.eta, now)} and hasn't been received.` : `${i.ref} brings ${amount(i.quantity, unit)} on ${day(i.eta, now)}, after the stock runs out.` });
       if (!sold && !short) { if (free >= a.safetyStock) continue; missing.push({ code: "NO_DEMAND", text: `No sales in the last ${WINDOW_DAYS} days, so future demand can't be worked out. Stock is below the safety level.`, link: inv("movements") }); }
       // a short history never gives a number, but if the pace so far would run the branch out, a person should look at it
       if (short && daysSeen > 0 && leadDays !== null && !(calculate({ free, sold, leadDays, safety: a.safetyStock, onTimeInbound: onTime, unit, days: daysSeen }).gap > 0)) continue;
@@ -113,12 +113,12 @@ export async function evaluate({ orgId, now = new Date(), transitDays = null, on
       const late = arrival && lasts && arrival > lasts; if (late) cautions.push({ code: "ARRIVES_LATE", text: `A transfer would arrive ${arrival}, after the stock runs out on ${lasts}.` });
       const move = best && need > 0 ? Math.min(best.spare, need) : 0; const residual = need > 0 ? r6(need - move) : 0;
       evidence.push(
-        line("Free stock now", `${show(free)} ${unit}`, { detail: `${show(a.onHand)} on hand, ${show(a.reserved)} reserved${a.held ? `, ${show(a.held)} on quality hold` : ""}${promised.get(k(p._id, w._id)) ? `, ${show(promised.get(k(p._id, w._id)))} asked for by other branches` : ""}`, link: inv("availability"), warehouseId: sid(w._id), source: { type: "STOCK_BALANCE", id: k(p._id, w._id), at: h?.last || null } }),
-        line(`Sold in the last ${WINDOW_DAYS} completed days`, `${show(sold)} ${unit}`, { detail: `${addDays(today, -WINDOW_DAYS)} to ${addDays(today, -1)}${s.returned ? `, after ${show(s.returned)} returned` : ""}`, link: inv("movements"), warehouseId: sid(w._id), source: { type: "SALES_HISTORY", id: k(p._id, w._id), at: s.last } }),
+        line("Free stock now", `${amount(free, unit)}`, { detail: `${show(a.onHand)} on hand, ${show(a.reserved)} reserved${a.held ? `, ${show(a.held)} on quality hold` : ""}${promised.get(k(p._id, w._id)) ? `, ${show(promised.get(k(p._id, w._id)))} asked for by other branches` : ""}`, link: inv("availability"), warehouseId: sid(w._id), source: { type: "STOCK_BALANCE", id: k(p._id, w._id), at: h?.last || null } }),
+        line(`Sold in the last ${WINDOW_DAYS} completed days`, `${amount(sold, unit)}`, { detail: `${day(addDays(today, -WINDOW_DAYS), now)} to ${day(addDays(today, -1), now)}${s.returned ? `, after ${show(s.returned)} returned` : ""}`, link: inv("movements"), warehouseId: sid(w._id), source: { type: "SALES_HISTORY", id: k(p._id, w._id), at: s.last } }),
         line("Supplier lead time", leadDays === null ? "Not recorded" : `${leadDays} day${leadDays === 1 ? "" : "s"}`, { detail: sup ? supName.get(sid(sup.supplierId)) || null : null, link: inv("suppliers"), source: sup ? { type: "SUPPLIER_ITEM", id: sid(sup._id), at: sup.updatedAt || null } : null }),
-        line("Safety stock", `${show(a.safetyStock)} ${unit}`, { link: inv("products"), warehouseId: sid(w._id) }),
-        line("Already on its way", inbound.length ? `${show(onTime + other)} ${unit}` : "Nothing", { detail: inbound.map((i) => `${i.ref}: ${show(i.quantity)} (${i.status.toLowerCase().replace(/_/g, " ")}, ${i.eta || "no date"}, ${i.timing})`).join("; ") || "No open transfer or purchase order", link: inbound[0]?.link || inv("transfers"), warehouseId: sid(w._id) }));
-      for (const x of sources) evidence.push(line(`${x.name} can spare`, x.spare === null ? "Not known" : `${show(x.spare)} ${unit}`, { detail: x.why || `${show(x.onHand)} on hand, ${show(x.reserved)} reserved${x.promised ? `, ${show(x.promised)} already asked for` : ""}, ${show(x.floor)} kept as its own safety stock`, link: inv("availability"), warehouseId: x.warehouseId, source: { type: "STOCK_BALANCE", id: k(p._id, x.warehouseId), at: hist.get(k(p._id, x.warehouseId))?.last || null } }));
+        line("Safety stock", `${amount(a.safetyStock, unit)}`, { link: inv("products"), warehouseId: sid(w._id) }),
+        line("Already on its way", inbound.length ? `${amount(onTime + other, unit)}` : "Nothing", { detail: inbound.map((i) => `${i.ref}: ${show(i.quantity)} (${i.status.toLowerCase().replace(/_/g, " ")}, ${i.eta ? day(i.eta, now) : "no date"}, ${i.timing})`).join("; ") || "No open transfer or purchase order", link: inbound[0]?.link || inv("transfers"), warehouseId: sid(w._id) }));
+      for (const x of sources) evidence.push(line(`${x.name} can spare`, x.spare === null ? "Not known" : `${amount(x.spare, unit)}`, { detail: x.why || `${show(x.onHand)} on hand, ${show(x.reserved)} reserved${x.promised ? `, ${show(x.promised)} already asked for` : ""}, ${show(x.floor)} kept as its own safety stock`, link: inv("availability"), warehouseId: x.warehouseId, source: { type: "STOCK_BALANCE", id: k(p._id, x.warehouseId), at: hist.get(k(p._id, x.warehouseId))?.last || null } }));
       cases.push({ product: { id: sid(p._id), name, sku: p.sku, unit, departmentId: p.departmentId || null }, branch: { id: sid(w._id), name: w.name, departmentId: w.departmentId || null }, today, lasts, arrival, calc, free, sold, leadDays, safety: a.safetyStock, onTime, other, inbound, sources, best, move, residual, need, missing, cautions, evidence, late: !!late,
         supplier: sup ? { id: sid(sup.supplierId), name: supName.get(sid(sup.supplierId)) || null, price: sup.price ?? null, currency: sup.currency || null, moq: sup.moq || 0, pack: sup.orderMultiple || p.unitsPerPurchaseUnit || 1, itemId: sid(sup._id) } : null,
         requests: requests.filter((r) => sid(r.reorderForProductId) === sid(p._id)).map((r) => ({ id: sid(r._id), status: r.status, quantity: r.reorderQuantity || null, warehouseId: sid(r.reorderWarehouseId) })), eventAt: [h?.last, s.last].filter(Boolean).sort().at(-1) || null });
@@ -132,10 +132,10 @@ export function workings(x) {
   if (!x.calc) return [];
   const u = x.product.unit, c = x.calc;
   return [
-    { label: "Daily demand", formula: `${show(x.sold)} / ${WINDOW_DAYS}`, value: `${show(c.daily)} ${u} a day` },
+    { label: "Daily demand", formula: `${show(x.sold)} / ${WINDOW_DAYS}`, value: `${amount(c.daily, u)} a day` },
     ...(c.coverDays !== null ? [{ label: "Stock lasts", formula: `${show(x.free)} / ${show(c.daily)}`, value: `${show(c.coverDays)} days` }] : []),
-    { label: "Needed until a supplier can deliver", formula: `${x.leadDays} x ${show(c.daily)} + ${show(x.safety)}`, value: `${show(c.needed)} ${u}` },
-    { label: "Gap", formula: `${show(c.needed)} - ${show(x.free)}${x.onTime ? ` - ${show(x.onTime)} on its way` : ""}`, value: `${show(c.gap)} ${u}` },
-    ...(x.other ? [{ label: "Not covered by late or undated deliveries", formula: `${show(c.gap)} - ${show(x.other)}`, value: `${show(c.openGap)} ${u}` }] : []),
+    { label: "Needed until a supplier can deliver", formula: `${x.leadDays} x ${show(c.daily)} + ${show(x.safety)}`, value: `${amount(c.needed, u)}` },
+    { label: "Gap", formula: `${show(c.needed)} - ${show(x.free)}${x.onTime ? ` - ${show(x.onTime)} on its way` : ""}`, value: `${amount(c.gap, u)}` },
+    ...(x.other ? [{ label: "Not covered by late or undated deliveries", formula: `${show(c.gap)} - ${show(x.other)}`, value: `${amount(c.openGap, u)}` }] : []),
   ];
 }

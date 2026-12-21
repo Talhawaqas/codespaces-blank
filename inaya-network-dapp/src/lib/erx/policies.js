@@ -7,6 +7,7 @@
 // Allowances are counted per business day in the company's time zone with one conditional update, so two workers, or a
 // person and the rule at the same moment, can never go over a limit together.
 import { getOrgCollections } from "../orgs.js";
+import { amount, unitWord } from "./words.js";
 import { canManageOrg } from "../orgGates.js";
 import { zonedDateKey, zonedParts } from "../engagement/time.js";
 import { ccol, K, oid, sid, nowIso, fail, clean, r6, ensureErxIndexes, isKeyConflict, auditAction, getErxSettings, memberByEmail } from "./store.js";
@@ -18,7 +19,7 @@ export const canSetPolicies = (m, settings) => m?.role === "owner" || (canManage
 export const policyScopeKey = (workflow, args) => `${workflow}|${sid(args.productId)}|${sid(args.fromWarehouseId)}|${sid(args.toWarehouseId)}`;
 
 export function policyView(p, names = {}) {
-  return { id: p.policyId, version: p.version, workflow: p.workflow, status: p.xStatus === "POLICY_ACTIVE" && p.expiresAt <= nowIso() ? "EXPIRED" : p.xStatus.replace("POLICY_", ""), unit: p.unit,
+  return { id: p.policyId, version: p.version, workflow: p.workflow, status: p.xStatus === "POLICY_ACTIVE" && p.expiresAt <= nowIso() ? "EXPIRED" : p.xStatus.replace("POLICY_", ""), unit: p.unit, units: unitWord(p.unit, 2),
     scope: { productId: sid(p.scope.productId), product: names[sid(p.scope.productId)] || p.scope.sku, sku: p.scope.sku, fromWarehouseId: sid(p.scope.fromWarehouseId), from: names[sid(p.scope.fromWarehouseId)] || null, toWarehouseId: sid(p.scope.toWarehouseId), to: names[sid(p.scope.toWarehouseId)] || null },
     limits: p.limits, window: p.window, capOverride: p.capOverride, expiresAt: p.expiresAt, createdBy: p.createdBy, createdAt: p.createdAt, endedBy: p.endedBy || null, endedAt: p.endedAt || null };
 }
@@ -98,7 +99,7 @@ export async function policyObjections({ orgId, policy, finding, now = new Date(
   // read-only look at today's allowance, so a used-up rule doesn't start work it can't finish (reserveAllowance decides)
   const used = await (await ccol()).findOne({ orgId: oid(orgId), xKey: `count:${policy.policyId}:${zonedDateKey(now, await companyZone(orgId))}` });
   if (used && args.quantity <= L.perAction) { const no = allowanceObjection({ policy, used, quantity: args.quantity, auto: true }); if (no) out.push(no.message); }
-  if (args.quantity > L.perAction) out.push(`${args.quantity} ${args.unit} is more than the ${L.perAction} the rule allows in one request.`);
+  if (args.quantity > L.perAction) out.push(`${amount(args.quantity, args.unit)} is more than the ${L.perAction} the rule allows in one request.`);
   const tz = await companyZone(orgId); const z = zonedParts(now, tz); const wd = new Date(Date.UTC(z.year, z.month - 1, z.day)).getUTCDay(); const hm = `${String(z.hour).padStart(2, "0")}:${String(z.minute).padStart(2, "0")}`;
   if (!policy.window.days.includes(wd) || hm < policy.window.fromTime || hm > policy.window.toTime) out.push("It is outside the days or hours the rule may act.");
   if (finding.cautions?.length) out.push(...finding.cautions.map((x) => x.text));
@@ -110,8 +111,8 @@ export async function policyObjections({ orgId, policy, finding, now = new Date(
 
 const allowanceObjection = ({ policy, used, quantity, auto, overrideCap = false }) => { const L = policy.limits;
   if (auto && used.autoCount >= L.perDayCount) return { code: "DAILY_COUNT", message: `The rule already used its ${L.perDayCount} request${L.perDayCount === 1 ? "" : "s"} for today.` };
-  if (auto && used.autoQty > L.perDayQuantity - quantity) return { code: "DAILY_QUANTITY", message: `The rule may move ${L.perDayQuantity} ${policy.unit} a day and ${used.autoQty} are already used.` };
-  if (L.hardCapPerDay !== null && !overrideCap && used.totalQty > L.hardCapPerDay - quantity) return { code: "HARD_CAP_DAY", message: `The company's hard limit is ${L.hardCapPerDay} ${policy.unit} a day for this product and these branches; ${used.totalQty} are already used today.` };
+  if (auto && used.autoQty > L.perDayQuantity - quantity) return { code: "DAILY_QUANTITY", message: `The rule may move ${amount(L.perDayQuantity, policy.unit)} a day and ${used.autoQty} are already used.` };
+  if (L.hardCapPerDay !== null && !overrideCap && used.totalQty > L.hardCapPerDay - quantity) return { code: "HARD_CAP_DAY", message: `The company's hard limit is ${amount(L.hardCapPerDay, policy.unit)} a day for this product and these branches; ${used.totalQty} are already used today.` };
   return null; };
 
 /** Atomically takes this action's share of the day's allowance. Repeating it for the same operation changes nothing. */
@@ -137,7 +138,7 @@ export async function releaseAllowance({ orgId, operationId }) {
 /** Hard limits also bind people. Only when the rule itself says so may the owner go past them, with a reason. */
 export function hardCapCheck({ policy, quantity, membership, override }) {
   const cap = policy?.limits?.hardCapPerAction; if (!policy || cap === null || cap === undefined || quantity <= cap) return { ok: true, overridden: false };
-  const msg = `The company's hard limit is ${cap} ${policy.unit} in one request.`;
+  const msg = `The company's hard limit is ${amount(cap, policy.unit)} in one request.`;
   if (policy.capOverride !== "owner") return { ok: false, ...fail(`${msg} Nobody can approve more until the rule is changed.`, 403, "HARD_CAP") };
   if (membership?.role !== "owner") return { ok: false, ...fail(`${msg} Only the company owner can approve more.`, 403, "HARD_CAP") };
   if (!clean(override?.reason, 300)) return { ok: false, ...fail(`${msg} As the owner you can approve more: give a reason.`, 409, "HARD_CAP_REASON") };

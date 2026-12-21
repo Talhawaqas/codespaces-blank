@@ -27,7 +27,7 @@ import StatusBadge, { STATUS_TONE } from "./ui/StatusBadge";
 import FormField from "./ui/FormField";
 import RecordRow, { RecordList, RecordRows } from "./ui/RecordRow";
 import RecordSharingPanel from "./RecordSharingPanel";
-import { useErpCreate } from "./erp/ErpNavContext";
+import { useErpCreate, useNavRecord } from "./erp/ErpNavContext";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -94,6 +94,7 @@ export default function TasksView({ orgId, canManage, email }) {
   const [showCreate, setShowCreate] = useState(false);
   useErpCreate("list", () => setShowCreate(true));
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const linkedTask = useNavRecord(); useEffect(() => { if (linkedTask) setSelectedTaskId(linkedTask); }, [linkedTask]); // a link to one task (?record=)
 
   useEffect(() => {
     api(`/api/orgs/departments?orgId=${orgId}`).then((d) => setDepartments(d.departments)).catch((err) => setError(err.message));
