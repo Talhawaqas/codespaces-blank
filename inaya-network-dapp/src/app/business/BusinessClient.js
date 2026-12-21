@@ -250,7 +250,7 @@ export default function BusinessPage({ initialSignedOut = false }) {
       // A member whose only company access is a restricted workspace (Inaya's Finance & Sales Operations) works in /ops.
       if (data.orgs?.length && data.orgs.every((o) => o.accessScope === "finance_sales_ops")) { window.location.replace("/ops"); return; }
       setSession(data);
-      setSelectedOrgId((prev) => prev || data.orgs?.[0]?.orgId || null);
+      setSelectedOrgId((prev) => prev || (data.orgs?.find((o) => !(o.requiresPlanSelection && !o.plan)) || data.orgs?.[0])?.orgId || null);
     } catch {
       setSession(null);
     } finally {
@@ -355,14 +355,14 @@ export default function BusinessPage({ initialSignedOut = false }) {
     );
   }
 
-  const currentMembership = session.orgs.find((o) => o.orgId === selectedOrgId) || session.orgs[0];
+  const currentMembership = session.orgs.find((o) => o.orgId === selectedOrgId) || session.orgs.find((o) => !(o.requiresPlanSelection && !o.plan)) || session.orgs[0];
 
   const needsPlanSelection = currentMembership?.requiresPlanSelection && !currentMembership?.plan;
 
   return (
     <div className="bw min-h-screen bg-[#060913] text-[#e2e8f0] font-sans">
       {currentMembership && needsPlanSelection && (
-        <PlanSelectionGate email={session.email} membership={currentMembership} onLogout={handleLogout} />
+        <PlanSelectionGate email={session.email} membership={currentMembership} orgs={session.orgs} onSwitchOrg={setSelectedOrgId} onLogout={handleLogout} />
       )}
       {currentMembership && !needsPlanSelection && currentMembership.demoPresenter ? <DemoResetBar orgId={currentMembership.orgId} /> : null}
       {currentMembership && !needsPlanSelection && (
@@ -421,7 +421,7 @@ function DemoResetBar({ orgId }) {
 // see that route's comment for why new vs. legacy orgs are treated
 // differently here.
 // ============================================================
-function PlanSelectionGate({ email, membership, onLogout }) {
+function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout }) {
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState("");
   const [switchingPlanId, setSwitchingPlanId] = useState(null);
@@ -515,6 +515,13 @@ function PlanSelectionGate({ email, membership, onLogout }) {
               </p>
             )}
           </div>
+          {orgs.length > 1 && onSwitchOrg && (
+            <label className="text-[12px] text-[var(--inaya-text-muted)] flex items-center gap-2">Switch company
+              <select aria-label="Switch company" value={membership.orgId} onChange={(e) => onSwitchOrg(e.target.value)} className="bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-2 py-2 text-[var(--inaya-text-primary)]">
+                {orgs.map((o) => <option key={o.orgId} value={o.orgId}>{o.orgName}</option>)}
+              </select>
+            </label>
+          )}
           <button onClick={onLogout} className="text-[12px] font-bold uppercase bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] px-3 py-2 rounded-lg text-[var(--inaya-text-primary)] hover:bg-[var(--inaya-overlay-10)] shrink-0">
             Sign out
           </button>
