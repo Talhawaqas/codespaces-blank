@@ -3,8 +3,8 @@ name: Build Migration Agent desktop (Windows, macOS, Linux)
 # Builds the Inaya Migration Agent desktop installers on each system:
 # Windows .exe installer, macOS .dmg (Apple silicon and Intel), Linux
 # .AppImage and .deb. Installers are attached to the run as downloads.
-# Publishing them to a public release only happens when started by hand
-# with "publish" ticked.
+# Publishing them to a public release happens when started by hand with
+# "publish" ticked, or on a push whose commit message contains [publish-agent].
 
 on:
   push:
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-agent]'))
     needs: build
     runs-on: ubuntu-latest
     steps:
