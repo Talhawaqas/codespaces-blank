@@ -640,3 +640,57 @@ Help is always one click away.
 3. In Pakistan you can also message us on WhatsApp, Monday to Saturday, 10:00 to 19:00 PKT.
 
 > Your files are encrypted on your own device, and your company's records are backed up every day.
+
+## 21. New in December 2026 (Update, 21 December 2026)
+
+For: Owners and admins (some parts for everyone)
+
+**Move your company from its old system: Switch to Inaya**
+
+1. Open Admin > Company setup > Switch to Inaya.
+2. Choose your old system (for example QuickBooks, Xero, Zoho, Shopify, WooCommerce, Square, Loyverse, Odoo or a spreadsheet) and add the export files from it. Each file shows what Inaya recognised it as (customers, suppliers, products, opening stock, employees, opening balances, open customer invoices, open supplier bills or sales history). If Inaya guesses wrong, choose what the file holds yourself.
+3. If your company has more than one department, choose the "Department the records go into".
+4. Press "Check everything (nothing is saved)". Fix any file marked with a problem and check again.
+5. Press "Move everything into Inaya". Big moves run in parts; at the end you see what was moved and any rows left out, with the reason.
+6. Attached documents (PDFs and scans) go to Documents, encrypted with your passkey.
+
+Prefer help? Press "Let Inaya set this up for me". An Inaya success manager does the move with your permission, and you can withdraw permission at any time.
+
+**Import one list from a spreadsheet: Import data**
+
+1. Open Admin > Company setup > Import data.
+2. Choose what you are importing and download the template if you need it.
+3. Choose your CSV or Excel (.xlsx) file, up to 10 MB. Import products first, so opening stock can find them by SKU.
+4. Press "Preview (nothing is saved)", check the rows, then import. Existing records are never changed: matching rows are skipped. Every import is listed in "Import history".
+
+**Set up your company checklist**
+
+At the top of Settings (and Import data) a checklist shows what is left: time zone, billing details and tax, a department, products, customers, opening balances, your team and a plan. Each item ticks itself when the real data is there. Press "Open" to go straight to it.
+
+**Your brand: Customization Studio**
+
+Open Admin > My account > Customization Studio. Set your logo, colours, fonts, the words your company uses and your Home cards, save a draft, preview it, then publish. You can roll back to an earlier version. Your brand also appears on invoices, quotes and receipts, and you can add your own fields to customers, suppliers, products, employees and orders.
+
+**Show the problem in Help**
+
+Open Help and press +. Add a screenshot or a short video (MP4, MOV or WebM, up to 60 seconds). You can cover parts of a screenshot first. Don't record passwords or codes. Tick the box only if you want the support assistant to read it.
+
+Phone support (US): customers in the United States can call the number shown in Help & Support, Monday to Saturday, 9:00 AM to 12:00 PM New York time.
+
+Is everything working? See inayanetwork.com/status. Your company's records are backed up every day, with a second encrypted copy kept for 14 days.
+
+**Tablets**
+
+On a tablet, open Business OS in the browser and choose Install (or Add to Home Screen). It opens like an app, with larger buttons for touch, and the till keeps your sale safe through a short loss of internet.
+
+**Payroll**
+
+Payroll now also has country rules for Saudi Arabia and Qatar, alongside Pakistan, the UAE, the United States, Kazakhstan, Uzbekistan and Azerbaijan.
+
+**Moving files from AWS, Azure or Google Cloud**
+
+1. Create a key in Admin > Storage and IT > S3-Compatible Storage with "+ New S3 credential". Copy the secret straight away: it is shown once.
+2. Download the Inaya Migration Agent app for Windows, Mac or Linux from inayanetwork.com/download.
+3. Pick where the files are now, enter the bucket and keys, then press Test connection, Try run and Start moving. If it stops, press Start moving again: finished files are skipped and big files carry on where they stopped.
+
+Step by step: the Inaya Migration Agent Guide (PDF) on the download page.
