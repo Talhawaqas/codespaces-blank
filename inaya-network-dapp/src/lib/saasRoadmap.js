@@ -399,7 +399,7 @@ export const ROADMAP_STAGES = [
       "Temporary signed download URLs with real, tested expiration, tamper rejection, and method restriction",
       "Virtual-hosted bucket addressing (bucket-name-in-the-hostname, matching real AWS/GCS convention), off by default until an operator configures it",
       "Inaya Drive — a real Windows drive letter (WinFSP) and a real Linux mount (FUSE), including genuine empty-folder creation, file read/write, rename, and delete, all proven to survive a full mount-process restart",
-      "Local Data Migration Agent — moves existing AWS S3, Azure Blob, or Google Cloud Storage data into Inaya, resumable and integrity-verified, with every credential staying on the operator's own machine",
+      "Local Data Migration Agent — moves existing AWS S3, Azure Blob, or Google Cloud Storage data into Inaya, resumable and integrity-verified, with every credential staying on the operator's own machine (December 2026: also a desktop app for Windows, Mac and Linux, with a progress bar and mid-file resume)",
       "Compliance Evidence Exporter — a read-only, downloadable JSON/PDF evidence package built from the organization's own existing audit chain and storage protection settings, with a cryptographic export hash",
       "Validated against real, unmodified third-party tools: the AWS CLI, rclone, Terraform, and Google's own gcloud storage CLI",
       "Object tags/labels, a real independently-verifiable checksum on every upload, a one-click storage inventory export (JSON/CSV), bulk tag/retention/legal-hold operations across up to 1,000 objects, per-bucket storage analytics, and a read-only storage-credential policy analyzer",
@@ -1350,6 +1350,19 @@ export const ROADMAP_STAGES = [
       { title: "Customization Studio", items: ["Company colours, logo, fonts, words and Home cards, with draft, preview, publish and roll back", "Brand on invoices, receipts, quotes and reports", "Custom fields on customers, suppliers, products, employees and orders", "A hint under Publish explains it turns on after Save draft & preview"] },
     ],
     notes: "Live 13 December 2026; customer portal, help-article pictures and the usage numbers added 15 December. Tested end to end with the real AI on a test copy and on the live site (it read a screenshot and named the real cause of the error), and it refuses images showing a password. Still to do: the first help pictures (waiting for review) and checks on real phones and tablets. Live screen sharing needs a separate approval.",
+  },
+  {
+    number: 54,
+    title: "December 2026: Switch to Inaya, Data Import, Status Page, US Phone Support and the Migration Agent App",
+    status: ROADMAP_STATUS.LIVE,
+    description: "Everything a new company needs to move in and trust the service: bring the whole company over from its old system in one go, or import lists from a spreadsheet; see the live health of the service on a public status page; call a US support line; and move files from AWS, Azure or Google Cloud with a desktop app.",
+    securityStatement: "A success manager can run Switch to Inaya only with the owner's permission, and every step is recorded. Attached documents are stored encrypted with the company's own key. The Migration Agent keeps cloud keys on the customer's own computer and never sends them to Inaya. The second backup copy is encrypted and private.",
+    groups: [
+      { title: "Moving in", items: ["Switch to Inaya: customers, suppliers, products, account names and types, open invoices and bills, sales history and attached documents in one go, big moves in parts", "Choose which department the records go into when a company has more than one", "Import data: products, customers, suppliers, opening stock, employees and opening balances from CSV or Excel, with a column check and preview", "Set up your company checklist that ticks itself from real data"] },
+      { title: "Trust and support", items: ["Public status page at /status with five areas, measured every minute", "Daily backup with a second encrypted copy kept 14 days, and a restore check that rebuilds every record", "US phone support, Monday to Saturday 9:00 AM to 12:00 PM New York time, with click-to-call and phone-call tickets", "Expired invitations can ask for a new link"] },
+      { title: "Apps and partners", items: ["Inaya Migration Agent desktop app for Windows, Mac and Linux: progress bar, time left, Stop, and resume mid-file", "Payroll rules for Saudi Arabia and Qatar", "Affiliate and Partner Program: applications, terms and referral links (annual plans only)", "Portals with AI assistants for sales partners, success managers and finance operations"] },
+    ],
+    notes: "Live 15 to 21 December 2026. Switch to Inaya and the department picker are covered by automated tests against a real database and were used in a success manager's practice demo. The Migration Agent is tested with simulated clouds (including a dropped upload that resumes) and built on all three systems by GitHub; it has not yet been run against a customer's real AWS, Azure or Google account.",
   },
 ];
 

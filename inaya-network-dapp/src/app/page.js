@@ -3413,6 +3413,10 @@ export default function Home() {
         { text: "Mac desktop apps (Apple Silicon and Intel, auto-updating) for the Inaya Network dApp and Inaya Business OS, plus the Inaya Node app for Mac", done: true },
         { text: "Storage nodes: check-ins no longer fail when the database reaches its collection limit, and old errors clear themselves once a node is healthy again", done: true },
         { text: "Step-by-step PDF guides with pictures: Getting Started for the dApp, the Node Operator Guide, and the Business OS User Guide version 4", done: true },
+        // Added 21 December 2026: mid and late December work.
+        { text: "Inaya Business OS, mid December: Customization Studio for each company's brand and custom fields; screenshots and short videos in Help, read by the support AI only with permission; a Business AI that covers every module; tablets and an offline-safe till", done: true },
+        { text: "Inaya Business OS, late December: Switch to Inaya moves a company from its old system in one go; import from CSV or Excel; a public status page; a second encrypted daily backup copy; US phone support; payroll for Saudi Arabia and Qatar; and the Affiliate and Partner Program", done: true },
+        { text: "Inaya Migration Agent desktop app for Windows, Mac and Linux: moves files from AWS, Azure or Google Cloud into Inaya with a progress bar, time left, Stop and resume mid-file", done: true },
         { text: "Inaya Network on the iPhone App Store — built and tested on the iPhone simulator; release planned for March 2027", done: false },
       ],
     },

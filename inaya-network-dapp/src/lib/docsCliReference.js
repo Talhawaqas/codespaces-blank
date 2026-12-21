@@ -61,7 +61,7 @@ export const CLI_TOOLS = [
     packageName: "@inaya-network/migration-agent",
     binary: "inaya-migrate",
     install: "npm install -g @inaya-network/migration-agent",
-    tagline: "Migrate existing data from AWS S3, Azure Blob Storage, or Google Cloud Storage into Inaya. Every credential stays local to the process -- Business Workspace and Inaya's browser UI never see them.",
+    tagline: "Migrate existing data from AWS S3, Azure Blob Storage, or Google Cloud Storage into Inaya. Every credential stays local to the process -- Business Workspace and Inaya's browser UI never see them. Prefer buttons? The same tool is a desktop app for Windows, Mac and Linux at inayanetwork.com/download.",
     commands: [
       { command: "inaya-migrate migrate --source <aws|azure|gcs> --dest-endpoint <url> --dest-bucket <name>", detail: "Run (or resume) a migration. Re-running the same command resumes automatically -- objects already recorded MIGRATED in the manifest are skipped, never re-copied.", options: "--source-bucket, --source-prefix, --source-region (AWS), --source-endpoint (GCS), --objects <keys>, --dry-run, --manifest <path> (default ./inaya-migration-manifest.jsonl)" },
     ],

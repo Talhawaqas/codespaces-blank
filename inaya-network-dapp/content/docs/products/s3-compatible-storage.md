@@ -9,7 +9,7 @@ audience: [developer, enterprise-it, cloud-migration-team]
 status: live
 version: current
 tags: [s3, storage, aws, azure, google-cloud, migration]
-lastVerifiedAt: "2026-09-21"
+lastVerifiedAt: "2026-12-21"
 relatedDocs: [storage, storage-control-plane, inaya-drive]
 ---
 
@@ -38,6 +38,8 @@ An org owner/admin issues a real Access Key ID / Secret Access Key pair from the
 ## Migrating existing data in
 
 A local, standalone Data Migration Agent moves existing AWS S3, Azure Blob, or Google Cloud Storage data into Inaya — resumable if interrupted, with byte-level integrity verification, and every source credential staying on the operator's own machine (never sent to or stored by Inaya).
+
+Since December 2026 it is also a desktop app for Windows, Mac and Linux, with a progress bar, time left, a Stop button, and resume from the last uploaded piece for files of 4 MB and over. Download it at [inayanetwork.com/download](/download); step by step in the [Migration Agent Guide (PDF)](/documents/inaya-pilot-guide-data-migration.pdf). The command-line version is documented under [CLI tools](/docs/cli/migration-agent).
 
 ## Related
 
