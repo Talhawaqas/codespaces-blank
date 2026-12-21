@@ -13,6 +13,7 @@ import { logOrgActivity } from "../../../../lib/org-activity-log.js";
 
 export const dynamic = "force-dynamic";
 const PAID_ADDONS = new Set(["FEATURE_COMMERCE", "FEATURE_MANAGE_ORDERS", "FEATURE_INAYA_CONNECT", "FEATURE_POWER_BI", "FEATURE_AI_GATEWAY", "FEATURE_PAYROLL_TAX_PROVIDERS", "FEATURE_QUALITY_ATP"]);
+const PILOTS = new Set(["FEATURE_ERX"]); // switched on by Inaya for a company that agreed to the pilot; the company can always switch it off
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 
 export async function GET(req) {
@@ -36,6 +37,7 @@ export async function PATCH(req) {
     if (!FEATURES.includes(body.name)) return json({ error: "Unknown feature." }, 400);
     // Paid add-ons are switched on by Inaya with the subscription, not by the company itself.
     if (PAID_ADDONS.has(body.name)) return json({ error: "This is a paid add-on. Ask Inaya to enable it with your plan.", code: "PAID_ADDON" }, 403);
+    if (PILOTS.has(body.name) && body.enabled === true) return json({ error: "This is a pilot. Ask Inaya to enable it for your company.", code: "PILOT" }, 403);
     const r = await setOrgFeature({ orgId: body.orgId, name: body.name, enabled: body.enabled === true });
     if (r.error) return json({ error: r.error }, r.status);
     try { await logOrgActivity({ orgId: body.orgId, recordType: "ORG_FEATURE", recordId: body.orgId, actorEmail: auth.session.email, action: body.enabled ? "ENABLED" : "DISABLED", previousState: null, newState: null, metadata: { feature: body.name } }); } catch { /* best effort */ }

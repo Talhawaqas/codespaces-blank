@@ -46,6 +46,9 @@ export const FEATURES = [
   "FEATURE_PAYROLL_TAX_PROVIDERS",
   // Quality-Controlled Inventory & ATP (inspection, quality holds, explainable ATP): pilot-first, switched on by Inaya per company.
   "FEATURE_QUALITY_ATP",
+  // Action Inbox (Inaya proposes, a person or an owner's rule decides, the normal service carries it out): pilot-first,
+  // switched on by Inaya per company. Default off. Each workflow inside it is off too until the company chooses a mode.
+  "FEATURE_ERX",
 ];
 
 const ON = new Set(["1", "on", "true", "yes"]);
