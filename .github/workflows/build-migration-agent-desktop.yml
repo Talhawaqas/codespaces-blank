@@ -1,0 +1,93 @@
+name: Build Migration Agent desktop (Windows, macOS, Linux)
+
+# Builds the Inaya Migration Agent desktop installers on each system:
+# Windows .exe installer, macOS .dmg (Apple silicon and Intel), Linux
+# .AppImage and .deb. Installers are attached to the run as downloads.
+# Publishing them to a public release only happens when started by hand
+# with "publish" ticked.
+
+on:
+  push:
+    branches: [main-8783hm]
+    paths:
+      - "inaya-migration-agent/**"
+      - ".github/workflows/build-migration-agent-desktop.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the installers to the migration-agent-latest release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win nsis --x64
+          - os: macos-latest
+            args: --mac dmg --arm64 --x64
+          - os: ubuntu-latest
+            args: --linux AppImage deb --x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ./inaya-migration-agent
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: inaya-migration-agent/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Engine tests (resume, progress, manifest)
+        run: node --test --test-timeout=120000 test/manifest.test.mjs test/resume-progress.test.mjs
+
+      - name: Desktop window test (Linux only, fake clouds)
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save playwright@1
+          xvfb-run -a node desktop/ui-test.mjs
+
+      - name: Build installers (unsigned)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder ${{ matrix.args }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inaya-migration-agent-${{ runner.os }}
+          path: |
+            inaya-migration-agent/dist/*.exe
+            inaya-migration-agent/dist/*.dmg
+            inaya-migration-agent/dist/*.AppImage
+            inaya-migration-agent/dist/*.deb
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish to the migration-agent-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release view migration-agent-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create migration-agent-latest -R "$GITHUB_REPOSITORY" --title "Inaya Migration Agent" --notes "Desktop app for moving files from Amazon S3, Azure Blob Storage or Google Cloud Storage into Inaya."
+          gh release upload migration-agent-latest out/* -R "$GITHUB_REPOSITORY" --clobber

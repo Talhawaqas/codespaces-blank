@@ -108,6 +108,25 @@ encryption/redundancy pipeline, not just a local acknowledgment.
   speed, so the ETA reflects real throughput. In a log file or CI, the same line is printed
   every 15 seconds. `--no-progress` turns it off; `--no-scan` skips the up-front listing.
 
+## Desktop app (Windows, macOS, Linux)
+
+For people who don't use a command line, the same engine comes as a desktop app:
+pick where the files are now (Amazon S3, Azure Blob Storage or Google Cloud Storage),
+enter the Inaya bucket and keys, then **Test connection**, **Try run** (list only) and
+**Start moving**. It shows a progress bar with speed and time left, has a **Stop** button,
+and resumes automatically: press Start again with the same details and finished files are
+skipped while big files carry on from the last uploaded piece.
+
+- Keys are kept in memory for the run only. The app remembers bucket names and the
+  Inaya key ID between launches, never a secret.
+- Progress records are kept in the app's data folder ("Open the progress folder" in the app).
+- Installers are built by `.github/workflows/build-migration-agent-desktop.yml` on each
+  system: Windows `.exe`, macOS `.dmg` (Apple silicon and Intel), Linux `.AppImage` and `.deb`.
+  They are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning
+  the first time (Windows: More info, Run anyway; macOS: right-click the app, Open).
+- Run from source: `npm install && npm run desktop`. Window test with fake clouds:
+  `xvfb-run node desktop/ui-test.mjs`.
+
 ## 8. Known Limitations
 
 - Byte-level resume covers objects of 4 MB and up (uploaded in 4 MB parts, each part

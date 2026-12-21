@@ -1,13 +1,16 @@
 {
   "name": "@inaya-network/migration-agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Enterprise Adoption & Market Reach Expansion SOW, Workstream A -- a standalone local CLI that migrates existing data from AWS S3, Azure Blob, or Google Cloud Storage into Inaya. Credentials for both source and destination stay local to this process; the browser/web control plane never sees them.",
   "type": "module",
   "bin": {
     "inaya-migrate": "bin/inaya-migrate.mjs"
   },
   "scripts": {
-    "test": "node --test --test-timeout=120000 test/*.test.mjs"
+    "test": "node --test --test-timeout=120000 test/*.test.mjs",
+    "desktop": "electron .",
+    "test:desktop": "node desktop/ui-test.mjs",
+    "dist": "electron-builder --publish never"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1123.0",
@@ -18,5 +21,86 @@
   "engines": {
     "node": ">=18"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "main": "desktop/main.mjs",
+  "productName": "Inaya Migration Agent",
+  "author": {
+    "name": "Inaya Network",
+    "email": "contact@inayanetwork.com"
+  },
+  "homepage": "https://www.inayanetwork.com",
+  "build": {
+    "appId": "com.inayanetwork.migrationagent",
+    "productName": "Inaya Migration Agent",
+    "artifactName": "Inaya-Migration-Agent-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "package.json",
+      "src/**",
+      "desktop/**",
+      "!desktop/test-fakes.mjs",
+      "!desktop/ui-test.mjs",
+      "!test/**",
+      "!dist/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.icns",
+      "category": "public.app-category.utilities"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.png",
+      "category": "Utility",
+      "maintainer": "Inaya Network <contact@inayanetwork.com>",
+      "executableName": "inaya-migration-agent",
+      "syncDesktopName": true
+    },
+    "executableName": "inaya-migration-agent"
+  },
+  "desktopName": "inaya-migration-agent.desktop"
 }

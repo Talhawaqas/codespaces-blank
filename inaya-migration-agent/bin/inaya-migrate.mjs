@@ -25,7 +25,7 @@ const program = new Command();
 program
   .name("inaya-migrate")
   .description("Migrate data from AWS S3, Azure Blob, or Google Cloud Storage into Inaya.")
-  .version("0.1.0");
+  .version("0.2.0");
 
 program
   .command("migrate")
