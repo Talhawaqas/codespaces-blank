@@ -11,6 +11,9 @@
 //   * settleInvoice  -> "mark invoice paid" is only ever PROPOSED through the existing Controlled Actions (human approval + standard delay).
 // There is no general ledger in Inaya, so there are no journal entries: "posted" means applied to those existing records.
 
+import { createHash } from "node:crypto";
+import { ObjectId } from "mongodb";
+import mongoClientPromise from "../mongodb.js";
 import { toObjectId } from "../orgs.js";
 import { proposeAiAction } from "../ai-action-requests.js";
 import { getBookkeeperCollections } from "./db.js";
@@ -169,11 +172,12 @@ async function loadTxnMatches(orgId, txnId) { const c = await getBookkeeperColle
  * A person confirms the suggested match. This CONFIRMS the link and, when `post` is true, applies it to the authoritative records:
  * a RECORDED payment, and (for a fully paid customer invoice / approved expense) a Controlled Action PROPOSAL to mark it paid.
  */
-export async function confirmMatch({ orgId, transactionId, membership, actorEmail, post = true, note = null }) {
+export async function confirmMatch({ orgId, transactionId, membership, actorEmail, post = true, note = null, operationId = null, origin = null }) {
   const got = await loadTxnMatches(orgId, transactionId); if (!got) return fail("Transaction not found.", 404);
   const { txn, matches } = got;
   if (!matches.length) return fail("There is no match to confirm. Choose one with rematch.", 409);
   if (["RECONCILED", "REVERSED", "DISPUTED"].includes(txn.status)) return fail(`The transaction is ${txn.status}.`, 409);
+  if (operationId) return confirmOnce({ orgId, txn, matches, membership, actorEmail, note, operationId, origin });
   const c = await getBookkeeperCollections();
   await c.bkMatches.updateMany({ _id: { $in: matches.map((m) => m._id) } }, { $set: { status: "CONFIRMED", confirmedBy: actorEmail, confirmedAt: nowIso(), updatedAt: nowIso(), note } });
   await c.bkTransactions.updateOne({ _id: txn._id }, { $set: { status: "CONFIRMED", updatedAt: nowIso() } });
@@ -187,10 +191,69 @@ export async function confirmMatch({ orgId, transactionId, membership, actorEmai
   return { confirmed: true, posted };
 }
 
+const paymentIdFor = (matchId) => new ObjectId(createHash("sha256").update(`bk-payment:${matchId}`).digest("hex").slice(0, 24));
+
+/**
+ * The same confirmation, started by an approved action (ERX SOW 6 "Finance reconciliation"). The confirmation and the recorded payments are
+ * ONE database transaction that carries the operation id, so after a crash or a lost answer the work is either all there (and can be found by
+ * that id) or not there at all.
+ */
+async function confirmOnce({ orgId, txn, matches, membership, actorEmail, note, operationId, origin }) {
+  const c = await getBookkeeperCollections(); const oid = toObjectId(orgId); const now = nowIso();
+  if (matches.some((m) => m.targetKind === "BK_DOCUMENT" && txn.direction !== "DEBIT")) return fail("A captured customer invoice is confirmed in the bookkeeper.", 409);
+  const earlier = await findConfirmation({ orgId, operationId }); if (earlier) return { confirmed: true, duplicate: true, ...earlier };
+  // a captured supplier bill first becomes a DRAFT expense (its own approval still applies); that step is the same however often it runs
+  const bills = new Map();
+  for (const m of matches.filter((x) => x.targetKind === "BK_DOCUMENT")) { const b = await postBill({ orgId, documentId: m.targetId, membership, actorEmail }); if (b.error) return b; bills.set(String(m._id), oidOf(b.expenseId)); }
+  const session = (await mongoClientPromise).startSession(); const ids = [];
+  try {
+    await session.withTransaction(async () => {
+      ids.length = 0;
+      const t = await c.bkTransactions.findOneAndUpdate({ _id: txn._id, orgId: oid, status: { $nin: ["CONFIRMED", "RECONCILED", "REVERSED", "DISPUTED"] } }, { $set: { status: "CONFIRMED", updatedAt: now } }, { session, returnDocument: "after" });
+      if (!t) throw Object.assign(new Error("taken"), { taken: true });
+      for (const m of matches) {
+        const _id = paymentIdFor(m._id); const invoice = m.targetKind === "INVOICE" ? oidOf(m.targetId) : null; const expense = m.targetKind === "EXPENSE" ? oidOf(m.targetId) : bills.get(String(m._id)) || null;
+        const kept = await c.payments.findOne({ orgId: oid, bankTransactionId: txn._id, relatedInvoiceId: invoice, relatedExpenseId: expense, amount: m.allocation, deletedAt: null }, { session });
+        if (!kept) await c.payments.insertOne({ _id, orgId: oid, departmentId: txn.departmentId, direction: txn.direction === "CREDIT" ? "INCOMING" : "OUTGOING", relatedInvoiceId: invoice, relatedExpenseId: expense, relatedPurchaseOrderId: null, amount: m.allocation, currency: txn.currency, method: "bank_transfer", paymentDate: txn.date, status: "RECORDED", createdByEmail: actorEmail, createdAt: now, deletedAt: null, source: "ai-bookkeeper", bankTransactionId: txn._id, ...(origin ? { origin } : {}) }, { session });
+        const id = kept?._id || _id; ids.push(String(id));
+        const u = await c.bkMatches.updateOne({ _id: m._id, status: { $in: ["SUGGESTED", "AUTO_MATCHED", "CONFIRMED"] } }, { $set: { status: "CONFIRMED", confirmedBy: actorEmail, confirmedAt: now, updatedAt: now, note, paymentId: id, postedAt: now, postedBy: actorEmail, operationId, ...(origin ? { origin } : {}) } }, { session });
+        if (!u.matchedCount) throw Object.assign(new Error("taken"), { taken: true });
+      }
+      await c.bkReviewItems.updateMany({ orgId: oid, recordKind: "TRANSACTION", recordId: txn._id, status: "OPEN" }, { $set: { status: "RESOLVED", resolution: "match confirmed", resolvedBy: actorEmail, resolvedAt: now } }, { session });
+    });
+  } catch (e) {
+    const found = await findConfirmation({ orgId, operationId }); if (found) return { confirmed: true, duplicate: true, ...found };
+    if (e?.taken || e?.code === 11000) return fail("Someone else confirmed or changed this transaction in the meantime. Nothing was recorded twice.", 409, { reasonCode: "ALREADY_CONFIRMED" }); throw e;
+  } finally { await session.endSession(); }
+  await event({ orgId, type: txn.direction === "CREDIT" ? "CUSTOMER_RECEIPT_MATCHED" : "PAYMENT_MATCH_CONFIRMED", recordId: txn._id, actorEmail, metadata: { transactionId: String(txn._id), auto: false, operationId, targets: matches.map((m) => `${m.targetKind}:${m.targetId}`) } });
+  for (let i = 0; i < matches.length; i++) {
+    await event({ orgId, type: "FINANCIAL_RECORD_POSTED", recordId: txn._id, actorEmail, metadata: { transactionId: String(txn._id), paymentId: ids[i], targetKind: matches[i].targetKind, targetId: matches[i].targetId, amount: matches[i].allocation, currency: txn.currency } });
+    link({ orgId, subjectType: "BOOKKEEPING_TRANSACTION", subjectId: txn._id, type: "EXECUTED_AS", targetType: "PAYMENT", targetId: ids[i], note: `recorded payment ${matches[i].allocation} ${txn.currency}` });
+  }
+  await proposeSettlements({ orgId, txn, matches, actorEmail });
+  return { confirmed: true, ...(await findConfirmation({ orgId, operationId })) };
+}
+/** Fully paid invoices get their "mark paid" proposal. Safe to call again: the proposal is never made twice while one is open. */
+export async function proposeSettlements({ orgId, txn, matches, actorEmail }) {
+  const c = await getBookkeeperCollections(); const oid = toObjectId(orgId); const out = [];
+  for (const m of matches.filter((x) => x.targetKind === "INVOICE")) {
+    const inv = await c.invoices.findOne({ _id: oidOf(m.targetId), orgId: oid }); if (!inv || inv.status === "PAID") continue;
+    const paid = (await c.bkMatches.find({ orgId: oid, targetKind: "INVOICE", targetId: m.targetId, status: { $in: ["AUTO_MATCHED", "CONFIRMED", "RECONCILED"] } }).toArray()).reduce((n, x) => n + cents(x.allocation), 0);
+    if (paid >= cents(inv.total)) { const p = await settleInvoice({ orgId, invoice: inv, txn, actorEmail }); if (p) out.push(p); }
+  }
+  return out;
+}
+/** What an operation id led to, or null when it led to nothing. */
+export async function findConfirmation({ orgId, operationId }) {
+  const c = await getBookkeeperCollections(); const rows = await c.bkMatches.find({ orgId: toObjectId(orgId), operationId, paymentId: { $exists: true } }).toArray(); if (!rows.length) return null;
+  return { transactionId: String(rows[0].transactionId), confirmedAt: rows[0].confirmedAt, posted: { payments: rows.map((r) => String(r.paymentId)) } };
+}
+
 /** Applies a confirmed match to the authoritative records. Idempotent: a match posts once. */
 export async function postMatch({ orgId, txn, matches, membership, actorEmail }) {
-  const c = await getBookkeeperCollections(); const oid = toObjectId(orgId); const out = { payments: [], proposals: [] };
+  const c = await getBookkeeperCollections(); const oid = toObjectId(orgId); const out = { payments: [], proposals: [] }; const newly = new Set();
   for (const m of matches) {
+    if (!m.paymentId) newly.add(String(m._id));
     if (m.paymentId) { out.payments.push(String(m.paymentId)); continue; }
     let expenseId = m.targetKind === "EXPENSE" ? oidOf(m.targetId) : null;
     if (m.targetKind === "BK_DOCUMENT" && txn.direction === "DEBIT") {
@@ -199,20 +262,16 @@ export async function postMatch({ orgId, txn, matches, membership, actorEmail })
       if (pb.expenseId) expenseId = oidOf(pb.expenseId); else (out.warnings = out.warnings || []).push(pb.error || "The bill could not be posted.");
     }
     const pay = { orgId: oid, departmentId: txn.departmentId, direction: txn.direction === "CREDIT" ? "INCOMING" : "OUTGOING", relatedInvoiceId: m.targetKind === "INVOICE" ? oidOf(m.targetId) : null, relatedExpenseId: expenseId, relatedPurchaseOrderId: null, amount: m.allocation, currency: txn.currency, method: "bank_transfer", paymentDate: txn.date, status: "RECORDED", createdByEmail: actorEmail, createdAt: nowIso(), deletedAt: null, source: "ai-bookkeeper", bankTransactionId: txn._id };
+    // the id is derived from the match, so two people confirming at the same moment still record ONE payment
+    pay._id = paymentIdFor(m._id);
     const dupe = await c.payments.findOne({ orgId: oid, bankTransactionId: txn._id, relatedInvoiceId: pay.relatedInvoiceId, relatedExpenseId: pay.relatedExpenseId, amount: pay.amount, deletedAt: null });
-    const id = dupe ? dupe._id : (await c.payments.insertOne(pay)).insertedId;
+    const id = dupe ? dupe._id : (await c.payments.insertOne(pay).catch((e) => { if (e?.code === 11000) return { insertedId: pay._id }; throw e; })).insertedId;
     await c.bkMatches.updateOne({ _id: m._id }, { $set: { paymentId: id, postedAt: nowIso(), postedBy: actorEmail } });
     out.payments.push(String(id));
     await event({ orgId, type: "FINANCIAL_RECORD_POSTED", recordId: txn._id, actorEmail, metadata: { transactionId: String(txn._id), paymentId: String(id), targetKind: m.targetKind, targetId: m.targetId, amount: m.allocation, currency: txn.currency } });
     link({ orgId, subjectType: "BOOKKEEPING_TRANSACTION", subjectId: txn._id, type: "EXECUTED_AS", targetType: "PAYMENT", targetId: id, note: `recorded payment ${m.allocation} ${txn.currency}` });
-    if (m.targetKind === "INVOICE") {
-      const inv = await c.invoices.findOne({ _id: oidOf(m.targetId), orgId: oid });
-      if (inv && inv.status !== "PAID") {
-        const total = cents(inv.total); const paid = (await c.bkMatches.find({ orgId: oid, targetKind: "INVOICE", targetId: m.targetId, status: { $in: ["AUTO_MATCHED", "CONFIRMED", "RECONCILED"] } }).toArray()).reduce((s, x) => s + cents(x.allocation), 0);
-        if (paid >= total) { const p = await settleInvoice({ orgId, invoice: inv, txn, actorEmail }); if (p) out.proposals.push(p); }
-      }
-    }
   }
+  out.proposals.push(...await proposeSettlements({ orgId, txn, matches: matches.filter((m) => newly.has(String(m._id))), actorEmail }));
   return out;
 }
 
@@ -239,7 +298,8 @@ export async function postBill({ orgId, documentId, membership, actorEmail }) {
   const f = doc.fields || {};
   if (!(f.total?.value > 0) || !f.vendor?.value) return fail("The document needs a vendor and a total before it can be posted.", 409);
   if (doc.status === "NEEDS_REVIEW" && !doc.humanVerified) return fail("A person must verify this document's extracted fields before it is posted.", 409, { reasonCode: "REVIEW_REQUIRED" });
-  const exp = await c.expenses.insertOne({ orgId: oid, departmentId: doc.departmentId, vendor: String(f.vendor.value).slice(0, 120), category: doc.category || "Uncategorized", amount: f.total.value, currency: f.currency?.value || "USD", expenseDate: f.invoiceDate?.value || nowIso(), description: `From ${doc.filename}${f.invoiceNumber?.value ? ` (invoice ${f.invoiceNumber.value})` : ""}`, status: "DRAFT", createdByEmail: actorEmail, createdAt: nowIso(), updatedAt: nowIso(), deletedAt: null, source: "ai-bookkeeper", bookkeeperDocumentId: doc._id });
+  const _id = new ObjectId(createHash("sha256").update(`bk-bill:${id}`).digest("hex").slice(0, 24)); // one bill, one expense, also when posted twice at once
+  const exp = await c.expenses.insertOne({ _id, orgId: oid, departmentId: doc.departmentId, vendor: String(f.vendor.value).slice(0, 120), category: doc.category || "Uncategorized", amount: f.total.value, currency: f.currency?.value || "USD", expenseDate: f.invoiceDate?.value || nowIso(), description: `From ${doc.filename}${f.invoiceNumber?.value ? ` (invoice ${f.invoiceNumber.value})` : ""}`, status: "DRAFT", createdByEmail: actorEmail, createdAt: nowIso(), updatedAt: nowIso(), deletedAt: null, source: "ai-bookkeeper", bookkeeperDocumentId: doc._id }).catch((e) => { if (e?.code === 11000) return { insertedId: _id }; throw e; });
   await c.bkDocuments.updateOne({ _id: id }, { $set: { postedExpenseId: exp.insertedId, postedAt: nowIso(), postedBy: actorEmail, status: "PROCESSED", updatedAt: nowIso() } });
   await event({ orgId, type: "FINANCIAL_RECORD_POSTED", recordId: id, actorEmail, metadata: { documentId: String(id), expenseId: String(exp.insertedId), amount: f.total.value } });
   link({ orgId, subjectType: "BOOKKEEPING_DOCUMENT", subjectId: id, type: "EXECUTED_AS", targetType: "EXPENSE", targetId: exp.insertedId, note: "draft expense created; the expense approval flow applies" });

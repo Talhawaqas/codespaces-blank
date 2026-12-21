@@ -124,7 +124,7 @@ import ErpHomeView from "../../components/business/erp/ErpHomeView";
 import ErpModuleOverview from "../../components/business/erp/ErpModuleOverview";
 const AppearancePanel = dynamic(() => import("../../components/business/erp/AppearancePanel"), { ssr: false, loading: () => null });
 import { useErpLayout } from "../../components/business/erp/useErpPrefs";
-import { ErpNavContext } from "../../components/business/erp/ErpNavContext";
+import { ErpNavContext, RecordSpotlight } from "../../components/business/erp/ErpNavContext";
 import { erpLayout } from "../../lib/navigation/erpModules";
 import WelcomeView from "../../components/business/WelcomeView";
 import DocumentList, { touchDocument } from "../../components/business/DocUx";
@@ -1720,7 +1720,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   );
   // Every screen, shared by both layouts: ERP mode frames exactly the same components.
   const pageContent = (
-    <BrandContext.Provider value={brandEff}><ErpNavContext.Provider value={erpNav}>
+    <BrandContext.Provider value={brandEff}><ErpNavContext.Provider value={erpNav}><RecordSpotlight />
       <OfflineBanner />
       <StepUpPrompt />
       <LicenseBanner orgId={orgId} status={licenseStatus} onOpenBilling={() => navigate("billing")} />

@@ -6,8 +6,9 @@
 // case is checked again right before anything is done, and how the outcome is confirmed afterwards.
 import { planAllows } from "../planGates.js";
 import { shortage, shortfall } from "./workflows/stock.js";
+import { bankMatch, unmatched, overdue } from "./workflows/finance.js";
 
-export const WORKFLOWS = [shortage, shortfall];
+export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue];
 const BY_KEY = new Map(WORKFLOWS.map((w) => [w.key, w]));
 if (BY_KEY.size !== WORKFLOWS.length) throw new Error("Two workflows share a key.");
 export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;

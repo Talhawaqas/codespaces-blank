@@ -14,34 +14,40 @@ import { toObjectId } from "../orgs.js";
 import { getBookkeeperCollections } from "./db.js";
 import { cents, fromCents, normInvoiceNo, normText, vendorSimilarity, comparableAmount, daysBetween, round4, clamp01 } from "./common.js";
 
-/** A payable or receivable, normalized from an existing record. `open` is what is still unallocated. */
-async function allocatedFor({ orgId, targetKind, targetId }) {
-  const { bkMatches } = await getBookkeeperCollections();
-  const rows = await bkMatches.find({ orgId: toObjectId(orgId), targetKind, targetId, status: { $in: ["SUGGESTED", "AUTO_MATCHED", "CONFIRMED", "RECONCILED"] }, allocation: { $gt: 0 } }).project({ allocation: 1, status: 1 }).toArray();
-  return rows.filter((r) => r.status !== "SUGGESTED").reduce((s, r) => s + r.allocation, 0);
+/** What is already allocated per target, read once: the same sums allocatedFor gave one target at a time. */
+async function allocations(orgId, ids) {
+  const { bkMatches } = await getBookkeeperCollections(); const out = new Map(); if (!ids.length) return out;
+  const rows = await bkMatches.aggregate([{ $match: { orgId: toObjectId(orgId), targetId: { $in: ids }, status: { $in: ["AUTO_MATCHED", "CONFIRMED", "RECONCILED"] }, allocation: { $gt: 0 } } }, { $group: { _id: { k: "$targetKind", i: "$targetId" }, sum: { $sum: "$allocation" } } }]).toArray();
+  for (const r of rows) out.set(`${r._id.k}:${r._id.i}`, r.sum); return out;
 }
 
-export async function loadCandidates({ orgId, txn }) {
+/** A payable or receivable, normalized from an existing record. `open` is what is still unallocated. */
+
+export async function loadCandidates({ orgId, txn, includeSettled = false }) {
   const c = await getBookkeeperCollections(); const oid = toObjectId(orgId); const out = [];
   const dept = txn.departmentId;
   if (txn.direction === "CREDIT") {
     const invs = await c.invoices.find({ orgId: oid, deletedAt: null, status: { $in: ["SENT", "OVERDUE", "PAID"] } }).sort({ issueDate: -1 }).limit(1500).toArray();
     const contacts = new Map((await c.crmContacts.find({ orgId: oid, _id: { $in: invs.map((i) => i.contactId).filter(Boolean) } }).project({ name: 1, company: 1, email: 1 }).toArray()).map((x) => [String(x._id), x]));
+    const al = await allocations(orgId, invs.map((i) => String(i._id)));
     for (const i of invs) {
-      const ct = contacts.get(String(i.contactId)); const alloc = await allocatedFor({ orgId, targetKind: "INVOICE", targetId: String(i._id) });
+      const ct = contacts.get(String(i.contactId)); const alloc = al.get(`INVOICE:${i._id}`) || 0;
       const total = Number(i.total); const open = i.status === "PAID" ? 0 : Math.max(0, fromCents(cents(total) - cents(alloc)));
       out.push({ kind: "INVOICE", id: String(i._id), party: ct?.company || ct?.name || "", number: i.invoiceNumber, total, open, currency: i.currency || "USD", date: String(i.issueDate || "").slice(0, 10), dueDate: i.dueDate ? String(i.dueDate).slice(0, 10) : null, poNumber: null, reference: null, departmentId: i.departmentId, status: i.status, alreadyPaid: i.status === "PAID" });
     }
     const docs = await c.bkDocuments.find({ orgId: oid, documentType: "CUSTOMER_INVOICE", status: { $in: ["EXTRACTED", "NEEDS_REVIEW", "PROCESSED"] } }).limit(1500).toArray();
-    for (const d of docs) { const total = d.fields?.total?.value; if (!(total > 0)) continue; const alloc = await allocatedFor({ orgId, targetKind: "BK_DOCUMENT", targetId: String(d._id) }); out.push({ kind: "BK_DOCUMENT", id: String(d._id), party: d.fields?.customer?.value || d.fields?.vendor?.value || "", number: d.fields?.invoiceNumber?.value || "", total, open: Math.max(0, fromCents(cents(total) - cents(alloc))), currency: d.fields?.currency?.value || "USD", date: d.fields?.invoiceDate?.value || d.createdAt.slice(0, 10), dueDate: d.fields?.dueDate?.value || null, poNumber: d.fields?.purchaseOrderNumber?.value || null, reference: d.fields?.paymentReference?.value || null, departmentId: d.departmentId, status: d.status }); }
+    const ad = await allocations(orgId, docs.map((d) => String(d._id)));
+    for (const d of docs) { const total = d.fields?.total?.value; if (!(total > 0)) continue; const alloc = ad.get(`BK_DOCUMENT:${d._id}`) || 0; out.push({ kind: "BK_DOCUMENT", id: String(d._id), party: d.fields?.customer?.value || d.fields?.vendor?.value || "", number: d.fields?.invoiceNumber?.value || "", total, open: Math.max(0, fromCents(cents(total) - cents(alloc))), currency: d.fields?.currency?.value || "USD", date: d.fields?.invoiceDate?.value || d.createdAt.slice(0, 10), dueDate: d.fields?.dueDate?.value || null, poNumber: d.fields?.purchaseOrderNumber?.value || null, reference: d.fields?.paymentReference?.value || null, departmentId: d.departmentId, status: d.status }); }
   } else {
     const docs = await c.bkDocuments.find({ orgId: oid, documentType: { $in: ["SUPPLIER_INVOICE", "RECEIPT", "DEBIT_NOTE"] }, status: { $in: ["EXTRACTED", "NEEDS_REVIEW", "PROCESSED"] } }).limit(2000).toArray();
-    for (const d of docs) { const total = d.fields?.total?.value; if (!(total > 0)) continue; const alloc = await allocatedFor({ orgId, targetKind: "BK_DOCUMENT", targetId: String(d._id) }); out.push({ kind: "BK_DOCUMENT", id: String(d._id), party: d.fields?.vendor?.value || "", number: d.fields?.invoiceNumber?.value || "", total, open: Math.max(0, fromCents(cents(total) - cents(alloc))), currency: d.fields?.currency?.value || "USD", date: d.fields?.invoiceDate?.value || d.createdAt.slice(0, 10), dueDate: d.fields?.dueDate?.value || null, poNumber: d.fields?.purchaseOrderNumber?.value || null, reference: d.fields?.paymentReference?.value || null, departmentId: d.departmentId, status: d.status }); }
+    const ad = await allocations(orgId, docs.map((d) => String(d._id)));
+    for (const d of docs) { const total = d.fields?.total?.value; if (!(total > 0)) continue; const alloc = ad.get(`BK_DOCUMENT:${d._id}`) || 0; out.push({ kind: "BK_DOCUMENT", id: String(d._id), party: d.fields?.vendor?.value || "", number: d.fields?.invoiceNumber?.value || "", total, open: Math.max(0, fromCents(cents(total) - cents(alloc))), currency: d.fields?.currency?.value || "USD", date: d.fields?.invoiceDate?.value || d.createdAt.slice(0, 10), dueDate: d.fields?.dueDate?.value || null, poNumber: d.fields?.purchaseOrderNumber?.value || null, reference: d.fields?.paymentReference?.value || null, departmentId: d.departmentId, status: d.status }); }
     const exps = await c.expenses.find({ orgId: oid, deletedAt: null, status: { $in: ["APPROVED", "PENDING_APPROVAL"] } }).sort({ expenseDate: -1 }).limit(1500).toArray();
-    for (const e of exps) { const alloc = await allocatedFor({ orgId, targetKind: "EXPENSE", targetId: String(e._id) }); out.push({ kind: "EXPENSE", id: String(e._id), party: e.vendor || "", number: "", total: e.amount, open: Math.max(0, fromCents(cents(e.amount) - cents(alloc))), currency: e.currency || "USD", date: String(e.expenseDate || "").slice(0, 10), dueDate: null, poNumber: null, reference: null, departmentId: e.departmentId, status: e.status }); }
+    const ae = await allocations(orgId, exps.map((e) => String(e._id)));
+    for (const e of exps) { const alloc = ae.get(`EXPENSE:${e._id}`) || 0; out.push({ kind: "EXPENSE", id: String(e._id), party: e.vendor || "", number: "", total: e.amount, open: Math.max(0, fromCents(cents(e.amount) - cents(alloc))), currency: e.currency || "USD", date: String(e.expenseDate || "").slice(0, 10), dueDate: null, poNumber: null, reference: null, departmentId: e.departmentId, status: e.status }); }
   }
   void dept;
-  return out.filter((x) => x.open > 0 || x.alreadyPaid);
+  return includeSettled ? out : out.filter((x) => x.open > 0 || x.alreadyPaid);
 }
 
 const txnText = (t) => normText(`${t.description || ""} ${t.reference || ""} ${t.counterparty || ""}`);

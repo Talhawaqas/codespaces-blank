@@ -7,7 +7,9 @@
 import { createHash } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { getOrgCollections } from "../orgs.js";
-import { canAccessDepartment, canManageOrg } from "../orgGates.js";
+import { canAccessDepartment, canManageOrg, canPrepareFinance } from "../orgGates.js";
+import { getBookkeeperCollections } from "../bookkeeper/db.js";
+import { confirmMatch, findConfirmation, proposeSettlements } from "../bookkeeper/reconcile.js";
 import { createTransfer, findTransferByOperation } from "../stock-control/transfers.js";
 import { requestFromRecommendation } from "../stock-control/replenish.js";
 import { createTaskFromProposal } from "../ai-record-creation.js";
@@ -93,6 +95,40 @@ export const ACTIONS = {
     },
   },
 
+  "bank.confirm_match": {
+    label: "Record the payment", record: "recorded payment",
+    validate(args) {
+      const bad = shape({ transactionId: isId, date: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v), direction: (v) => ["CREDIT", "DEBIT"].includes(v), amount: qty, currency: (v) => /^[A-Z]{3}$/.test(v), targets: (v) => Array.isArray(v) && v.length > 0 && v.length <= 10 })(args); if (bad) return bad;
+      const one = shape({ kind: (v) => ["INVOICE", "EXPENSE", "BK_DOCUMENT"].includes(v), id: isId, number: optional((v) => str(String(v), 120)), amount: qty }); for (const t of args.targets) { const e = one(t); if (e) return e; }
+      return args.targets.reduce((n, t) => n + Math.round(t.amount * 100), 0) > Math.round(args.amount * 100) ? "The parts add up to more than the bank line." : null;
+    },
+    async execute({ orgId, membership, actorEmail, args, operationId, origin }) {
+      const { bkTransactions, bkMatches } = await getBookkeeperCollections(); const o = oid(orgId); const t = await bkTransactions.findOne({ _id: oid(args.transactionId), orgId: o }); if (!t) return fail("The bank line can't be found.", 404);
+      if (!canPrepareFinance(membership) || !(canManageOrg(membership) || canAccessDepartment(membership, t.departmentId))) return fail("You don't have the finance role this needs.", 403);
+      // the link must still be exactly the one that was approved
+      const now = await bkMatches.find({ orgId: o, transactionId: t._id, status: { $in: ["SUGGESTED", "AUTO_MATCHED", "CONFIRMED"] } }).toArray(); const key = (k, id, n) => `${k}:${id}:${Math.round(n * 100)}`; const want = args.targets.map((x) => key(x.kind, x.id, x.amount)).sort().join(); const have = now.map((m) => key(m.targetKind, m.targetId, m.allocation)).sort().join();
+      const earlier = await findConfirmation({ orgId, operationId }); if (!earlier && want !== have) return fail("The bank line was matched to something else in the meantime.", 409, "CHANGED");
+      const r = await confirmMatch({ orgId, transactionId: args.transactionId, membership, actorEmail, note: `Action ${origin.actionNumber}`, operationId, origin }); if (r.error) return r;
+      return { receipt: this.toReceipt(args.transactionId, r), duplicate: !!r.duplicate };
+    },
+    toReceipt: (transactionId, r) => ({ ...receipt("PAYMENT", r.posted.payments[0], `Payment ${r.posted.payments[0].slice(-6).toUpperCase()}`, { view: "finance", section: "payments", id: r.posted.payments[0] }, { transactionId: sid(transactionId), payments: r.posted.payments }), createdAt: r.confirmedAt || nowIso() }),
+    async find({ orgId, operationId }) {
+      const r = await findConfirmation({ orgId, operationId }); if (!r) return null; const { bkTransactions, bkMatches } = await getBookkeeperCollections(); const o = oid(orgId);
+      // a lost answer may also have lost the "mark paid" proposal that follows a full payment; it is made at most once
+      const txn = await bkTransactions.findOne({ _id: oid(r.transactionId), orgId: o }); const matches = await bkMatches.find({ orgId: o, operationId }).toArray(); if (txn) await proposeSettlements({ orgId, txn, matches, actorEmail: matches[0]?.confirmedBy }).catch(() => null);
+      return this.toReceipt(r.transactionId, r);
+    },
+    async read({ orgId, receipt: rc, args }) {
+      const { payments, invoices, bkTransactions } = await getBookkeeperCollections(); const o = oid(orgId); const rows = await payments.find({ _id: { $in: (rc.payments || [rc.id]).map(oid) }, orgId: o, deletedAt: null }).toArray(); const t = await bkTransactions.findOne({ _id: oid(rc.transactionId), orgId: o });
+      if (!rows.length) return { state: "MISSING", label: "Payment not found", detail: "The recorded payment can't be found any more.", closed: true, ok: false };
+      if (t && ["REVERSED", "UNMATCHED"].includes(t.status)) return { state: "REVERSED", label: "Match reversed", detail: "Someone in finance took the match back. The recorded payment has to be reversed in Finance.", closed: true, ok: false };
+      const sum = Math.round(rows.reduce((n, p) => n + p.amount, 0) * 100) / 100; const want = Math.round(args.targets.reduce((n, x) => n + x.amount, 0) * 100) / 100; const base = { predicted: want, actual: sum, by: rows[0].createdByEmail };
+      const ids = args.targets.filter((x) => x.kind === "INVOICE").map((x) => oid(x.id)); const left = ids.length ? await invoices.countDocuments({ _id: { $in: ids }, orgId: o, status: { $ne: "PAID" } }) : 0;
+      if (left) return { ...base, state: "RECORDED", label: "Payment recorded", detail: "Recorded once in Finance. Marking the invoice as paid is a separate approval.", closed: false };
+      return { ...base, state: "SETTLED", label: ids.length ? "Recorded, invoice paid" : "Payment recorded", detail: ids.length ? "The payment is recorded and the invoice is marked paid." : "The payment is recorded once in Finance.", closed: true, ok: true };
+    },
+  },
+
   // The hand-over used by most modules: ONE internal task for the responsible person, linked to the record it is about.
   "task.open": {
     label: "Open a task", record: "task", holdsCase: true,
@@ -131,6 +167,7 @@ export async function validateCommand({ orgId, command }) {
   if (x.productId) { const p = await products.findOne({ _id: oid(x.productId), orgId: o, deletedAt: null }, { projection: { unit: 1, sku: 1 } }); if (!p) return "That product doesn't exist in this company."; if (x.sku && x.sku !== p.sku) return "That product code doesn't exist in this company."; if (x.unit !== (p.unit || "each")) return `This product is counted in ${p.unit || "each"}.`; }
   for (const k of ["fromWarehouseId", "toWarehouseId", "warehouseId"]) if (x[k] && !(await warehouses.findOne({ _id: oid(x[k]), orgId: o }, { projection: { _id: 1 } }))) return "That branch doesn't exist in this company.";
   if (x.supplierId && !(await suppliers.findOne({ _id: oid(x.supplierId), orgId: o }, { projection: { _id: 1 } }))) return "That supplier doesn't exist in this company.";
+  if (x.transactionId) { const { bkTransactions, invoices, expenses, bkDocuments } = await getBookkeeperCollections(); if (!(await bkTransactions.findOne({ _id: oid(x.transactionId), orgId: o }, { projection: { _id: 1 } }))) return "That bank line doesn't exist in this company."; for (const t of x.targets) if (!(await { INVOICE: invoices, EXPENSE: expenses, BK_DOCUMENT: bkDocuments }[t.kind].findOne({ _id: oid(t.id), orgId: o }, { projection: { _id: 1 } }))) return "That invoice or bill doesn't exist in this company."; }
   if (x.assigneeEmail && !(await memberByEmail(orgId, x.assigneeEmail))) return "That person isn't an active member of this company.";
   return null;
 }
