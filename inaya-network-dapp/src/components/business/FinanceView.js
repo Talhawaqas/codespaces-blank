@@ -119,7 +119,7 @@ function InvoicesTab({ orgId, email, departments }) {
         ) : (
           <div className="space-y-2">
             {filtered.map((inv) => (
-              <button key={inv.id} onClick={() => setSelected(inv)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
+              <button key={inv.id} data-record={inv.id} onClick={() => setSelected(inv)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{inv.invoiceNumber}</span>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">Due {new Date(inv.dueDate).toLocaleDateString()}</p>
@@ -454,7 +454,7 @@ function ExpensesTab({ orgId, email, departments }) {
         ) : (
           <div className="space-y-2">
             {filtered.map((e) => (
-              <button key={e.id} onClick={() => setSelected(e)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
+              <button key={e.id} data-record={e.id} onClick={() => setSelected(e)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{e.vendor}</span>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{e.category}</p>
@@ -739,7 +739,7 @@ function PaymentsTab({ orgId, departments }) {
                 </div>
                 <div className="space-y-1.5">
                   {g.payments.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-2.5">
+                    <div key={p.id} data-record={p.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-2.5">
                       <span className={p.direction === "INCOMING" ? "text-emerald-400 text-xs" : "text-red-400 text-xs"}>{p.direction === "INCOMING" ? "+" : "−"}{p.currency || "USD"} {p.amount.toFixed(2)}</span>
                       <span className="text-[var(--inaya-text-muted)] text-[11px] font-mono">{p.method || "—"} · {new Date(p.paymentDate).toLocaleDateString()}</span>
                       <StatusBadge status={p.status} />

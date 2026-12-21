@@ -61,6 +61,25 @@ export function useNavRecord() {
   return useContext(ErpNavContext).record || null;
 }
 
+/** Shows which line of a list a link points at: scrolls to the element marked data-record="<id>" and outlines it for a while.
+ *  The list may still be loading, so it looks for a few seconds. A record the person can't see simply isn't there. */
+export function RecordSpotlight() {
+  const { record, section } = useContext(ErpNavContext);
+  useEffect(() => {
+    if (!record || !/^[A-Za-z0-9_-]{6,64}$/.test(record)) return undefined;
+    let el = null; let off = null; let tries = 0;
+    const timer = setInterval(() => {
+      el = document.querySelector(`[data-record="${record}"]`); tries += 1;
+      if (!el) { if (tries > 40) clearInterval(timer); return; }
+      clearInterval(timer);
+      el.scrollIntoView({ block: "center" }); el.style.outline = "2px solid var(--inaya-accent, #d4a24c)"; el.style.outlineOffset = "2px"; el.setAttribute("aria-current", "true");
+      off = setTimeout(() => { el.style.outline = ""; el.style.outlineOffset = ""; el.removeAttribute("aria-current"); }, 8000);
+    }, 200);
+    return () => { clearInterval(timer); if (off) clearTimeout(off); if (el) { el.style.outline = ""; el.style.outlineOffset = ""; el.removeAttribute("aria-current"); } };
+  }, [record, section]);
+  return null;
+}
+
 /** True in ERP mode, where the task panel replaces a screen's own tab bar. */
 export function useErpTabsHidden() {
   return useContext(ErpNavContext).erp;

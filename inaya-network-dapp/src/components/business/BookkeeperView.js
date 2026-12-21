@@ -6,17 +6,18 @@
 // Reports (with read-only what-if), Settings. Real calls to /api/orgs/finance/bookkeeper/*; the server enforces every permission; nothing is
 // computed or simulated in the browser, and no savings figures are shown.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EmptyState from "../EmptyState";
 import { Note } from "./nas/ui";
 import { OverviewPanel, TransactionsPanel, DocumentsPanel } from "./bookkeeper/panels";
 import { ReviewPanel, ReconciliationPanel, SourcesPanel, RulesPanel, ReportsPanel, SettingsPanel } from "./bookkeeper/panels2";
-import { useErpSection } from "./erp/ErpNavContext";
+import { useErpSection, useNavRecord } from "./erp/ErpNavContext";
 
 const TABS = [["overview", "Overview"], ["transactions", "Transactions"], ["documents", "Invoices & receipts"], ["review", "Review queue"], ["reconciliation", "Reconciliation"], ["sources", "Sources"], ["rules", "Rules"], ["reports", "Reports"], ["settings", "Policy"]];
 
 export default function BookkeeperView({ orgId, canManage, canAdmin, hasFinance = true }) {
   const [tab, setTab] = useErpSection("overview", TABS); const [openTxn, setOpenTxn] = useState(null);
+  const linked = useNavRecord(); useEffect(() => { if (linked && tab === "transactions") setOpenTxn(linked); /* a link to one bank line (?record=) */ }, [linked, tab]);
   if (!hasFinance) return <EmptyState title="No access to AI Bookkeeper" description="Ask an organization owner or admin to give you a Finance role." />;
   const goTxn = (id) => { setOpenTxn(id); setTab("transactions"); };
   return (

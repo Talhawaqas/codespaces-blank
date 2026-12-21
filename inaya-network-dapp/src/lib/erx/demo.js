@@ -13,12 +13,10 @@ import { ccol, K, FLAG, oid, sid, fail, ensureErxIndexes, mutateSettings, auditA
 import { addDays } from "./shortage.js";
 
 export const STORY = { sku: "MLK-CTN", branch: "Riverside store", left: 18, perDay: 6, days: 7, lead: 4, safety: 6, transit: 1, source: 52, sourceSafety: 10, setAside: 6, pack: 6, price: 28.8 };
-/** Extra fixtures registered by other workflow packs: async ({ orgId, o, owner, presenter, now }) => void. */
-const PACKS = []; export const registerDemoPack = (fn) => PACKS.push(fn);
 
 async function clearStory(o) {
   const c = await getOrgCollections(); const cal = await ccol(); const p = await c.products.findOne({ orgId: o, sku: STORY.sku });
-  await cal.deleteMany({ orgId: o, kind: { $in: Object.values(K) } });
+  await cal.deleteMany({ orgId: o, kind: { $in: Object.values(K) } }); await c.tasks.deleteMany({ orgId: o, "origin.source": "inaya-action" });
   if (!p) return; const pid = p._id;
   await Promise.all([cal.deleteMany({ orgId: o, kind: "i_transfer", "lines.productId": pid }), cal.deleteMany({ orgId: o, kind: "i_supplier_item", productId: pid }), c.stockMovements.deleteMany({ orgId: o, productId: pid }), c.stockLevels.deleteMany({ orgId: o, productId: pid }), c.purchaseRequests.deleteMany({ orgId: o, reorderForProductId: pid }), c.salesOrders.deleteMany({ orgId: o, "lines.productId": pid })]);
   await c.products.deleteOne({ _id: pid, orgId: o });
@@ -40,6 +38,7 @@ export async function seedStory({ orgId, ownerEmail, presenter = null, now = new
   if (buyer) { const so = await createSalesOrder({ orgId: sid(o), membership: owner, actorEmail: ownerEmail, departmentId: sid(main.departmentId), contactId: sid(buyer._id), warehouseId: sid(main._id), currency: "USD", notes: "Weekly standing order", lines: [{ productId: sid(pid), quantity: STORY.setAside, unitPrice: 34.9 }] }); if (so.error) return fail(`Demo order: ${so.error}`, 500); const ok = await transitionSalesOrder({ orgId: sid(o), orderId: so.order.id, action: "confirm", membership: owner, actorEmail: ownerEmail }); if (ok.error) return fail(`Demo order: ${ok.error}`, 500); }
   await c.orgs.updateOne({ _id: o, isDemo: true }, { $set: { [`features.${FLAG}`]: true } });
   const s = await mutateSettings(sid(o), ownerEmail, (v) => ({ ...v, stop: { on: false }, policyManagers: presenter ? [presenter] : [], workflows: { "inventory.shortage": { mode: "APPROVE", config: { transitDays: STORY.transit } }, "procurement.shortfall": { mode: "APPROVE" } } })); if (s.error) return s;
+  const { PACKS } = await import("./demo-packs.js"); // more fixtures: bank lines, orders, staff
   for (const pack of PACKS) await pack({ orgId: sid(o), o, owner, presenter, now, tz, today });
   // the finding is already there when the presenter opens the company
   await (await import("./engine.js")).scanCompany({ orgId: sid(o) });

@@ -23,6 +23,12 @@ const SUGGESTIONS = [
   "Help me create a purchase order",
 ];
 
+/** A link to a screen of this workspace ("/business?view=...") is clickable; everything else stays plain text. */
+function withScreenLinks(text) {
+  if (typeof text !== "string" || !text.includes("/business?view=")) return text;
+  return text.split(/(\/business\?view=[A-Za-z0-9&=_-]+)/g).map((part, i) => (i % 2 ? <a key={i} href={part} className="underline font-bold">Open it</a> : part));
+}
+
 export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskChange, voiceEnabled = false, autoOpen = true }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
@@ -168,7 +174,7 @@ export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskC
                 m.role === "user" ? "bg-gradient-to-r from-violet-400 to-[#00f2fe] text-[#060913] font-semibold" : "bg-white/[0.04] border border-white/10 text-[var(--inaya-text-primary)]"
               }`}
             >
-              {m.content}
+              {withScreenLinks(m.content)}
             </div>
           </div>
         ))}
