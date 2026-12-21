@@ -94,9 +94,25 @@ only the real failures. Then open Business Workspace's S3-Compatible Storage pan
 the destination bucket to confirm the objects actually landed in Inaya's own storage/
 encryption/redundancy pipeline, not just a local acknowledgment.
 
+## 7a. Resume and progress
+
+- **Resume mid-file.** Files of 4 MB or more go up in 4 MB parts. Each finished part is written
+  to `<manifest>.parts` straight away. If the run stops (network drop, laptop sleep, Ctrl+C),
+  re-running the same command reads the source again only from the first missing part
+  (a ranged read), sends the remaining parts, and completes the upload. If the source file
+  changed in between (different size or ETag), that file starts again from the beginning, so
+  old and new bytes never mix.
+- **Progress and ETA.** The agent lists the source first, then shows one live line on a
+  terminal: percentage, objects done, bytes done, speed and time remaining. Bytes that were
+  already on Inaya (skipped files, resumed parts) count toward "done" but not toward the
+  speed, so the ETA reflects real throughput. In a log file or CI, the same line is printed
+  every 15 seconds. `--no-progress` turns it off; `--no-scan` skips the up-front listing.
+
 ## 8. Known Limitations
 
-- Not (yet) a resumable *interruption-safe* transfer at the byte level — resumability is at the
-  per-object granularity (an in-flight object that's interrupted is retried whole on the next
-  run, not resumed mid-upload).
-- No progress bar / ETA — output is a real-time per-object log plus a final summary.
+- Byte-level resume covers objects of 4 MB and up (uploaded in 4 MB parts, each part
+  checkpointed in `<manifest>.parts`). Objects under 4 MB are sent in one request and, if
+  interrupted, are simply sent again (at most 4 MB repeated).
+- The progress bar's totals and ETA need the source listing up front. With `--objects`
+  (exact keys) or `--no-scan`, sizes aren't known in advance, so the line shows bytes done
+  and speed but no percentage or ETA.

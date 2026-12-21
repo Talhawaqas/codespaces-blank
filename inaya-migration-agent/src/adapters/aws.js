@@ -33,8 +33,12 @@ export function createAwsSource({ region, accessKeyId, secretAccessKey, sessionT
 
     /** Returns { body, contentType, sizeBytes } -- body is a real Node
      *  Readable stream, so large objects never load fully into memory. */
-    async getObject({ key }) {
-      const resp = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    async getObject({ key, range }) {
+      // `range` ({ start, end }, inclusive) reads one slice of the object --
+      // used to resume a large upload from the first part that is missing.
+      const resp = await client.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key, ...(range ? { Range: `bytes=${range.start}-${range.end}` } : {}) })
+      );
       return { body: resp.Body, contentType: resp.ContentType || "application/octet-stream", sizeBytes: resp.ContentLength };
     },
   };
