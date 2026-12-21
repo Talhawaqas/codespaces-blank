@@ -14,6 +14,7 @@ import { recordStockMovement, reserveStock, releaseStock, withStockTransaction, 
 import { logOrgActivity } from "../org-activity-log.js";
 import { ccol, nextNumber, ensureCommerceIndexes } from "../commerce/store.js";
 import { TRANSFER_KIND } from "./availability.js";
+import { ensureOperationIndexes, cleanOperationId, isDuplicateOperation } from "../operations.js";
 
 const r6 = (n) => Math.round(n * 1e6) / 1e6;
 const fail = (error, status = 400, code) => ({ error, status, ...(code ? { code } : {}) });
@@ -22,15 +23,27 @@ const nowIso = () => new Date().toISOString();
 
 export function transferView(t, names = {}) {
   return { id: String(t._id), number: t.number, status: t.status, fromWarehouseId: String(t.fromWarehouseId), toWarehouseId: String(t.toWarehouseId), from: names[String(t.fromWarehouseId)] || null, to: names[String(t.toWarehouseId)] || null,
-    neededBy: t.neededBy || null, note: t.note || null, requestedBy: t.requestedBy, approvedBy: t.approvedBy || null, dispatchedBy: t.dispatchedBy || null, createdAt: t.createdAt,
+    neededBy: t.neededBy || null, note: t.note || null, requestedBy: t.requestedBy, approvedBy: t.approvedBy || null, dispatchedBy: t.dispatchedBy || null, createdAt: t.createdAt, ...(t.origin ? { origin: t.origin } : {}),
     lines: t.lines.map((l) => ({ productId: String(l.productId), sku: l.sku, name: l.name, quantity: l.quantity, reservedQty: l.reservedQty || 0, dispatchedQty: l.dispatchedQty || 0, receivedQty: l.receivedQty || 0, shortQty: l.shortQty || 0, damagedQty: l.damagedQty || 0, open: r6((l.dispatchedQty || 0) - (l.receivedQty || 0) - (l.shortQty || 0) - (l.damagedQty || 0)), discrepancies: l.discrepancies || [] })),
     history: (t.history || []).slice(-30) };
 }
 async function load(orgId, id, session = null) { const c = await ccol(); return c.findOne({ _id: toObjectId(id), orgId: toObjectId(orgId), kind: TRANSFER_KIND }, { session }); }
 const log = (orgId, t, actorEmail, action, metadata = {}) => logOrgActivity({ orgId: toObjectId(orgId), recordType: "STOCK_TRANSFER", recordId: t._id, actorEmail, action, previousState: null, newState: null, metadata: { number: t.number, ...metadata } }).catch(() => {});
 
+/** The transfer a given operation created, or null. A caller that lost the answer looks here before it retries. */
+export async function findTransferByOperation({ orgId, operationId }) {
+  const c = await ccol(); const { warehouses } = await getOrgCollections(); const o = toObjectId(orgId);
+  const t = await c.findOne({ orgId: o, kind: TRANSFER_KIND, operationId: String(operationId) }); if (!t) return null;
+  const names = Object.fromEntries((await warehouses.find({ _id: { $in: [t.fromWarehouseId, t.toWarehouseId] }, orgId: o }, { projection: { name: 1 } }).toArray()).map((w) => [String(w._id), w.name]));
+  return transferView(t, names);
+}
+
+/** Optional input.operationId (ERX SOW 4.5): the same id always returns the same transfer, never a second one.
+ *  Optional input.origin: { source, actionId, authorizedBy, policy } -- shown on the transfer so it leads back to its action. */
 export async function createTransfer({ orgId, membership, actorEmail, input }) {
   const { warehouses, products } = await getOrgCollections(); const o = toObjectId(orgId);
+  const operationId = cleanOperationId(input.operationId); if (operationId?.error) return operationId;
+  if (operationId) { await ensureOperationIndexes(); const prior = await findTransferByOperation({ orgId, operationId }); if (prior) return { transfer: prior, duplicate: true }; }
   const from = await warehouses.findOne({ _id: toObjectId(input.fromWarehouseId), orgId: o }); const to = await warehouses.findOne({ _id: toObjectId(input.toWarehouseId), orgId: o });
   if (!from || !to) return fail("Choose both locations.", 404);
   if (String(from._id) === String(to._id)) return fail("The two locations must be different.");
@@ -44,9 +57,11 @@ export async function createTransfer({ orgId, membership, actorEmail, input }) {
     lines.push({ productId: p._id, sku: p.sku, name: p.name, quantity: q });
   }
   await ensureCommerceIndexes(); const c = await ccol(); const now = nowIso();
-  const doc = { orgId: o, kind: TRANSFER_KIND, number: `TR-${String(await nextNumber(orgId, "stock_transfer")).padStart(5, "0")}`, status: "REQUESTED", fromWarehouseId: from._id, toWarehouseId: to._id, lines, neededBy: input.neededBy || null, note: String(input.note || "").slice(0, 300) || null, requestedBy: actorEmail, createdAt: now, updatedAt: now, history: [{ to: "REQUESTED", by: actorEmail, at: now }] };
-  const r = await c.insertOne(doc);
-  await log(orgId, { ...doc, _id: r.insertedId }, actorEmail, "TRANSFER_REQUESTED", { lines: lines.length });
+  const doc = { orgId: o, kind: TRANSFER_KIND, number: `TR-${String(await nextNumber(orgId, "stock_transfer")).padStart(5, "0")}`, status: "REQUESTED", fromWarehouseId: from._id, toWarehouseId: to._id, lines, neededBy: input.neededBy || null, note: String(input.note || "").slice(0, 300) || null, requestedBy: actorEmail, createdAt: now, updatedAt: now, history: [{ to: "REQUESTED", by: actorEmail, at: now }], ...(operationId ? { operationId } : {}), ...(input.origin ? { origin: input.origin } : {}) };
+  let r;
+  try { r = await c.insertOne(doc); }
+  catch (e) { if (operationId && isDuplicateOperation(e)) return { transfer: await findTransferByOperation({ orgId, operationId }), duplicate: true }; throw e; }
+  await log(orgId, { ...doc, _id: r.insertedId }, actorEmail, "TRANSFER_REQUESTED", { lines: lines.length, ...(input.origin ? { origin: input.origin } : {}) });
   return { transfer: transferView({ ...doc, _id: r.insertedId }, { [String(from._id)]: from.name, [String(to._id)]: to.name }) };
 }
 

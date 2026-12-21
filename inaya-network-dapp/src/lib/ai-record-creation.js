@@ -14,6 +14,7 @@ import { ObjectId } from "mongodb";
 import { getOrgCollections, canAccessDepartment, toObjectId } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { notifyTaskAssigned } from "./business-notify.js";
+import { ensureOperationIndexes, cleanOperationId, isDuplicateOperation } from "./operations.js";
 
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 const CONTACT_TYPES = ["LEAD", "CUSTOMER"];
@@ -27,7 +28,11 @@ async function assertAssignee(orgObjectId, email, departmentId) {
   return null;
 }
 
-export async function createTaskFromProposal({ orgId, projectId, title, description, priority, assigneeEmail, dueDate, actorEmail }) {
+/** Optional (ERX SOW 4.5): operationId makes the call repeatable (same id -> same task); `origin` links the task back to the
+ *  record it is about; visibility "PRIVATE" limits it to the creator, the assignee, owners and admins. */
+export async function createTaskFromProposal({ orgId, projectId, title, description, priority, assigneeEmail, dueDate, actorEmail, operationId: rawOp = null, origin = null, visibility = null, via = "approved AI action request" }) {
+  const operationId = cleanOperationId(rawOp); if (operationId?.error) return operationId;
+  if (operationId) { await ensureOperationIndexes(); const { tasks: tk } = await getOrgCollections(); const prior = await tk.findOne({ orgId: toObjectId(orgId), operationId }); if (prior) return { task: prior, duplicate: true }; }
   const cleanTitle = String(title || "").trim();
   if (!cleanTitle) return { error: "Task title is required.", status: 400 };
   if (!ObjectId.isValid(String(projectId))) return { error: "Invalid project.", status: 400 };
@@ -46,10 +51,13 @@ export async function createTaskFromProposal({ orgId, projectId, title, descript
     status: "TODO", priority: PRIORITIES.includes(priority) ? priority : "MEDIUM",
     assigneeEmail: assignee, dueDate: dueDate || null,
     createdByEmail: actorEmail, createdAt: now, updatedAt: now, completedAt: null, deletedAt: null,
+    ...(operationId ? { operationId } : {}), ...(origin ? { origin } : {}), ...(visibility === "PRIVATE" ? { visibility: "PRIVATE" } : {}),
   };
-  const r = await tasks.insertOne(doc);
+  let r;
+  try { r = await tasks.insertOne(doc); }
+  catch (e) { if (operationId && isDuplicateOperation(e)) return { task: await tasks.findOne({ orgId: orgObjectId, operationId }), duplicate: true }; throw e; }
   const task = { ...doc, _id: r.insertedId };
-  await logOrgActivity({ orgId: orgObjectId, recordType: "TASK", recordId: r.insertedId, actorEmail, action: "TASK_CREATED", previousState: null, newState: "TODO", metadata: { via: "approved AI action request" } });
+  await logOrgActivity({ orgId: orgObjectId, recordType: "TASK", recordId: r.insertedId, actorEmail, action: "TASK_CREATED", previousState: null, newState: "TODO", metadata: { via, ...(origin?.actionNumber ? { action: origin.actionNumber } : {}) } });
   await notifyTaskAssigned({ orgId, task, actorEmail, assignedAt: now });
   return { task };
 }

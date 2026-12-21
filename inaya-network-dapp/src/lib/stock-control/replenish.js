@@ -154,12 +154,18 @@ export async function requestFromRecommendation({ orgId, membership, actorEmail,
   const p = await products.findOne({ _id: oid(input.productId), orgId: o, deletedAt: null }); if (!p) return { error: "Product not found.", status: 404 };
   const q = Number(input.quantity); if (!(q > 0)) return { error: "Quantity must be positive.", status: 400 };
   const now = new Date().toISOString();
+  // Optional operationId (ERX SOW 4.5): the same id always returns the same request.
+  const { ensureOperationIndexes, cleanOperationId, isDuplicateOperation } = await import("../operations.js");
+  const operationId = cleanOperationId(input.operationId); if (operationId?.error) return operationId;
+  if (operationId) { await ensureOperationIndexes(); const prior = await purchaseRequests.findOne({ orgId: o, operationId }); if (prior) return { request: { id: String(prior._id), status: prior.status }, created: false, duplicate: true }; }
   const open = await purchaseRequests.findOne({ orgId: o, reorderForProductId: p._id, status: { $in: ["DRAFT", "PENDING_APPROVAL", "APPROVED"] }, deletedAt: null });
   if (open) return { request: { id: String(open._id), status: open.status }, created: false };
   const doc = { orgId: o, departmentId: p.departmentId, supplierId: input.supplierId ? oid(input.supplierId) : null, title: `Reorder: ${p.sku} — ${p.name}`, description: String(input.explanation || "").slice(0, 2000) || `Replenishment suggestion: ${q}.`,
     estimatedCost: Number.isFinite(Number(input.unitPrice)) ? Math.round(Number(input.unitPrice) * q * 100) / 100 : null, status: "DRAFT", reorderForProductId: p._id, reorderQuantity: q, reorderWarehouseId: input.warehouseId ? oid(input.warehouseId) : null, reorderSource: "replenishment",
-    createdByEmail: actorEmail, createdAt: now, updatedAt: now, deletedAt: null };
-  const r = await purchaseRequests.insertOne(doc);
+    createdByEmail: actorEmail, createdAt: now, updatedAt: now, deletedAt: null, ...(operationId ? { operationId } : {}), ...(input.origin ? { origin: input.origin } : {}) };
+  let r;
+  try { r = await purchaseRequests.insertOne(doc); }
+  catch (e) { if (operationId && isDuplicateOperation(e)) { const prior = await purchaseRequests.findOne({ orgId: o, operationId }); return { request: { id: String(prior._id), status: prior.status }, created: false, duplicate: true }; } throw e; }
   await logOrgActivity({ orgId: o, recordType: "PURCHASE_REQUEST", recordId: r.insertedId, actorEmail, action: "REORDER_DRAFTED", previousState: null, newState: "DRAFT", metadata: { productId: String(p._id), quantity: q, source: "replenishment" } }).catch(() => {});
   return { request: { id: String(r.insertedId), status: "DRAFT" }, created: true };
 }
