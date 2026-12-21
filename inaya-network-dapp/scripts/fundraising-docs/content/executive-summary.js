@@ -8,7 +8,7 @@ export const executiveSummary = {
     kicker: "Sovereign Storage DePIN",
     title: "INAYA NETWORK",
     badge: "One-Page Executive Summary",
-    date: "October 2026",
+    date: "December 2026",
   },
   columns: [
     [
@@ -34,7 +34,7 @@ export const executiveSummary = {
           "Knowledge Base covering DePIN, encryption, and digital sovereignty",
           "Staking interface and business/pricing flows implemented",
           "Full interactive Proof-of-Storage scheduled for mainnet",
-          "Also live: a decentralized Security Layer, an Oracle & Automation Layer, Inaya Learn, an Investor Data Room, two desktop apps, four AI assistants, and a Sovereign Enterprise OS tying it all together (identity, notifications, search, trust/health, multi-window desktop)",
+          "Also live: a decentralized Security Layer, an Oracle & Automation Layer, Inaya Learn, an Investor Data Room, desktop apps for Windows, Mac and Linux, four AI assistants, and a Sovereign Enterprise OS tying it all together (identity, notifications, search, trust/health, multi-window desktop)",
           // Additive, September–October 2026 — factual, hedged (hybrid not
           // quantum-safe; mesh not SFU; local-only), off by default.
           "Sept–Oct 2026: a Trust Center, Node Operator Dashboard, Entra/AD identity + MSP, AI Bookkeeper, Managed DB/AI-ML Studio, Secure Chat/Notes/Sharing, post-quantum keys, Meet, and Sovereign Infrastructure (bring-your-own-hardware VMs, AWS CLI, Kubernetes) — testnet only",
@@ -43,7 +43,7 @@ export const executiveSummary = {
         // deliberately prose, not more bullets, to keep this a compression
         // exercise rather than an expansion of the one-page format.
         trailer:
-          "Inaya now operates two connected engines: the DePIN storage protocol above, and a Business OS SaaS layer — document management, real business operations (tasks, CRM, procurement, inventory), and a Finance & HR layer, all on one permission foundation — built on the same infrastructure. Shipped and functional on web and mobile; proving repeated business usage and willingness to pay is the next milestone, not yet an established result. In November 2026 Inaya Business OS became Inaya Business OS, a Business Operations Platform, and added Inaya Commerce: a point of sale with offline selling (Beta), stock control across branches, loyalty and gift cards, and an Inaya web store with two-way Shopify and WooCommerce sync — back office, front office and online selling on the same stock and books.",
+          "Inaya now operates two connected engines: the DePIN storage protocol above, and a Business OS SaaS layer — document management, real business operations (tasks, CRM, procurement, inventory), and a Finance & HR layer, all on one permission foundation — built on the same infrastructure. Shipped and functional on web and mobile; proving repeated business usage and willingness to pay is the next milestone, not yet an established result. In November 2026 the Business Workspace was renamed Inaya Business OS, a Business Operations Platform, and added Inaya Commerce: a point of sale with offline selling (Beta), stock control across branches, loyalty and gift cards, and an Inaya web store with two-way Shopify and WooCommerce sync — back office, front office and online selling on the same stock and books.",
       },
     ],
     [
@@ -53,7 +53,7 @@ export const executiveSummary = {
       },
       {
         heading: "Team",
-        body: "Talha Waqas (Founder & CTO), Yakub Adnan (Co-Founder & Growth Lead), Fibha Urooj (CFO). Founder-led with AI-assisted development driving extremely high execution velocity — a full product surface and developer platform shipped within four months of founding. Expanding the broader team is a core use of proceeds.",
+        body: "Talha Waqas (Founder & CTO), Yakub Adnan (Co-Founder & Growth Lead), Fibha Urooj (CFO), Umer Farooq Awan (Finance & Sales Operations Lead). Founder-led with AI-assisted development driving extremely high execution velocity — a full product surface and developer platform shipped within four months of founding. Expanding the broader team is a core use of proceeds.",
       },
       {
         heading: "Fundraising Objective",

@@ -15,7 +15,7 @@ export const mainframeLegacyGuide = {
     kicker: "MAINFRAME & LEGACY DATA ACCESS VIRTUALIZATION",
     title: "Query Your Legacy and Mainframe Data Live, with Standard SQL",
     subtitle: "A step-by-step guide for pilot IT/ops teams: connect a data source, publish it as a virtual schema, and query it in real time through Inaya's REST API, real JDBC driver, or real ODBC driver -- without moving the data or replacing the source system.",
-    docLine: "Pilot Guide - Mainframe & Legacy Data Access Virtualization - October 2026",
+    docLine: "Pilot Guide - Mainframe & Legacy Data Access Virtualization - Updated December 2026",
   },
   docId: "INAYA-PILOT-MAINFRAME-2026",
   sections: [
@@ -33,8 +33,8 @@ export const mainframeLegacyGuide = {
           rows: [
             ["Relational reference connector (SQL databases)", "Live -- real connection, real metadata discovery, real SQL execution"],
             ["RMS / OpenVMS", "Live -- proven against a genuine VSI OpenVMS x86-64 instance over SSH + DCL. Text-organized sequential files are read today; fixed-format binary and indexed files need a compiled OpenVMS-side reader, not yet built"],
-            ["Adabas", "Not yet available -- a real Adabas & Natural Community Edition test environment is running, but the connector itself isn't written yet"],
-            ["VSAM / IMS", "Not yet available -- both require a genuine z/OS environment and are deferred as a future feature, not attempted with a fake stand-in"],
+            ["Adabas", "Available (December 2026) -- read-only, connects directly over Adabas TCP with no Software AG software needed on your side; verified against a real Adabas Community Edition database, including multi-value fields and periodic groups. SQL runs over the records it reads."],
+            ["VSAM / IMS", "Available for unloaded files (December 2026) -- reads VSAM and IMS data you unload (for example with IDCAMS REPRO) from SFTP, FTP, FTPS or z/OS FTP, decoded with your COBOL copybook (EBCDIC, packed and zoned numbers, REDEFINES, OCCURS DEPENDING ON). IMS segments become one table each, joinable to their parent. Live VSAM/IMS access (CICS, z/OS Connect, IMS Connect) is not built, as there is no z/OS system to test against."],
           ],
         },
       ],
@@ -136,7 +136,7 @@ export const mainframeLegacyGuide = {
         {
           type: "note",
           label: "Not yet available this pilot.",
-          text: "Adabas, VSAM and IMS connectors are not yet built (Adabas's test environment is ready; VSAM/IMS need a genuine z/OS environment and are a deferred future feature). Write-back (INSERT/UPDATE/DELETE) and federated cross-source joins are explicitly phase-gated for a later release -- this pilot is read-only, single-source-per-query. Power BI and Excel validation needs a licensed install and an admin-registered ODBC driver on your own machine; we have not yet run that validation ourselves and will do so together with your pilot team rather than claim it in advance.",
+          text: "Live VSAM and IMS access is not built (unloaded files are supported, see above), because it needs a genuine z/OS environment. Write-back (INSERT/UPDATE/DELETE) and federated cross-source joins are explicitly phase-gated for a later release -- this pilot is read-only, single-source-per-query. Power BI and Excel validation needs a licensed install and an admin-registered ODBC driver on your own machine; we have not yet run that validation ourselves and will do so together with your pilot team rather than claim it in advance.",
         },
       ],
     },

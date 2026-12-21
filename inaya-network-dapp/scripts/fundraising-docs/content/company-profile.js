@@ -17,7 +17,7 @@ export const companyProfile = {
     kicker: "CORPORATE PROFILE",
     title: "Inaya Network",
     subtitle: "Re-establishing absolute client-side data sovereignty — Web3 infrastructure and DePIN, built on BNB Chain.",
-    docLine: "Document INAYA-PROFILE-2026-V2 · Classification Public · November 2026",
+    docLine: "Document INAYA-PROFILE-2026-V2 · Classification Public · Updated 21 December 2026",
   },
   docId: "INAYA-PROFILE-2026-V2",
   sections: [
@@ -72,7 +72,7 @@ export const companyProfile = {
             "Inaya Learn — an educational video platform with an AI tutor, on web and mobile.",
             "Investor Data Room — access-controlled document sharing with per-visitor engagement analytics.",
             "Mobile app — a full superset of the web dApp's features, plus Business OS, Learn, and Security.",
-            "Two native desktop apps (Windows + Linux) — one for Inaya Business OS, one for the main dApp.",
+            "Native desktop apps for Windows, Mac and Linux — Inaya Business OS, the main dApp, the Inaya Node app for node operators, and the Inaya Migration Agent for moving files from AWS, Azure or Google Cloud into Inaya.",
             "Developer SDK & CLI — the custody-sdk client library plus a published node-operator daemon.",
             "Four purpose-built AI assistants (Docs, Business, Security, Learn) — Gemini-powered, each with a guardrail philosophy suited to its job; Docs, Security, and Learn are grounded by a shared RAG (retrieval-augmented generation) layer over a real, re-ingestable content index on MongoDB Atlas.",
             "Oracle & Automation Layer — an on-chain data registry and a self-operating keeper that executes pre-approved contract actions automatically, live on BSC Testnet.",
@@ -94,8 +94,9 @@ export const companyProfile = {
             "Vertical Sovereign OS products — purpose-built editions of the same Business OS foundation for Healthcare & Legal, Financial Services & Regulated Enterprise, and Government & Public Sector customers, each adding the compliance workflows and record types that vertical actually needs rather than a generic one-size-fits-all SaaS layer.",
             "Sovereign Infrastructure — bring-your-own-hardware compute: a customer connects their own server and runs real virtual machines, block storage, and private networking on it from Inaya Business OS, with a working subset of AWS CLI compatibility, a real HAProxy load balancer, and real Kubernetes (k3s) on guest VMs this stage creates — each verified against real hardware. GPU passthrough, full AWS coverage, and TPM-backed execution remain explicitly out of scope today.",
             "Appointments & Email Marketing — a public booking page with team calendars, email reminders, Google/Outlook sync without a paid API, and CRM logging of every meeting; plus approved email campaigns and follow-up sequences to CRM segments with one-click unsubscribe and automatic suppression of bounces and complaints.",
-            "Hospitality OS — an industry edition for restaurants, cafes and caterers: tables, reservations that refuse double bookings, an online booking page, guests as CRM contacts, menus with allergens, recipes from Inventory, wastage, stock counts, rosters and daily checklists. Not yet linked to Inaya's point of sale, which launched separately in November 2026.",
-            "Business OS public launch on 1 January 2027 — packages paid by NayaPay or bank transfer against numbered invoices, a one-click ZIP download of all company data, daily encrypted backups, and a support assistant in the Help panel that fixes common account problems.",
+            "Hospitality OS — an industry edition for restaurants, cafes and caterers: tables, reservations that refuse double bookings, an online booking page, guests as CRM contacts, menus with allergens, recipes from Inventory, wastage, stock counts, rosters and daily checklists. Since December 2026 it is linked to Inaya's point of sale: till sales use each dish's recipe to reduce ingredient stock, with a kitchen display, table QR ordering and booking deposits through the restaurant's own Stripe or Safepay account.",
+            "Business OS public launch on 1 January 2027 — packages paid by NayaPay or bank transfer against numbered invoices (with a card payment link for USD, EUR and GBP invoices), price lists in USD, EUR, GBP and PKR, a one-click ZIP download of all company data, daily encrypted backups with a second copy, a public status page, and a support assistant in the Help panel that fixes common account problems and can read screenshots and short videos with the user's permission.",
+            "December 2026 — Switch to Inaya (move a company's customers, suppliers, products, open invoices and bills, sales history and documents from its old system in one go), data import from CSV or Excel, a Customization Studio for each company's brand and custom fields, tablet and offline till support, quality-controlled stock with explainable available-to-promise, and payroll rules for Saudi Arabia and Qatar.",
           ],
         },
       ],
@@ -123,6 +124,13 @@ export const companyProfile = {
           name: "Fibha Urooj — CFO",
           paragraphs: [
             "B.Com in Accounting & Finance. Leads financial planning, budgeting, compliance, and operational finance — building the financial foundation supporting Inaya Network's long-term growth.",
+          ],
+        },
+        {
+          type: "profile",
+          name: "Umer Farooq Awan — Finance & Sales Operations Lead",
+          paragraphs: [
+            "Accountant with over 15 years of experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya's finance operations and expense records, and leads the sales team, including commissions and payouts.",
           ],
         },
       ],

@@ -546,7 +546,7 @@ export const ecosystemArchitecture = {
             "Desktop firewall-block commands (netsh/iptables) are written and reviewed but have not been executed against a real machine.",
             "Neither desktop app is code-signed (Authenticode) — investigated, no free option exists for closed-source software, deferred to mainnet rather than spend on it now.",
             "Genesis Airdrop has no on-chain claim function — both mechanics are display/manual-review only, real distribution happens off-app at TGE.",
-            "macOS is out of scope for both desktop apps, per Apple Developer Program cost + notarization constraint.",
+            "Update (December 2026): both desktop apps now also ship for macOS (universal .dmg, built on GitHub Mac runners, passkey sign-in through Safari). They are not yet signed with an Apple Developer certificate, so first launch needs Open Anyway.",
             "Finance & HR (Section 24) is explicitly a testnet demonstration/validation layer — no PDF invoice generation, no multi-currency conversion, no regulated banking/payment-processor integration, no payroll/tax processing. Update (November 2026): payroll with second-person approval and payslips, a double-entry general ledger, and 22 currencies were added later; Inaya still never files taxes for a customer.",
             "RAG (Section 25) deliberately never ingests custody-sdk's own docs or the legacy KNOWLEDGE_ARTICLES collection, and never ingests private per-org Business OS data or per-identity Security events into the shared vector index — those stay live, permission-scoped tool calls, by design.",
           ],
@@ -1409,7 +1409,7 @@ export const ecosystemArchitecture = {
             },
             {
               heading: "A local Data Migration Agent — credentials never leave the operator's machine.",
-              body: "inaya-migration-agent is a standalone Node CLI that reads from a real AWS S3, Azure Blob, or Google Cloud Storage source (via each provider's own real SDK) and writes through Inaya's existing, already-tested S3-compatible endpoint — no second encryption/sharding implementation. A resumable, append-only local manifest makes an interrupted run safe to simply re-run: already-migrated objects are skipped, never duplicated. Every migrated object is verified against the destination immediately after upload.",
+              body: "inaya-migration-agent is a standalone Node CLI that reads from a real AWS S3, Azure Blob, or Google Cloud Storage source (via each provider's own real SDK) and writes through Inaya's existing, already-tested S3-compatible endpoint — no second encryption/sharding implementation. A resumable, append-only local manifest makes an interrupted run safe to simply re-run: already-migrated objects are skipped, never duplicated. Every migrated object is verified against the destination immediately after upload. Update (December 2026): the agent is also a desktop app for Windows, macOS and Linux (download page), with a progress bar and time left, a Stop button, and mid-file resume for files of 4 MB and over (uploaded in 4 MB parts, continued from the first missing part).",
             },
             {
               heading: "Backup-tool and infrastructure-tool compatibility, proven against real, unmodified clients.",
@@ -1640,7 +1640,7 @@ export const ecosystemArchitecture = {
         {
           type: "note",
           label: "Known gaps, stated plainly.",
-          text: "Adabas, VSAM and IMS connectors are not implemented (Adabas has a real, healthy test environment running in Docker; VSAM/IMS require a genuine z/OS environment). The RMS/OpenVMS connector's fixed-format binary and indexed files aren't supported yet, pending a compiled OpenVMS-side reader. Write-back (INSERT/UPDATE/DELETE) and federated cross-source joins are not built this pass. ODBC query execution specifically through the Windows Driver Manager still crashes — isolated to a fault inside Microsoft's own odbc32.dll, not this driver.",
+          text: "Update (December 2026): an Adabas connector (read-only, verified against a real Adabas Community Edition database) and a VSAM/IMS connector for unloaded record files with COBOL copybooks are now built; live VSAM/IMS access needs a genuine z/OS environment and is not built. The RMS/OpenVMS connector's fixed-format binary and indexed files aren't supported yet, pending a compiled OpenVMS-side reader. Write-back (INSERT/UPDATE/DELETE) and federated cross-source joins are not built this pass. ODBC query execution specifically through the Windows Driver Manager still crashes — isolated to a fault inside Microsoft's own odbc32.dll, not this driver.",
         },
       ],
     },
@@ -1665,7 +1665,7 @@ export const ecosystemArchitecture = {
         {
           type: "note",
           label: "Boundaries, stated plainly.",
-          text: "Physical hardware deployment is not done — the profile is a VM with virtual disks. NAS-to-NAS replication was tested with both appliances on the same host; cross-host transport is not implemented. Active Directory/LDAP, iSCSI, a local S3 gateway and Kubernetes CSI are not implemented. macOS clients are untested.",
+          text: "Physical hardware deployment is not done — the profile is a VM with virtual disks. Update (December 2026): replication between two NAS machines over SSH (paired, host key pinned, rrsync-jailed, checksum-verified), an Azure Blob backup target and Active Directory/LDAP sign-in are now implemented. iSCSI, a local S3 gateway and Kubernetes CSI are not implemented. macOS clients are untested.",
         },
       ],
     },

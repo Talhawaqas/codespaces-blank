@@ -27,7 +27,7 @@ export const DOCUMENT_GROUPS = [
       { title: "Pilot Guide — Multi-Cloud Storage (AWS S3 & Azure Blob)", desc: "A step-by-step guide for pilot IT/ops teams: use your existing AWS CLI, Azure tooling, and SDKs against Inaya's real S3- and Azure-compatible endpoints.", href: "/documents/inaya-pilot-guide-multicloud-storage.pdf", icon: "☁️" },
       { title: "Pilot Guide — Google Cloud Storage Compatibility", desc: "A step-by-step guide for pilot IT/ops teams: use Inaya's real Google Cloud Storage-compatible XML API with your existing HMAC credentials and tools.", href: "/documents/inaya-pilot-guide-google-cloud-storage.pdf", icon: "☁️" },
       { title: "Pilot Guide — Advanced Storage Capabilities", desc: "A step-by-step guide for pilot admins: scoped access credentials, version history, compliance-grade locked retention, legal hold, and automated lifecycle policies.", href: "/documents/inaya-pilot-guide-advanced-storage-capabilities.pdf", icon: "🔐" },
-      { title: "Pilot Guide — Migrating Existing Cloud Data", desc: "A step-by-step guide for pilot IT/ops teams: move data from AWS S3, Azure Blob Storage, or Google Cloud Storage into Inaya with the migration agent.", href: "/documents/inaya-pilot-guide-data-migration.pdf", icon: "📦" },
+      { title: "Inaya Migration Agent Guide", desc: "Step by step: move files from AWS S3, Azure Blob Storage or Google Cloud Storage into Inaya with the Migration Agent desktop app (Windows, Mac, Linux) or its command line.", href: "/documents/inaya-pilot-guide-data-migration.pdf", icon: "📦" },
       { title: "Pilot Guide — Mainframe & Legacy Data Access Virtualization", desc: "A step-by-step guide for pilot IT/ops teams: connect a legacy or relational data source and query it live with standard SQL, a real JDBC driver, a real ODBC driver, or the REST API.", href: "/documents/inaya-pilot-guide-mainframe-legacy-data-access.pdf", icon: "🖥️" },
     ],
   },
@@ -53,7 +53,7 @@ export const DOCUMENT_GROUPS = [
       { title: "Inaya Custody SDK — Developer Guide", desc: "Integration guide and API reference for @inaya-network/custody-sdk.", href: "/documents/inaya-sdk-guide.pdf", icon: "🛠️" },
       { title: "The Node Operator Manifesto", desc: "Commission tiers, uptime requirements, and onboarding steps for hardware/storage node operators.", href: "/documents/inaya-operator-manifesto.pdf", icon: "🖥️" },
       { title: "General User & Community FAQs", desc: "Plain-language FAQ for everyday users, builders, and grant applicants.", href: "/documents/inaya-community-faqs.pdf", icon: "💬" },
-      { title: "Desktop Apps — Download & Release Notes", desc: "Windows, Mac and Linux desktop apps for the Inaya Network dApp, the Business Workspace and node operators, with WalletConnect wallet support and auto-updates.", href: "/download", icon: "💻", linkLabel: "GO TO DOWNLOAD PAGE →" },
+      { title: "Desktop Apps — Download & Release Notes", desc: "Windows, Mac and Linux desktop apps for the Inaya Network dApp, the Business Workspace, node operators and the Migration Agent, with WalletConnect wallet support and auto-updates.", href: "/download", icon: "💻", linkLabel: "GO TO DOWNLOAD PAGE →" },
     ],
   },
 ];

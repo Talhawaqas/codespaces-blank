@@ -42,7 +42,7 @@ export const sdkGuide = {
     kicker: "SDK & INTEGRATION GUIDE",
     title: "Inaya Custody SDK",
     subtitle: "Client-side cryptographic sovereignty for distributed applications.",
-    docLine: "@inaya-network/custody-sdk · v1.0.13-beta · BNB Chain Testnet · October 2026",
+    docLine: "@inaya-network/custody-sdk · v1.0.18-beta · BNB Chain Testnet · December 2026",
   },
   docId: "INAYA-SDK-2026-V3",
   sections: [
@@ -61,14 +61,14 @@ export const sdkGuide = {
         {
           type: "code",
           label: "Installation",
-          text: "$ npm install @inaya-network/custody-sdk ethers",
+          text: "$ npm install @inaya-network/custody-sdk@beta ethers",
         },
         {
           type: "bullets",
           items: [
             "Requirements: Node.js 18+, ethers v6 as a peer dependency.",
             "Two modes: browser (via InayaKernel.connectWallet()) or Node.js/server-side (pass a raw ethers.Wallet directly).",
-            "Published on the public npm registry — both the `beta` and `latest` dist-tags currently point at the same 1.0.13-beta release, so a plain install with no tag suffix works.",
+            "Published on the public npm registry — the newest release is 1.0.18-beta on the `beta` dist-tag, so install with `@beta` as shown. A plain install with no tag suffix currently gives the older 1.0.10-beta (the `latest` tag).",
             "Reproducible builds: every published release ships with a CHECKSUMS.md (custody-sdk/CHECKSUMS.md) listing the expected SHA256 of each distributed file, so a security-conscious integrator can rebuild from source and verify the published tarball matches it byte for byte, rather than trusting npm alone.",
           ],
         },
