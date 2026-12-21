@@ -30,7 +30,7 @@ export async function POST(req) {
   if (!/^[a-f0-9]{24}$/i.test(String(b?.orgId || ""))) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
   try {
     const ctx = { orgId: b.orgId, actorEmail: actor(), assisted: true };
-    if (b.action === "plan") return out(await planSwitch({ ...ctx, converted: b.converted, source: b.source || null }));
+    if (b.action === "plan") return out(await planSwitch({ ...ctx, converted: b.converted, departmentId: b.departmentId || null, source: b.source || null }));
     if (b.action === "run") return out(await runSwitch({ ...ctx, planId: b.planId }));
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (err) {

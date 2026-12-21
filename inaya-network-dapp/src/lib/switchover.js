@@ -176,8 +176,10 @@ export async function runSwitch({ orgId, membership, actorEmail, planId, assiste
 
 export async function listSwitches({ orgId, membership, actorEmail, assisted = false }) {
   const acc = await switchAccess({ orgId, membership, actorEmail, assisted }); if (acc.error) return acc;
-  const { migrationRuns } = await getOrgCollections();
-  return { plans: (await migrationRuns.find({ orgId: toObjectId(orgId), kind: "switchover" }, { projection: { tables: 0 } }).sort({ createdAt: -1 }).limit(30).toArray()).map(planView) };
+  const { migrationRuns, departments } = await getOrgCollections();
+  // Departments, so the screen can ask where the records go when there is more than one.
+  const depts = (await departments.find({ orgId: toObjectId(orgId) }, { projection: { name: 1 } }).sort({ createdAt: 1 }).limit(200).toArray()).map((d) => ({ id: String(d._id), name: d.name || "(no name)" }));
+  return { departments: depts, plans: (await migrationRuns.find({ orgId: toObjectId(orgId), kind: "switchover" }, { projection: { tables: 0 } }).sort({ createdAt: -1 }).limit(30).toArray()).map(planView) };
 }
 
 /** Connected Shopify / WooCommerce store: products not yet in Inaya become a converted "file" for the plan. */

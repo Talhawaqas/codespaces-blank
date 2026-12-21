@@ -76,7 +76,9 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
   // Big moves run in parts (lib/switchoverFormats.js splitForSwitch): part 1 is checked here; "Move" runs each part,
   // checking the next one only after the previous has finished, so its customers and products already exist.
   const parts = useRef([]); const [part, setPart] = useState(null);
-  const planPart = async (i) => (await post({ action: "plan", converted: parts.current[i], source: source || null, storeChannelIds: i === 0 ? useStore : [] })).plan;
+  const depts = info?.departments || []; const [deptId, setDeptId] = useState("");
+  const departmentId = depts.length > 1 ? (depts.some((d) => d.id === deptId) ? deptId : depts[0].id) : null;
+  const planPart = async (i) => (await post({ action: "plan", converted: parts.current[i], departmentId, source: source || null, storeChannelIds: i === 0 ? useStore : [] })).plan;
   const check = () => act(async () => { parts.current = splitForSwitch(converted.filter((f) => !f.unknown)); setPart(parts.current.length > 1 ? { i: 0, n: parts.current.length } : null); setPlan(await planPart(0)); });
   const run = () => act(async () => {
     const n = parts.current.length || 1; let current = plan; const done = [];
@@ -168,6 +170,12 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
             <input aria-label="Passkey for the documents" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="Passkey for the documents (you need it to open them)" className="w-full max-w-sm rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm" />
             {!canPlan && <Btn small busy={busy} disabled={!passkey} onClick={docsOnly}>Move the documents</Btn>}
           </div>)}
+        {depts.length > 1 && (
+          <label className="block text-xs"><span className="text-[var(--inaya-text-muted)]">Department the records go into</span>
+            <select aria-label="Department the records go into" value={departmentId || ""} onChange={(e) => { setDeptId(e.target.value); setPlan(null); }} className="mt-1 block w-full max-w-sm rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm">
+              {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select></label>
+        )}
         <Btn busy={busy} disabled={!canPlan} onClick={check}>Check everything (nothing is saved)</Btn>
       </Card>
 
