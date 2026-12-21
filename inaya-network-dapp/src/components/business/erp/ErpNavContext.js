@@ -16,7 +16,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 export const ErpNavContext = createContext({
-  erp: false, section: null, request: null,
+  erp: false, section: null, record: null, request: null,
   consumeRequest: () => {}, reportSection: () => {}, registerSections: () => {},
 });
 
@@ -54,6 +54,11 @@ export function useErpSection(defaultSection, sections) {
     if (erp) reportSection(next);
   };
   return [tab, setTab];
+}
+
+/** The record a link points at (?record=): a screen opens it once its list has loaded. Null when there is none. */
+export function useNavRecord() {
+  return useContext(ErpNavContext).record || null;
 }
 
 /** True in ERP mode, where the task panel replaces a screen's own tab bar. */

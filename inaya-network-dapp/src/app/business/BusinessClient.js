@@ -72,6 +72,8 @@ const AppointmentsView = dynamic(() => import("../../components/business/Appoint
 const CampaignsView = dynamic(() => import("../../components/business/CampaignsView"), { ssr: false, loading: ScreenLoading });
 import GlobeBackground from "../../components/GlobeBackground";
 const SecurityResilienceView = dynamic(() => import("../../components/business/SecurityResilienceView"), { ssr: false, loading: ScreenLoading });
+const ActionInboxView = dynamic(() => import("../../components/business/ActionInboxView"), { ssr: false, loading: ScreenLoading });
+const ModuleActions = dynamic(() => import("../../components/business/ActionInboxView").then((m) => m.ModuleActions), { ssr: false });
 const IntegrationsView = dynamic(() => import("../../components/business/IntegrationsView"), { ssr: false, loading: ScreenLoading });
 const ExecutiveDashboardView = dynamic(() => import("../../components/business/ExecutiveDashboardView"), { ssr: false, loading: ScreenLoading });
 const DataRoomsView = dynamic(() => import("../../components/business/DataRoomsView"), { ssr: false, loading: ScreenLoading });
@@ -408,7 +410,7 @@ function DemoResetBar({ orgId }) {
     } catch (e) { setErr(e.message); setBusy(false); }
   };
   return (
-    <div className="flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 bg-amber-400/10 border-b border-amber-400/20 text-[12px] text-amber-200" role="region" aria-label="Demo company">
+    <div className="flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 bg-amber-400/10 border-b border-amber-400/20 text-[12px] text-amber-300" role="region" aria-label="Demo company">
       <span>Demo company: only you use this copy. Nothing here reaches a real person or takes a payment.</span>
       <button type="button" onClick={reset} disabled={busy} className="px-2.5 py-1 rounded bg-amber-300 text-black font-bold disabled:opacity-50">{busy ? "Resetting…" : "Reset demo"}</button>
       {err ? <span className="text-red-300" role="alert">{err}</span> : null}
@@ -1469,6 +1471,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   // (?section=), a pending "New ..." request from the task panel, and the
   // sections the open screen lists for the task panel.
   const [activeSection, setActiveSection] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("section")));
+  // ?record=: one record inside a screen (an action, a transfer, a task), so a link leads to it and a reload stays on it.
+  const [activeRecord, setActiveRecord] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("record")));
   const [erpRequest, setErpRequest] = useState(null);
   const [erpSections, setErpSections] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -1559,6 +1563,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     }
     setBrowseTarget(target || null);
     setActiveSection(target?.section || null);
+    setActiveRecord(target?.id || null);
     setErpRequest(target?.action ? { id: `${Date.now()}-${Math.random()}`, view, section: target.section || null, action: target.action } : null);
     setMobileNavOpen(false);
   }
@@ -1569,6 +1574,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       const params = new URLSearchParams(viewUrl(view, window.location.search));
       if (target?.section) params.set("section", target.section);
       else params.delete("section");
+      if (target?.id) params.set("record", target.id);
+      else params.delete("record");
       const query = params.toString();
       const next = `${window.location.pathname}${query ? `?${query}` : ""}`;
       if (next !== `${window.location.pathname}${window.location.search}`) window.history.pushState({ view }, "", next);
@@ -1593,7 +1600,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   useEffect(() => {
     const onPop = () => {
       const params = new URLSearchParams(window.location.search);
-      applyView(params.get("view") || "osHome", { section: params.get("section") });
+      applyView(params.get("view") || "osHome", { section: params.get("section"), id: params.get("record") || undefined });
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -1676,6 +1683,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     cloudBackup: { title: "Cloud Backup", description: "Recurring, incremental backups of your own cloud storage into Inaya, with health monitoring." },
     enterpriseHardening: { title: "Export & Migration", description: "Export company data and manage migration tooling." },
     approvals: { title: "Approvals", description: "Documents awaiting your review." },
+    actionInbox: { title: "Action Inbox", description: "What Inaya found in your records, what it proposes, and what came of it." },
     aiActions: { title: "AI Action Requests", description: "AI-proposed changes awaiting human approval." },
     evidence: { title: "Evidence", description: "Business Events connecting invoices, purchase orders, and AI decisions into one traceable, provable story." },
     whatIf: { title: "What-If Studio", description: "Model a business disruption using your organization's own real data — read-only, before anything real changes." },
@@ -1702,8 +1710,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   }, []);
   const consumeRequest = useCallback((id) => setErpRequest((r) => (r && r.id === id ? null : r)), []);
   const erpNav = useMemo(() => ({
-    erp: erp.active, section: activeSection, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections,
-  }), [erp.active, activeSection, erpRequest, consumeRequest, reportSection]);
+    erp: erp.active, section: activeSection, record: activeRecord, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections,
+  }), [erp.active, activeSection, activeRecord, erpRequest, consumeRequest, reportSection]);
 
   // What a company with a restricted license sees instead of the modules (Help & Support stays reachable).
   const restrictedContent = (
@@ -1718,6 +1726,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       <OfflineBanner />
       <StepUpPrompt />
       <LicenseBanner orgId={orgId} status={licenseStatus} onOpenBilling={() => navigate("billing")} />
+      {membership.erx && !["actionInbox", "apps", "moduleOverview"].includes(activeView) && <ModuleActions key={activeView === "browse" ? browseSection : activeView} orgId={orgId} module={activeView === "browse" ? browseSection : activeView} onNavigate={navigate} />}
       {activeView === "osHome" && (erp.active ? (
         <ErpHomeView
           orgId={orgId}
@@ -1844,6 +1853,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
         </div>
       )}
       {activeView === "aiActions" && <AIActionRequestsView orgId={orgId} />}
+      {activeView === "actionInbox" && membership.erx && <ActionInboxView orgId={orgId} onNavigate={navigate} record={activeRecord} demo={!!membership.demoPresenter} />}
       {activeView === "evidence" && <BusinessEventsView orgId={orgId} />}
       {activeView === "whatIf" && <WhatIfStudioView orgId={orgId} />}
       {activeView === "auditTrail" && canManage && <AuditTrailView orgId={orgId} />}

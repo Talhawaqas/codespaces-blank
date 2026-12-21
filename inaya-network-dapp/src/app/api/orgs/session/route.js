@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { entitledFromOrg } from "../../../../lib/ops/core.js";
 import { entitledFromOrg as connectEntitledFromOrg } from "../../../../lib/connect/core.js";
+import { resolveFeature } from "../../../../lib/featureFlags.js";
 import { getOrgCollections, getSession, getRawSessionToken } from "../../../../lib/orgs.js";
 
 export async function GET(req) {
@@ -46,6 +47,8 @@ export async function GET(req) {
         // Manage Orders menu entry (server re-checks every call): only when the company is entitled.
         manageOrders: entitledFromOrg(org),
         inayaConnect: connectEntitledFromOrg(org),
+        // Action Inbox (pilot): menu entry only when Inaya switched it on for this company.
+        erx: resolveFeature("FEATURE_ERX", org?.features),
         opsRole: m.opsRole || null,
         // Restricted members work in their own portal (e.g. /ops); the Business OS client sends them there.
         accessScope: m.accessScope || null,

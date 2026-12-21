@@ -16,6 +16,7 @@ import { connectToDatabase } from "./mongodb.js";
 import { planSwitch, runSwitch } from "./switchover.js";
 import { deletableCompany } from "./adminCleanup.js";
 import { updateSettings as updateCommerceSettings } from "./commerce/store.js";
+import { seedStory } from "./erx/demo.js";
 
 export const DEMO_OWNER = "demo-owner@inaya-demo.test";
 export const DEMO_NAME = "Crescent Home & Grocery (demo)";
@@ -68,7 +69,7 @@ export function demoRecords() {
   ];
 }
 
-export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length, employees: EMPLOYEES.length };
+export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length + 1 /* the milk carton of the Action Inbox story, erx/demo.js */, employees: EMPLOYEES.length };
 
 const DEMO_FILTER = { isDemo: true, ownerEmail: { $regex: "@inaya-demo\\.test$" } };
 const oidOf = (id) => (/^[a-f0-9]{24}$/i.test(String(id || "")) ? toObjectId(String(id)) : null);
@@ -113,7 +114,7 @@ async function wipe(org, { keepShell = false } = {}) {
 }
 
 /** Loads the starting data into a demo copy through Switch to Inaya. */
-async function seed(orgId, ownerEmail) {
+async function seed(orgId, ownerEmail, presenter = null) {
   const { orgMembers } = await getOrgCollections();
   const membership = await orgMembers.findOne({ orgId: toObjectId(String(orgId)), email: ownerEmail });
   const plan = await planSwitch({ orgId: String(orgId), membership, actorEmail: ownerEmail, converted: demoRecords(), source: "Demo data" });
@@ -122,6 +123,9 @@ async function seed(orgId, ownerEmail) {
   // A US shop: the till sells in US dollars on New York time.
   await updateCommerceSettings({ orgId: String(orgId), membership, actorEmail: ownerEmail, input: { currency: "USD", timezone: "America/New_York" } });
   if (run.error) return { error: `Demo data could not be loaded: ${run.error}`, status: 500 };
+  // Action Inbox story (pilot): a second branch about to run out of milk, and what the main warehouse can spare.
+  const story = await seedStory({ orgId: String(orgId), ownerEmail, presenter });
+  if (story.error) return { error: `Demo story could not be loaded: ${story.error}`, status: 500 };
   return { status: run.plan?.status || null, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
 }
 
@@ -132,7 +136,7 @@ async function createCopy(presenter, actor) {
     { orgId, email: owner, role: "owner", departmentIds: [], status: "active", invitedAt: now, joinedAt: now },
     { orgId, email: presenter, role: "admin", departmentIds: [], status: "active", invitedAt: now, joinedAt: now, demoPresenter: true },
   ]);
-  const s = await seed(orgId, owner); if (s.error) return s;
+  const s = await seed(orgId, owner, presenter); if (s.error) return s;
   await log("demo_created", orgId, actor, { presenter });
   return { orgId: String(orgId), presenter, ...s };
 }
@@ -162,7 +166,7 @@ export async function resetDemo({ orgId, actor = "admin" } = {}) {
   const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: oid, ...DEMO_FILTER });
   if (!org) return { error: "Demo company not found.", status: 404 };
   const w = await wipe(org, { keepShell: true }); if (w.error) return w;
-  const s = await seed(oid, org.ownerEmail); if (s.error) return s;
+  const s = await seed(oid, org.ownerEmail, org.demoPresenter || null); if (s.error) return s;
   await orgs.updateOne({ _id: oid }, { $set: { demoResetAt: new Date().toISOString() } });
   await log("demo_reset", oid, actor, { removedRecords: w.records });
   return { ok: true, orgId: String(oid), reset: true, removedRecords: w.records, ...s };

@@ -1,0 +1,46 @@
+// test/erx-demo.test.mjs -- the demo story of the Action Inbox and its API (ERX SOW 5, 7, 9). Needs TEST_MONGODB_URI.
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+const { buildDemo, presenterReset, removeDemo } = await import("../src/lib/demoCompany.js");
+const { getOrgCollections, createSession } = await import("../src/lib/orgs.js");
+const { demoStep, STORY } = await import("../src/lib/erx/demo.js");
+const { ccol, K } = await import("../src/lib/erx/store.js");
+const W = await import("../src/lib/erx/words.js");
+const route = await import("../src/app/api/orgs/actions/[[...path]]/route.js");
+const c = await getOrgCollections(); const cal = await ccol(); const tag = Date.now().toString(36); const REP_A = `rep-a-${tag}@example.test`, REP_B = `rep-b-${tag}@example.test`;
+const built = await buildDemo({ presenters: [REP_A, REP_B] }); if (built.error) throw new Error(built.error); const [A, B] = built.built.map((b) => b.orgId);
+const { toObjectId } = await import("../src/lib/orgs.js"); const oid = (x) => toObjectId(x); const cookie = {}; for (const e of [REP_A, REP_B]) { const s = await createSession(e); cookie[e] = `inaya_org_session=${typeof s === "string" ? s : s.sessionToken || s.token}`; }
+after(async () => { for (const orgId of [A, B]) await removeDemo({ orgId }); });
+const call = async (who, method, path, body = {}, orgId = A) => { const seg = path.split("?")[0].split("/").filter(Boolean); const url = `http://localhost/api/orgs/actions/${path}${method === "GET" ? `${path.includes("?") ? "&" : "?"}orgId=${orgId}` : ""}`; const req = new Request(url, { method, headers: { cookie: cookie[who] || "", "content-type": "application/json" }, ...(method === "POST" ? { body: JSON.stringify({ orgId, ...body }) } : {}) }); const { NextRequest } = await import("next/server"); const r = await route[method](new NextRequest(req), { params: Promise.resolve({ path: seg }) }); return { status: r.status, ...(await r.json()) }; };
+
+test("words: plural units, money, dates and sentence ends", () => {
+  assert.equal(W.amount(1, "carton"), "1 carton"); assert.equal(W.amount(12, "carton"), "12 cartons"); assert.equal(W.amount(2, "box"), "2 boxes"); assert.equal(W.amount(2.5, "kg"), "2.5 kg"); assert.equal(W.amount(3, "each"), "3 each"); assert.equal(W.money(1345.6, "USD"), "USD 1,345.60"); assert.equal(W.day("2026-12-24", new Date("2026-12-21")), "Thu 24 Dec"); assert.equal(W.stop("with Northfield Dairy Co."), "with Northfield Dairy Co.");
+});
+test("opening state: 18 left, 42 sold in 7 days, 36 to spare, and one action waiting for 12 cartons", async () => {
+  const r = await call(REP_A, "GET", "inbox"); assert.equal(r.status, 200); const milk = r.items.filter((a) => /milk/i.test(a.title)); assert.equal(milk.length, 1); assert.equal(milk[0].state, "OPEN"); const d = (await call(REP_A, "GET", milk[0].id)).action; assert.equal(d.action.quantity, 12); assert.equal(d.action.amount, "12 cartons"); const v = Object.fromEntries(d.evidence.map((e) => [e.label, e.value])); assert.equal(v["Free stock now"], "18 cartons"); assert.equal(v["Sold in the last 7 completed days"], "42 cartons"); assert.equal(v["Main warehouse can spare"], "36 cartons"); assert.equal(v["Supplier lead time"], "4 days"); assert.match(d.summary, /enough for 3 days/); assert.ok(!JSON.stringify(d).includes(".."), "no doubled full stops");
+});
+test("approve over the API: number, approver and state; a replay returns the same record; on hand is unchanged until received", async () => {
+  const a = (await call(REP_A, "GET", "inbox")).items.find((x) => /milk/i.test(x.title)); const ok = await call(REP_A, "POST", `${a.id}/approve`, { version: a.version, contentHash: a.contentHash }); assert.equal(ok.status, 200, ok.error); assert.match(ok.receipt.number, /^TR-/); const again = await call(REP_A, "POST", `${a.id}/approve`, { version: a.version, contentHash: a.contentHash }); assert.equal(again.receipt.number, ok.receipt.number); assert.equal(again.duplicate, true);
+  const p = await c.products.findOne({ orgId: oid(A), sku: STORY.sku }); assert.equal(await cal.countDocuments({ orgId: oid(A), kind: "i_transfer", "lines.productId": p._id }), 1); const shop = await c.warehouses.findOne({ orgId: oid(A), name: STORY.branch }); const have = async () => (await c.stockLevels.findOne({ orgId: oid(A), productId: p._id, warehouseId: shop._id })).quantity; assert.equal(await have(), 18);
+  for (const [i, w] of ["approved it", "sent it", "received it"].entries()) { const s = await call(REP_A, "POST", "demo", { step: "colleague" }); assert.equal(s.status, 200, s.error); assert.ok(s.message.includes(w)); assert.equal(await have(), i === 2 ? 30 : 18); }
+  const d = (await call(REP_A, "GET", a.id)).action; assert.equal(d.state, "CLOSED"); assert.equal(d.outcome.actual, 12); assert.equal(d.decision.by, REP_A); const t = await cal.findOne({ orgId: oid(A), kind: "i_transfer", "lines.productId": p._id }); assert.equal(t.origin.actionNumber, a.number); assert.notEqual(t.approvedBy, t.requestedBy);
+});
+test("module strip: the inventory screen shows the same action and its result", async () => { const m = await call(REP_A, "GET", "module?module=inventory"); assert.ok(m.items.some((x) => /milk/i.test(x.title) && x.receipt?.number)); assert.equal((await call(REP_A, "GET", "module?module=notamodule")).items.length, 0); });
+test("one rep never reaches another rep's demo: list, read, approve and demo steps", async () => {
+  const b = (await call(REP_B, "GET", "inbox", {}, B)).items.find((x) => /milk/i.test(x.title)); assert.ok(b); assert.equal((await call(REP_A, "GET", "inbox", {}, B)).status, 403); assert.equal((await call(REP_A, "GET", b.id)).status, 404); assert.equal((await call(REP_A, "POST", `${b.id}/approve`, { version: b.version })).status, 404); assert.equal((await call(REP_A, "POST", "demo", { step: "restart" }, B)).status, 403); assert.equal((await call("nobody", "GET", "inbox")).status, 401);
+  const before = await cal.countDocuments({ orgId: oid(B) }); await call(REP_A, "POST", "demo", { step: "restart" }); assert.equal(await cal.countDocuments({ orgId: oid(B) }), before); assert.equal((await call(REP_B, "GET", b.id, {}, B)).action.state, "OPEN");
+});
+test("restart and full reset both give the opening state back; the steps refuse a real company", async () => {
+  await call(REP_A, "POST", "demo", { step: "sell" }); let a = (await call(REP_A, "GET", "inbox")).items.find((x) => /milk/i.test(x.title)); assert.equal((await call(REP_A, "GET", a.id)).action.action.quantity, 20); const s = await call(REP_A, "POST", "demo", { step: "restart" }); assert.equal(s.status, 200, s.error); a = (await call(REP_A, "GET", "inbox")).items.filter((x) => /milk/i.test(x.title)); assert.equal(a.length, 1); assert.equal((await call(REP_A, "GET", a[0].id)).action.action.quantity, 12);
+  assert.equal((await presenterReset({ orgId: A, email: REP_A })).error, undefined); assert.equal((await call(REP_A, "GET", "inbox")).items.filter((x) => /milk/i.test(x.title)).length, 1);
+  const real = (await c.orgs.insertOne({ name: `Real ${tag}`, ownerEmail: REP_A, features: { FEATURE_ERX: true }, createdAt: new Date().toISOString() })).insertedId; await c.orgMembers.insertOne({ orgId: real, email: REP_A, role: "owner", departmentIds: [], status: "active", demoPresenter: true }); assert.equal((await demoStep({ orgId: String(real), membership: { role: "owner", email: REP_A, demoPresenter: true }, step: "restart" })).status, 403); await c.orgs.deleteOne({ _id: real }); await c.orgMembers.deleteMany({ orgId: real });
+});
+test("off for a company means off: 404 or refused, nothing listed, and the company can't switch the pilot on itself", async () => {
+  await c.orgs.updateOne({ _id: oid(B) }, { $set: { "features.FEATURE_ERX": false } }); const r = await call(REP_B, "GET", "inbox", {}, B); assert.ok(r.status >= 400); assert.equal(r.code, "OFF"); assert.equal(r.items, undefined); await c.orgs.updateOne({ _id: oid(B) }, { $set: { "features.FEATURE_ERX": true } });
+});
+test("AI down or wrong: the decision, the sum and the approval still work", async () => {
+  const { explain, checkWording } = await import("../src/lib/erx/inbox.js"); const p = await cal.findOne({ orgId: oid(B), kind: K.proposal, xStatus: "OPEN", title: /milk/i }); const membership = { ...(await c.orgMembers.findOne({ orgId: oid(B), email: REP_B })) }; const base = { orgId: B, membership, email: REP_B, proposalId: String(p._id) };
+  const down = await explain({ ...base, ai: async () => { throw new Error("down"); } }); assert.equal(down.source, "records"); assert.ok(down.aiUnavailable); assert.match(down.text, /42 \/ 7/);
+  assert.equal(checkWording("Move 500 cartons to Riverside straight away, the supplier agreed.", p), false); assert.equal(checkWording("Riverside has 18 cartons left and sells 6 a day, so moving 12 now covers the gap.", p), true);
+  const good = await explain({ ...base, ai: async ({ validate }) => validate({ text: "Riverside has 18 cartons left and sells 6 a day. Moving 12 from the main warehouse covers the gap." }) }); assert.equal(good.source, "ai"); const still = await call(REP_B, "POST", `${p._id}/approve`, { version: p.version }, B); assert.equal(still.status, 200, still.error);
+});

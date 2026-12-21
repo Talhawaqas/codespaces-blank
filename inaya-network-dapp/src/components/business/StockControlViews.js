@@ -11,6 +11,7 @@
 // Every action is checked again on the server (src/lib/stock-control/*); these screens only offer what makes sense.
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useNavRecord } from "./erp/ErpNavContext";
 
 const f = "w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 const pbtn = "py-2 px-3 rounded-xl text-[11px] font-bold uppercase bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40";
@@ -235,6 +236,8 @@ export function TransfersTab({ orgId }) {
   const lists = useLists(orgId); const [rows, setRows] = useState(null); const [open, setOpen] = useState(null); const [create, setCreate] = useState(false); const [err, setErr] = useState("");
   const load = useCallback(() => api("transfers", { orgId }).then((d) => setRows(d.transfers)).catch((e) => setErr(e.message)), [orgId]);
   useEffect(() => { load(); }, [load]);
+  // a link to one transfer (?record=) opens it once the list is there
+  const linked = useNavRecord(); useEffect(() => { const t = linked && rows?.find((x) => x.id === linked); if (t) setOpen(t); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [linked, !!rows]);
   return <div className="space-y-3">
     <div className="flex"><button className={`${pbtn} ml-auto`} onClick={() => setCreate(true)}>+ Request transfer</button></div><Msg err={err} />
     <div className={`${box} space-y-2`}>{!rows ? <p className={`${muted} text-sm`}>Loading…</p> : !rows.length ? <p className={`${muted} text-sm`}>No transfers yet. A transfer is requested, approved (stock is held at the source), dispatched (in transit) and received.</p> :
@@ -262,6 +265,7 @@ function TransferDetail({ orgId, t, onClose, onChanged }) {
   const act = async (action, body = {}) => { setBusy(true); setErr(""); setOk(""); try { const d = await api(`transfers/${t.id}/${action}`, { orgId, method: "POST", body }); onChanged(d.transfer); setOk("Saved."); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   return <Modal title={`${t.number} · ${t.from} → ${t.to}`} onClose={onClose}><div className="space-y-3 text-xs text-[var(--inaya-text-primary)]">
     <p className={muted}>Status: <b className={TR_TONE[t.status]}>{t.status.toLowerCase().replaceAll("_", " ")}</b> · requested by {t.requestedBy}{t.approvedBy ? ` · approved by ${t.approvedBy}` : ""}{t.note ? ` · ${t.note}` : ""}</p>
+    {t.origin && <p className={muted}>Created by the Action Inbox ({t.origin.actionNumber || "action"}){t.origin.rule ? `, allowed by rule ${t.origin.rule}` : t.origin.authorizedBy ? `, approved by ${t.origin.authorizedBy}` : ""}.</p>}
     <table className="w-full"><thead><tr className={`text-left ${muted}`}><th>Product</th><th className="text-right">Asked</th><th className="text-right">Sent</th><th className="text-right">Received</th><th className="text-right">Short</th><th className="text-right">Damaged</th>{["DISPATCHED", "PARTIALLY_RECEIVED"].includes(t.status) && <th>Arrived now</th>}</tr></thead>
       <tbody>{t.lines.map((l, i) => <tr key={i} className="border-t border-white/5"><td className="py-1">{l.name}</td><td className="text-right">{n(l.quantity)}</td><td className="text-right">{n(l.dispatchedQty)}</td><td className="text-right">{n(l.receivedQty)}</td><td className="text-right">{n(l.shortQty)}</td><td className="text-right">{n(l.damagedQty)}</td>
         {["DISPATCHED", "PARTIALLY_RECEIVED"].includes(t.status) && <td>{l.open > 0 ? <div className="grid grid-cols-3 gap-1 min-w-[180px]">

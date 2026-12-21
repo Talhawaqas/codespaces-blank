@@ -72,6 +72,7 @@ export const NAV_ITEMS = [
   { key: "resilience", label: "Security & Resilience Controls", icon: "resilience", manageOnly: true, group: "trust" },
   { key: "resilienceTesting", label: "Resilience Testing", icon: "resilience", manageOnly: true, group: "trust" },
   { key: "approvals", label: "Approvals", icon: "approvals", manageOnly: true, group: "trust" },
+  { key: "actionInbox", label: "Action Inbox", icon: "tasks", group: "core", erxOnly: true },
   { key: "aiActions", label: "AI Action Requests", icon: "aiAssistant", group: "trust" },
   { key: "workflows", label: "Automations", icon: "aiAssistant", group: "operations" },
   { key: "support", label: "Customer Support", icon: "activity", group: "operations" },
@@ -131,7 +132,8 @@ export function isNavItemVisible(item, { canManage, membership, vertical }) {
     (!item.manageOnly || canManage || (item.adminRole && hasAdminRole(membership, item.adminRole, { read: true }))) &&
     (!item.verticalOnly || (Array.isArray(item.verticalOnly) ? item.verticalOnly.includes(vertical) : item.verticalOnly === vertical)) &&
     (!item.opsOnly || membership?.manageOrders === true) &&
-    (!item.connectOnly || membership?.inayaConnect === true)
+    (!item.connectOnly || membership?.inayaConnect === true) &&
+    (!item.erxOnly || membership?.erx === true)
   );
 }
 
@@ -162,6 +164,7 @@ const SEARCH_SYNONYMS = {
   procurement: "procurement purchase orders rfq suppliers vendors",
   finance: "finance invoices expenses payments accounting",
   aiActions: "ai actions approvals pending review",
+  actionInbox: "action inbox proposals recommendations approve transfer shortage exceptions rules automation",
   mlStudio: "ai ml machine learning models",
   s3Compat: "s3 storage api compatible credentials",
   sqlConsole: "sql database query console",

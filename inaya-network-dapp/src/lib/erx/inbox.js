@@ -8,6 +8,7 @@ import { WORKFLOWS, getWorkflow, availableFor } from "./registry.js";
 import { getAction, validateCommand } from "./actions.js";
 import { visibleTo, approveObjection, currentFinding, getProposal, DISMISS_REASONS } from "./engine.js";
 import { canSetPolicies } from "./policies.js";
+import { amount, unitWord } from "./words.js";
 
 export const TABS = { waiting: ["OPEN", "REVIEW", "FAILED", "UNCERTAIN", "EXECUTING"], tracking: ["TRACKING"], done: ["CLOSED", "DISMISSED", "WITHDRAWN", "EXPIRED"], observed: ["SHADOW"] };
 const RANK = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -24,7 +25,7 @@ export function proposalView(p, m, settings, { full = false } = {}) {
     decision: p.decision ? { kind: p.decision.kind, by: p.decision.by, at: p.decision.at, reason: p.decision.reasonCode ? DISMISS_REASONS[p.decision.reasonCode] : p.decision.overrideReason || null, note: p.decision.note || null, rule: p.intent?.auto ? p.intent.policy : null } : null, error: p.error ? { message: p.error.message, retryable: !!p.error.retryable } : null, waitingBecause: restricted ? [] : p.waitingBecause || [] };
   if (!full) return out;
   const see = (e) => !e.warehouseId || !hiddenIds.includes(sid(e.warehouseId));
-  return { ...out, action: p.command ? { type: p.command.type, label: getAction(p.command.type)?.label || p.command.type, quantity: restricted ? null : p.command.args.quantity ?? null, unit: p.command.args.unit || null } : null, evidence: (p.evidence || []).filter(see).map(({ label, value, detail, link, source }) => ({ label, value, detail: detail || null, link: link || null, source: source || null })), workings: restricted ? [] : p.workings || [], missing: restricted ? [] : (p.missing || []).map(({ text, link }) => ({ text, link: link || null })), cautions: restricted ? [] : (p.cautions || []).map((x) => x.text),
+  return { ...out, action: p.command ? { type: p.command.type, label: getAction(p.command.type)?.label || p.command.type, quantity: restricted ? null : p.command.args.quantity ?? null, unit: p.command.args.unit || null, units: p.command.args.unit ? unitWord(p.command.args.unit, 2) : null, amount: restricted || p.command.args.quantity == null ? null : amount(p.command.args.quantity, p.command.args.unit) } : null, evidence: (p.evidence || []).filter(see).map(({ label, value, detail, link, source }) => ({ label, value, detail: detail || null, link: link || null, source: source || null })), workings: restricted ? [] : p.workings || [], missing: restricted ? [] : (p.missing || []).map(({ text, link }) => ({ text, link: link || null })), cautions: restricted ? [] : (p.cautions || []).map((x) => x.text),
     alternatives: restricted ? [] : (p.alternatives || []).map(({ label, detail, chosen }) => ({ label, detail, chosen: !!chosen })), preview: restricted ? null : p.preview, expected: p.expected, source: p.source || null, rule: p.rule, ruleUsed: p.policyStamp === "none" ? null : p.policyStamp, editedBy: p.editedBy || null, previousId: sid(p.previousId), nextId: sid(p.nextId), restricted, record: getAction(p.command?.type)?.record || null,
     history: (p.history || []).slice(-40).map((h) => ({ at: h.at, by: h.by === "inaya-actions" ? "Inaya" : h.by, event: h.event, detail: restricted ? null : h.detail || null })) };
 }

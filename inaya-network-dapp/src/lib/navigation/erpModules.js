@@ -35,7 +35,7 @@ export const ERP_MODULES = [
     id: "home", label: "Home", icon: "home", home: "osHome",
     groups: [
       { id: "dashboards", label: "My dashboards", items: ["osHome", "brief", "whatChanged"] },
-      { id: "work", label: "Waiting on me", items: ["approvals", "aiActions"] },
+      { id: "work", label: "Waiting on me", items: ["actionInbox", "approvals", "aiActions"] },
       { id: "everything", label: "Everything", items: ["apps"] },
     ],
   },
@@ -128,7 +128,7 @@ export const ERP_MODULES = [
       { id: "security", label: "Security", items: ["adminDashboard", "identity", "deviceProtection", "ransomware", "aiSecurity", "resilience", "resilienceTesting"] },
       { id: "compliance", label: "Compliance", items: ["governance", "complianceReadiness", "complianceEvidence", "auditTrail", "trustRelationships"] },
       { id: "it", label: "Storage and IT", items: ["storageManager", "storageControlPlane", "nas", "gateway", "infrastructure", "cloudBackup", "s3Compat", "dataSources", "databases", "sqlConsole", "mlStudio", "enterpriseHardening"] },
-      { id: "integrations", label: "Integrations", items: ["integrations", "aiAssistants", "payrollTax", "powerBi", "webhooks", "apiKeys"] },
+      { id: "integrations", label: "Integrations", items: ["integrations", "aiAssistants", "payrollTax", "powerBi", "webhooks", "apiKeys", "inayaCode"] },
       { id: "company", label: "Company setup", items: ["settings", "billing", "switchover", "dataImport"] },
     ],
   },

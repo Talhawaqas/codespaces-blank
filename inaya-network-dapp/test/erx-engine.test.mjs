@@ -74,7 +74,7 @@ test("off: nothing is scanned, proposed or written; observe records without writ
 test("first release: 12 cartons proposed with its sum and sources, approved once, on hand only rises on receipt, open inbound suppresses", { timeout: 90000 }, async () => {
   const s = await shop(); const r = await s.scan(); assert.equal(r.created, 1); assert.deepEqual(r.errors, []); const p = await open(s);
   assert.deepEqual([p.inputs.daily, p.inputs.coverDays, p.inputs.needed, p.inputs.gap], [6, 3, 30, 12]); assert.equal(p.command.type, "transfer.request"); assert.equal(p.command.args.quantity, 12);
-  assert.ok(p.evidence.some((e) => e.label === "Central can spare" && e.value === "36 carton")); assert.ok(p.evidence.every((e) => e.link)); assert.ok(p.workings.some((w) => w.formula === "4 x 6 + 6" && w.value === "30 carton"));
+  assert.ok(p.evidence.some((e) => e.label === "Central can spare" && e.value === "36 cartons")); assert.ok(p.evidence.every((e) => e.link)); assert.ok(p.workings.some((w) => w.formula === "4 x 6 + 6" && w.value === "30 cartons"));
   assert.ok(p.alternatives.some((a) => a.key === "buy") && p.alternatives.some((a) => a.key === "wait")); assert.match(p.preview.after[1], /doesn't move yet/); assert.equal(p.version, 1);
   await s.scan(); await s.scan(); assert.equal((await s.props()).length, 1, "a repeated or late event finds the same case");
   const a = await s.approve(p); assert.ok(!a.error, a.error); assert.match(a.receipt.number, /^TR-/); assert.equal(a.proposal.outcome.state, "REQUESTED"); assert.equal(a.proposal.decision.by, s.manager.email);
@@ -117,7 +117,7 @@ test("delegated: one eligible request runs by itself, a second and a larger one 
   // the first is cancelled: the same shortage is back, but today's one request is used
   assert.ok(!(await transitionTransfer({ orgId: s.ORG, transferId: String(t._id), action: "cancel", membership: s.owner, actorEmail: s.owner.email, input: { reason: "test" } })).error); await s.scan(); await s.scan(); assert.equal((await s.transfers()).length, 1); assert.match((await open(s)).waitingBecause.join(" "), /already used its 1 request/); assert.equal((await open(s)).history.filter((h) => h.event === "WAITS_FOR_APPROVAL").length, 1, "waiting doesn't fill the history");
   const byHand = await s.approve(await open(s)); assert.ok(byHand.receipt, "a person can still approve it"); assert.equal((await s.transfers()).length, 2);
-  const big = await shop({ mode: "POLICY", dest: 10 }); await big.rule(); await big.scan(); assert.equal((await big.transfers()).length, 0); assert.match((await open(big)).waitingBecause[0], /20 carton is more than the 12/);
+  const big = await shop({ mode: "POLICY", dest: 10 }); await big.rule(); await big.scan(); assert.equal((await big.transfers()).length, 0); assert.match((await open(big)).waitingBecause[0], /20 cartons is more than the 12/);
   const exp = await shop({ mode: "POLICY" }); await exp.rule(); await x.updateOne({ orgId: exp.orgId, kind: K.policy }, { $set: { expiresAt: iso(Date.now() - 1000) } }); await exp.scan(); assert.equal((await exp.transfers()).length, 0);
   const gone = await shop({ mode: "POLICY" }); await gone.rule(); await c.orgMembers.updateOne({ _id: gone.owner._id }, { $set: { status: "removed" } }); await gone.scan(); assert.equal((await gone.transfers()).length, 0, "the owner who set the rule left");
 });
