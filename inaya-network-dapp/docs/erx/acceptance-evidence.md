@@ -154,7 +154,7 @@ These need a Linux storage machine. A virtual one was set up for this run: Ubunt
 | `nas` | 17 | 0 | A user, a share, a real file written over the network, the recycle bin |
 | `nas-storage` | 23 | 0 | Two mirrored disks: one fails, the data stays readable, the mirror rebuilds and is checked. Limits, snapshots, write-once shares |
 | `nas-access` | 20 | 0 | Who may read and write, lockout, recycle bin, NFS |
-| `nas-protection` | being repeated | | Backup, restore, copies between machines, ransomware response. The four that fail need a key for a real cloud storage account |
+| `nas-protection` | 42 | 5 | Backup, restore, copies between machines, ransomware response. The five are four tests that need a key for a real cloud storage account, and their group |
 | `protection-defaults` | 7 | 0 | Standard protection for a new share |
 | `nas-unit`, `nas-directory`, `nas-security`, `nas-watchdog`, `nas-backup-retention` | 30 | 0 | |
 | `nas-realclient` | 0 | 12 | Needs a real Windows PC. Not tested |
