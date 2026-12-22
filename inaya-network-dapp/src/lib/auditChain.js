@@ -98,12 +98,14 @@ export async function appendAuditEntry({ orgId, recordType, recordId, actorEmail
  *  { valid: true, count } or { valid: false, count, brokenAtSeq, reason }
  *  — a direct DB edit to any entry's stored fields, or a deleted/
  *  reordered entry, changes the recomputed hash and is caught here. */
-export async function verifyChainIntegrity(orgId) {
+export async function verifyChainIntegrity(orgId, { last = 0 } = {}) {
   const { auditChainEntries } = await getOrgCollections();
-  const entries = await auditChainEntries.find({ orgId: toObjectId(orgId) }).sort({ seq: 1 }).toArray();
+  // `last`: check only the newest entries (a frequent background check); the entry before them is trusted as the starting point.
+  const entries = last ? (await auditChainEntries.find({ orgId: toObjectId(orgId) }).sort({ seq: -1 }).limit(last + 1).toArray()).reverse() : await auditChainEntries.find({ orgId: toObjectId(orgId) }).sort({ seq: 1 }).toArray();
+  const start = last && entries.length > last ? entries.shift() : null;
 
-  let expectedPrevHash = GENESIS_HASH;
-  let expectedSeq = 1;
+  let expectedPrevHash = start ? start.entryHash : GENESIS_HASH;
+  let expectedSeq = start ? start.seq + 1 : 1;
   for (const entry of entries) {
     if (entry.seq !== expectedSeq) {
       return { valid: false, count: entries.length, brokenAtSeq: entry.seq, reason: `expected seq ${expectedSeq}, found ${entry.seq} (a gap or reorder)` };
