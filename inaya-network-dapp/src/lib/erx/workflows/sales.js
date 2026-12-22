@@ -13,35 +13,57 @@ import { OPEN_STATUSES } from "../../support/common.js";
 import { canManageRequests } from "../../support/portalRequests.js";
 import { watch, records, ccol, num, anyone, leads, isMe, before, dayKey, daysSince, hoursSince, plural, sid, canManageOrg, canAccessDepartment, addDays, on } from "./build.js";
 import { money, amount } from "../words.js";
+import { branchesForOrders } from "../../sales-orders.js";
 
 const namesOf = async (name, o, ids, field = "name") => new Map((await (await records(name)).find({ orgId: o, _id: { $in: ids.filter(Boolean) } }, { projection: { [field]: 1 } }).toArray()).map((r) => [sid(r._id), r[field]]));
 const shopSees = (m, p) => canManageOrg(m) || ((p.warehouseIds || []).every((id) => allowedLocation(m, id)) && (canManageCommerce(m) || canAccessDepartment(m, p.departmentId || "")));
 const shopAudience = (m) => canManageCommerce(m) || canSell(m) || leads(m); const shopApprover = (m) => canManageCommerce(m) || leads(m);
 
+/** The branches of the company and, per order, which of them can fill it completely. */
+async function orderPlans(rows, x) { const warehouses = await (await records("warehouses")).find({ orgId: x.o }, { projection: { name: 1 } }).toArray(); return { where: new Map(warehouses.map((w) => [sid(w._id), w.name])), can: await branchesForOrders({ orgId: x.orgId, orders: rows, warehouses }) }; }
+/** "Start it" as one approval: the branch that has everything reserves it and starts picking. null when no branch can, or it already started. */
+function startIt(r, x, plan) {
+  if (![null, undefined, "RESERVED"].includes(r.stage)) return null; const go = plan.can.get(sid(r._id))?.[0]; if (!go) return null; const now = plan.where.get(sid(r.warehouseId)) || "its branch"; const items = r.lines.reduce((a, l) => a + l.quantity, 0);
+  return { branch: go.id, branches: [...new Set([sid(r.warehouseId), go.id])], command: (who) => ({ type: "order.start", args: { orderId: sid(r._id), orderNumber: r.orderNumber, warehouseId: go.id, warehouseName: go.name, items, assigneeEmail: who } }),
+    preview: { before: [`Order ${r.orderNumber}: ${r.status === "DRAFT" ? "a draft, no stock reserved" : r.status === "BACKORDERED" ? `short of stock at ${now}` : `waiting at ${now}`}`, "Nobody is picking it"], after: [go.own ? `All ${plural(items, "item")} reserved at ${go.name}` : `${go.name} ships it instead of ${now}: it has all ${plural(items, "item")}`, "Picking starts, and the person at that branch is told", "Stock leaves the shelf when someone dispatches the order"] },
+    expected: "The order is reserved and in picking. Nothing is dispatched or charged.", alternatives: [{ key: "start", chosen: true, label: `Start it at ${go.name}`, detail: go.own ? "Its own branch has everything" : `${now} doesn't have everything` }, ...plan.can.get(sid(r._id)).slice(1, 3).map((b) => ({ key: `at:${b.id}`, label: `Ship from ${b.name}`, detail: "Also has everything" })), { key: "leave", label: "Leave it", detail: "The order keeps waiting" }] };
+}
+
 export const paidOrder = watch({
   key: "online.fulfillment", module: "online", feature: "FEATURE_COMMERCE", modules: ["online", "crm", "pos"], label: "Paid online order to the branch that ships it", entitlement: "inventory", owner: "Store manager of the branch",
-  about: "When an online order is paid (or is cash on delivery) and nobody has started picking it, the branch that holds the stock gets one fulfillment task.",
+  action: "order.start", rule: "online-fulfillment-v2", about: "When an online order is paid (or is cash on delivery) and nobody has started picking it, reserves it at the branch that has everything and starts picking. When no branch has it all, the branch gets one task.",
   trigger: "Paid online order, stock reserved, picking not started", config: [num("waitMinutes", "Minutes to wait after payment", 15, 0, 1440)], recordType: "SALES_ORDER", recheckHours: 24,
-  audience: shopAudience, approver: shopApprover, sees: shopSees, decides: shopSees, done: "The order moves to picking, or is handed over", nothing: "The order, its stock and the payment aren't changed.", leave: "The order waits until someone looks at the order list",
+  audience: shopAudience, approver: shopApprover, sees: shopSees, decides: shopSees, done: "The order moves to picking, or is handed over", nothing: "The payment isn't changed.", leave: "The order waits until someone looks at the order list",
   from: async (x) => ({ c: await records("salesOrders"), q: { orgId: x.o, deletedAt: null, channel: { $in: ["ONLINE", "SHOPIFY", "WOOCOMMERCE"] }, status: { $in: ["CONFIRMED", "BACKORDERED"] }, stage: { $in: [null, "RESERVED"] }, "onlinePayment.state": { $in: ["PAID", "COD_DUE"] } } }),
-  prepare: async (rows, x) => namesOf("warehouses", x.o, rows.map((r) => r.warehouseId)),
-  each: (r, x, branches) => {
+  prepare: orderPlans,
+  each: (r, x, plan) => { const branches = plan.where;
     const since = r.onlinePayment.paidAt || r.createdAt; const mins = (x.now - new Date(since)) / 60000; if (mins < x.get("waitMinutes")) return null; const branch = branches.get(sid(r.warehouseId)) || "the branch"; const cod = r.onlinePayment.state === "COD_DUE"; const n = r.lines.reduce((a, l) => a + l.quantity, 0); const pickup = r.fulfilmentMethod === "PICKUP"; const short = r.status === "BACKORDERED"; const late = mins > 1440;
     return { dept: r.departmentId, branch: r.warehouseId, at: since, priority: late ? "URGENT" : "HIGH", type: "SALES_ORDER", label: `Order ${r.orderNumber}`, link: { view: "crm", section: "orders", id: sid(r._id) },
       title: `Order ${r.orderNumber} is ${cod ? "confirmed" : "paid"} and waiting at ${branch}`, summary: `${plural(r.lines.length, "product")} (${plural(n, "item")}) for ${pickup ? "pickup" : "delivery"}. Nobody at ${branch} has started picking it.${short ? " Part of it is on back order." : ""}`,
       facts: [["Order", r.orderNumber, `${{ ONLINE: "Your online shop", SHOPIFY: "Shopify", WOOCOMMERCE: "WooCommerce" }[r.channel]}, ${money(r.total, r.currency)}`], [cod ? "Payment" : "Paid", cod ? "Cash on delivery" : on(since, x), cod ? "The customer pays when it arrives" : null], ["Ships from", branch], ...r.lines.slice(0, 6).map((l) => [l.description, amount(l.quantity, l.unit || "each"), l.sku || null])],
-      task: { title: `${pickup ? "Prepare" : "Pick and ship"} order ${r.orderNumber}`, description: `${r.lines.map((l) => `${l.quantity} x ${l.description}`).join(", ")}. ${pickup ? "The customer collects it" : "To be delivered"} from ${branch}.`, due: late ? 0 : 1 }, material: { status: r.status, branch: sid(r.warehouseId), lines: r.lines.map((l) => `${l.sku}:${l.quantity}`) }, inputs: { order: r.orderNumber, items: n, branch } };
+      task: { title: `${pickup ? "Prepare" : "Pick and ship"} order ${r.orderNumber}`, description: `${r.lines.map((l) => `${l.quantity} x ${l.description}`).join(", ")}. ${pickup ? "The customer collects it" : "To be delivered"} from ${branch}.`, due: late ? 0 : 1 }, material: { status: r.status, branch: sid(r.warehouseId), lines: r.lines.map((l) => `${l.sku}:${l.quantity}`) }, inputs: { order: r.orderNumber, items: n, branch }, ...startIt(r, x, plan) };
   },
 });
 
 export const orderDue = watch({
   key: "crm.order_due", module: "crm", modules: ["crm", "inventory"], label: "Customer order due and not shipped", entitlement: "inventory", owner: "The person who took the order", recordType: "SALES_ORDER", doer: anyone,
-  about: "Finds confirmed customer orders whose delivery date is close or past and that haven't left the branch.", trigger: "Delivery date within the chosen days, order not dispatched", config: [num("daysAhead", "Days before the delivery date", 1, 0, 30)],
-  audience: anyone, approver: leads, done: "The order is dispatched or collected", nothing: "The order isn't changed.",
+  about: "Finds confirmed customer orders whose delivery date is close or past and that haven't left the branch.", action: "order.start", rule: "order-due-v2", trigger: "Delivery date within the chosen days, order not dispatched", config: [num("daysAhead", "Days before the delivery date", 1, 0, 30)],
+  audience: anyone, approver: leads, done: "The order is dispatched or collected", nothing: "The promised date isn't changed.",
   from: async (x) => ({ c: await records("salesOrders"), q: { orgId: x.o, deletedAt: null, channel: { $nin: ["POS", "ONLINE", "SHOPIFY", "WOOCOMMERCE"] }, status: { $in: ["CONFIRMED", "BACKORDERED"] }, stage: { $nin: ["DISPATCHED", "COLLECTED", "DELIVERED"] }, deliveryDate: { $type: "string", $lte: addDays(x.today, x.get("daysAhead")) } } }),
-  prepare: async (rows, x) => ({ who: await namesOf("crmContacts", x.o, rows.map((r) => r.contactId)), where: await namesOf("warehouses", x.o, rows.map((r) => r.warehouseId)) }),
+  prepare: async (rows, x) => ({ who: await namesOf("crmContacts", x.o, rows.map((r) => r.contactId)), ...await orderPlans(rows, x) }),
   each: (r, x, n) => { const late = r.deliveryDate < x.today; const customer = n.who.get(sid(r.contactId)) || "The customer"; return { dept: r.departmentId, branch: r.warehouseId, who: r.createdByEmail, at: r.createdAt, priority: late ? "URGENT" : "HIGH", label: `Order ${r.orderNumber}`, link: { view: "crm", section: "orders", id: sid(r._id) }, title: `Order ${r.orderNumber} for ${customer} ${late ? "is late" : "is due"}`, summary: `Promised for ${on(r.deliveryDate, x)}. It is ${r.stage ? r.stage.toLowerCase().replace(/_/g, " ") : "confirmed"} and hasn't left ${n.where.get(sid(r.warehouseId)) || "the branch"}.${r.status === "BACKORDERED" ? " Part of it is on back order." : ""}`,
-    facts: [["Promised", on(r.deliveryDate, x)], ["Customer", customer], ["Order value", money(r.total, r.currency)], ["Now", r.stage ? r.stage.toLowerCase().replace(/_/g, " ") : r.status.toLowerCase()]], task: { title: `Get order ${r.orderNumber} out, or agree a new date with ${customer}`, due: late ? 0 : 1 }, material: { status: r.status, stage: r.stage || null, due: r.deliveryDate } }; },
+    facts: [["Promised", on(r.deliveryDate, x)], ["Customer", customer], ["Order value", money(r.total, r.currency)], ["Now", r.stage ? r.stage.toLowerCase().replace(/_/g, " ") : r.status.toLowerCase()]], task: { title: `Get order ${r.orderNumber} out, or agree a new date with ${customer}`, due: late ? 0 : 1 }, material: { status: r.status, stage: r.stage || null, due: r.deliveryDate }, ...startIt(r, x, n) }; },
+});
+
+/** An order somebody typed in and nobody confirmed: the customer thinks it is coming. */
+export const orderWaiting = watch({
+  key: "crm.order_waiting", module: "crm", modules: ["crm", "inventory"], label: "Customer order nobody has started", entitlement: "inventory", owner: "The person who took the order", recordType: "SALES_ORDER", doer: anyone, action: "order.start", rule: "order-waiting-v1",
+  about: "Finds customer orders that are still a draft, chooses the branch that has everything, and reserves and starts them after your approval.", trigger: "Draft order, nothing done for the chosen time", config: [num("waitHours", "Hours to wait", 2, 0, 240)],
+  audience: anyone, approver: leads, done: "The order is confirmed or cancelled", nothing: "The price and the customer aren't changed.", leave: "The order stays a draft and no stock is kept for it",
+  from: async (x) => ({ c: await records("salesOrders"), q: { orgId: x.o, deletedAt: null, channel: { $nin: ["POS", "ONLINE", "SHOPIFY", "WOOCOMMERCE"] }, status: "DRAFT", createdAt: { $lt: new Date(x.now.getTime() - x.get("waitHours") * 3600000).toISOString() } } }),
+  prepare: async (rows, x) => ({ who: await namesOf("crmContacts", x.o, rows.map((r) => r.contactId)), ...await orderPlans(rows, x) }),
+  each: (r, x, n) => { const customer = n.who.get(sid(r.contactId)) || "The customer"; const go = startIt(r, x, n); return { dept: r.departmentId, branch: r.warehouseId, who: r.createdByEmail, at: r.createdAt, priority: r.deliveryDate && r.deliveryDate <= addDays(x.today, 1) ? "URGENT" : "MEDIUM", label: `Order ${r.orderNumber}`, link: { view: "crm", section: "orders", id: sid(r._id) }, title: `Order ${r.orderNumber} for ${customer} hasn't been started`, summary: `Written on ${on(r.createdAt, x)} and still a draft, so no stock is kept for it.${go ? "" : " No single branch has everything it needs."}`,
+    facts: [["Customer", customer], ["Order value", money(r.total ?? r.subtotal, r.currency)], ...(r.deliveryDate ? [["Promised", on(r.deliveryDate, x)]] : []), ...r.lines.slice(0, 6).map((l) => [l.description, amount(l.quantity, l.unit || "each"), l.sku || null])], task: { title: `Sort out order ${r.orderNumber} for ${customer}`, description: "No single branch has everything. Order the missing stock, split it, or agree a new date.", due: 1 }, material: { status: r.status, lines: r.lines.map((l) => `${l.sku}:${l.quantity}`) }, ...go }; },
 });
 
 export const quietDeal = watch({
@@ -153,4 +175,4 @@ export const portalDone = watch({
   each: (r, x) => { const [n, all] = doneOf(r); return { who: r.createdByEmail, at: r.completedAt, label: r.title, link: { view: "portalRequests", id: sid(r._id) }, title: `The customer finished "${r.title}"`, summary: `Everything you asked for arrived on ${on(r.completedAt, x)}. Check it and use it.`, facts: [["Items done", `${n} of ${all}`], ["Finished", on(r.completedAt, x)]], task: { title: `Check what the customer sent for "${r.title}"`, due: 1 }, material: { at: r.completedAt } }; },
 });
 
-export const SALES = [paidOrder, orderDue, quietDeal, reschedule, campaignWaiting, winBack, lateWork, unanswered, latePurchase, transferStuck, shiftReview, ticketLate, portalLate, portalDone];
+export const SALES = [paidOrder, orderDue, orderWaiting, quietDeal, reschedule, campaignWaiting, winBack, lateWork, unanswered, latePurchase, transferStuck, shiftReview, ticketLate, portalLate, portalDone];

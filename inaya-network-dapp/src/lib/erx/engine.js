@@ -61,7 +61,8 @@ async function insertVersion({ orgId, wf, settings, finding, edit = null, previo
   const _id = new ObjectId();
   const doc = { _id, orgId: oid(orgId), kind: K.proposal, number: `ACT-${String(await nextNumber(orgId, "erx_action")).padStart(5, "0")}`, xKey: caseXKey(wf, finding.caseKey), xStatus: stateFor(mode, finding), version: (last?.version || 0) + 1, previousId: previous?._id || null,
     ...content, fingerprint: st.fingerprint, contentHash: hashOf(content), mode, priority: finding.priority || "MEDIUM", warehouseIds: (finding.warehouseIds || []).map(sid), departmentId: finding.departmentId ? sid(finding.departmentId) : null, viewers: finding.viewers || null, sensitive: !!wf.sensitive,
-    ...(edit ? { edit, editedBy: by } : {}), eventAt: finding.eventAt || null, detectedAt: previous?.detectedAt || at, createdAt: at, updatedAt: at, lastSeenAt: at, expiresAt: new Date(now.getTime() + (wf.expireHours || EXPIRE_HOURS) * 3600000).toISOString(),
+    ...(edit ? { edit, editedBy: by } : {}), ...(previous?.alertedAt && !(finding.priority === "URGENT" && previous.priority !== "URGENT") ? { alertedAt: previous.alertedAt } : {}), // a new version of the same case isn't news
+    eventAt: finding.eventAt || null, detectedAt: previous?.detectedAt || at, createdAt: at, updatedAt: at, lastSeenAt: at, expiresAt: new Date(now.getTime() + (wf.expireHours || EXPIRE_HOURS) * 3600000).toISOString(),
     history: [event(by, previous ? "NEW_VERSION" : "DETECTED", previous ? `Replaces ${previous.number} v${previous.version}` : null)] };
   try { await c.insertOne(doc); return doc; } catch (e) { if (isKeyConflict(e)) return null; throw e; } // another worker recorded the same case first
 }
@@ -143,6 +144,7 @@ export async function scanCompany({ orgId, workflows = null, now = new Date(), h
       out.checked += r.checked ?? r.findings.length; out.byWorkflow[wf.key] = n;
     } catch (e) { console.error("action scan failed:", wf.key, e?.name || "error"); out.errors.push(`${wf.key}: ${clean(e?.message, 120)}`); }
   }
+  if (!workflows) out.alerts = await (await import("./alerts.js")).alertCompany({ orgId, now }).catch((e) => { console.error("action alerts failed:", e?.name || "error"); return null; });
   await addUsage(orgId, { scans: 1, recordsChecked: out.checked });
   return out;
 }
@@ -292,7 +294,7 @@ async function carryOut({ orgId, p, actor, policy, auto, overrideCap, now, fault
 /** 5. save the receipt, then read the record back. The case stays closed to new actions while the outcome is open. */
 async function finish({ orgId, p, receipt, actor, how = null }) {
   const c = await col(); const action = getAction(p.command.type); const at = nowIso();
-  const u = await c.findOneAndUpdate({ _id: p._id, xStatus: { $in: ["EXECUTING", "UNCERTAIN"] } }, { $set: { xStatus: "TRACKING", receipt, executedAt: at, updatedAt: at }, $unset: { error: "", "intent.leaseUntil": "", ...(action.holdsCase ? {} : { xKey: "" }) }, $push: { history: event(actor?.email, "CREATED", `${receipt.number}${how ? ` (${how.toLowerCase()})` : ""}`) } }, { returnDocument: "after" });
+  const u = await c.findOneAndUpdate({ _id: p._id, xStatus: { $in: ["EXECUTING", "UNCERTAIN"] } }, { $set: { xStatus: "TRACKING", receipt, executedAt: at, updatedAt: at }, $unset: { error: "", "intent.leaseUntil": "", ...(action.holdsCase || action.keepsCase ? {} : { xKey: "" }) }, $push: { history: event(actor?.email, "CREATED", `${receipt.number}${how ? ` (${how.toLowerCase()})` : ""}`) } }, { returnDocument: "after" });
   if (!u) return doneAlready(await load(orgId, p._id));
   await auditAction({ orgId, recordId: p._id, actorEmail: actor?.email, action: "ACTION_EXECUTED", previousState: "EXECUTING", newState: "TRACKING", metadata: { number: p.number, operationId: p.intent.operationId, receiptType: receipt.type, receiptId: receipt.id, receiptNumber: receipt.number, authorizedBy: p.intent.authorizedBy, rule: p.intent.policy } });
   const t = await trackOne({ orgId, p: u }); return { proposal: t || u, receipt, duplicate: false };
@@ -333,14 +335,15 @@ async function trackOne({ orgId, p, now = new Date() }) {
     if (!cur.finding) {
       // a deleted or cancelled record isn't a success, so the workflow may say why the case is over
       const why = wf.resolution ? await wf.resolution(await contextFor({ orgId, wf, settings: await getErxSettings(orgId), caseKey: p.caseKey, now })) : null;
-      outcome = why ? { ...outcome, ...why } : { ...outcome, state: "ACHIEVED", label: "Done and checked", detail: seen.ok ? "The task is done and the record is in order." : "The record is in order again.", achieved: true }; closed = true;
+      outcome = why ? { ...outcome, ...why } : { ...outcome, state: "ACHIEVED", label: "Done and checked", detail: action.doneText || (seen.ok ? "The task is done and the record is in order." : "The record is in order again."), achieved: true }; closed = true;
     }
     else if (seen.ok && ["person", "either"].includes(wf.confirmBy)) { outcome = { ...outcome, state: "CONFIRMED", label: "Confirmed by a person", detail: `${seen.by || "The assignee"} finished the review.`, achieved: true }; closed = true; quietUntil = new Date(now.getTime() + (wf.recheckHours || 168) * 3600000).toISOString(); }
-    else if (seen.closed) { outcome = { ...outcome, state: seen.ok ? "NOT_FIXED" : seen.state, label: seen.ok ? "Task done, but not fixed" : seen.label, detail: seen.ok ? "The task was marked done, but the record still shows the same problem." : seen.detail, achieved: false }; closed = true; quietUntil = new Date(now.getTime() + (wf.recheckHours || 24) * 3600000).toISOString(); }
+    else if (seen.closed) { outcome = { ...outcome, state: seen.ok ? "NOT_FIXED" : seen.state, label: seen.ok ? (action.doneText ? "Done, but not solved" : "Task done, but not fixed") : seen.label, detail: seen.ok ? (action.doneText ? `${seen.label}. The record still shows the same problem.` : "The task was marked done, but the record still shows the same problem.") : seen.detail, achieved: false }; closed = true; quietUntil = new Date(now.getTime() + (seen.quietHours ?? (wf.recheckHours || 24)) * 3600000).toISOString(); }
   }
   const changed = p.outcome?.state !== outcome.state;
   const upd = { $set: { outcome, updatedAt: changed || closed ? at : p.updatedAt, ...(closed ? { xStatus: "CLOSED", closedAt: at, ...(quietUntil ? { quietUntil } : {}) } : {}) }, ...(closed ? { $unset: { xKey: "" } } : {}), ...(changed ? { $push: { history: event(null, "OUTCOME", outcome.label) } } : {}) };
   const u = await c.findOneAndUpdate({ _id: p._id, xStatus: "TRACKING" }, upd, { returnDocument: "after" });
+  if (u && closed && action.settled) await action.settled({ orgId, receipt: p.receipt }).catch(() => {});
   if (u && changed) await auditAction({ orgId, recordId: p._id, action: "ACTION_OUTCOME", previousState: p.outcome?.state || null, newState: outcome.state, metadata: { number: p.number, receiptId: p.receipt.id, achieved: outcome.achieved } });
   return u;
 }

@@ -6,6 +6,7 @@
 //   GET  time/settings  PUT time/settings   GET time/corrections?status   POST time/corrections   POST time/corrections/{id}/{approve|reject}
 //   GET  rota?locationId&weekStart   POST rota/shifts   POST rota/shifts/{id}/{ack|cancel}   POST rota/publish   POST rota/templates   POST rota/needs
 //   POST rota/availability   POST rota/swaps   POST rota/swaps/{id}/{approve|reject}   GET rota/export (CSV)
+//   GET  rota/offers   POST rota/offers/{id}/accept { slot }   POST rota/offers/{id}/decline      (open shifts offered to me)
 //   GET  commissions/rules   POST commissions/rules   GET commissions?month   POST commissions/accrue { from, to }   POST commissions/approve { month }
 //   GET  commissions/export?month (CSV)   POST sales/{id}/attribution { attribution, reason }   POST tips { locationId, date, amount }
 //   GET  checklists?locationId&date   POST checklists/templates   POST checklists/tick   GET incidents   POST incidents   POST incidents/{id}/resolve
@@ -14,6 +15,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import * as S from "../../../../../lib/workforce/scope.js";
 import * as T from "../../../../../lib/workforce/time.js";
+import * as O from "../../../../../lib/workforce/offers.js";
 import * as C from "../../../../../lib/workforce/commissions.js";
 import * as A from "../../../../../lib/workforce/analytics.js";
 
@@ -42,6 +44,7 @@ export async function GET(req, { params }) {
     if (path === "time/settings") return json({ settings: await T.getTimeSettings(orgId) });
     if (path === "time/corrections") return out(await T.listCorrections({ ...b, status: qs.has("status") ? q("status") || null : "PENDING" }));
     if (path === "rota") return out(await T.rota({ ...b, locationId: q("locationId"), weekStart: q("weekStart") }));
+    if (path === "rota/offers") return out(await O.myOffers(b));
     if (path === "rota/export") return csv(await T.rotaCsv({ ...b, locationId: q("locationId"), weekStart: q("weekStart") }), "rota.csv");
     if (path === "commissions/rules") return out(await C.listRules(b));
     if (path === "commissions") return out(await C.commissionSummary({ ...b, month: q("month") }));
@@ -71,6 +74,8 @@ export async function POST(req, { params }) {
     if (path === "rota/availability") return out(await T.setAvailability({ ...b, input: body }));
     if (path === "rota/swaps") return out(await T.requestSwap({ ...b, input: body }));
     if (seg[0] === "rota" && seg[1] === "swaps" && seg[2] && ["approve", "reject"].includes(seg[3])) return out(await T.decideSwap({ ...b, id: seg[2], approve: seg[3] === "approve" }));
+    if (seg[0] === "rota" && seg[1] === "offers" && seg[2] && seg[3] === "accept") return out(await O.acceptOffer({ ...b, id: seg[2], slot: body.slot }));
+    if (seg[0] === "rota" && seg[1] === "offers" && seg[2] && seg[3] === "decline") return out(await O.declineOffer({ ...b, id: seg[2] }));
     if (path === "commissions/rules") return out(await C.saveRule({ ...b, input: body }));
     if (path === "commissions/accrue") { if (!T.isMgr(c.membership)) return json({ error: "Managers only." }, 403); return out(await C.accrueRange({ orgId, from: body.from, to: body.to })); }
     if (path === "commissions/approve") return out(await C.approvePeriod({ ...b, month: body.month }));

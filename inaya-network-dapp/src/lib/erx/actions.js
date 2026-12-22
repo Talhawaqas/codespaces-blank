@@ -15,23 +15,11 @@ import { requestFromRecommendation } from "../stock-control/replenish.js";
 import { createTaskFromProposal } from "../ai-record-creation.js";
 import { allowedLocation } from "../workforce/scope.js";
 import { ccol, oid, sid, fail, nowIso, memberByEmail } from "./store.js";
+import { isId, str, optional, qty, shape, receipt } from "./action-kit.js";
+import { WORK } from "./actions-work.js";
 import { companyZone } from "./policies.js";
 import { addDays } from "./shortage.js";
 import { zonedDateKey } from "../engagement/time.js";
-
-const isId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
-const str = (v, max = 200) => typeof v === "string" && v.length > 0 && v.length <= max;
-const optional = (f) => (v) => v === undefined || v === null || f(v);
-const qty = (v) => typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 1e9;
-function shape(spec) {
-  return (args) => {
-    if (!args || typeof args !== "object" || Array.isArray(args)) return "The action has no details.";
-    for (const k of Object.keys(args)) if (!spec[k]) return `"${k}" isn't part of this action.`;
-    for (const [k, ok] of Object.entries(spec)) if (!ok(args[k])) return `"${k}" is missing or not valid.`;
-    return null;
-  };
-}
-const receipt = (type, id, number, link, extra = {}) => ({ type, id: sid(id), number, link, createdAt: nowIso(), ...extra });
 
 const TRANSFER_WORDS = { REQUESTED: ["Requested", "Waiting for someone else to approve it and hold the stock. Nothing has moved."], APPROVED: ["Stock held", "The sending branch has set the stock aside. It hasn't left yet."], DISPATCHED: ["On its way", "The stock left the sending branch. It isn't on the shelf yet."], PARTIALLY_RECEIVED: ["Partly received", "Some of it arrived."],
   RECEIVED: ["Received", "The stock arrived and is counted at the branch."], RECEIVED_WITH_DISCREPANCY: ["Received, with a difference", "It arrived, but some units were short or damaged."], CANCELLED: ["Cancelled", "The transfer was cancelled. Nothing moved."], REVERSED: ["Reversed", "The stock went back to the sending branch."] };
@@ -63,6 +51,7 @@ export async function responsible({ orgId, email = null, can = null, departmentI
 }
 
 export const ACTIONS = {
+  ...WORK,
   "transfer.request": {
     label: "Create a transfer request", record: "transfer request",
     validate: shape({ productId: isId, sku: optional((v) => str(v, 120)), productName: optional((v) => str(v, 300)), unit: (v) => str(v, 40), quantity: qty, fromWarehouseId: isId, fromName: optional((v) => str(v, 200)), toWarehouseId: isId, toName: optional((v) => str(v, 200)), neededBy: optional((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)) }),
@@ -196,6 +185,7 @@ export async function validateCommand({ orgId, command }) {
   for (const k of ["fromWarehouseId", "toWarehouseId", "warehouseId"]) if (x[k] && !(await warehouses.findOne({ _id: oid(x[k]), orgId: o }, { projection: { _id: 1 } }))) return "That branch doesn't exist in this company.";
   if (x.supplierId && !(await suppliers.findOne({ _id: oid(x.supplierId), orgId: o }, { projection: { _id: 1 } }))) return "That supplier doesn't exist in this company.";
   if (x.transactionId) { const { bkTransactions, invoices, expenses, bkDocuments } = await getBookkeeperCollections(); if (!(await bkTransactions.findOne({ _id: oid(x.transactionId), orgId: o }, { projection: { _id: 1 } }))) return "That bank line doesn't exist in this company."; for (const t of x.targets) if (!(await { INVOICE: invoices, EXPENSE: expenses, BK_DOCUMENT: bkDocuments }[t.kind].findOne({ _id: oid(t.id), orgId: o }, { projection: { _id: 1 } }))) return "That invoice or bill doesn't exist in this company."; }
+  const about = await (await import("./actions-work.js")).checkRecords({ orgId, type: command.type, args: x }); if (about) return about;
   if (x.assigneeEmail && !(await memberByEmail(orgId, x.assigneeEmail))) return "That person isn't an active member of this company.";
   return null;
 }

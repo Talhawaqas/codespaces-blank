@@ -300,3 +300,53 @@ export async function receivePurchaseOrder({ orgId, poId, receipts, membership, 
 
   return { po: updated };
 }
+
+/** Checks line items as they come from a screen or an action. Returns { items } or { error }. */
+export function cleanPoItems(rawItems) {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) return { error: "At least one line item is required." };
+  const items = [];
+  for (const raw of rawItems) {
+    const description = String(raw?.description || "").trim();
+    if (!description) return { error: "Every line item needs a description." };
+    const quantity = Number(raw?.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) return { error: `Invalid quantity for "${description}".` };
+    const unitPrice = raw?.unitPrice === undefined || raw?.unitPrice === null ? null : Number(raw.unitPrice);
+    if (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0)) return { error: `Invalid unit price for "${description}".` };
+    items.push({ description, sku: raw?.sku ? String(raw.sku).trim() : null, productId: raw?.productId || null, warehouseId: raw?.warehouseId || null, quantity, unitPrice, receivedQuantity: 0 });
+  }
+  return { items };
+}
+
+/** Creates a purchase order at DRAFT: the one way the Procurement screen and ERX do it. With an `operationId` (operations.js)
+ *  the same id always gives the same order, also when two workers ask at the same moment. */
+export async function createPurchaseOrder({ orgId, membership, actorEmail, input = {}, operationId: rawId = null, origin = null }) {
+  const { validatePoExtras } = await import("./purchase-order-totals.js"); const { isSupportedCurrency } = await import("./currency.js");
+  const { ensureOperationIndexes, cleanOperationId, isDuplicateOperation } = await import("./operations.js");
+  const { departmentId, supplierId, sourceRequestId, items: rawItems, currency, expectedDeliveryDate, taxRate, shippingCost } = input;
+  if (!orgId || !departmentId || !supplierId) return { error: "orgId, departmentId, and supplierId are required.", status: 400 };
+  const { fields: extras, error: extrasError } = validatePoExtras({ expectedDeliveryDate, taxRate, shippingCost }); if (extrasError) return { error: extrasError, status: 400 };
+  const poCurrency = currency ? String(currency).toUpperCase() : "USD"; if (!isSupportedCurrency(poCurrency)) return { error: `Unsupported currency "${poCurrency}".`, status: 400 };
+  const { items, error: itemsError } = cleanPoItems(rawItems); if (itemsError) return { error: itemsError, status: 400 };
+  if (!canAccessDepartment(membership, departmentId)) return { error: "You don't have access to this department.", status: 403 };
+  const { departments, suppliers, purchaseRequests, products, warehouses, purchaseOrders } = await getOrgCollections(); const org = toObjectId(orgId);
+  const operationId = cleanOperationId(rawId); if (operationId?.error) return operationId;
+  if (operationId) { await ensureOperationIndexes(); const prior = await purchaseOrders.findOne({ orgId: org, operationId }); if (prior) return { po: prior, warnings: [], duplicate: true }; }
+  if (!await departments.findOne({ _id: toObjectId(departmentId), orgId: org })) return { error: "Department not found.", status: 404 };
+  if (!await suppliers.findOne({ _id: toObjectId(supplierId), orgId: org, deletedAt: null })) return { error: "Supplier not found.", status: 404 };
+  if (sourceRequestId && !await purchaseRequests.findOne({ _id: toObjectId(sourceRequestId), orgId: org, status: "APPROVED" })) return { error: "Source purchase request not found or not APPROVED.", status: 404 };
+  for (const item of items) {
+    if (item.productId) { const product = await products.findOne({ _id: toObjectId(item.productId), orgId: org, deletedAt: null }); if (!product) return { error: `Product not found for line item "${item.description}".`, status: 404 }; item.productId = product._id; }
+    if (item.warehouseId) { const warehouse = await warehouses.findOne({ _id: toObjectId(item.warehouseId), orgId: org }); if (!warehouse) return { error: `Warehouse not found for line item "${item.description}".`, status: 404 }; item.warehouseId = warehouse._id; }
+  }
+  // Batch 3: lines for a product bought in a larger unit (e.g. box of 12) snapshot that conversion.
+  await applyPurchaseUnits(orgId, items);
+  // Phase 3 (Master SOW 7.8, 7.10): duplicate-order guard, supplier catalogue checks, landed charges
+  const SC = await import("./stock-control/purchasing.js");
+  if (input.allowDuplicate !== true) { const same = await SC.findDuplicatePo({ orgId, supplierId, items }); if (same) return { error: "An identical order to this supplier was created recently. Confirm to create it anyway.", code: "DUPLICATE_PO", existingId: String(same._id), status: 409 }; }
+  let landedCharges = []; if (input.landedCharges !== undefined) { const v = SC.validateCharges(input.landedCharges); if (v.error) return { error: v.error, status: 400 }; landedCharges = v.charges; }
+  const warnings = await SC.poLineWarnings({ orgId, supplierId, items }); const now = new Date().toISOString();
+  const doc = { orgId: org, departmentId: toObjectId(departmentId), supplierId: toObjectId(supplierId), sourceRequestId: sourceRequestId ? toObjectId(sourceRequestId) : null, items, currency: poCurrency, status: "DRAFT", createdByEmail: actorEmail, createdAt: now, updatedAt: now, deletedAt: null, ...extras, landedCharges, ...(operationId ? { operationId } : {}), ...(origin ? { origin } : {}) };
+  try { doc._id = (await purchaseOrders.insertOne(doc)).insertedId; }
+  catch (e) { if (operationId && isDuplicateOperation(e)) return { po: await purchaseOrders.findOne({ orgId: org, operationId }), warnings: [], duplicate: true }; throw e; }
+  return { po: doc, warnings };
+}

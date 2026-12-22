@@ -142,7 +142,7 @@ export async function payrollExport({ orgId, membership, from, to }) {
 }
 
 // ---------------------------------------------------------------- scheduling
-const shiftView = (s) => ({ id: sid(s._id), email: s.email, locationId: sid(s.locationId), start: s.start, end: s.end, role: s.role || null, status: s.status, acknowledgedAt: s.acknowledgedAt || null, note: s.note || null, history: s.history || [] });
+export const shiftView = (s) => ({ id: sid(s._id), email: s.email, locationId: sid(s.locationId), start: s.start, end: s.end, role: s.role || null, status: s.status, acknowledgedAt: s.acknowledgedAt || null, note: s.note || null, history: s.history || [] });
 export async function saveTemplate({ orgId, membership, actorEmail, input = {} }) {
   if (!isMgr(membership)) return fail("Only a manager can edit shift templates.", 403);
   const name = clean(input.name, 60); if (name.length < 2) return fail("Name the template (e.g. Morning).");
@@ -152,7 +152,7 @@ export async function saveTemplate({ orgId, membership, actorEmail, input = {} }
   return { templates: (await c.find({ orgId: oid(orgId), kind: K.tpl }).sort({ startTime: 1 }).toArray()).map((t) => ({ id: sid(t._id), name: t.name, startTime: t.startTime, endTime: t.endTime, role: t.role, locationId: sid(t.locationId) })) };
 }
 /** Checks before a shift is saved: branch permission, the person's branches, overlap, approved leave, max length, weekly overtime. */
-async function shiftChecks(orgId, s, ignoreId = null) {
+export async function shiftChecks(orgId, s, ignoreId = null) {
   const warnings = []; const c = await ccol(); const settings = await getTimeSettings(orgId);
   const len = (Date.parse(s.end) - Date.parse(s.start)) / H; if (!(len > 0)) return { error: "The shift must end after it starts." };
   if (len > settings.maxShiftHours) warnings.push(`Longer than ${settings.maxShiftHours} hours.`);

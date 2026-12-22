@@ -138,7 +138,7 @@ let pushTransport = null; // tests inject a fake transport
 export function __setPushTransport(fn) { pushTransport = fn; }
 export async function registerPushToken({ orgId, membership, token, platform, unregister = false }) {
   if (!membership?.email) return fail("Sign in to continue.", 401);
-  if (!(await opsEntitled(orgId))) return fail("Manage Orders isn't enabled for this company.", 403, "NOT_ENTITLED");
+  if (!(await opsEntitled(orgId)) && !(await (await import("../featureFlags.js")).isFeatureEnabled("FEATURE_ERX", sid(orgId)))) return fail("Manage Orders isn't enabled for this company.", 403, "NOT_ENTITLED");
   const t = String(token || "").trim(); if (!EXPO_TOKEN.test(t)) return fail("Invalid device token.");
   const c = await ccol(); const key = `push:${t}`;
   if (unregister) { await c.deleteOne({ orgId: oid(orgId), kind: K.push, opsKey: key, email: membership.email }); return { ok: true, registered: false }; }

@@ -63,6 +63,10 @@ export const EVENTS = {
   "quality.inspection": { category: "approval", label: "Quality: an inspection is waiting or needs my approval", defaults: { inApp: true, email: true }, severity: "info", generic: "A quality inspection needs attention." },
   "quality.alerts": { label: "Quality: holds, expiry, orders at risk, supplier failures, low ATP", defaults: { inApp: true, email: true }, severity: "warning", generic: "There is a stock quality or availability alert." },
   "inventory.reorder_drafted": { label: "A reorder request was drafted for low stock", defaults: { inApp: true }, severity: "info", generic: "A reorder purchase request was drafted for a low-stock product." },
+  // ERX (src/lib/erx/alerts.js sends these itself: one message for several actions, push and email without details).
+  "erx.decision": { category: "approval", label: "ERX: an action needs my decision, or didn't go through", defaults: { inApp: true, push: true, email: true }, severity: "info", generic: "An action is waiting for your decision." },
+  "erx.daily": { category: "approval", label: "ERX: one email a day with what still waits for me", defaults: { email: true }, severity: "info", generic: "Actions are waiting for your decision." },
+  "erx.shift": { label: "ERX: an open shift is offered to me", defaults: { inApp: true, push: true, email: true }, severity: "info", generic: "An open shift is offered to you." },
   // Manage Orders SOW 10.5 / 16: technicians and managers choose where job updates reach them (lock-screen push included).
   "ops.jobs": { label: "Manage Orders: my jobs (new, changed, rework, instructions)", defaults: { inApp: true, push: true }, severity: "info", generic: "There is an update on one of your jobs." },
   "ops.review": { label: "Manage Orders: items to review and parts requests (managers)", defaults: { inApp: true, push: true }, severity: "warning", generic: "There is a Manage Orders item to review." },

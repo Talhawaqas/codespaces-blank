@@ -94,6 +94,18 @@ function Clock({ orgId, branch, names }) {
   </div>;
 }
 
+// Shifts nobody has yet, offered by a manager. The first person to accept is on the rota.
+function OpenShifts({ orgId, onTaken }) {
+  const [rows, setRows] = useState([]); const a = useAction(); const load = useCallback(() => api("rota/offers", { orgId }).then((d) => setRows(d.offers || [])).catch(() => setRows([])), [orgId]); useEffect(() => { load(); }, [load]);
+  if (!rows.length && !a.ok && !a.err) return null;
+  const act = (id, what, body, text) => a.run(async () => { try { await api(`rota/offers/${id}/${what}`, { orgId, method: "POST", body }); } finally { await load(); onTaken?.(); } }, text);
+  return <div className={card}><H>Open shifts for you</H><Msg {...a} />
+    {rows.map((o) => <div key={o.id} className="border-t border-[var(--inaya-border)] py-2 text-sm"><p className="font-semibold">{o.branch}</p>
+      <div className="flex flex-wrap gap-2 mt-1">{o.slots.filter((s) => s.left > 0 && !s.mine).map((s) => <button key={s.index} className={pb} onClick={() => act(o.id, "accept", { slot: s.index }, "The shift is yours. It is on the rota now.")}>{new Date(s.start).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })} {hm(s.start)}–{hm(s.end)}: take it</button>)}
+        <button className={gb} onClick={() => act(o.id, "decline", {}, "Thanks for letting us know.")}>No thanks</button></div></div>)}
+  </div>;
+}
+
 // ------------------------------------------------------------------ Rota (managers schedule; staff see and acknowledge their own shifts)
 function Rota({ orgId, me, branch, names }) {
   const [wk, setWk] = useState(() => monday()); const [data, setData] = useState(null); const [people, setPeople] = useState([]); const a = useAction();
@@ -115,6 +127,7 @@ function Rota({ orgId, me, branch, names }) {
         <button className={pb} onClick={() => a.run(() => api("rota/publish", { orgId, method: "POST", body: { locationId: branch, weekStart: wk.toISOString() } }).then(load), (r) => "Week published; staff can now see their shifts.")}>Publish week</button></span>}
     </div>
     <Msg {...a} />
+    <OpenShifts orgId={orgId} onTaken={load} />
     <div className={`${card} overflow-x-auto`}>
       <table className="w-full text-sm min-w-[720px]"><thead><tr className={`text-left text-xs ${mu}`}><th className="w-40">Staff</th>{days.map((d) => <th key={d.toISOString()}>{d.toLocaleDateString([], { weekday: "short", day: "numeric", timeZone: "UTC" })}</th>)}</tr></thead>
         <tbody>{staff.map((e) => <tr key={e} className="border-t border-[var(--inaya-border)] align-top"><td className="py-1 pr-2 break-all">{e}</td>{days.map((d) => <td key={d.toISOString()} className="py-1">{(data?.shifts || []).filter((s) => s.email === e && s.start.slice(0, 10) === ymd(d)).map(shiftChip)}</td>)}</tr>)}
