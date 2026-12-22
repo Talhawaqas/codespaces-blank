@@ -16,6 +16,7 @@ import EmptyState from "../EmptyState";
 import { uploadDocumentFile, abandonChunkedUpload } from "../viewer/documentFiles";
 import ConfirmButton from "./ConfirmButton";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
+import SectionTabs from "./ui/SectionTabs";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
 import { showDay } from "../../lib/calendar-day.js";
@@ -58,11 +59,7 @@ export default function HRView({ orgId, email }) {
     <div className="space-y-5">
       <div className="flex items-center gap-3 flex-wrap">
         {!tabsHidden && (
-          <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-            {[["employees", tw("employee", "Employees", { plural: true })], ["leave", "Leave"], ["managers", "Department Managers"], ["orgChart", "Org Chart"], ["onboarding", "Onboarding"]].map(([key, label]) => (
-              <button key={key} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
-            ))}
-          </div>
+          <SectionTabs tabs={[["employees", tw("employee", "Employees", { plural: true })], ["leave", "Leave"], ["managers", "Department Managers"], ["orgChart", "Org Chart"], ["onboarding", "Onboarding"]]} main={["employees", "leave"]} value={tab} onChange={setTab} />
         )}
         <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full border bg-amber-400/10 text-amber-400 border-amber-400/30">Testnet / Beta</span>
       </div>

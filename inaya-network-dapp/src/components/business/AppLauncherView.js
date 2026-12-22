@@ -9,12 +9,16 @@
 
 import { useState, useMemo } from "react";
 import { Icon, ICONS } from "./ui/icons";
-import { launcherGroups, LAUNCHER_GROUPS, labelFor } from "../../lib/navigation/launcher";
+import { launcherGroups, LAUNCHER_GROUPS, ADVANCED_GROUPS, labelFor } from "../../lib/navigation/launcher";
 
-export default function AppLauncherView({ items, describe, pins, onTogglePin, onOpen }) {
+export default function AppLauncherView({ items, describe, pins, onTogglePin, onOpen, simple = false }) {
+  const [advanced, setAdvanced] = useState(false);
   const [query, setQuery] = useState("");
   const [groupId, setGroupId] = useState("all");
-  const groups = useMemo(() => launcherGroups({ visible: items, query, groupId, describe }), [items, query, groupId, describe]);
+  const found = useMemo(() => launcherGroups({ visible: items, query, groupId, describe }), [items, query, groupId, describe]);
+  // Simple view: the security and IT groups stay folded until asked for; a search still looks everywhere.
+  const folded = simple && !advanced && !query.trim() && groupId === "all" ? found.filter((g) => ADVANCED_GROUPS.includes(g.id)) : [];
+  const groups = folded.length ? found.filter((g) => !folded.includes(g)) : found;
   const availableGroups = useMemo(() => launcherGroups({ visible: items, describe }).map((g) => g.id), [items, describe]);
   const chips = [{ id: "all", name: "All" }, ...LAUNCHER_GROUPS.filter((g) => availableGroups.includes(g.id))];
 
@@ -92,6 +96,11 @@ export default function AppLauncherView({ items, describe, pins, onTogglePin, on
           </div>
         </section>
       ))}
+      {folded.length > 0 && (
+        <button type="button" onClick={() => setAdvanced(true)} className="min-h-[48px] w-full rounded-xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] text-[15px] font-semibold text-[var(--inaya-text-primary)] hover:border-[var(--inaya-accent)]">
+          Show security and IT tools ({folded.reduce((n, g) => n + g.items.length, 0)})
+        </button>
+      )}
     </div>
   );
 }

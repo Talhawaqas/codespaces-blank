@@ -14,7 +14,8 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import EmptyState from "../EmptyState";
-import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
+import { useErpSection, useErpTabsHidden, useSimpleView, useErpCreate } from "./erp/ErpNavContext";
+import SectionTabs from "./ui/SectionTabs";
 import { BomsTab, ProductionTab } from "./ProductionViews";
 import { AvailabilityTab, QualityTab, TransfersTab, CountsTab, ReplenishTab, SuppliersCatalogTab, ProductStockSettings } from "./StockControlViews";
 import { CustomFieldsSection } from "./CustomFields";
@@ -54,7 +55,7 @@ export default function InventoryView({ orgId }) {
   const [newBomSignal, setNewBomSignal] = useState(0);
   useErpCreate("production", () => { setTab("production"); setNewProductionSignal((n) => n + 1); });
   useErpCreate("boms", () => { setTab("boms"); setNewBomSignal((n) => n + 1); });
-  const tabsHidden = useErpTabsHidden();
+  const tabsHidden = useErpTabsHidden(); const simple = useSimpleView();
   const [departments, setDepartments] = useState([]);
   const [departmentsError, setDepartmentsError] = useState("");
 
@@ -64,13 +65,9 @@ export default function InventoryView({ orgId }) {
 
   return (
     <div className="space-y-5">
-      <StockRulesNotice />
+      {!simple && <StockRulesNotice />}
       {!tabsHidden && (
-        <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-          {[["products", tw("product", "Products", { plural: true })], ["availability", "Availability"], ["quality", "Quality"], ["transfers", "Transfers"], ["counts", "Stock counts"], ["replenish", "Reorder planning"], ["suppliers", "Supplier catalogue"], ["batches", "Batches"], ["boms", "Bills of materials"], ["production", "Production"], ["movements", "Movements"], ["warehouses", "Warehouses"]].map(([key, label]) => (
-            <button key={key} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
-          ))}
-        </div>
+        <SectionTabs tabs={[["products", tw("product", "Products", { plural: true })], ["availability", "Availability"], ["quality", "Quality"], ["transfers", "Transfers"], ["counts", "Stock counts"], ["replenish", "Reorder planning"], ["suppliers", "Supplier catalogue"], ["batches", "Batches"], ["boms", "Bills of materials"], ["production", "Production"], ["movements", "Movements"], ["warehouses", "Warehouses"]]} main={["products", "transfers", "counts"]} value={tab} onChange={setTab} />
       )}
       {departmentsError && <p className="text-red-400 text-xs">{departmentsError}</p>}
       {tab === "products" && <ProductsTab orgId={orgId} departments={departments} />}

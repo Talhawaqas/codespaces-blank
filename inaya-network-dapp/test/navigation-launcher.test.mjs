@@ -11,7 +11,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NAV_ITEMS, isNavItemVisible } from "../src/lib/navigation/navItems.js";
-import { sidebarSections, launcherGroups, defaultPins, readNavPrefs, writeNavPrefs, PRIMARY_NAV_KEYS, LAUNCHER_GROUPS, USE_CASES, labelFor } from "../src/lib/navigation/launcher.js";
+import { sidebarSections, launcherGroups, defaultPins, readNavPrefs, writeNavPrefs, PRIMARY_NAV_KEYS, LAUNCHER_GROUPS, USE_CASES, labelFor, SIMPLE_NAV_KEYS, SIMPLE_MAX, ADVANCED_GROUPS } from "../src/lib/navigation/launcher.js";
 
 const owner = NAV_ITEMS.filter((i) => isNavItemVisible(i, { canManage: true, membership: { role: "owner" }, vertical: "general" }));
 const member = NAV_ITEMS.filter((i) => isNavItemVisible(i, { canManage: false, membership: { role: "member" }, vertical: "general" }));
@@ -66,4 +66,30 @@ test("prefs round-trip and tolerate blocked or corrupt storage", () => {
   assert.equal(readNavPrefs(blocked, "org1"), null);
   assert.equal(writeNavPrefs(blocked, "org1", { pins: [] }), false);
   assert.deepEqual(defaultPins("nope"), defaultPins("run"));
+});
+
+test("simple view: a short menu for each use, nothing lost, and the full view is untouched", () => {
+  for (const [use, keys] of Object.entries(SIMPLE_NAV_KEYS)) {
+    assert.ok(keys.length <= SIMPLE_MAX, use);
+    assert.ok(USE_CASES.some((u) => u.id === use), `${use} is a real choice`);
+    const s = sidebarSections({ visible: owner, simple: true, useCase: use });
+    assert.deepEqual(s.primary.map((i) => i.key), keys, "an owner sees every item of the short menu");
+    assert.equal(s.primary.length + s.moreCount, owner.length, "the rest is counted under More");
+  }
+  assert.ok(!sidebarSections({ visible: owner, simple: true, hide: ["pos"] }).primary.some((i) => i.key === "pos"), "no till, no till in the menu");
+  const m = new Set(member.map((i) => i.key));
+  assert.ok(sidebarSections({ visible: member, simple: true, useCase: "it" }).primary.every((i) => m.has(i.key)), "a member never gains a module");
+  for (const vertical of ["healthcare", "legal", "education", "government"]) {
+    const visible = NAV_ITEMS.filter((i) => isNavItemVisible(i, { canManage: true, membership: { role: "owner" }, vertical }));
+    const full = sidebarSections({ visible }).primary; const s = sidebarSections({ visible, simple: true, useCase: "run" }).primary;
+    assert.equal(s[1].key, full[1].key, "the industry module stays second"); assert.ok(s.length <= SIMPLE_MAX);
+  }
+  assert.ok(ADVANCED_GROUPS.every((id) => LAUNCHER_GROUPS.some((g) => g.id === id)));
+});
+
+test("simple view is remembered with its own pins", () => {
+  const mem = new Map(); const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const prefs = { pins: ["approvals"], useCase: "run", welcomed: true, simple: true, simplePins: ["chat"] };
+  writeNavPrefs(storage, "o", prefs); assert.deepEqual(readNavPrefs(storage, "o"), prefs);
+  writeNavPrefs(storage, "o", { ...prefs, simple: false }); assert.equal(readNavPrefs(storage, "o").simple, undefined, "back to the full view");
 });

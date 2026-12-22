@@ -128,7 +128,7 @@ export function PermissionsSummary() {
   );
 }
 
-export function OsAssistantWidget({ orgId }) {
+export function OsAssistantWidget({ orgId, title = "Ask the OS Assistant", placeholder = "Business or security questions, in one place..." }) {
   const [question, setQuestion] = useState("");
   const [reply, setReply] = useState("");
   const [asking, setAsking] = useState(false);
@@ -155,14 +155,14 @@ export function OsAssistantWidget({ orgId }) {
 
   return (
     <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-2">Ask the OS Assistant</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-2">{title}</p>
       <div className="flex gap-2">
         <div className="inaya-input-glow flex-1">
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && ask()}
-            placeholder="Business or security questions, in one place..."
+            placeholder={placeholder}
             className="w-full bg-[#0b1120] rounded-[7px] px-3 py-2 text-[13px] text-[var(--inaya-text-primary)] outline-none"
           />
         </div>
