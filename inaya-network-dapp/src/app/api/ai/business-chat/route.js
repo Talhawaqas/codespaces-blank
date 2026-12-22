@@ -188,7 +188,8 @@ export async function POST(req) {
 
     const osCtx = await buildOsContext({ scope: "org", orgId, membership: auth.membership, email: auth.session.email });
     // Every module (13 Dec 2026): business tools keep their names; the rest come from the OS router and mod_ tools.
-    const ctx = { ...osCtx, businessCtx: { ...osCtx.businessCtx, currentView: currentView || null } };
+    const cards = []; // actions the person can approve under the answer (mod_action_prepare); the button calls the normal approve API
+    const ctx = { ...osCtx, opsCtx: { ...osCtx.opsCtx, cards }, businessCtx: { ...osCtx.businessCtx, currentView: currentView || null } };
     const systemInstruction = businessChatSystemInstruction({
       orgName: org.name,
       role: auth.membership.role,
@@ -240,7 +241,7 @@ export async function POST(req) {
       outputText: finalText,
     });
 
-    return NextResponse.json({ reply: validated.text, security: { requestId: security.requestId, redacted: validated.wasRedacted } });
+    return NextResponse.json({ reply: validated.text, ...(cards.length ? { cards: cards.slice(0, 5) } : {}), security: { requestId: security.requestId, redacted: validated.wasRedacted } });
   } catch (err) {
     console.error("business-chat failed:", err);
     return NextResponse.json({ error: "AI service temporarily unavailable." }, { status: 502 });

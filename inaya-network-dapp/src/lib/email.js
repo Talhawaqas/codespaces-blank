@@ -24,8 +24,14 @@ const fromEmail = () => process.env.EMAIL_FROM || "Inaya Network <onboarding@res
 /** Reserved test/demo addresses (RFC 2606: .test, .example, .invalid, .localhost, example.com/org/net) can't receive mail. */
 export const isReservedAddress = (email) => /@(?:[^@\s]+\.)?(?:[^@.\s]+\.(?:test|example|invalid|localhost)|example\.(?:com|org|net))$/i.test(String(email || "").trim().replace(/>$/, ""));
 
-export async function sendEmail({ to, subject, html, text, headers, replyTo, attachments }) {
-  const RESEND_API_KEY = resendKey(); const FROM_EMAIL = fromEmail();
+// `fromName`: the company a message is from, shown as "Harbor Foods via Inaya" (the address itself stays ours).
+// `idempotencyKey`: the provider delivers one message per key within 24 hours, so a retry after a lost answer can't send twice.
+export function senderLine(fromName, from = fromEmail()) {
+  const name = String(fromName || "").replace(/[^\p{L}\p{N} .,&'()-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60); if (!name) return from;
+  const address = /<([^<>\s]+@[^<>\s]+)>/.exec(from)?.[1] || from.trim(); return `"${name} via Inaya" <${address}>`;
+}
+export async function sendEmail({ to, subject, html, text, headers, replyTo, attachments, fromName, idempotencyKey }) {
+  const RESEND_API_KEY = resendKey(); const FROM_EMAIL = senderLine(fromName);
   // Production only (tests capture mail to these addresses): the demo company and test companies use reserved
   // addresses; sending to them would only bounce and hurt our sending reputation.
   const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
@@ -38,7 +44,7 @@ export async function sendEmail({ to, subject, html, text, headers, replyTo, att
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": String(idempotencyKey).slice(0, 256) } : {}) },
       body: JSON.stringify({ from: FROM_EMAIL, to, subject, html, text, ...(headers ? { headers } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(attachments?.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content, ...(a.contentType ? { content_type: a.contentType } : {}) })) } : {}) }),
     });
     if (!res.ok) {

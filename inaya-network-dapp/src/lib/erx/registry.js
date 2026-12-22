@@ -8,7 +8,7 @@ import { NAV_ITEMS } from "../navigation/navItems.js";
 import { planAllows } from "../planGates.js";
 import { resolveFeature } from "../featureFlags.js";
 import { inLevel } from "./levels.js";
-import { shortage, shortfall } from "./workflows/stock.js";
+import { shortage, shortfall, orderSend } from "./workflows/stock.js";
 import { bankMatch, unmatched, overdue } from "./workflows/finance.js";
 import { SALES } from "./workflows/sales.js";
 import { PEOPLE } from "./workflows/people.js";
@@ -19,7 +19,7 @@ import { ENTERPRISE } from "./workflows/enterprise.js";
 
 /** The modules this version of the product has. A rule for one that isn't here (built, not released yet) isn't here either. */
 export const HERE = new Set(NAV_ITEMS.map((n) => n.key));
-export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY, ...ENTERPRISE].filter((w) => HERE.has(w.module));
+export const WORKFLOWS = [shortage, shortfall, orderSend, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY, ...ENTERPRISE].filter((w) => HERE.has(w.module));
 const BY_KEY = new Map(WORKFLOWS.map((w) => [w.key, w]));
 if (BY_KEY.size !== WORKFLOWS.length) throw new Error("Two workflows share a key.");
 export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;

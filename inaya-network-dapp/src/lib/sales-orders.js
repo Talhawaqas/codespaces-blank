@@ -369,3 +369,47 @@ async function returnOrderItems({ orgId, order, actorEmail, input, now }) {
   await logOrgActivity({ orgId: order.orgId, recordType: "SALES_ORDER", recordId: order._id, actorEmail, action: "SALES_ORDER_RETURN", previousState: order.status, newState: null, metadata: { orderNumber: order.orderNumber, reason, lines: input.lines } }).catch(() => {});
   return { order: serializeSalesOrder(await salesOrders.findOne({ _id: order._id })) };
 }
+
+/** For each order: the branches that hold everything it still needs, best stocked first (its own branch counts what is already
+ *  reserved for it). A pickup order can only be filled where the customer collects it. Nothing is reserved here. */
+export async function branchesForOrders({ orgId, orders, warehouses }) {
+  const needOf = (o) => { const need = new Map(); for (const l of o.lines) for (const g of legsOf(l)) { if (!g.productId) continue; const k = String(g.productId); const n = need.get(k) || { all: 0, mine: 0 }; n.all = r2(n.all + l.quantity * g.per); n.mine = r2(n.mine + (l.reservedQty || 0) * g.per); need.set(k, n); } return need; };
+  const needs = new Map(orders.map((o) => [String(o._id), needOf(o)])); const ids = [...new Set([...needs.values()].flatMap((n) => [...n.keys()]))]; const out = new Map(); if (!ids.length) return out;
+  const at = await levelsBatch({ orgId, productIds: ids, warehouseIds: warehouses.map((w) => w._id) });
+  for (const o of orders) {
+    const need = needs.get(String(o._id)); if (!need.size) continue; const list = [];
+    for (const w of warehouses) { const own = String(w._id) === String(o.warehouseId); if (o.fulfilmentMethod === "PICKUP" && !own) continue; let cover = Infinity; for (const [k, n] of need) cover = Math.min(cover, (at.get(k, w._id).atp + (own ? n.mine : 0)) / n.all); if (cover >= 1) list.push({ id: String(w._id), name: w.name, own, cover }); }
+    out.set(String(o._id), list.sort((a, b) => b.own - a.own || b.cover - a.cover));
+  }
+  return out;
+}
+
+/** Gets an order going in ONE transaction: the chosen branch reserves everything the order still needs (a reservation at another
+ *  branch is given back), and picking starts there. All or nothing. The same `operationId` never does it twice. */
+export async function startSalesOrder({ orgId, orderId, warehouseId, membership, actorEmail, operationId, origin = null }) {
+  const { salesOrders, warehouses } = await getOrgCollections(); const org = toObjectId(orgId); const now = new Date().toISOString();
+  const order = await salesOrders.findOne({ _id: toObjectId(orderId), orgId: org, deletedAt: null, channel: { $ne: "POS" } });
+  if (!order || !canAccessDepartment(membership, order.departmentId)) return { error: "Sales order not found.", status: 404 };
+  if (operationId && order.startOperationId === operationId) return { order: serializeSalesOrder(order), duplicate: true };
+  const target = await warehouses.findOne({ _id: toObjectId(warehouseId), orgId: org }); if (!target) return { error: "Branch not found.", status: 404 };
+  const ready = (o) => ["DRAFT", "CONFIRMED", "BACKORDERED"].includes(o.status) && [null, undefined, "RESERVED"].includes(o.stage);
+  if (!ready(order)) return { error: `This order is already ${String(order.stage || order.status).toLowerCase().replace(/_/g, " ")}.`, status: 409, code: "CHANGED" };
+  try {
+    const after = await withStockTransaction(async (session) => {
+      const o = await salesOrders.findOne({ _id: order._id }, { session }); if (!o || !ready(o)) throw boom("This order changed at the same moment. Reload and try again.", 409);
+      const same = String(o.warehouseId) === String(target._id); const lines = [];
+      if (!same) for (const l of o.lines) if (l.reservedQty > 0) for (const g of legsOf(l)) await releaseStock({ orgId, productId: g.productId, warehouseId: o.warehouseId, quantity: r2(l.reservedQty * g.per), session, relatedSalesOrderId: o._id, actorEmail });
+      for (const l of o.lines) {
+        if (!hasStock(l)) { lines.push(l); continue; }
+        const want = r2(l.quantity - (same ? l.reservedQty || 0 : 0));
+        if (want > 0) for (const g of legsOf(l)) { const q = r2(want * g.per); const got = await reserveStock({ orgId, productId: g.productId, warehouseId: target._id, quantity: q, session, relatedSalesOrderId: o._id, actorEmail }); if (got.reserved < q) throw boom(`${target.name} doesn't have enough ${l.description} any more. Nothing was changed.`, 409); }
+        lines.push({ ...l, reservedQty: l.quantity });
+      }
+      const steps = [...(o.status === "CONFIRMED" && same ? [] : [{ to: "CONFIRMED", by: actorEmail, at: now, ...(same ? {} : { branch: target.name }) }]), { to: "CONFIRMED/PICKING", by: actorEmail, at: now }];
+      const u = await salesOrders.findOneAndUpdate({ _id: o._id, status: o.status, stage: o.stage ?? null }, { $set: { lines, warehouseId: target._id, status: "CONFIRMED", stage: "PICKING", ...(o.confirmedAt ? {} : { confirmedAt: now }), pickingStartedAt: now, updatedAt: now, ...(operationId ? { startOperationId: operationId } : {}), ...(origin ? { startOrigin: origin } : {}) }, $push: { history: { $each: steps } } }, { returnDocument: "after", session });
+      if (!u) throw boom("This order changed at the same moment. Reload and try again.", 409); return u;
+    });
+    await logOrgActivity({ orgId: org, recordType: "SALES_ORDER", recordId: order._id, actorEmail, action: "SALES_ORDER_PICKING", previousState: order.stage || order.status, newState: "PICKING", metadata: { orderNumber: order.orderNumber, branch: target.name, moved: String(order.warehouseId) !== String(target._id) } }).catch(() => {});
+    return { order: serializeSalesOrder(after) };
+  } catch (e) { if (e?.isOrderError || e instanceof StockError) return { error: e.message, status: e.status || 409, code: "NOT_STARTED" }; throw e; }
+}

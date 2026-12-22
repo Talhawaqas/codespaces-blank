@@ -2,6 +2,7 @@
 // HR, payroll and personal cases open PRIVATE tasks and never carry amounts, bank details, leave types or reasons.
 import { canManageHR } from "../../orgGates.js";
 import { K as WF, isMgr } from "../../workforce/time.js";
+import { freeStaff, OFFER } from "../../workforce/offers.js";
 import { listProfiles, getSettings as payrollSettings, K as PAY } from "../../payroll/store.js";
 import { chatDb } from "../../chat/common.js";
 import { watch, records, ccol, num, anyone, leads, isMe, before, oid, dayKey, daysSince, plural, sid, canManageOrg, addDays, todayOf, on } from "./build.js";
@@ -65,11 +66,25 @@ async function coverage(x) {
   return [...rows.values()];
 }
 const hh = (h) => `${String(h).padStart(2, "0")}:00`;
+/** The hours that are short, as shifts one person can take: a gap inside a longer one is filled by the same people. */
+function openSlots(r, now) {
+  const at = (h) => new Date(Date.parse(`${r.date}T00:00:00Z`) + h * 3600000).toISOString(); const list = [];
+  for (const g of [...r.gaps].sort((a, b) => (b.to - b.from) - (a.to - a.from) || a.from - b.from)) { const inside = list.filter((s) => s.from <= g.from && s.to >= g.to).reduce((n, s) => n + s.places, 0); const places = g.need - g.have - inside; if (places > 0 && at(g.from) > now.toISOString()) list.push({ from: g.from, to: g.to, places }); }
+  return list.sort((a, b) => a.from - b.from).slice(0, 12).map((s) => ({ start: at(s.from), end: at(s.to), places: s.places }));
+}
+async function whoCanCover(rows, x) {
+  const c = await ccol(); const out = new Map(); const earlier = rows.length ? await c.find({ orgId: x.o, kind: OFFER, date: { $in: rows.map((r) => r.date) } }, { projection: { locationId: 1, date: 1, declined: 1 } }).toArray() : [];
+  for (const r of rows.slice(0, 60)) { const slots = openSlots(r, x.now); const said = new Set(earlier.filter((o) => sid(o.locationId) === sid(r.branch._id) && o.date === r.date).flatMap((o) => o.declined || [])); const free = slots.length ? (await freeStaff({ orgId: x.orgId, locationId: sid(r.branch._id), slots })).filter((m) => !said.has(m.email)) : []; out.set(r._id, { slots, free }); }
+  return out;
+}
 export const shiftGap = watch({
   key: "workforce.coverage", module: "workforce", modules: ["workforce", "hr"], label: "Shift without enough people", entitlement: "hr", scope: "branch", audience: isMgr, approver: isMgr, sensitive: true, owner: "Manager of the branch", recordType: "ROTA_DAY", recheckHours: 24,
-  about: "Compares the staff each branch needs with the rota for the coming days, leaves out people who are on approved leave, and gives the branch manager one task per day that is short.", trigger: "Fewer people on the rota than the branch needs", config: [num("daysAhead", "Days to look ahead", 7, 1, 28)], done: "The rota for that day has enough people", nothing: "No shift is created, moved or offered to anyone.",
-  from: async (x) => ({ rows: await coverage(x) }), resolution: async (x) => (x.caseKey.split(":")[1] < todayOf(x) ? { state: "TOO_LATE", label: "The day has passed", detail: "The day went by and the rota was still short.", achieved: false } : null),
-  each: (r, x) => { const short = Math.max(...r.gaps.map((g) => g.need - g.have)); const when = on(r.date, x); const list = r.gaps.map((g) => `${hh(g.from)}-${hh(g.to)}: ${g.have} of ${g.need}`); return { dept: r.branch.departmentId, branch: r.branch._id, at: x.now, priority: r.date <= addDays(x.today, 2) ? "URGENT" : "HIGH", label: `${r.branch.name}, ${when}`, link: { view: "workforce", section: "rota", id: r._id }, title: `${r.branch.name} is short of staff on ${when}`, summary: `${plural(short, "more person", "more people")} needed.${r.away ? ` ${plural(r.away, "person", "people")} on the rota ${r.away === 1 ? "is" : "are"} on approved leave that day.` : ""}`, facts: [...list.map((t) => ["Hours (UTC)", t])], task: { title: `Find cover for ${r.branch.name} on ${when}`, description: `${list.join("; ")}. Add a shift or arrange a swap in Time & Rota.`, due: r.date <= addDays(x.today, 1) ? 0 : 1 }, material: { gaps: r.gaps }, inputs: { date: r.date } }; },
+  about: "Compares the staff each branch needs with the rota for the coming days, leaves out people who are on approved leave, and offers the open shift to people of that branch who are free. The first to accept gets it. When nobody is free, the branch manager gets one task.", action: "shift.offer", rule: "workforce-coverage-v2", trigger: "Fewer people on the rota than the branch needs", config: [num("daysAhead", "Days to look ahead", 7, 1, 28)], done: "The rota for that day has enough people", nothing: "Nobody is put on a shift without saying yes.",
+  from: async (x) => ({ rows: await coverage(x) }), prepare: whoCanCover, resolution: async (x) => (x.caseKey.split(":")[1] < todayOf(x) ? { state: "TOO_LATE", label: "The day has passed", detail: "The day went by and the rota was still short.", achieved: false } : null),
+  each: (r, x, cover) => { const { slots = [], free = [] } = cover.get(r._id) || {}; const short = Math.max(...r.gaps.map((g) => g.need - g.have)); const when = on(r.date, x); const list = r.gaps.map((g) => `${hh(g.from)}-${hh(g.to)}: ${g.have} of ${g.need}`); return { dept: r.branch.departmentId, branch: r.branch._id, at: x.now, priority: r.date <= addDays(x.today, 2) ? "URGENT" : "HIGH", label: `${r.branch.name}, ${when}`, link: { view: "workforce", section: "rota", id: r._id }, title: `${r.branch.name} is short of staff on ${when}`, summary: `${plural(short, "more person", "more people")} needed.${r.away ? ` ${plural(r.away, "person", "people")} on the rota ${r.away === 1 ? "is" : "are"} on approved leave that day.` : ""}`, facts: [...list.map((t) => ["Hours (UTC)", t])], task: { title: `Find cover for ${r.branch.name} on ${when}`, description: `${list.join("; ")}. Add a shift or arrange a swap in Time & Rota.`, due: r.date <= addDays(x.today, 1) ? 0 : 1 }, material: { gaps: r.gaps }, inputs: { date: r.date }, ...(slots.length && free.length ? {
+    command: { type: "shift.offer", args: { warehouseId: sid(r.branch._id), branch: r.branch.name, date: r.date, slots, to: free.map((m) => m.email).sort() } },
+    preview: { before: [`${r.branch.name}, ${when}: ${plural(short, "place")} open`, "Nobody has been asked"], after: [`The shift is offered to ${plural(free.length, "person", "people")} who ${free.length === 1 ? "is" : "are"} free: ${free.slice(0, 5).map((m) => m.name).join(", ")}${free.length > 5 ? ` and ${free.length - 5} more` : ""}`, "The first to accept is on the rota. Everyone may say no", "Someone who is away, already working or over their hours isn't asked"] },
+    expected: "People who are free get one message. Nobody is put on a shift without accepting it.", alternatives: [{ key: "offer", chosen: true, label: "Offer it to free staff", detail: slots.map((s) => `${s.start.slice(11, 16)}-${s.end.slice(11, 16)} UTC, ${plural(s.places, "place")}`).join("; ") }, { key: "leave", label: "Leave it", detail: "The branch stays short that day" }] } : {}) }; },
 });
 
 export const rotaRequest = watch({

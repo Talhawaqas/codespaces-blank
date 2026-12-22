@@ -107,9 +107,26 @@ const IMPL = {
       if (!(await isFeatureEnabled("FEATURE_ERX", orgId))) return { error: "ERX isn't switched on for this company.", status: 403 };
       const I = await import("./erx/inbox.js"); const m = { ...membership, email: membership?.email || email }; const url = (id) => `/business?view=actionInbox&record=${id}`;
       const slim = (a) => ({ number: a.number, title: a.title, summary: a.summary, state: a.stateLabel, module: a.module, record: a.receipt?.number || null, youMayDecide: !!a.canApprove, link: url(a.id) });
-      if (args.number) { const r = await I.findByReceipt({ orgId, membership: m, q: args.number }); if (r.error) return r; if (!r.items.length) return { error: "No action or record with that number that you can see.", status: 404 }; const d = await I.detail({ orgId, membership: m, proposalId: r.items[0].id }); const a = d.action; return { action: { ...slim(a), sum: a.workings, evidence: a.evidence.map(({ label, value, detail }) => ({ label, value, detail })), options: a.alternatives, missing: a.missing.map((x) => x.text), expected: a.expected, outcome: a.outcome?.detail || null }, note: "Approving, changing or dismissing happens on the action's own screen." }; }
+      if (args.number) { const r = await I.findByReceipt({ orgId, membership: m, q: args.number }); if (r.error) return r; if (!r.items.length) return { error: "No action or record with that number that you can see.", status: 404 }; const d = await I.detail({ orgId, membership: m, proposalId: r.items[0].id }); const a = d.action; return { action: { ...slim(a), sum: a.workings, evidence: a.evidence.map(({ label, value, detail }) => ({ label, value, detail })), options: a.alternatives, missing: a.missing.map((x) => x.text), expected: a.expected, outcome: a.outcome?.detail || null }, note: "To let the person approve it here, call mod_action_prepare. Changing or dismissing happens on the action's own screen." }; }
       const r = await I.inbox({ orgId, membership: m, tab: ["waiting", "tracking", "done"].includes(args.view) ? args.view : "waiting", limit: 10 });
       return { actions: r.items.map(slim), counts: r.counts, stopped: r.stopped, note: "Approving, changing or dismissing happens on the action's own screen." };
+    });
+  },
+
+  /**
+   * "Approve the milk transfer": puts the exact action with an Approve button in the chat. The assistant itself can't approve
+   * anything: the person presses the button, and their own request goes through the same check as the button on the screen
+   * (role, version, records looked at again). So text in a record or a document can never talk the assistant into approving.
+   */
+  async action_prepare(args, { orgId, membership, email, cards }) {
+    return guard(async () => {
+      const { isFeatureEnabled } = await import("./featureFlags.js"); if (!(await isFeatureEnabled("FEATURE_ERX", orgId))) return { error: "ERX isn't switched on for this company.", status: 403 };
+      const I = await import("./erx/inbox.js"); const m = { ...membership, email: membership?.email || email }; if (!args.number) return { error: "Say which action, by its number (ACT-00012). mod_action_inbox lists them.", status: 400 };
+      const r = await I.findByReceipt({ orgId, membership: m, q: args.number }); if (r.error) return r; if (!r.items.length) return { error: "No action with that number that you can see.", status: 404 }; const { action: a } = await I.detail({ orgId, membership: m, proposalId: r.items[0].id }); const link = `/business?view=actionInbox&record=${a.id}`;
+      if (!a.canApprove) return { ready: false, number: a.number, title: a.title, state: a.stateLabel, why: a.whyNot || (a.missing.length ? a.missing.map((x) => x.text).join(" ") : a.receipt ? `Already done: ${a.receipt.number}.` : "There is nothing to approve."), link };
+      if (!cards) return { ready: false, number: a.number, title: a.title, why: "It can be approved on its own screen.", link };
+      if (!cards.some((c) => c.id === a.id)) cards.push({ kind: "erx.approve", id: a.id, number: a.number, version: a.version, contentHash: a.contentHash, title: a.title, button: `${a.action.label}${a.action.amount ? ` for ${a.action.amount}` : ""}`, now: a.preview?.before || [], after: a.preview?.after || [], message: a.preview?.message || null, warnings: a.cautions || [], link });
+      return { ready: true, number: a.number, title: a.title, does: a.preview?.after || [], warnings: a.cautions || [], link, note: "Nothing is approved yet. A box with an Approve button is shown under your answer. Say in one sentence what it does, name any warning, and ask the person to press the button. Never say it was approved." };
     });
   },
 
@@ -135,11 +152,13 @@ export const MODULE_TOOL_DECLARATIONS = [
     parameters: { type: Type.OBJECT, properties: { view: { type: Type.STRING, enum: ["hours", "commissions"] }, from: { type: Type.STRING }, to: { type: Type.STRING }, month: { type: Type.STRING, description: "YYYY-MM for commissions." } } } },
   { name: "storage_it", description: "Storage and IT: storage used, storage nodes and storage policies. Needs storage access.", parameters: { type: Type.OBJECT, properties: {} } },
   { name: "integrations", description: "Integrations the company has set up (accounting, payroll, shop platforms and others): status, last sync and error counts. Owners and admins.", parameters: { type: Type.OBJECT, properties: {} } },
-  { name: "action_inbox", description: "ERX: what Inaya found in the company's records and proposes (for example a branch running out of stock), what waits for a decision, what is in progress and what it led to. Pass a number (ACT-00012, TR-00003) for one action with its sum and evidence. Returns a link that opens the same action on screen. Reads only; it can't approve.",
+  { name: "action_inbox", description: "ERX: what Inaya found in the company's records and proposes (for example a branch running out of stock), what waits for a decision, what is in progress and what it led to. Pass a number (ACT-00012, TR-00003) for one action with its sum and evidence. Returns a link that opens the same action on screen. Reads only.",
     parameters: { type: Type.OBJECT, properties: { view: { type: Type.STRING, enum: ["waiting", "tracking", "done"] }, number: { type: Type.STRING, description: "An action or record number." } } } },
+  { name: "action_prepare", description: "ERX: when the person asks to approve or do one proposed action, shows that action with an Approve button in the chat. It approves nothing itself: the person presses the button. Find the number with mod_action_inbox first; when several fit, ask which one.",
+    parameters: { type: Type.OBJECT, properties: { number: { type: Type.STRING, description: "The action's number, like ACT-00012." } }, required: ["number"] } },
   { name: "studio", description: "Customization Studio: whether a draft is waiting to be published, the live version and recent versions. Owners and admins.", parameters: { type: Type.OBJECT, properties: {} } },
 ];
 
 export async function runModuleTool(name, args, ctx) { const f = IMPL[name]; return f ? f(args || {}, ctx) : { error: `Unknown tool: ${name}` }; }
 
-export const MODULE_TOOL_INSTRUCTION = `You ALSO have module tools (prefixed mod_) for the rest of Inaya Business OS: mod_customer_growth (quiet repeat customers, unusual patterns), mod_supplier_payments (escrow), mod_production (production orders, shortfalls), mod_stock_movements (stock control), mod_workforce (time, rota, commissions), mod_storage_it, mod_integrations, mod_action_inbox (proposed actions, their evidence and results; always give the link, and never say you approved or created anything) and mod_studio (Customization Studio). They only read; each applies that module's own access rules, so if a tool says the person lacks access, tell them which access they need instead of guessing.`;
+export const MODULE_TOOL_INSTRUCTION = `You ALSO have module tools (prefixed mod_) for the rest of Inaya Business OS: mod_customer_growth (quiet repeat customers, unusual patterns), mod_supplier_payments (escrow), mod_production (production orders, shortfalls), mod_stock_movements (stock control), mod_workforce (time, rota, commissions), mod_storage_it, mod_integrations, mod_action_inbox (proposed actions, their evidence and results; always give the link), mod_action_prepare (shows one of them with an Approve button when the person asks to approve it; the person presses it, so never say you approved or created anything) and mod_studio (Customization Studio). None of them changes anything; each applies that module's own access rules, so if a tool says the person lacks access, tell them which access they need instead of guessing.`;

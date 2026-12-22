@@ -11,7 +11,8 @@ import { getSettings } from "../../bookkeeper/settings.js";
 import { findMatches, loadCandidates } from "../../bookkeeper/match.js";
 import { cents, fromCents } from "../../bookkeeper/common.js";
 import { responsible } from "../actions.js";
-import { oid, sid, clean, r6 } from "../store.js";
+import { oid, sid, clean, r6, getErxSettings } from "../store.js";
+import { address, writtenBy } from "../mail.js";
 import { addDays } from "../shortage.js";
 import { zonedDateKey } from "../../engagement/time.js";
 import { money, day, stop, plural } from "../words.js";
@@ -106,22 +107,36 @@ export const unmatched = {
   },
 };
 
+/** How a payment reminder reads. The owner's own wording (Settings) replaces the text; the same placeholders are filled in. */
+export const MAX_REMINDERS = 3;
+const TEXTS = [null, "Our records show that invoice {invoice} for {amount}, due {due}, is still open.\n\nIf you have already paid, thank you, and please ignore this message. If not, could you let us know when we can expect the payment?", "We wrote to you about invoice {invoice} for {amount}, due {due}. It is still open.\n\nPlease pay it this week, or reply with the date you plan to pay.", "Invoice {invoice} for {amount}, due {due}, is still unpaid after two reminders.\n\nPlease pay it now or contact us today, so we can agree on a solution."];
+export function reminderText({ wording = null, round, customer, invoice, amount: sum, due, company }) {
+  const fill = (t) => t.replace(/\{(customer|invoice|amount|due|company)\}/g, (_, k) => ({ customer, invoice, amount: sum, due, company })[k]); const body = wording?.[`round${round}`]?.text || `Hello {customer},\n\n${TEXTS[round]}\n\nKind regards,\n{company}`; const subject = wording?.[`round${round}`]?.subject || (round === 1 ? "Reminder: invoice {invoice} is due" : round === 2 ? "Second reminder: invoice {invoice}" : "Final reminder: invoice {invoice}");
+  return { subject: clean(fill(subject), 200), text: fill(body).slice(0, 5000) };
+}
+const reminderWording = async (orgId) => (await getErxSettings(orgId)).reminderWording || null;
+
 export const overdue = {
-  key: "finance.overdue", recordType: "INVOICE", done: "The invoice is paid", nothing: "No message is sent to the customer.", module: "finance", modules: ["finance"], label: "Overdue invoice to a follow-up", rule: "invoice-overdue-v1", action: "task.open", owner: "Finance", recheckHours: 168,
-  about: "Opens one follow-up for an invoice that is past its due date and still unpaid.", trigger: "A sent invoice is unpaid some days after its due date",
+  key: "finance.overdue", recordType: "INVOICE", done: "The invoice is paid", nothing: "The invoice isn't changed.", module: "finance", modules: ["finance"], label: "Overdue invoice to a payment reminder", rule: "invoice-overdue-v2", action: "invoice.remind", owner: "Finance", recheckHours: 168,
+  about: "Prepares a payment reminder for an invoice that is past its due date and still unpaid, at most three with a week in between. After that, or without an email address, finance gets a task to call.", trigger: "A sent invoice is unpaid some days after its due date",
   config: [{ key: "graceDays", label: "Days after the due date", type: "number", min: 0, max: 90, default: 7 }], audience: canAccessFinance, approver: canPrepareFinance, canSee: seesFinance, canApproveFinding: seesFinance,
   async detect(ctx) {
     const { invoices, crmContacts } = await getOrgCollections(); const o = oid(ctx.orgId); const grace = Number.isFinite(ctx.config?.graceDays) ? ctx.config.graceDays : 7; const today = zonedDateKey(ctx.now, ctx.tz || "UTC"); const limit = ctx.limit || 200;
     const q = { orgId: o, deletedAt: null, status: { $in: ["SENT", "OVERDUE"] }, dueDate: { $type: "string", $lt: addDays(today, -grace) } }; if (ctx.caseKey) q._id = oid(ctx.caseKey); else if (ctx.cursor) q._id = { $gt: oid(ctx.cursor) };
     const rows = await invoices.find(q).sort({ _id: 1 }).limit(limit).toArray(); const findings = []; if (!rows.length) return { findings, checked: 0 };
-    const people = new Map((await crmContacts.find({ orgId: o, _id: { $in: rows.map((i) => i.contactId).filter(Boolean) } }).project({ name: 1, company: 1 }).toArray()).map((x) => [sid(x._id), x])); const c = await getBookkeeperCollections(); const al = new Map((await c.bkMatches.aggregate([{ $match: { orgId: o, targetKind: "INVOICE", targetId: { $in: rows.map((i) => sid(i._id)) }, status: { $in: ["AUTO_MATCHED", "CONFIRMED", "RECONCILED"] } } }, { $group: { _id: "$targetId", sum: { $sum: "$allocation" } } }]).toArray()).map((x) => [x._id, x.sum]));
+    const people = new Map((await crmContacts.find({ orgId: o, _id: { $in: rows.map((i) => i.contactId).filter(Boolean) } }).project({ name: 1, company: 1, email: 1 }).toArray()).map((x) => [sid(x._id), x])); const from = await writtenBy(ctx.orgId); const wording = await reminderWording(ctx.orgId); const c = await getBookkeeperCollections(); const al = new Map((await c.bkMatches.aggregate([{ $match: { orgId: o, targetKind: "INVOICE", targetId: { $in: rows.map((i) => sid(i._id)) }, status: { $in: ["AUTO_MATCHED", "CONFIRMED", "RECONCILED"] } } }, { $group: { _id: "$targetId", sum: { $sum: "$allocation" } } }]).toArray()).map((x) => [x._id, x.sum]));
     for (const i of rows) {
       const open = fromCents(cents(i.total) - cents(al.get(sid(i._id)) || 0)); if (!(open > 0)) continue; const due = String(i.dueDate).slice(0, 10); const late = Math.round((Date.parse(today) - Date.parse(due)) / 86400000); const p = people.get(sid(i.contactId)); const name = clean(p?.company || p?.name || "the customer", 80); const link = targetLink("INVOICE", sid(i._id));
-      const who = await responsible({ orgId: ctx.orgId, email: i.createdByEmail, can: canAccessFinance });
+      const who = await responsible({ orgId: ctx.orgId, email: i.createdByEmail, can: canAccessFinance }); const currency = i.currency || "USD"; const rows2 = i.reminders || []; const sent = rows2.filter((r) => ["SENT", "DEMO"].includes(r.state)); const to = address(p?.email); const lost = rows2.some((r) => r.state === "SENDING" && ctx.now - Date.parse(r.at) > 3600000);
+      if (sent.length && ctx.now - Date.parse(sent.at(-1).at) < 7 * 86400000 && !ctx.caseKey) continue; // the customer was just asked
+      const round = sent.length + 1; const write = to && !lost && round <= MAX_REMINDERS; const message = write ? reminderText({ wording, round, customer: name, invoice: i.invoiceNumber, amount: money(open, currency), due: `${day(due, new Date(`${due}T00:00:00Z`))} ${due.slice(0, 4)}`, company: from.company }) : null;
       findings.push({ caseKey: sid(i._id), departmentId: sid(i.departmentId), eventAt: due, priority: late > 30 ? "HIGH" : "MEDIUM", source: { type: "INVOICE", id: sid(i._id), label: `Invoice ${i.invoiceNumber}` }, title: `Invoice ${i.invoiceNumber} is past its due date`, summary: `${name} still owes ${money(open, i.currency || "USD")}, due ${day(due)}.`,
         inputs: { invoice: i.invoiceNumber, open, currency: i.currency || "USD", due }, material: { open, due }, evidence: [{ label: "Still open", value: money(open, i.currency || "USD"), detail: `Invoice ${i.invoiceNumber} to ${name}, total ${money(i.total, i.currency || "USD")}`, link, source: { type: "INVOICE", id: sid(i._id), at: i.updatedAt || null } }, { label: "Due", value: day(due), detail: `${plural(late, "day")} ago`, link }],
-        command: { type: "task.open", args: { title: `Follow up on invoice ${i.invoiceNumber}`, description: `${name} still owes ${money(open, i.currency || "USD")}, due ${day(due)}. Ask when it will be paid and note the answer.`, assigneeEmail: who, departmentId: sid(i.departmentId) || null, dueInDays: 2, priority: late > 30 ? "HIGH" : "MEDIUM", private: true } },
-        preview: { before: [`Invoice ${i.invoiceNumber}: ${money(open, i.currency || "USD")} open, nobody is on it`], after: [`One task for ${who}`, "The follow-up closes when the invoice is paid"] }, expected: "One task is opened. Nothing is sent to the customer.", alternatives: [{ key: "task", chosen: true, label: "Open a follow-up", detail: `For ${who}` }, { key: "wait", label: "Wait", detail: "Look again in a week" }] });
+        ...(write ? {
+          command: { type: "invoice.remind", args: { invoiceId: sid(i._id), invoiceNumber: i.invoiceNumber, round, amount: open, currency, to, ...message, replyTo: from.replyTo, company: from.company } },
+          preview: { before: [`Invoice ${i.invoiceNumber}: ${money(open, currency)} open`, sent.length ? `${plural(sent.length, "reminder")} sent, no payment` : "The customer hasn't been reminded"], after: [`One email to ${to}`, "The case closes when the invoice is paid", round < MAX_REMINDERS ? "Still unpaid after a week: the next reminder is proposed" : "Still unpaid after a week: finance gets a task to call"], message: { to, ...message, replyTo: from.replyTo } }, expected: "The customer gets one email. The invoice itself isn't changed.", alternatives: [{ key: "remind", chosen: true, label: `Send reminder ${round}`, detail: `To ${to}` }, { key: "wait", label: "Wait", detail: "Look again later" }] } : {
+          command: { type: "task.open", args: { title: `Follow up on invoice ${i.invoiceNumber}`, description: `${name} still owes ${money(open, i.currency || "USD")}, due ${day(due)}. Ask when it will be paid and note the answer.`, assigneeEmail: who, departmentId: sid(i.departmentId) || null, dueInDays: 2, priority: late > 30 ? "HIGH" : "MEDIUM", private: true } },
+        preview: { before: [`Invoice ${i.invoiceNumber}: ${money(open, i.currency || "USD")} open, nobody is on it`, ...(lost ? ["It isn't known whether the last reminder arrived"] : round > MAX_REMINDERS ? [`${plural(sent.length, "reminder")} sent, no payment`] : !to ? ["The customer has no email address"] : [])], after: [`One task for ${who}`, "The follow-up closes when the invoice is paid"] }, expected: "One task is opened. Nothing is sent to the customer.", alternatives: [{ key: "task", chosen: true, label: "Open a follow-up", detail: `For ${who}` }, { key: "wait", label: "Wait", detail: "Look again in a week" }] }) });
     }
     return { findings, nextCursor: !ctx.caseKey && rows.length === limit ? sid(rows.at(-1)._id) : null, checked: rows.length };
   },

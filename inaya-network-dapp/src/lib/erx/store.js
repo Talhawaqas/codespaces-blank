@@ -16,7 +16,7 @@ import { ccol } from "../commerce/store.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { ensureOperationIndexes } from "../operations.js";
 
-export const K = { proposal: "x_proposal", policy: "x_policy", settings: "x_settings", counter: "x_counter", cursor: "x_cursor", usage: "x_usage" };
+export const K = { proposal: "x_proposal", policy: "x_policy", settings: "x_settings", counter: "x_counter", cursor: "x_cursor", usage: "x_usage", alert: "x_alert" };
 export const FLAG = "FEATURE_ERX";
 export const MODES = ["OFF", "OBSERVE", "RECOMMEND", "APPROVE", "POLICY"];
 export const SYSTEM_ACTOR = "inaya-actions";

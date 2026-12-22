@@ -29,6 +29,26 @@ function withScreenLinks(text) {
   return text.split(/(\/business\?view=[A-Za-z0-9&=_-]+)/g).map((part, i) => (i % 2 ? <a key={i} href={part} className="underline font-bold">Open it</a> : part));
 }
 
+/** One action the assistant looked up, with the person's own Approve button. It sends exactly the version shown here. */
+function ApproveCard({ card, orgId }) {
+  const [state, setState] = useState("ready"); const [note, setNote] = useState("");
+  const approve = async () => {
+    if (state !== "ready") return; setState("busy"); setNote("");
+    try {
+      const res = await fetch(`/api/orgs/actions/${card.id}/approve`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, version: card.version, contentHash: card.contentHash }) }); const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.error) throw new Error(d.error || "It didn't go through."); setState("done"); setNote(d.duplicate ? `Already done: ${d.receipt?.number || card.number}.` : `Done: ${d.receipt?.number || card.number}.`);
+    } catch (e) { setState("failed"); setNote(e.message); }
+  };
+  return <div className="mt-2 rounded-xl border border-[#00f2fe]/40 p-3 font-sans whitespace-normal" data-erx-card={card.number}>
+    <p className="font-bold">{card.title}</p>
+    <ul className="mt-1 list-disc pl-4 space-y-0.5">{card.after.map((t, i) => <li key={i}>{t}</li>)}</ul>
+    {card.message && <details className="mt-1"><summary className="cursor-pointer">The email to {card.message.to}</summary><p className="mt-1 font-bold">{card.message.subject}</p><p className="whitespace-pre-wrap">{card.message.text}</p></details>}
+    {card.warnings.map((t, i) => <p key={i} className="mt-1 text-amber-400">{t}</p>)}
+    <div className="mt-2 flex flex-wrap items-center gap-2">{["ready", "busy"].includes(state) && <button onClick={approve} disabled={state === "busy"} className="min-h-[36px] rounded-lg bg-[#00f2fe] px-3 font-bold text-[#060913] disabled:opacity-60">{state === "busy" ? "One moment…" : `Approve: ${card.button.toLowerCase()}`}</button>}<a href={card.link} className="underline">{state === "failed" ? "Open it to decide" : "See the facts"}</a></div>
+    {note && <p role="status" className={`mt-1 ${state === "failed" ? "text-red-400" : "text-emerald-400"}`}>{note}</p>}
+  </div>;
+}
+
 export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskChange, voiceEnabled = false, autoOpen = true }) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
@@ -86,11 +106,11 @@ export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskC
       const res = await fetch("/api/ai/business-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orgId, messages: next, currentView }),
+        body: JSON.stringify({ orgId, messages: next.map(({ role, content }) => ({ role, content })), currentView }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
-      setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: data.reply, cards: data.cards || [] }]);
       // The model may have called a guided-task tool (start/advance/pause/
       // cancel) -- re-check so the dock stays in sync even when the state
       // change came from chat rather than the panel's own buttons/events.
@@ -175,6 +195,7 @@ export default function AIWidget({ orgId, currentView, guidedTask, onGuidedTaskC
               }`}
             >
               {withScreenLinks(m.content)}
+              {(m.cards || []).map((c) => <ApproveCard key={c.id} card={c} orgId={orgId} />)}
             </div>
           </div>
         ))}

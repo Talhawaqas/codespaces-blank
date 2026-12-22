@@ -1,11 +1,17 @@
 // src/lib/erx/workflows/stock.js -- the retail replenishment workflows (ERX SOW 5 and 6 "Purchasing").
 //   inventory.shortage     a branch will run short, another branch can help  -> a transfer REQUEST (never a dispatch)
-//   procurement.shortfall  no branch can cover (all of) it                   -> a DRAFT purchase request for a buyer
+//   procurement.shortfall  no branch can cover (all of) it                   -> one purchase order, inside the normal approval levels
+//   procurement.order_send an approved order nobody has sent yet             -> the email to the supplier, word for word
 import { canManageOrg, canAccessDepartment } from "../../orgGates.js";
 import { allowedLocation } from "../../workforce/scope.js";
 import { evaluate, workings, packRound, addDays, roundUp, RULE } from "../shortage.js";
 import { r6, sid } from "../store.js";
-import { show, daysText, amount, money, day, stop, unitWord } from "../words.js";
+import { getOrgCollections } from "../../orgs.js";
+import { address, writtenBy } from "../mail.js";
+import { computePoTotals } from "../../purchase-order-totals.js";
+import { poRef } from "../actions-work.js";
+import { watch, records, leads, on } from "./build.js";
+import { show, daysText, amount, money, day, stop, unitWord, plural } from "../words.js";
 
 const caseOf = (key) => { const [productId, warehouseId] = String(key).split(":"); return { productId, warehouseId }; };
 const run = (ctx) => evaluate({ orgId: ctx.orgId, now: ctx.now, transitDays: Number.isFinite(ctx.config?.transitDays) ? ctx.config.transitDays : null, only: ctx.caseKey ? caseOf(ctx.caseKey) : null, cursor: ctx.cursor, limit: ctx.limit });
@@ -77,8 +83,8 @@ export const shortage = {
 };
 
 export const shortfall = {
-  key: "procurement.shortfall", recordType: "PRODUCT", done: "The ordered goods are received", nothing: "Nothing is ordered from the supplier.", module: "procurement", modules: ["procurement"], label: "Remaining shortage to purchase request", rule: `${RULE}+pack`, action: "purchase.request", entitlement: "inventory",
-  about: "When no branch can cover a shortage, drafts a purchase request for the rest, rounded to the supplier's pack size.",
+  key: "procurement.shortfall", recordType: "PRODUCT", done: "The ordered goods are received", nothing: "The supplier isn't contacted.", module: "procurement", modules: ["procurement"], label: "Remaining shortage to supplier order", rule: `${RULE}+pack2`, action: "purchase.order", entitlement: "inventory",
+  about: "When no branch can cover a shortage, prepares the order to the supplier for the rest, rounded to the supplier's pack size. Products bought in another unit than they are counted in become a request a buyer checks first.",
   trigger: "A shortage remains after what other branches can spare and what is already ordered", owner: "Buyer",
   config: shortage.config.map((x) => ({ ...x, sharedWith: "inventory.shortage" })), sharesConfigWith: "inventory.shortage",
   audience: (m) => !!m, approver: stockManager,
@@ -89,18 +95,43 @@ export const shortfall = {
       if (x.requests.some((q) => !q.warehouseId || q.warehouseId === x.branch.id)) continue;      // a buyer already has it
       const u = x.product.unit; const s = x.supplier; const quantity = packRound(x.residual, s || {}); const pack = s?.pack > 1 ? `, rounded up to packs of ${show(s.pack)}` : "";
       const missing = []; if (!s) missing.push({ code: "SUPPLIER", text: "No supplier is recorded for this product.", link: { view: "inventory", section: "suppliers" } }); else if (s.price === null) missing.push({ code: "PRICE", text: `${s.name} has no price recorded for this product.`, link: { view: "inventory", section: "suppliers" } });
-      const f = base(x);
+      // bought in another unit than it is counted in (a box of 12): what the recorded price is for isn't certain, so a buyer checks it first
+      const direct = !x.product.purchaseUnit && !!x.product.departmentId; const currency = s?.currency || x.currency; const f = base(x);
       findings.push({ ...f, missing, title: `Buy ${x.product.name} for ${x.branch.name}`, warehouseIds: [x.branch.id], material: { residual: x.residual, move: x.move, price: s?.price ?? null, currency: s?.currency || null },
         evidence: [...f.evidence, { label: "Still missing after transfers", value: `${amount(x.residual, u)}`, detail: x.move ? `${show(x.calc.openGap)} needed, ${show(x.move)} can come from ${x.best.name}` : "No branch can spare any", link: { view: "inventory", section: "transfers" }, warehouseId: x.branch.id }, ...(s ? [{ label: "Supplier price", value: s.price === null ? "Not recorded" : `${money(s.price, s.currency)} per ${u}`, detail: `${s.name}; pack of ${show(s.pack)}${s.moq ? `, minimum ${show(s.moq)}` : ""}`, link: { view: "inventory", section: "suppliers" }, source: { type: "SUPPLIER_ITEM", id: s.itemId, at: null } }] : [])],
         summary: missing.length ? `${amount(x.residual, u)} are still missing at ${x.branch.name}. ${missing.map((m) => m.text).join(" ")} A buyer needs to complete it.` : `${amount(x.residual, u)} are still missing at ${x.branch.name} after transfers. ${s.name} sells it at ${money(s.price, s.currency)}${pack}.`,
-        command: missing.length ? null : { type: "purchase.request", args: { productId: x.product.id, sku: x.product.sku, productName: x.product.name, unit: u, quantity, warehouseId: x.branch.id, warehouseName: x.branch.name, supplierId: s.id, supplierName: s.name, unitPrice: s.price, currency: s.currency || null } },
-        preview: missing.length ? null : { before: ["No open purchase request for this"], after: [`A draft purchase request for ${amount(quantity, u)}${pack}`, `Estimated ${money(quantity * s.price, s.currency)}`, "A buyer still checks price, currency and supplier before anything is ordered"] },
-        expected: "A draft purchase request is created. Nothing is ordered and no supplier is contacted.",
-        alternatives: [{ key: "buy", chosen: true, label: `Draft a request for ${amount(quantity, u)}`, detail: s ? `${s.name}, ${x.leadDays} days` : "Supplier to be chosen" }, { key: "wait", label: "Do nothing", detail: x.lasts ? `Stock runs out around ${day(x.lasts)}.` : "Stock keeps falling." }] });
+        ...(missing.length ? { command: null, preview: null } : direct ? {
+          command: { type: "purchase.order", args: { productId: x.product.id, sku: x.product.sku, productName: x.product.name, unit: u, quantity, warehouseId: x.branch.id, warehouseName: x.branch.name, departmentId: sid(x.product.departmentId), supplierId: s.id, supplierName: s.name, unitPrice: s.price, currency, leadDays: Math.min(365, Math.round(x.leadDays)) } },
+          preview: { before: ["No open order for this"], after: [`One order to ${s.name}: ${amount(quantity, u)}${pack}`, `${money(quantity * s.price, currency)} at the recorded price`, "If you may approve orders of this size it is approved in the same step, otherwise it waits for the person who may", "Nothing goes to the supplier yet: sending it is the next approval"] } } : {
+          command: { type: "purchase.request", args: { productId: x.product.id, sku: x.product.sku, productName: x.product.name, unit: u, quantity, warehouseId: x.branch.id, warehouseName: x.branch.name, supplierId: s.id, supplierName: s.name, unitPrice: s.price, currency: s.currency || null } },
+          preview: { before: ["No open purchase request for this"], after: [`A draft purchase request for ${amount(quantity, u)}${pack}`, `Estimated ${money(quantity * s.price, s.currency)}`, "A buyer still checks price, currency and supplier before anything is ordered"] } }),
+        expected: direct ? "One purchase order is created. The supplier isn't contacted until you approve the message to them." : "A draft purchase request is created. Nothing is ordered and no supplier is contacted.",
+        alternatives: [{ key: "buy", chosen: true, label: `${direct ? "Order" : "Draft a request for"} ${amount(quantity, u)}`, detail: s ? `${s.name}, ${x.leadDays} days` : "Supplier to be chosen" }, { key: "wait", label: "Do nothing", detail: x.lasts ? `Stock runs out around ${day(x.lasts)}.` : "Stock keeps falling." }] });
     }
     return { findings, nextCursor: r.nextCursor, checked: r.checked };
   },
   canSee: seesStock,
   canApproveFinding: (m, p) => inWarehouses(m, p.warehouseIds || []) && (canManageOrg(m) || canAccessDepartment(m, p.departmentId || "")),
 };
+
+/** An approved order is only worth something once the supplier has it. The approver reads the exact email first. */
+export const orderSend = watch({
+  key: "procurement.order_send", module: "procurement", modules: ["procurement"], label: "Approved order to the supplier", entitlement: "inventory", owner: "The buyer", recordType: "PURCHASE_ORDER", action: "purchase.send", rule: "order-send-v1",
+  about: "Finds approved orders the supplier doesn't have yet and prepares the email. Without an email address for the supplier, the buyer gets a task.", trigger: "Order approved, not sent", audience: (m) => !!m, approver: (m) => leads(m) || m?.commerceRole === "manager", done: "The supplier has the order", nothing: "The order isn't sent.", leave: "The order stays approved and the supplier doesn't know about it",
+  sees: (m, p) => canManageOrg(m) || canAccessDepartment(m, p.departmentId || ""), decides: (m, p) => canManageOrg(m) || canAccessDepartment(m, p.departmentId || ""),
+  from: async (x) => ({ c: await records("purchaseOrders"), q: { orgId: x.o, deletedAt: null, status: "APPROVED" } }),
+  prepare: async (rows, x) => { const { suppliers, warehouses } = await getOrgCollections(); const by = (list) => new Map(list.map((r) => [sid(r._id), r])); return { from: await writtenBy(x.orgId), who: by(await suppliers.find({ orgId: x.o, _id: { $in: rows.map((r) => r.supplierId).filter(Boolean) } }).toArray()), where: by(await warehouses.find({ orgId: x.o }, { projection: { name: 1 } }).toArray()) }; },
+  each: (r, x, n) => {
+    const s = n.who.get(sid(r.supplierId)); const name = s?.name || "the supplier"; const ref = poRef(r._id); const t = computePoTotals(r); const currency = r.currency || "USD"; const to = address(s?.contactEmail || s?.email); const places = [...new Set(r.items.map((i) => n.where.get(sid(i.warehouseId))?.name).filter(Boolean))];
+    const lines = r.items.map((i) => `${show(i.quantity)} ${unitWord(i.unit || "x", i.unit ? i.quantity : 1)} ${i.description}${i.sku ? ` (${i.sku})` : ""}${i.unitPrice === null ? "" : ` at ${money(i.unitPrice, currency)}`}`);
+    const text = [`Hello ${s?.contactName || name},`, `${n.from.company} would like to order (reference ${ref}):`, lines.join("\n"), [t.taxAmount ? `Tax: ${money(t.taxAmount, currency)}` : null, t.shippingCost ? `Shipping: ${money(t.shippingCost, currency)}` : null, `Total: ${money(t.total, currency)}`].filter(Boolean).join("\n"),
+      `${places.length ? `Deliver to: ${places.join(", ")}\n` : ""}${r.expectedDeliveryDate ? `Needed by: ${r.expectedDeliveryDate}` : ""}`.trim(), "Please confirm the order, the price and the delivery date by replying to this email.", `Thank you,\n${n.from.company}`].filter(Boolean).join("\n\n").slice(0, 5000); const subject = `Purchase order ${ref} from ${n.from.company}`;
+    const lost = r.supplierMail?.state === "SENDING" && x.now - Date.parse(r.supplierMail.at) > 3600000; // the answer of the mail service was never seen: a person asks the supplier, no second email
+    const base = { dept: r.departmentId, who: r.createdByEmail, at: r.updatedAt, priority: "HIGH", label: ref, link: { view: "procurement", section: "orders", id: sid(r._id) }, facts: [["Supplier", name, to || "No email address recorded"], ["Order", lines[0], r.items.length > 1 ? `and ${plural(r.items.length - 1, "more line")}` : null], ["Total", money(t.total, currency)], ...(r.expectedDeliveryDate ? [["Needed by", on(r.expectedDeliveryDate, x)]] : [])], material: { status: r.status, total: t.total, to } };
+    if (!to || lost) return { ...base, title: `${ref} is approved but ${lost ? `it isn't known whether ${name} got it` : "not sent"}`, summary: lost ? "The email was handed over, but the mail service never answered." : `${name} has no email address, so Inaya can't send the order.`, task: { title: `Send ${ref} to ${name}`, description: "Send or confirm the order with the supplier, then mark it as ordered.", due: 1 } };
+    return { ...base, title: `Send ${ref} to ${name}`, summary: `The order for ${money(t.total, currency)} is approved, but ${name} doesn't have it yet.`, command: { type: "purchase.send", args: { orderId: sid(r._id), orderRef: ref, supplierId: sid(r.supplierId), supplierName: s.name, amount: t.total, currency, to, subject, text, replyTo: n.from.replyTo, company: n.from.company } },
+      preview: { before: [`${ref} is approved`, `${name} doesn't know about it`], after: [`One email to ${to}`, "The order is marked as ordered", "Inaya follows the delivery until the goods are received"], message: { to, subject, text, replyTo: n.from.replyTo } }, expected: "The supplier gets one email with this order. Paying the bill is always a separate step for a person.",
+      alternatives: [{ key: "send", chosen: true, label: "Send the order", detail: `To ${to}` }, { key: "leave", label: "Leave it", detail: "The order stays approved and nobody is told" }] };
+  },
+});
 export { sid };

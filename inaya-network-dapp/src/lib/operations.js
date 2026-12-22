@@ -13,8 +13,8 @@ let ready = null;
 export async function ensureOperationIndexes() {
   if (ready) return ready;
   ready = (async () => {
-    const { db, tasks, purchaseRequests } = await getOrgCollections();
-    await Promise.all([db.collection("calendar_records"), tasks, purchaseRequests].map((c) =>
+    const { db, tasks, purchaseRequests, purchaseOrders } = await getOrgCollections();
+    await Promise.all([db.collection("calendar_records"), tasks, purchaseRequests, purchaseOrders].map((c) =>
       c.createIndex({ orgId: 1, operationId: 1 }, { unique: true, partialFilterExpression: PARTIAL, name: "operation_unique" })));
   })().catch((e) => { ready = null; throw e; });
   return ready;

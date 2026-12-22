@@ -4,6 +4,7 @@
 //   POST scan   POST {id}/approve { version, contentHash?, override? }   POST {id}/dismiss { version, reasonCode, note? }
 //   POST {id}/change { version, quantity, note? }   POST {id}/explain   POST {id}/close { note? }   POST candidate { workflow, caseKey, command? }
 //   POST settings { workflow | "*", mode?, paused?, approver?, locations?, config? }   POST stop { on, reason? }   POST rule-managers { emails }
+//   POST phone { token, platform, on? }   (this phone gets the lock-screen messages of the signed-in person)
 //   POST rules { ... }   POST rules/{RULE-0001}/end   POST demo { step }   (demo: a presenter's own demo copy only)
 // Session + membership first; the company always comes from the membership check, never from the action or a client's word.
 import { NextResponse } from "next/server";
@@ -53,6 +54,7 @@ export async function POST(req, { params }) {
     if (path === "rule-managers") return out(await I.setPolicyManagers({ ...base, emails: b.emails }), c);
     if (path === "rules") return out(await P.createPolicy({ ...base, input: b }), c);
     if (seg[0] === "rules" && seg[2] === "end") return out(await P.endPolicy({ ...base, policyId: seg[1] }), c);
+    if (path === "phone") { const { registerPushToken } = await import("../../../../../lib/ops/core.js"); return out(await registerPushToken({ orgId, membership, token: b.token, platform: b.platform, unregister: b.on === false }), c); }
     if (path === "candidate") { const { orgId: _o, ...input } = b; return out(await I.candidate({ ...base, input }), c); }
     if (path === "demo") { const { demoStep } = await import("../../../../../lib/erx/demo.js"); return out(await demoStep({ ...base, step: b.step }), c); }
     if (seg.length === 2) { const x = { ...base, proposalId: seg[0], version: b.version };

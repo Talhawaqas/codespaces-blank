@@ -45,17 +45,19 @@ export async function evaluate({ orgId, now = new Date(), transitDays = null, on
   const nextCursor = !only && prods.length === limit ? sid(prods.at(-1)._id) : null;
   if (!prods.length) return { cases: [], nextCursor: null, checked: 0 };
   const ids = prods.map((p) => p._id);
-  const { getSettings } = await import("../commerce/store.js"); const tz = (await getSettings(orgId).catch(() => ({}))).timezone || "UTC";
+  const { getSettings } = await import("../commerce/store.js"); const own = await getSettings(orgId).catch(() => ({})); const tz = own.timezone || "UTC";
   const today = zonedDateKey(now, tz); const from = zonedToUtc(addDays(today, -WINDOW_DAYS), "00:00", tz).toISOString(); const to = zonedToUtc(today, "00:00", tz).toISOString();
-  const [avail, whs, sales, first, transfers, pos, requests, items] = await Promise.all([
+  const [avail, whs, sales, first, transfers, orders, requests, items] = await Promise.all([
     availability({ orgId, productIds: ids.map(String) }), warehouses.find({ orgId: o }, { projection: { name: 1, departmentId: 1 } }).toArray(),
     stockMovements.aggregate([{ $match: { orgId: o, productId: { $in: ids }, type: { $in: ["SALE", "RETURN"] }, createdAt: { $gte: from, $lt: to } } }, { $group: { _id: { p: "$productId", w: "$warehouseId", t: "$type" }, q: { $sum: "$delta" }, n: { $sum: 1 }, last: { $max: "$createdAt" } } }]).toArray(),
     stockMovements.aggregate([{ $match: { orgId: o, productId: { $in: ids } } }, { $group: { _id: { p: "$productId", w: "$warehouseId" }, at: { $min: "$createdAt" }, last: { $max: "$createdAt" } } }]).toArray(),
     c.find({ orgId: o, kind: TRANSFER_KIND, "lines.productId": { $in: ids }, status: { $in: ["REQUESTED", "APPROVED", "DISPATCHED", "PARTIALLY_RECEIVED"] } }).toArray(),
-    purchaseOrders.find({ orgId: o, deletedAt: null, status: { $in: ["APPROVED", "ORDERED", "PARTIALLY_RECEIVED"] } }, { projection: { items: 1, expectedDeliveryDate: 1, status: 1, createdAt: 1 } }).toArray(),
+    purchaseOrders.find({ orgId: o, deletedAt: null, status: { $in: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "ORDERED", "PARTIALLY_RECEIVED"] } }, { projection: { items: 1, expectedDeliveryDate: 1, status: 1, createdAt: 1 } }).toArray(),
     purchaseRequests.find({ orgId: o, deletedAt: null, reorderForProductId: { $in: ids }, status: { $in: ["DRAFT", "PENDING_APPROVAL", "APPROVED"] } }).toArray(),
     c.find({ orgId: o, kind: "i_supplier_item", productId: { $in: ids } }).toArray(),
   ]);
+  // an order nobody has approved yet isn't on its way, but it does mean a buyer is already on it
+  const pos = orders.filter((x) => !["DRAFT", "PENDING_APPROVAL"].includes(x.status)); const written = orders.filter((x) => ["DRAFT", "PENDING_APPROVAL"].includes(x.status));
   if (avail.error) return { cases: [], nextCursor: null, checked: 0, error: avail.error };
   const supName = new Map((await suppliers.find({ _id: { $in: items.map((i) => i.supplierId) }, orgId: o }, { projection: { name: 1 } }).toArray()).map((s) => [sid(s._id), s.name]));
   const wh = new Map(whs.map((w) => [sid(w._id), w])); const k = (p, w) => `${sid(p)}:${sid(w)}`;
@@ -119,9 +121,10 @@ export async function evaluate({ orgId, now = new Date(), transitDays = null, on
         line("Safety stock", `${amount(a.safetyStock, unit)}`, { link: inv("products"), warehouseId: sid(w._id) }),
         line("Already on its way", inbound.length ? `${amount(onTime + other, unit)}` : "Nothing", { detail: inbound.map((i) => `${i.ref}: ${show(i.quantity)} (${i.status.toLowerCase().replace(/_/g, " ")}, ${i.eta ? day(i.eta, now) : "no date"}, ${i.timing})`).join("; ") || "No open transfer or purchase order", link: inbound[0]?.link || inv("transfers"), warehouseId: sid(w._id) }));
       for (const x of sources) evidence.push(line(`${x.name} can spare`, x.spare === null ? "Not known" : `${amount(x.spare, unit)}`, { detail: x.why || `${show(x.onHand)} on hand, ${show(x.reserved)} reserved${x.promised ? `, ${show(x.promised)} already asked for` : ""}, ${show(x.floor)} kept as its own safety stock`, link: inv("availability"), warehouseId: x.warehouseId, source: { type: "STOCK_BALANCE", id: k(p._id, x.warehouseId), at: hist.get(k(p._id, x.warehouseId))?.last || null } }));
-      cases.push({ product: { id: sid(p._id), name, sku: p.sku, unit, departmentId: p.departmentId || null }, branch: { id: sid(w._id), name: w.name, departmentId: w.departmentId || null }, today, lasts, arrival, calc, free, sold, leadDays, safety: a.safetyStock, onTime, other, inbound, sources, best, move, residual, need, missing, cautions, evidence, late: !!late,
+      cases.push({ currency: own.currency || "USD", product: { id: sid(p._id), name, sku: p.sku, unit, purchaseUnit: p.unitsPerPurchaseUnit > 1 ? p.purchaseUnit || null : null, departmentId: p.departmentId || null }, branch: { id: sid(w._id), name: w.name, departmentId: w.departmentId || null }, today, lasts, arrival, calc, free, sold, leadDays, safety: a.safetyStock, onTime, other, inbound, sources, best, move, residual, need, missing, cautions, evidence, late: !!late,
         supplier: sup ? { id: sid(sup.supplierId), name: supName.get(sid(sup.supplierId)) || null, price: sup.price ?? null, currency: sup.currency || null, moq: sup.moq || 0, pack: sup.orderMultiple || p.unitsPerPurchaseUnit || 1, itemId: sid(sup._id) } : null,
-        requests: requests.filter((r) => sid(r.reorderForProductId) === sid(p._id)).map((r) => ({ id: sid(r._id), status: r.status, quantity: r.reorderQuantity || null, warehouseId: sid(r.reorderWarehouseId) })), eventAt: [h?.last, s.last].filter(Boolean).sort().at(-1) || null });
+        requests: requests.filter((r) => sid(r.reorderForProductId) === sid(p._id)).map((r) => ({ id: sid(r._id), status: r.status, quantity: r.reorderQuantity || null, warehouseId: sid(r.reorderWarehouseId) }))
+          .concat(written.flatMap((x) => (x.items || []).filter((i) => sid(i.productId) === sid(p._id)).map((i) => ({ id: sid(x._id), status: x.status, quantity: i.quantity, warehouseId: sid(i.warehouseId) })))), eventAt: [h?.last, s.last].filter(Boolean).sort().at(-1) || null });
     }
   }
   return { cases, nextCursor, checked: prods.length };
