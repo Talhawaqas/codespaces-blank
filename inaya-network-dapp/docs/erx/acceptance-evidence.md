@@ -173,7 +173,7 @@ Found on the way:
 | First demo: shortage to transfer | Finding, sum, approval, record, follow-up | Tests and browser | A pilot | The milk story, in the demo company |
 | Delegated execution | One kind of request by rule, with limits, pause and stop | Tests and browser | A pilot | The rule and the request that waits, in the demo company. Not as available to customers |
 | Bank lines | Exact match, choice between two, unexplained receipt, overdue invoice | Tests and browser | A real statement in a pilot | The bank example, in the demo company |
-| All modules | 93 of 94, 109 rules | One test per rule | Inaya Code needs a server | Only the examples in the demo. Not the number of rules |
+| All modules | 93 of 94, 112 rules | One test per rule | Inaya Code needs a server | Only the examples in the demo. Not the number of rules |
 | Pilot | Steps, limits, measures and stop rules are written | – | A company, the founder's OK | Nothing yet |
 
 ## Program completion

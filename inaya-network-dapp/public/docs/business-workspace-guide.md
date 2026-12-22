@@ -694,3 +694,52 @@ Payroll now also has country rules for Saudi Arabia and Qatar, alongside Pakista
 3. Pick where the files are now, enter the bucket and keys, then press Test connection, Try run and Start moving. If it stops, press Start moving again: finished files are skipped and big files carry on where they stopped.
 
 Step by step: the Inaya Migration Agent Guide (PDF) on the download page.
+
+## 22. ERX: Problems Found and Fixed After You Approve (Update, 22 December 2026)
+
+For: owners and managers. **Being tested in our demo company. Not available to customers yet.**
+
+ERP records your business. ERX, short for Enterprise Resource Execution, helps run it. Inaya looks through your own records, finds what needs attention, shows the numbers behind it and prepares the next step. You approve, and Inaya does the work.
+
+**Decide**
+
+1. Open All apps, then ERX. The Action Inbox opens on what waits for a decision, urgent ones first.
+2. Open a card. It shows the problem, the sum, the options and a link to every record behind a number.
+3. Press Approve, change the quantity, or dismiss it with a reason.
+> Inaya checks stock, prices and your permissions once more just before anything runs. If something changed, it tells you instead.
+
+**What happens after you approve**
+
+| Area | What Inaya does |
+|---|---|
+| Stock | Asks another branch for the stock you need |
+| Buying | Writes the supplier order, then shows you the email before it goes to the supplier |
+| Getting paid | Sends the payment reminder you saw to the customer |
+| Customer orders | Reserves the goods at the right branch and starts picking |
+| Shifts | Offers an open shift to staff who are free. The first to accept gets it |
+| Bank | Records a payment against the invoice it belongs to |
+| Supplier bills | Compares the bill with the order and the delivery, then prepares the expense |
+| Everything else | Opens a task for the right person |
+
+**Follow a purchase from start to finish**
+
+1. Open the Cases tab. Each purchase is one card: shortage, order, message to the supplier, delivery, stock and bill.
+2. The box at the top of a card says what it waits for, and who has to decide.
+> A case stops and asks a person when a step fails, a price changes or a limit is reached. Paying the supplier always stays with a person.
+
+**Let Inaya act by itself, inside your limits**
+
+1. Open Rules and press the kind of work you want to allow.
+2. Set the limits, such as the supplier, the highest amount, how many a day and an end date.
+3. Open Settings and set the workflow to Let a rule act by itself.
+> A rule can move stock between two branches, do internal steps, send reminders in wording you approved, place small orders with a known supplier, and record a bank line that fits exactly one invoice. Everything is off until the owner switches it on.
+
+**Hear about it**
+
+1. Urgent decisions come at once, in the app and by email. The rest comes in one email a day. Each person switches these on or off under Notifications.
+2. Or ask the AI assistant, for example "approve the milk transfer". It shows what will happen, and nothing runs until you press Approve.
+
+**Stop it**
+
+1. Pause one workflow in Settings, or stop one rule in Rules.
+2. Stop all actions in Settings stops everything in the company at once.
