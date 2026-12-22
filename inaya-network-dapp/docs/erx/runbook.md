@@ -74,6 +74,12 @@ Every screen works as before: transfers, purchase requests, bank matches and tas
 
 Use the module's normal undo: cancel a transfer that hasn't left, reverse one that has, cancel a task, undo a bank match in the bookkeeper. Never delete the action: it is the record of who decided.
 
+## Demo companies
+
+- **Restart the milk story** puts the examples back in about a minute and removes the rules that were made in the demo.
+- "Not available right now: …" names an example that couldn't be built. The others work. Press it again; if it stays, read the hosting log for the demo route.
+- "The demo is already being put back": someone else pressed it at the same moment. Wait a minute.
+
 ## Watch after a release
 
 First day: `/admin/actions` twice. "Checked" should never be older than 30 minutes for a company with a workflow on. Duplicates must stay at 0. If either is wrong, stop everything for everyone and read the hosting logs for `cron/actions failed`.

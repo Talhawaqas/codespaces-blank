@@ -11,4 +11,4 @@ The part of Inaya Business OS that finds a problem in a company's own records, p
 | [migration-and-rollback.md](migration-and-rollback.md) | What changes in the database, and how to undo a release |
 | [pilot-plan.md](pilot-plan.md) | How one company joins, what is measured and when it stops |
 
-**State on 22 December 2026:** built and tested, shown in the demo company, not released, off for every company.
+**State on 22 December 2026:** released, off for every company, shown in the demo companies. The first pilot company is still to be chosen.

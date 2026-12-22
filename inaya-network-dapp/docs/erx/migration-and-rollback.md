@@ -27,9 +27,11 @@ Small fixes that come along and are visible to everyone are listed in [acceptanc
 Only after the founder's OK, from the development branch to `main`:
 
 1. Fetch `main`, check it out detached, cherry-pick the Action Inbox commits in order.
+   `featureFlags.js` collides with the unreleased Inaya Code switch: keep only the `FEATURE_ERX` lines. Then run `scripts/erx-register.mjs`, because the released version has one module less.
 2. Run the `erx-*` tests and a production build on exactly that commit.
-3. Push to `main`. The hosting deploys it.
-4. Check: `/business` signs in; a normal company sees no Action Inbox; `/api/cron/actions` without its key answers 401; `/admin/actions` lists no company.
+3. Check on the hosting, by name only, that `INTEGRATION_ENCRYPTION_KEY` and the scheduler key exist. Never open their values.
+4. Push to `main`. The hosting deploys it.
+5. Check: `/business` signs in; a normal company sees no Action Inbox; `/api/cron/actions` without its key answers 401; `/admin/actions` lists no company.
 
 ## Rollback
 
