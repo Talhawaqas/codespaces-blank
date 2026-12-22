@@ -31,6 +31,7 @@ export const BUILTIN_FIELDS = [
   { key: "compliance_class", label: "Compliance class", type: "vocabulary", options: ["none", "gdpr", "hipaa", "sox", "pci", "other"], builtin: true },
   { key: "region", label: "Region / residency class", type: "vocabulary", options: ["any", "eu", "us", "uk", "apac", "me"], builtin: true },
   { key: "origin", label: "Origin / source", type: "text", builtin: true },
+  { key: "review_date", label: "Next review date", type: "date", builtin: true }, // read by the Action Inbox (documents.review_date)
   { key: "legal_hold", label: "Legal hold", type: "boolean", builtin: true, readOnly: true },
   { key: "classification_source", label: "Classification source", type: "text", builtin: true, readOnly: true },
   { key: "classification_confidence", label: "Classification confidence", type: "number", builtin: true, readOnly: true },
@@ -64,7 +65,7 @@ export function coerceValue(def, value) {
 export async function listFields({ orgId, membership, includeArchived = false }) {
   const { fields } = await cols(); const levels = [...(await getOrgClassificationLevels(orgId))].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((l) => l.key);
   const custom = await fields.find({ orgId: toObjectId(orgId), ...(includeArchived ? {} : { archived: { $ne: true } }) }).sort({ key: 1 }).toArray();
-  const all = [...BUILTIN_FIELDS.map((f) => (f.key === "sensitivity" ? { ...f, options: levels } : f)), ...custom.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options || null, required: !!f.required, visibility: f.visibility, editableBy: f.editableBy, archived: !!f.archived, builtin: false }))];
+  const own = new Set(custom.map((f) => f.key)); const all = [...BUILTIN_FIELDS.filter((f) => !own.has(f.key)).map((f) => (f.key === "sensitivity" ? { ...f, options: levels } : f)), ...custom.map((f) => ({ key: f.key, label: f.label, type: f.type, options: f.options || null, required: !!f.required, visibility: f.visibility, editableBy: f.editableBy, archived: !!f.archived, builtin: false }))];
   return all.filter((f) => hasAdminRole(membership, "dataGovernanceAdmin") || f.visibility !== "managers");
 }
 export async function defineField({ orgId, actorEmail, membership, key, label, type, options = null, required = false, visibility = "members", editableBy = "edit" }) {
