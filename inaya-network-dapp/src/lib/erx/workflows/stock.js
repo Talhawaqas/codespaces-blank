@@ -82,6 +82,8 @@ export const shortage = {
   canApproveFinding: (m, p) => inWarehouses(m, p.warehouseIds || []) && (canManageOrg(m) || canAccessDepartment(m, p.departmentId || "")),
 };
 
+/** "Sat 26 Dec 2026": a supplier reads it the same way in every country. */
+const inFull = (key) => { const k = String(key).slice(0, 10); return `${day(k, new Date(`${k}T00:00:00Z`))} ${k.slice(0, 4)}`; };
 /** A recorded price this far from the last order's price needs a person. */
 export const PRICE_MOVE = 0.05;
 async function lastPrices(ctx, cases) {
@@ -135,7 +137,7 @@ export const orderSend = watch({
     const s = n.who.get(sid(r.supplierId)); const name = s?.name || "the supplier"; const ref = poRef(r._id); const t = computePoTotals(r); const currency = r.currency || "USD"; const to = address(s?.contactEmail || s?.email); const places = [...new Set(r.items.map((i) => n.where.get(sid(i.warehouseId))?.name).filter(Boolean))];
     const lines = r.items.map((i) => `${show(i.quantity)} ${unitWord(i.unit || "x", i.unit ? i.quantity : 1)} ${i.description}${i.sku ? ` (${i.sku})` : ""}${i.unitPrice === null ? "" : ` at ${money(i.unitPrice, currency)}`}`);
     const text = [`Hello ${s?.contactName || name},`, `${n.from.company} would like to order (reference ${ref}):`, lines.join("\n"), [t.taxAmount ? `Tax: ${money(t.taxAmount, currency)}` : null, t.shippingCost ? `Shipping: ${money(t.shippingCost, currency)}` : null, `Total: ${money(t.total, currency)}`].filter(Boolean).join("\n"),
-      `${places.length ? `Deliver to: ${places.join(", ")}\n` : ""}${r.expectedDeliveryDate ? `Needed by: ${r.expectedDeliveryDate}` : ""}`.trim(), "Please confirm the order, the price and the delivery date by replying to this email.", `Thank you,\n${n.from.company}`].filter(Boolean).join("\n\n").slice(0, 5000); const subject = `Purchase order ${ref} from ${n.from.company}`;
+      `${places.length ? `Deliver to: ${places.join(", ")}\n` : ""}${r.expectedDeliveryDate ? `Needed by: ${inFull(r.expectedDeliveryDate)}` : ""}`.trim(), "Please confirm the order, the price and the delivery date by replying to this email.", `Thank you,\n${n.from.company}`].filter(Boolean).join("\n\n").slice(0, 5000); const subject = `Purchase order ${ref} from ${n.from.company}`;
     const lost = r.supplierMail?.state === "SENDING" && x.now - Date.parse(r.supplierMail.at) > 3600000; // the answer of the mail service was never seen: a person asks the supplier, no second email
     const base = { dept: r.departmentId, who: r.createdByEmail, at: r.updatedAt, priority: "HIGH", label: ref, link: { view: "procurement", section: "orders", id: sid(r._id) }, facts: [["Supplier", name, to || "No email address recorded"], ["Order", lines[0], r.items.length > 1 ? `and ${plural(r.items.length - 1, "more line")}` : null], ["Total", money(t.total, currency)], ...(r.expectedDeliveryDate ? [["Needed by", on(r.expectedDeliveryDate, x)]] : [])], material: { status: r.status, total: t.total, to } };
     if (!to || lost) return { ...base, title: `${ref} is approved but ${lost ? `it isn't known whether ${name} got it` : "not sent"}`, summary: lost ? "The email was handed over, but the mail service never answered." : `${name} has no email address, so Inaya can't send the order.`, task: { title: `Send ${ref} to ${name}`, description: "Send or confirm the order with the supplier, then mark it as ordered.", due: 1 } };
