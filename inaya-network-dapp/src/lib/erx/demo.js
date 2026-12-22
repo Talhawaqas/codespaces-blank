@@ -23,7 +23,14 @@ async function clearStory(o) {
 }
 
 /** Builds the story again from the same numbers. Safe to repeat: it first removes only what the story itself created. */
-export async function seedStory({ orgId, ownerEmail, presenter = null, now = new Date() }) {
+export async function seedStory(args) {
+  // one rebuild at a time: a double click or two tabs would otherwise make two of everything
+  const { orgs } = await getOrgCollections(); const o = oid(args.orgId); const at = Date.now(); const got = await orgs.updateOne({ _id: o, $or: [{ demoStoryBusy: { $exists: false } }, { demoStoryBusy: { $lt: at - 60000 } }] }, { $set: { demoStoryBusy: at } });
+  if (!got.modifiedCount) return fail("The demo is already being put back. Try again in a moment.", 409, "BUSY");
+  try { return await build(args); } catch (e) { console.error("demo story failed:", e?.message || "error"); return fail("The demo could not be put back completely. Press Restart once more.", 500); }
+  finally { await orgs.updateOne({ _id: o, demoStoryBusy: at }, { $unset: { demoStoryBusy: "" } }); }
+}
+async function build({ orgId, ownerEmail, presenter = null, now = new Date(), packs }) {
   await ensureErxIndexes(); const c = await getOrgCollections(); const cal = await ccol(); const o = oid(orgId); const owner = await c.orgMembers.findOne({ orgId: o, email: ownerEmail }); if (!owner) return fail("The demo company has no owner.", 500);
   await clearStory(o); const tz = (await getSettings(sid(o))).timezone || "UTC"; const today = zonedDateKey(now, tz); const at = (d) => zonedToUtc(addDays(today, -d), "12:00", tz).toISOString(); const created = at(20);
   const main = await c.warehouses.findOne({ orgId: o, name: { $ne: STORY.branch } }, { sort: { createdAt: 1, _id: 1 } }); if (!main) return fail("The demo company has no warehouse.", 500);
@@ -38,11 +45,11 @@ export async function seedStory({ orgId, ownerEmail, presenter = null, now = new
   if (buyer) { const so = await createSalesOrder({ orgId: sid(o), membership: owner, actorEmail: ownerEmail, departmentId: sid(main.departmentId), contactId: sid(buyer._id), warehouseId: sid(main._id), currency: "USD", notes: "Weekly standing order", lines: [{ productId: sid(pid), quantity: STORY.setAside, unitPrice: 34.9 }] }); if (so.error) return fail(`Demo order: ${so.error}`, 500); const ok = await transitionSalesOrder({ orgId: sid(o), orderId: so.order.id, action: "confirm", membership: owner, actorEmail: ownerEmail }); if (ok.error) return fail(`Demo order: ${ok.error}`, 500); }
   await c.orgs.updateOne({ _id: o, isDemo: true }, { $set: { [`features.${FLAG}`]: true } });
   const s = await mutateSettings(sid(o), ownerEmail, (v) => ({ ...v, stop: { on: false }, policyManagers: presenter ? [presenter] : [], workflows: { "inventory.shortage": { mode: "APPROVE", config: { transitDays: STORY.transit } }, "procurement.shortfall": { mode: "APPROVE" } } })); if (s.error) return s;
-  const { PACKS } = await import("./demo-packs.js"); // more fixtures: bank lines, orders, staff
-  for (const pack of PACKS) await pack({ orgId: sid(o), o, owner, presenter, now, tz, today });
+  const { buildPacks } = await import("./demo-packs.js"); // more fixtures: bank lines, orders, staff
+  const missing = await buildPacks({ orgId: sid(o), o, owner, presenter, now, tz, today }, packs);
   // the finding is already there when the presenter opens the company
   await (await import("./engine.js")).scanCompany({ orgId: sid(o) });
-  return { ok: true, productId: sid(pid), fromWarehouseId: sid(main._id), toWarehouseId: sid(shop._id) };
+  return { ok: true, missing, productId: sid(pid), fromWarehouseId: sid(main._id), toWarehouseId: sid(shop._id) };
 }
 
 /** Only a presenter, only in their own demo copy. */
@@ -52,7 +59,7 @@ async function demoOnly({ orgId, membership }) {
 }
 export async function demoStep({ orgId, membership, step }) {
   const org = await demoOnly({ orgId, membership }); if (!org) return fail("This only works in your own demo company.", 403); const c = await getOrgCollections(); const cal = await ccol(); const o = org._id; const owner = await c.orgMembers.findOne({ orgId: o, email: org.ownerEmail });
-  if (step === "restart") { const r = await seedStory({ orgId, ownerEmail: org.ownerEmail, presenter: org.demoPresenter || membership.email }); if (r.error) return r; await auditAction({ orgId, actorEmail: membership.email, action: "DEMO_STORY_RESTARTED" }); return { ok: true, message: "The milk story is back at its starting point." }; }
+  if (step === "restart") { const r = await seedStory({ orgId, ownerEmail: org.ownerEmail, presenter: org.demoPresenter || membership.email }); if (r.error) return r; await auditAction({ orgId, actorEmail: membership.email, action: "DEMO_STORY_RESTARTED" }); return { ok: true, missing: r.missing, message: `The milk story is back at its starting point.${r.missing.length ? ` Not available right now: ${r.missing.join(" and ")}.` : ""}` }; }
   const p = await c.products.findOne({ orgId: o, sku: STORY.sku }); const shop = await c.warehouses.findOne({ orgId: o, name: STORY.branch }); if (!p || !shop) return fail("Restart the milk story first.", 409);
   if (step === "sell") { const r = await recordStockMovement({ orgId, productId: sid(p._id), warehouseId: sid(shop._id), delta: -8, type: "SALE", reason: "Sold (demo)", actorEmail: org.ownerEmail }); if (r.error) return fail(r.error, 409); const { scanCompany } = await import("./engine.js"); await scanCompany({ orgId }); return { ok: true, message: "8 more cartons were sold at Riverside just now." }; }
   if (step === "colleague") {

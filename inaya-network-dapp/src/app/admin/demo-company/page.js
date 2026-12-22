@@ -42,7 +42,7 @@ export default function AdminDemoCompanyPage() {
       <section className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-white font-bold text-sm">Demo copies ({copies.length})</h2>
-          {copies.length > 1 ? <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "reset" }, (r) => `All ${r.copies} copies reset to the starting data.`)}>Reset all</button> : null}
+          {copies.length > 1 ? <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "reset" }, (r) => `All ${r.copies} copies reset to the starting data.${r.missing?.length ? ` Not available right now: ${r.missing.join(" and ")}.` : ""}`)}>Reset all</button> : null}
         </div>
         {!copies.length ? <p className="text-[12px] text-[#94a3b8]">None yet. Add presenters above.</p> : (
           <table className="w-full text-[12px]"><thead><tr className="text-left text-[#64748b]"><th className="py-1">Presenter</th><th>Products</th><th>Last reset</th><th></th></tr></thead>
@@ -52,7 +52,7 @@ export default function AdminDemoCompanyPage() {
                 <td>{x.productCount}</td>
                 <td>{x.resetAt ? new Date(x.resetAt).toLocaleString() : "—"}</td>
                 <td className="text-right space-x-1">
-                  <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "reset", orgId: x.orgId }, "Copy reset to the starting data.")}>Reset</button>
+                  <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "reset", orgId: x.orgId }, (r) => `Copy reset to the starting data.${r.missing?.length ? ` Not available right now: ${r.missing.join(" and ")}.` : ""}`)}>Reset</button>
                   <button type="button" className={ghost} disabled={busy || confirm !== "REMOVE"} onClick={() => run({ action: "remove", orgId: x.orgId, confirm }, "Copy removed.")}>Remove</button>
                 </td>
               </tr>))}</tbody></table>

@@ -406,6 +406,7 @@ function DemoResetBar({ orgId }) {
       const r = await fetch("/api/orgs/demo-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || `Reset failed (${r.status}).`);
+      if (d.missing?.length) window.alert(`Your demo company is reset. Not available right now: ${d.missing.join(" and ")}.`);
       window.location.reload();
     } catch (e) { setErr(e.message); setBusy(false); }
   };
