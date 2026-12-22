@@ -1,6 +1,8 @@
 // src/lib/erx/words.js -- numbers, dates and money the way a shop reads them. Used in every action's text.
 const COUNT = new Set(["carton", "case", "pack", "bottle", "can", "bag", "unit", "piece", "pallet", "tray", "jar", "roll", "crate", "bundle", "set", "pair", "sheet", "tub", "tin", "tube", "barrel", "drum", "sack", "reel", "bar", "packet", "item", "litre", "liter", "metre", "meter", "gallon", "pound", "kilo", "ton", "tonne", "hour"]);
 export const show = (n) => String(Math.round(Number(n) * 100) / 100);
+/** How long stock lasts, as a person says it: "3 days", "1.7 days", "less than a day". Rounded down, so it never sounds safer than it is. */
+export const daysText = (n) => { const d = Math.floor(Number(n) * 10 + 1e-6) / 10; return d < 1 ? "less than a day" : `${d} ${d === 1 ? "day" : "days"}`; };
 /** 1 carton, 12 cartons, 2 boxes, 3 kg, 5 each. Units it doesn't know stay as they are written. */
 export function unitWord(unit, n) { const u = String(unit || "").trim(); if (Number(n) === 1) return u; const l = u.toLowerCase(); if (l === "box") return `${u}es`; if (l === "dozen" || !COUNT.has(l)) return u; return `${u}s`; }
 export const amount = (n, unit) => `${show(n)} ${unitWord(unit, Math.round(Number(n) * 100) / 100)}`.trim();

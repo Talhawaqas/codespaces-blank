@@ -12,7 +12,7 @@ import { getOrgCollections } from "../orgs.js";
 import { availability, TRANSFER_KIND } from "../stock-control/availability.js";
 import { zonedDateKey, zonedToUtc } from "../engagement/time.js";
 import { ccol, oid, sid, r6 } from "./store.js";
-import { show, amount, day } from "./words.js";
+import { show, daysText, amount, day } from "./words.js";
 
 export const RULE = "shortage-7d-v1";
 export const WINDOW_DAYS = 7;
@@ -133,7 +133,7 @@ export function workings(x) {
   const u = x.product.unit, c = x.calc;
   return [
     { label: "Daily demand", formula: `${show(x.sold)} / ${WINDOW_DAYS}`, value: `${amount(c.daily, u)} a day` },
-    ...(c.coverDays !== null ? [{ label: "Stock lasts", formula: `${show(x.free)} / ${show(c.daily)}`, value: `${show(c.coverDays)} days` }] : []),
+    ...(c.coverDays !== null ? [{ label: "Stock lasts", formula: `${show(x.free)} / ${show(c.daily)}`, value: daysText(c.coverDays) }] : []),
     { label: "Needed until a supplier can deliver", formula: `${x.leadDays} x ${show(c.daily)} + ${show(x.safety)}`, value: `${amount(c.needed, u)}` },
     { label: "Gap", formula: `${show(c.needed)} - ${show(x.free)}${x.onTime ? ` - ${show(x.onTime)} on its way` : ""}`, value: `${amount(c.gap, u)}` },
     ...(x.other ? [{ label: "Not covered by late or undated deliveries", formula: `${show(c.gap)} - ${show(x.other)}`, value: `${amount(c.openGap, u)}` }] : []),

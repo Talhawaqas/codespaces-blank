@@ -919,7 +919,7 @@ Outside services: WhatsApp Business.
 - **Owner:** Branch or stock manager. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The goods are received at the branch that ran short.
 - **Needs:** package: inventory.
-- **Tests:** erx-engine.test.mjs, erx-levels.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-engine.test.mjs, erx-levels.test.mjs
 
 - **Customer order due and not shipped** (`crm.order_due`): see CRM.
 

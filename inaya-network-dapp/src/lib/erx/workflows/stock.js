@@ -5,7 +5,7 @@ import { canManageOrg, canAccessDepartment } from "../../orgGates.js";
 import { allowedLocation } from "../../workforce/scope.js";
 import { evaluate, workings, packRound, addDays, roundUp, RULE } from "../shortage.js";
 import { r6, sid } from "../store.js";
-import { show, amount, money, day, stop, unitWord } from "../words.js";
+import { show, daysText, amount, money, day, stop, unitWord } from "../words.js";
 
 const caseOf = (key) => { const [productId, warehouseId] = String(key).split(":"); return { productId, warehouseId }; };
 const run = (ctx) => evaluate({ orgId: ctx.orgId, now: ctx.now, transitDays: Number.isFinite(ctx.config?.transitDays) ? ctx.config.transitDays : null, only: ctx.caseKey ? caseOf(ctx.caseKey) : null, cursor: ctx.cursor, limit: ctx.limit });
@@ -45,7 +45,7 @@ export const shortage = {
       }
       const after = r6(x.free + x.move);
       findings.push({ ...f, title, warehouseIds: [x.branch.id, x.best.warehouseId], material: { gap: x.calc.gap, openGap: x.calc.openGap, late: x.late },
-        summary: `${x.branch.name} sells about ${amount(x.calc.daily, u)} a day and has ${show(x.free)} left, enough for ${show(x.calc.coverDays)} days. The supplier needs ${x.leadDays}. ${x.best.name} can spare ${show(x.best.spare)}.`,
+        summary: `${x.branch.name} sells about ${amount(x.calc.daily, u)} a day and has ${show(x.free)} left, enough for ${daysText(x.calc.coverDays)}. The supplier needs ${x.leadDays}. ${x.best.name} can spare ${show(x.best.spare)}.`,
         command: { type: "transfer.request", args: { productId: x.product.id, sku: x.product.sku, productName: x.product.name, unit: u, quantity: x.move, fromWarehouseId: x.best.warehouseId, fromName: x.best.name, toWarehouseId: x.branch.id, toName: x.branch.name, neededBy: x.arrival } },
         preview: { before: [`${x.branch.name}: ${amount(x.free, u)} free`, `${x.best.name}: ${amount(x.best.spare, u)} it can spare`, "No open transfer for this"], after: [`A transfer request for ${amount(x.move, u)}, ${x.best.name} to ${x.branch.name}`, "Status: requested. Stock doesn't move yet", `When it is received: ${amount(after, u)} free at ${x.branch.name}`] },
         expected: `A transfer request is created. Stock at ${x.branch.name} only goes up when the delivery is received.`,
