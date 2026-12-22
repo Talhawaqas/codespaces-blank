@@ -8,6 +8,7 @@
 // Touch-friendly controls; keyboard: F2 search, F4 customer, F8 park, F9 pay, Esc closes dialogs.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useErpSection } from "../erp/ErpNavContext";
 import { setAppBusy } from "../AppUpdateNotice";
 import dynamic from "next/dynamic";
 import { CameraScanner, cameraAvailable, usePhoneScanner, PhonePairDialog } from "./CameraScanner";
@@ -34,7 +35,7 @@ async function api(path, { orgId, method = "GET", body } = {}) {
 }
 
 export default function PosView({ orgId }) {
-  const [tab, setTab] = useState("register");
+  const [tab, setTab] = useErpSection("register", ["register", "sales", "shifts", "approvals", "reports", "labels", "offline", "setup"]);
   const [settings, setSettings] = useState(null); const [role, setRole] = useState(null); const [blocked, setBlocked] = useState(null);
   useEffect(() => { api("settings", { orgId }).then((d) => { setSettings(d.settings); setRole(d.role); }).catch((e) => setBlocked(e)); }, [orgId]);
   if (blocked) return (

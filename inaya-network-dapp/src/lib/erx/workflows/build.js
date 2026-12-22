@@ -34,6 +34,9 @@ export const hoursSince = (at, now) => Math.floor((now.getTime() - new Date(at).
 export const before = (now, days) => new Date(now.getTime() - days * DAY).toISOString();
 /** Today in the company's own time zone: an order due today isn't late because it is already tomorrow in London. */
 export const todayOf = (ctx) => zonedDateKey(ctx.now, ctx.tz || "UTC");
+/** The number or name a list shows for this record, so its line can be pointed out when somebody follows the link. */
+const NAMES = ["orderNumber", "poNumber", "invoiceNumber", "ticketNumber", "number", "reference", "hostname", "fullName", "title", "name", "fileName", "filename", "label", "subject"];
+export const nameOnScreen = (row) => { const k = NAMES.find((n) => typeof row[n] === "string" && row[n].trim().length >= 3); return k ? row[k].trim().slice(0, 80) : null; };
 export const dayKey = (v) => (v instanceof Date ? v.toISOString() : String(v || "")).slice(0, 10);
 export const num = (key, label, dflt, min = 0, max = 365) => ({ key, label, type: "number", min, max, default: dflt });
 export const setting = (ctx, wf, key) => (Number.isFinite(ctx.config?.[key]) ? ctx.config[key] : wf.config.find((f) => f.key === key).default);
@@ -94,7 +97,7 @@ export function watch(spec) {
     const who = await person(ctx, f, { doer: spec.doer || audience, decider }); if (scope === "person" && (!f.who || who !== String(f.who).toLowerCase())) return null; // it is theirs alone: nobody else is asked
     const label = f.label || spec.label; const source = { type: f.type || spec.recordType || spec.module.toUpperCase(), id: String(row._id), label }; const hush = f.private ?? spec.sensitive ?? scope === "person"; const t = f.task || {}; const due = typeof t.due === "string" ? { dueDate: t.due < ctx.today ? ctx.today : t.due } : { dueInDays: t.due ?? 3 };
     const args = { title: clean(t.title || f.title, 200), description: clean(t.description || f.summary, 1500), assigneeEmail: who, departmentId: sid(f.dept) || null, ...due, priority: t.priority || (f.priority === "URGENT" ? "URGENT" : f.priority === "HIGH" ? "HIGH" : "MEDIUM"), private: !!hush };
-    const facts = (f.facts || []).map(([lab, value, detail]) => ({ label: lab, value: clean(value, 160), detail: detail ? clean(detail, 400) : null, link: f.link, source: { type: source.type, id: source.id, at: f.at ? new Date(f.at).toISOString() : null } }));
+    const link = hush || !f.link ? f.link : { ...f.link, find: f.link.find || nameOnScreen(row) }; const facts = (f.facts || []).map(([lab, value, detail]) => ({ label: lab, value: clean(value, 160), detail: detail ? clean(detail, 400) : null, link, source: { type: source.type, id: source.id, at: f.at ? new Date(f.at).toISOString() : null } }));
     return { caseKey: String(row._id), departmentId: sid(f.dept) || null, warehouseIds: branches, viewers: scope === "person" ? [who] : null, eventAt: f.at ? new Date(f.at).toISOString() : null, priority: f.priority || "MEDIUM", source, title: clean(f.title, 200), summary: clean(f.summary, 600), inputs: f.inputs || {}, material: f.material || { title: f.title }, evidence: facts, cautions: f.cautions || [],
       command: f.command || { type: "task.open", args },
       preview: f.preview || { before: [clean(f.now || f.title, 200), "Nobody has been asked to look at it"], after: [`One ${hush ? "private " : ""}task for ${who}`, spec.done] },

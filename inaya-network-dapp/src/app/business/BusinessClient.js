@@ -1472,6 +1472,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   // sections the open screen lists for the task panel.
   const [activeSection, setActiveSection] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("section")));
   // ?record=: one record inside a screen (an action, a transfer, a task), so a link leads to it and a reload stays on it.
+  const [activeFind, setActiveFind] = useState(null); // the number or name on that record's line; kept out of the address bar
   const [activeRecord, setActiveRecord] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("record")));
   const [erpRequest, setErpRequest] = useState(null);
   const [erpSections, setErpSections] = useState(null);
@@ -1563,7 +1564,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     }
     setBrowseTarget(target || null);
     setActiveSection(target?.section || null);
-    setActiveRecord(target?.id || null);
+    setActiveRecord(target?.id || null); setActiveFind(target?.find || null);
     setErpRequest(target?.action ? { id: `${Date.now()}-${Math.random()}`, view, section: target.section || null, action: target.action } : null);
     setMobileNavOpen(false);
   }
@@ -1710,8 +1711,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   }, []);
   const consumeRequest = useCallback((id) => setErpRequest((r) => (r && r.id === id ? null : r)), []);
   const erpNav = useMemo(() => ({
-    erp: erp.active, section: activeSection, record: activeRecord, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections,
-  }), [erp.active, activeSection, activeRecord, erpRequest, consumeRequest, reportSection]);
+    erp: erp.active, section: activeSection, record: activeRecord, find: activeFind, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections,
+  }), [erp.active, activeSection, activeRecord, activeFind, erpRequest, consumeRequest, reportSection]);
 
   // What a company with a restricted license sees instead of the modules (Help & Support stays reachable).
   const restrictedContent = (

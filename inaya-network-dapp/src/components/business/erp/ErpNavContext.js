@@ -16,7 +16,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 export const ErpNavContext = createContext({
-  erp: false, section: null, record: null, request: null,
+  erp: false, section: null, record: null, find: null, request: null,
   consumeRequest: () => {}, reportSection: () => {}, registerSections: () => {},
 });
 
@@ -61,22 +61,34 @@ export function useNavRecord() {
   return useContext(ErpNavContext).record || null;
 }
 
+/** The line, row or card on the screen that shows this text, or null. Never the Action Inbox strip, a form field or the menu. */
+export function lineWith(text, root = document.querySelector("main") || document.body) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = walk.nextNode())) {
+    if (!n.nodeValue.includes(text)) continue; const at = n.parentElement;
+    if (!at || at.closest('[aria-label="Actions for this module"], nav, aside, option, textarea, script, style, [hidden]')) continue;
+    return at.closest("tr, li, article, [role=row], [role=listitem]") || at.closest("button, [class*=rounded]") || at;
+  }
+  return null;
+}
+
 /** Shows which line of a list a link points at: scrolls to the element marked data-record="<id>" and outlines it for a while.
  *  The list may still be loading, so it looks for a few seconds. A record the person can't see simply isn't there. */
 export function RecordSpotlight() {
-  const { record, section } = useContext(ErpNavContext);
+  const { record, find, section } = useContext(ErpNavContext);
   useEffect(() => {
-    if (!record || !/^[A-Za-z0-9_-]{6,64}$/.test(record)) return undefined;
+    const byId = record && /^[A-Za-z0-9_-]{6,64}$/.test(record); if (!byId && !find) return undefined;
     let el = null; let off = null; let tries = 0;
     const timer = setInterval(() => {
-      el = document.querySelector(`[data-record="${record}"]`); tries += 1;
+      tries += 1; el = byId ? document.querySelector(`[data-record="${record}"]`) : null;
+      if (!el && find && tries > 5) el = lineWith(find); // most lists aren't marked: look for the number or name itself
       if (!el) { if (tries > 40) clearInterval(timer); return; }
       clearInterval(timer);
       el.scrollIntoView({ block: "center" }); el.style.outline = "2px solid var(--inaya-accent, #d4a24c)"; el.style.outlineOffset = "2px"; el.setAttribute("aria-current", "true");
       off = setTimeout(() => { el.style.outline = ""; el.style.outlineOffset = ""; el.removeAttribute("aria-current"); }, 8000);
     }, 200);
     return () => { clearInterval(timer); if (off) clearTimeout(off); if (el) { el.style.outline = ""; el.style.outlineOffset = ""; el.removeAttribute("aria-current"); } };
-  }, [record, section]);
+  }, [record, find, section]);
   return null;
 }
 
