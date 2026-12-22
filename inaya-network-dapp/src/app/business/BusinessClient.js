@@ -910,6 +910,28 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
         </div>
       </div>
 
+      {/* ERX -- not on sale yet: "coming soon", no price, and only the approved demo claim (founder, 22 Dec 2026). */}
+      <section aria-labelledby="erx-heading" className="mt-14 rounded-2xl border border-[var(--inaya-accent)] bg-[var(--inaya-surface)] p-5 sm:p-6" id="erx">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.16em] uppercase text-[var(--inaya-accent)] mb-1">ERX · Coming soon</p>
+            <h2 id="erx-heading" className="text-xl sm:text-2xl font-extrabold text-[var(--inaya-text-primary)] leading-tight mb-2">ERP records your business. ERX helps run it.</h2>
+            <p className="text-sm text-[var(--inaya-text-muted)] leading-relaxed mb-4">ERX stands for Enterprise Resource Execution. In our demo, Inaya detects a projected shortage, checks another branch and creates the transfer request when the manager approves.</p>
+            <ol className="space-y-2.5 text-[13px] text-[var(--inaya-text-primary)]">
+              {[["Finds it", "A branch will run out of milk before the supplier can deliver."], ["Shows the sum", "18 cartons left, 6 sold a day, 4 days to deliver. Each number links to its record."], ["Does it when you approve", "One button creates the transfer request, with your name on it."]].map(([t, d], i) => (
+                <li key={t} className="flex gap-3"><span aria-hidden className="shrink-0 w-6 h-6 rounded-full bg-[var(--inaya-accent-soft)] text-[var(--inaya-accent)] text-xs font-bold flex items-center justify-center">{i + 1}</span><span><b>{t}.</b> {d}</span></li>
+              ))}
+            </ol>
+            <p className="text-[13px] text-[var(--inaya-text-primary)] mt-4"><b>You stay in control.</b> You choose what needs approval, and you can stop everything with one button.</p>
+            <a href="mailto:contact@inayanetwork.com?subject=ERX%20demo" className="inline-block mt-4 px-4 py-2.5 rounded-lg text-sm font-bold border border-[var(--inaya-accent)] text-[var(--inaya-accent)] hover:bg-[var(--inaya-accent-soft)]">Ask for a demo</a>
+          </div>
+          <figure>
+            <img src="/images/erx-milk-shortage.webp" alt="ERX in the demo company: Riverside store is running short of milk. The screen shows the sum and the button that creates the transfer request." width={1200} height={1102} loading="lazy" className="w-full h-auto rounded-xl border border-[var(--inaya-border)]" />
+            <figcaption className="text-[11px] text-[var(--inaya-text-muted)] mt-2 text-center">Demo company with made-up data</figcaption>
+          </figure>
+        </div>
+      </section>
+
       {/* OFFLINE SELLING HIGHLIGHT (Beta) */}
       <div className="mt-6 rounded-2xl border border-[var(--inaya-accent)] bg-[var(--inaya-accent-soft)] p-5 grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4 items-center">
         <div>
