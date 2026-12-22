@@ -86,6 +86,7 @@ const ComplianceEvidenceView = dynamic(() => import("../../components/business/C
 const BriefView = dynamic(() => import("../../components/business/BriefView"), { ssr: false, loading: ScreenLoading });
 const ActivityCenterView = dynamic(() => import("../../components/ActivityCenterView"), { ssr: false, loading: ScreenLoading });
 import OsHomeView from "../../components/business/OsHomeView";
+import SimpleHomeView from "../../components/business/SimpleHomeView";
 import MfaVerifyScreen from "../../components/business/MfaVerifyScreen";
 const MfaSettings = dynamic(() => import("../../components/business/MfaSettings"), { ssr: false, loading: () => null });
 import ThemeSwitcher from "../../components/ThemeSwitcher";
@@ -1333,7 +1334,7 @@ function VoiceAiSettings({ orgId, aiPolicy, onChanged }) {
   );
 }
 
-function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, navLoading = false, mobileOpen, onCloseMobile, membership, pins = [], items = NAV_ITEMS, brand = null }) {
+function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, navLoading = false, mobileOpen, onCloseMobile, membership, pins = [], items = NAV_ITEMS, brand = null, simple = false, useCase = null, hide = [], onToggleSimple }) {
   const branded = !!(brand?.displayName || brand?.logoLight || brand?.logoDark);
   return (
     <>
@@ -1388,14 +1389,14 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
             </div>
           ) : (() => {
             const visible = items.filter((item) => isNavItemVisible(item, { canManage, membership, vertical }));
-            const { primary, pinned, current, moreCount } = sidebarSections({ visible, pins, activeKey: activeView });
+            const { primary, pinned, current, moreCount } = sidebarSections({ visible, pins, activeKey: activeView, simple, useCase, hide });
             const isActive = (key) => activeView === key || (key === "documents" && activeView === "browse");
             const navButton = (item) => (
               <button
                 key={item.key}
                 onClick={() => onNavigate(item.key)}
                 aria-current={isActive(item.key) ? "page" : undefined}
-                className={`w-full flex items-center gap-3 pl-2.5 pr-3 py-2 rounded-lg text-sm font-medium border-l-2 transition-colors ${
+                className={`w-full flex items-center gap-3 pl-2.5 pr-3 ${simple ? "min-h-[46px]" : "py-2"} rounded-lg text-sm font-medium border-l-2 transition-colors ${
                   isActive(item.key)
                     ? "bg-[#00f2fe]/10 text-[#00f2fe] border-[#00f2fe] shadow-[-2px_0_8px_rgba(0,242,254,0.35)]"
                     : "text-[var(--inaya-text-muted)] border-transparent hover:bg-[var(--inaya-overlay-5)] hover:text-slate-200"
@@ -1419,8 +1420,11 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
                   }`}
                 >
                   <Icon path={ICONS.dashboard} />
-                  All apps
-                  {moreCount > 0 && <span className="ml-auto text-xs font-medium text-[var(--inaya-text-muted)]">{moreCount} more</span>}
+                  {simple ? "More" : "All apps"}
+                  {!simple && moreCount > 0 && <span className="ml-auto text-xs font-medium text-[var(--inaya-text-muted)]">{moreCount} more</span>}
+                </button>
+                <button type="button" onClick={onToggleSimple} className="mt-2 w-full min-h-[40px] px-3 rounded-lg text-left text-[13px] font-semibold text-[var(--inaya-accent)] hover:bg-[var(--inaya-overlay-5)]">
+                  {simple ? "Switch to full view" : "Switch to simple view"}
                 </button>
               </>
             );
@@ -1428,7 +1432,7 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
         </nav>
 
         <div className="px-3 pb-5">
-          <div className="flex items-center gap-2 px-3 py-3 rounded-lg bg-emerald-400/5 border border-emerald-400/15">
+          <div className={`${simple ? "hidden" : "flex"} items-center gap-2 px-3 py-3 rounded-lg bg-emerald-400/5 border border-emerald-400/15`}>
             <Icon path={ICONS.lock} className="w-4 h-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <p className="text-emerald-300 text-[12px] font-bold uppercase tracking-wide">End-to-end encrypted</p>
@@ -1485,11 +1489,32 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     setNavPrefs(next);
     if (typeof window !== "undefined") writeNavPrefs(window.localStorage, orgId, next);
   }, [orgId]);
-  const pins = navPrefs?.pins ?? defaultPins(null);
+  // Simple view (22 Dec 2026): what a new person starts with -- a short menu, larger text and a Home about their day. It is this
+  // person's own choice; people already using the workspace keep the Full view until they switch. ERP mode is its own layout.
+  const simple = !!navPrefs?.simple && !erp.active;
+  const useCase = navPrefs?.useCase || null;
+  const [posReady, setPosReady] = useState(null); // null until known
+  useEffect(() => {
+    if (!simple) return undefined;
+    let live = true;
+    // Remembered from last time, so the menu and Home don't wait for the answer or move when it comes.
+    const key = `inaya_bw_till:${orgId}`; let last = null;
+    try { last = window.localStorage.getItem(key); } catch { /* storage blocked */ }
+    const known = (v) => { if (!live) return; setPosReady(v); try { window.localStorage.setItem(key, v ? "1" : "0"); } catch { /* asked again next time */ } };
+    setPosReady(last === null ? null : last === "1");
+    api(`/api/orgs/commerce/settings?orgId=${orgId}`).then(() => known(true)).catch(() => known(false)); // no till on this plan, or no till role: it is left out of the menu
+    return () => { live = false; };
+  }, [simple, orgId]);
+  const toggleSimple = useCallback(() => {
+    saveNavPrefs({ pins: navPrefs?.pins ?? defaultPins(null), useCase: navPrefs?.useCase || null, simplePins: navPrefs?.simplePins, welcomed: true, simple: !navPrefs?.simple });
+  }, [navPrefs, saveNavPrefs]);
+  const pins = simple ? navPrefs?.simplePins || [] : navPrefs?.pins ?? defaultPins(null);
   const togglePin = useCallback((key) => {
+    const flip = (list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
+    if (simple) { saveNavPrefs({ ...navPrefs, simplePins: flip(navPrefs?.simplePins || []) }); return; }
     const cur = navPrefs?.pins ?? defaultPins(null);
     saveNavPrefs({ ...(navPrefs || {}), pins: cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key], welcomed: navPrefs?.welcomed ?? true });
-  }, [navPrefs, saveNavPrefs]);
+  }, [navPrefs, saveNavPrefs, simple]);
   const [browseTarget, setBrowseTarget] = useState(null); // { deptId, projectId } — set when navigating in from Dashboard
   // ERP mode (docs/erp-mode-plan.md): which of a screen's own sections is open
   // (?section=), a pending "New ..." request from the task panel, and the
@@ -1735,8 +1760,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   }, []);
   const consumeRequest = useCallback((id) => setErpRequest((r) => (r && r.id === id ? null : r)), []);
   const erpNav = useMemo(() => ({
-    erp: erp.active, section: activeSection, record: activeRecord, find: activeFind, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections,
-  }), [erp.active, activeSection, activeRecord, activeFind, erpRequest, consumeRequest, reportSection]);
+    erp: erp.active, simple, section: activeSection, record: activeRecord, find: activeFind, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections,
+  }), [erp.active, simple, activeSection, activeRecord, activeFind, erpRequest, consumeRequest, reportSection]);
 
   // What a company with a restricted license sees instead of the modules (Help & Support stays reachable).
   const restrictedContent = (
@@ -1761,6 +1786,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
           visibleKeys={navItems.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical })).map((i) => i.key)}
           onNavigate={navigate}
         />
+      ) : simple ? (
+        <SimpleHomeView onNavigate={navigate} visibleKeys={navItems.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical })).map((i) => i.key)} useCase={useCase} posReady={posReady} erx={!!membership.erx} />
       ) : <OsHomeView onNavigate={navigate} />)}
       {activeView === "moduleOverview" && <ErpModuleOverview orgId={orgId} moduleId={activeSection} onNavigate={navigate} />}
       {activeView === "apps" && (
@@ -1770,6 +1797,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
           pins={pins}
           onTogglePin={togglePin}
           onOpen={navigate}
+          simple={simple}
         />
       )}
       {activeView === "insights" && <InsightsView orgId={orgId} canManage={canManage} onNavigate={navigate} />}
@@ -1929,7 +1957,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       <AppUpdateNotice />
       {/* Hidden on the dedicated AI Assistant tab itself -- showing the
           floating bubble/panel on top of that full page would be redundant. */}
-      {activeView !== "ai" && (
+      {/* Also hidden behind the first question, where it covered Continue on a phone, and on the Simple Home, which has its own question box. */}
+      {activeView !== "ai" && navPrefs?.welcomed && !(simple && activeView === "osHome") && (
         <AIWidget orgId={orgId} currentView={activeView} guidedTask={guidedTask} onGuidedTaskChange={setGuidedTask} voiceEnabled={!!orgAiPolicy?.voiceEnabled} autoOpen={assistantMayOpen({ erp: erp.active, view: activeView, demoPresenter: !!membership.demoPresenter })} />
       )}
       <GuideHintBubble
@@ -1941,8 +1970,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       />
       {!navPrefs?.welcomed && (
         <WelcomeView
-          onChoose={(useCaseId) => saveNavPrefs({ pins: defaultPins(useCaseId), useCase: useCaseId, welcomed: true })}
-          onSkip={() => saveNavPrefs({ pins, useCase: null, welcomed: true })}
+          onChoose={(useCaseId) => { saveNavPrefs({ pins: defaultPins(useCaseId), useCase: useCaseId, welcomed: true, simple: true }); if (erp.active) erp.update({ layout: "standard" }); }}
+          onFull={() => saveNavPrefs({ pins, useCase: null, welcomed: true })}
         />
       )}
     </>
@@ -1987,7 +2016,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   }
 
   return (
-    <div className="bw flex min-h-screen bg-[var(--inaya-bg)] text-[var(--inaya-text-primary)] relative z-0">
+    <div data-simple={simple ? "" : undefined} className="bw flex min-h-screen bg-[var(--inaya-bg)] text-[var(--inaya-text-primary)] relative z-0">
       <GlobeBackground variant="subtle" />
       <div className="pointer-events-none fixed top-0 right-0 w-[36rem] h-[36rem] rounded-full bg-gradient-to-br from-[#00f2fe]/5 via-violet-500/5 to-transparent blur-3xl -z-10" aria-hidden="true" />
       {overlays}
@@ -2005,6 +2034,10 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
         membership={membership}
         items={navItems}
         brand={brandEff?.brand || null}
+        simple={simple}
+        useCase={useCase}
+        hide={posReady ? [] : ["pos"]}
+        onToggleSimple={toggleSimple}
       />
 
       <div className="flex-1 min-w-0">
@@ -2014,7 +2047,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
               <Icon path={<path d="M4 6h16M4 12h16M4 18h16" />} />
             </button>
             <div className="min-w-0">
-              <nav aria-label="Breadcrumb" className="hidden sm:block">
+              <nav aria-label="Breadcrumb" className={simple ? "hidden" : "hidden sm:block"}>
                 <ol className="flex items-center gap-1 text-[11px] text-[var(--inaya-text-muted)]">
                   {breadcrumbs(activeView, { titles: VIEW_TITLES, browseSection }).map((c, i, all) => (
                     <li key={i} className="flex items-center gap-1 min-w-0">
@@ -2026,14 +2059,14 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
                   ))}
                 </ol>
               </nav>
-              <h1 className="text-lg font-extrabold text-[var(--inaya-text-primary)] tracking-tight truncate">{VIEW_TITLES[activeView]?.title}</h1>
-              <p className="text-[var(--inaya-text-muted)] text-[13px] truncate" title={email}>{VIEW_TITLES[activeView]?.description}</p>
+              <h1 className="text-lg font-extrabold text-[var(--inaya-text-primary)] tracking-tight truncate">{simple && activeView === "apps" ? "More" : VIEW_TITLES[activeView]?.title}</h1>
+              <p className="text-[var(--inaya-text-muted)] text-[13px] truncate" title={email}>{simple && activeView === "osHome" ? membership.orgName : VIEW_TITLES[activeView]?.description}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <CommandPalette searchUrl={`/api/orgs/search?orgId=${membership.orgId}`} onSelect={(r) => navigate(r.view)} localSearch={searchLiveChat} />
             <NotificationsBell scope="org" orgId={membership.orgId} email={email} />
-            <ThemeSwitcher />
+            {!simple && <ThemeSwitcher />}
             <button
               type="button"
               onClick={() => setSupportOpen(true)}
@@ -2042,7 +2075,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
             >
               ? Help
             </button>
-            <a
+            {!simple && (<><a
               href="/docs/inaya-business-os-user-guide.pdf"
               download
               className="hidden sm:inline-block text-[12px] font-bold uppercase text-[var(--inaya-text-muted)] hover:text-slate-300 px-2 py-2"
@@ -2076,7 +2109,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
               title="Back to the Inaya Network dApp"
             >
               ← dApp
-            </a>
+            </a></>)}
             {orgs.length > 1 && (
               <select
                 value={selectedOrgId || ""}

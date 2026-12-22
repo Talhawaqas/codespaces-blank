@@ -15,6 +15,7 @@ import ConfirmButton from "./ConfirmButton";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import { computePoTotals } from "../../lib/purchase-order-totals.js";
 import { useErpSection, useErpTabsHidden, useErpCreate, useNavRecord } from "./erp/ErpNavContext";
+import SectionTabs from "./ui/SectionTabs";
 import { PoControls } from "./StockControlViews";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
@@ -63,11 +64,7 @@ export default function ProcurementView({ orgId, canManage }) {
   return (
     <div className="space-y-5">
       {!tabsHidden && (
-        <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
-          {[["suppliers", tw("supplier", "Suppliers", { plural: true })], ["requests", "Requests"], ["orders", "Orders"], ["reports", "Reports"]].map(([key, label]) => (
-            <button key={key} data-guide-id={`procurement-tab-${key}`} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
-          ))}
-        </div>
+        <SectionTabs tabs={[["suppliers", tw("supplier", "Suppliers", { plural: true })], ["requests", "Requests"], ["orders", "Orders"], ["reports", "Reports"]]} main={["orders", "suppliers"]} value={tab} onChange={setTab} guidePrefix="procurement-tab-" />
       )}
       {departmentsError && <p className="text-red-400 text-xs">{departmentsError}</p>}
       {tab === "suppliers" && <SuppliersTab orgId={orgId} departments={departments} />}

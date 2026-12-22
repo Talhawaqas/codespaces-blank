@@ -26,6 +26,24 @@ export const PRIMARY_NAV_KEYS_BY_INDUSTRY = {
   hospitality: ["osHome", "hospitality", "crm", "inventory", "procurement", "campaigns", "tasks", "hr", "finance", "insights"],
 };
 
+// Simple view (22 Dec 2026): what a new user sees. A menu of at most 8 items chosen from what they said they use Inaya for;
+// everything else stays under "More". An industry company always gets its own module second. The Full view is unchanged.
+export const SIMPLE_NAV_KEYS = {
+  run: ["osHome", "pos", "finance", "inventory", "crm", "procurement", "hr", "tasks"],
+  money: ["osHome", "finance", "bookkeeper", "crm", "procurement", "documents", "insights"],
+  files: ["osHome", "documents", "shares", "sign", "fileRequests", "tasks"],
+  it: ["osHome", "deviceProtection", "documents", "auditTrail", "integrations", "tasks"],
+};
+export const SIMPLE_MAX = 8;
+// Groups folded away under More in the Simple view until asked for (or searched).
+export const ADVANCED_GROUPS = ["security", "it"];
+export function simpleKeysFor(visible, useCase) {
+  const industry = visible.find((i) => PRIMARY_NAV_KEYS_BY_INDUSTRY[i.key]);
+  const own = useCase && useCase !== "run" ? SIMPLE_NAV_KEYS[useCase] : null;
+  if (!industry) return own || SIMPLE_NAV_KEYS.run;
+  return [...new Set(["osHome", industry.key, ...(own || PRIMARY_NAV_KEYS_BY_INDUSTRY[industry.key])])].slice(0, SIMPLE_MAX);
+}
+
 /** The primary sidebar keys for whatever industry item is in `visible` (the general set if none). */
 export function primaryKeysFor(visible) {
   const industry = visible.find((i) => PRIMARY_NAV_KEYS_BY_INDUSTRY[i.key]);
@@ -81,9 +99,9 @@ export function defaultPins(useCaseId) {
  * neither) the current page, so the active item is always visible.
  * `visible` = NAV_ITEMS already filtered by isNavItemVisible.
  */
-export function sidebarSections({ visible, pins = [], activeKey = null }) {
+export function sidebarSections({ visible, pins = [], activeKey = null, simple = false, useCase = null, hide = [] }) {
   const byKey = new Map(visible.map((i) => [i.key, i]));
-  const primary = primaryKeysFor(visible).map((k) => byKey.get(k)).filter(Boolean);
+  const primary = (simple ? simpleKeysFor(visible, useCase).filter((k) => !hide.includes(k)) : primaryKeysFor(visible)).map((k) => byKey.get(k)).filter(Boolean);
   const shown = new Set(primary.map((i) => i.key));
   const pinned = [...new Set(pins)].map((k) => byKey.get(k)).filter((i) => i && !shown.has(i.key));
   pinned.forEach((i) => shown.add(i.key));
@@ -111,13 +129,15 @@ export function launcherGroups({ visible, query = "", groupId = "all", describe 
 // Per-person, per-company preferences kept in the browser (a convenience:
 // losing them only means the defaults come back).
 const prefKey = (orgId) => `inaya_bw_nav:${orgId}`;
+// The Simple view and its own pins; left out entirely for someone who has never used it.
+const simplePart = (v) => ({ ...(v.simple ? { simple: true } : {}), ...(Array.isArray(v.simplePins) && v.simplePins.length ? { simplePins: v.simplePins.filter((p) => typeof p === "string").slice(0, 20) } : {}) });
 export function readNavPrefs(storage, orgId) {
   try {
     const v = JSON.parse(storage.getItem(prefKey(orgId)) || "null");
-    if (v && Array.isArray(v.pins)) return { pins: v.pins.filter((p) => typeof p === "string").slice(0, 20), useCase: v.useCase || null, welcomed: !!v.welcomed };
+    if (v && Array.isArray(v.pins)) return { pins: v.pins.filter((p) => typeof p === "string").slice(0, 20), useCase: v.useCase || null, welcomed: !!v.welcomed, ...simplePart(v) };
   } catch { /* storage blocked or bad JSON: defaults */ }
   return null;
 }
 export function writeNavPrefs(storage, orgId, prefs) {
-  try { storage.setItem(prefKey(orgId), JSON.stringify({ pins: prefs.pins || [], useCase: prefs.useCase || null, welcomed: !!prefs.welcomed })); return true; } catch { return false; }
+  try { storage.setItem(prefKey(orgId), JSON.stringify({ pins: prefs.pins || [], useCase: prefs.useCase || null, welcomed: !!prefs.welcomed, ...simplePart(prefs) })); return true; } catch { return false; }
 }

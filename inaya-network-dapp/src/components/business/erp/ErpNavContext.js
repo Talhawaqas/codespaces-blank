@@ -16,7 +16,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 export const ErpNavContext = createContext({
-  erp: false, section: null, record: null, find: null, request: null,
+  erp: false, simple: false, section: null, record: null, find: null, request: null,
   consumeRequest: () => {}, reportSection: () => {}, registerSections: () => {},
 });
 
@@ -95,6 +95,12 @@ export function RecordSpotlight() {
 /** True in ERP mode, where the task panel replaces a screen's own tab bar. */
 export function useErpTabsHidden() {
   return useContext(ErpNavContext).erp;
+}
+
+/** True in the Simple view (a new user's default): screens show their main tabs first and larger text. */
+export function useSimpleView() {
+  const { simple, erp } = useContext(ErpNavContext);
+  return !!simple && !erp;
 }
 
 /** Runs `open` once for each "New ..." request from the task panel aimed at this section. The
