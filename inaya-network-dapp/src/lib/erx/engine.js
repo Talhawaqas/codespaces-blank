@@ -353,9 +353,18 @@ export async function trackCompany({ orgId, now = new Date(), limit = 200, ids =
 export async function refresh({ orgId, p }) { if (p?.xStatus !== "TRACKING") return p; return (await trackOne({ orgId, p }).catch(() => null)) || load(orgId, p._id); }
 
 /** A failed action can be closed by a person once they have looked at it. */
+/** An answer that stayed unknown this long can be settled by a person. No command can still be running by then (25 seconds at most). */
+export const SETTLE_MS = 15 * 60 * 1000;
+export const maySettle = (p, now = Date.now()) => p.xStatus === "UNCERTAIN" && now - Date.parse(p.updatedAt || p.decision?.at || 0) > SETTLE_MS;
+/** Closes a failed action, or one whose result stayed unknown: the record is looked for once more, and only when there is none may a
+ *  person close it, with a note about what they checked. */
 export async function closeFailed({ orgId, membership, email, proposalId, note }) {
   const p = await getProposal({ orgId, membership, proposalId }); if (!p) return missingAction(); const no = approveObjection(membership, p, await getErxSettings(orgId)); if (no) return fail(no, 403, "NOT_ALLOWED");
-  if (p.xStatus !== "FAILED") return fail("Only a failed action can be closed.", 409); const c = await col();
-  const u = await c.findOneAndUpdate({ _id: p._id, xStatus: "FAILED" }, { $set: { xStatus: "CLOSED", closedAt: nowIso(), updatedAt: nowIso(), outcome: { state: "NOT_DONE", label: "Not done", detail: clean(note) || "Closed by a person.", achieved: false, checkedAt: nowIso(), by: email } }, $unset: { xKey: "" }, $push: { history: event(email, "CLOSED", note) } }, { returnDocument: "after" });
-  if (u) await auditAction({ orgId, recordId: p._id, actorEmail: email, action: "ACTION_CLOSED", previousState: "FAILED", newState: "CLOSED", metadata: { number: p.number } }); return { proposal: u || p };
+  const from = p.xStatus; const unknown = from === "UNCERTAIN"; if (from !== "FAILED" && !unknown) return fail("Only a failed action can be closed.", 409); const c = await col();
+  if (unknown) {
+    const found = await getAction(p.command.type).find({ orgId, operationId: p.intent.operationId }); if (found) return finish({ orgId, p, receipt: found, actor: { email: p.intent.by }, how: "Found when a person looked into it" });
+    if (!maySettle(p)) return fail("Inaya is still checking this one. You can close it when it stays unknown for 15 minutes.", 409, "STILL_CHECKING"); if (!clean(note)) return fail("Write what you checked.", 400, "NOTE_REQUIRED"); await releaseAllowance({ orgId, operationId: p.intent.operationId });
+  }
+  const u = await c.findOneAndUpdate({ _id: p._id, xStatus: from }, { $set: { xStatus: "CLOSED", closedAt: nowIso(), updatedAt: nowIso(), outcome: { state: "NOT_DONE", label: "Not done", detail: clean(note) || "Closed by a person.", achieved: false, checkedAt: nowIso(), by: email } }, $unset: { xKey: "" }, $push: { history: event(email, "CLOSED", note) } }, { returnDocument: "after" });
+  if (u) await auditAction({ orgId, recordId: p._id, actorEmail: email, action: "ACTION_CLOSED", previousState: from, newState: "CLOSED", metadata: { number: p.number, ...(unknown ? { operationId: p.intent.operationId, settledByHand: true } : {}) } }); return { proposal: u || p };
 }

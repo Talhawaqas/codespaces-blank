@@ -18,6 +18,7 @@ import ConfirmButton from "./ConfirmButton";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
+import { showDay } from "../../lib/calendar-day.js";
 
 const DESTRUCTIVE_ACTIONS = new Set(["terminate", "reject", "cancel"]);
 
@@ -537,7 +538,7 @@ function LeaveTab({ orgId, email }) {
               <div key={r.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{r.leaveType}</span>
-                  <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{new Date(r.startDate).toLocaleDateString()} – {new Date(r.endDate).toLocaleDateString()}</p>
+                  <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{showDay(r.startDate)} – {showDay(r.endDate)}</p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <StatusBadge status={r.status} />

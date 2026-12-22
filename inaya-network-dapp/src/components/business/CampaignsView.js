@@ -120,7 +120,7 @@ function CampaignList({ orgId, options, onOpen }) {
       {err && <p className="text-red-300 text-sm">{err}</p>}
       {data?.campaigns?.length === 0 && !creating && <p className={muted}>No campaigns yet.</p>}
       <div className="space-y-2">{(data?.campaigns || []).map((c) => (
-        <button key={c.id} onClick={() => onOpen(c.id)} className={`${row} w-full text-left`}>
+        <button key={c.id} data-record={c.id} onClick={() => onOpen(c.id)} className={`${row} w-full text-left`}>
           <div className="min-w-0"><p className="text-sm text-[var(--inaya-text-primary)] truncate">{c.name} <span className={muted}>· {c.subject || "no subject yet"}</span></p><p className={muted}>{c.schedule?.recurrence ? `Repeats ${c.schedule.recurrence.freq} · ` : ""}{c.status === "SCHEDULED" ? `Sends ${fmt(c.nextRunAt)}` : `Updated ${fmt(c.updatedAt)}`}{c.stats.sent ? ` · ${c.stats.sent.toLocaleString()} sent · open ${pct(c.rates.open)} · click ${pct(c.rates.click)}` : ""}</p>{c.lastError && <p className="text-amber-300 text-xs">{c.lastError}</p>}</div>
           <Badge status={c.status} />
         </button>

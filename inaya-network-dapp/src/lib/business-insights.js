@@ -15,6 +15,8 @@
 
 import { getAccessibleScope } from "./document-permissions.js";
 import { isLowStock } from "./inventory.js";
+import { pastDue } from "./calendar-day.js";
+import { companyTimeZone } from "./company-day.js";
 
 const DEFAULT_PERIOD_DAYS = 30;
 const MAX_PERIOD_DAYS = 365;
@@ -117,7 +119,8 @@ export async function computeBusinessInsights({ orgId, membership, email, period
   const wonDeals = visibleDeals.filter((d) => d.status === "WON");
   const openTasks = visibleTasks.filter((t) => !["DONE", "CANCELLED"].includes(t.status));
   const doneTasks = visibleTasks.filter((t) => t.status === "DONE");
-  const overdueTasks = openTasks.filter((t) => t.dueDate && new Date(t.dueDate).getTime() < now);
+  const timeZone = await companyTimeZone(orgId);
+  const overdueTasks = openTasks.filter((t) => pastDue(t.dueDate, { now, timeZone }));
   const overdueInvoices = visibleInvoices.filter((i) => i.status === "OVERDUE");
   const activeEmployees = visibleEmployees.filter((e) => e.employmentStatus === "ACTIVE");
 

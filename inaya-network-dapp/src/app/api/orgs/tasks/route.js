@@ -19,6 +19,8 @@ import { TASK_STATES } from "../../../../lib/task-workflow.js";
 import { validateParentTask, validateRecurrence, recurrenceFieldsFor } from "../../../../lib/task-relations.js";
 import { notifyTaskAssigned } from "../../../../lib/business-notify.js";
 import { filterVisibleRecords } from "../../../../lib/record-grants.js";
+import { pastDue } from "../../../../lib/calendar-day.js";
+import { companyTimeZone } from "../../../../lib/company-day.js";
 
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -106,8 +108,8 @@ export async function GET(req) {
       list = list.filter((t) => (t.assigneeEmail || "").toLowerCase() === normalized);
     }
     if (overdueOnly) {
-      const now = Date.now();
-      list = list.filter((t) => t.dueDate && new Date(t.dueDate).getTime() < now && !["DONE", "CANCELLED"].includes(t.status));
+      const timeZone = await companyTimeZone(orgId);
+      list = list.filter((t) => pastDue(t.dueDate, { timeZone }) && !["DONE", "CANCELLED"].includes(t.status));
     }
 
     return NextResponse.json({ tasks: list.map((t) => serializeTask(t, deptNameById, projNameById)) });

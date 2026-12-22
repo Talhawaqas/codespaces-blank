@@ -19,6 +19,8 @@ import { listBusinessEvents } from "../businessEvents.js";
 import { listDigitalTwinSimulations } from "../digitalTwinSimulate.js";
 import { scopeHeld, NODE_TYPES } from "./nodes.js";
 import { bounded } from "./common.js";
+import { pastDue } from "../calendar-day.js";
+import { companyTimeZone } from "../company-day.js";
 
 const DAY = 86400000;
 
@@ -69,9 +71,9 @@ const READERS = {
     return { tickets, count: r.total, openCount: r.total, urgentCount: tickets.filter((t) => ["urgent", "high"].includes(t.priority)).length, slaBreachedCount: tickets.filter((t) => t.slaBreached).length, slaAtRiskCount: tickets.filter((t) => t.slaAtRisk).length, unassignedCount: tickets.filter((t) => !t.assigned).length, source: "Inaya Customer Support" };
   },
 
-  async employee_tasks(cfg, { bc }) {
-    const now = Date.now();
-    const all = bc.scope.visibleTasks.map((t) => ({ title: t.title, status: t.status, priority: t.priority || null, dueDate: t.dueDate || null, assigneeEmail: t.assigneeEmail || null, projectName: name(bc.projNameById, t.projectId), overdue: !!(t.dueDate && Date.parse(t.dueDate) < now && !["DONE", "CANCELLED"].includes(t.status)) }));
+  async employee_tasks(cfg, { ctx, bc }) {
+    const timeZone = await companyTimeZone(ctx?.orgId || bc.orgId);
+    const all = bc.scope.visibleTasks.map((t) => ({ title: t.title, status: t.status, priority: t.priority || null, dueDate: t.dueDate || null, assigneeEmail: t.assigneeEmail || null, projectName: name(bc.projNameById, t.projectId), overdue: pastDue(t.dueDate, { timeZone }) && !["DONE", "CANCELLED"].includes(t.status) }));
     const open = all.filter((t) => !["DONE", "CANCELLED"].includes(t.status));
     const rows = cfg.onlyOverdue ? open.filter((t) => t.overdue) : open;
     const byStatus = {};

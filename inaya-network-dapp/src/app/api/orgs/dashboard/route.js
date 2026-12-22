@@ -21,6 +21,8 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } from "../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../lib/document-permissions.js";
 import { isLowStock } from "../../../../lib/inventory.js";
+import { pastDue } from "../../../../lib/calendar-day.js";
+import { companyTimeZone } from "../../../../lib/company-day.js";
 
 export async function GET(req) {
   try {
@@ -98,13 +100,14 @@ export async function GET(req) {
 
     const now = Date.now();
     const dueSoonMs = 3 * 24 * 60 * 60 * 1000; // 3 days
+    const timeZone = await companyTimeZone(orgId);
     const openTasks = visibleTasks.filter((t) => !["DONE", "CANCELLED"].includes(t.status));
     const byStatus = {};
     for (const t of visibleTasks) byStatus[t.status] = (byStatus[t.status] || 0) + 1;
     const taskSummary = {
       totalOpen: openTasks.length,
-      overdueCount: openTasks.filter((t) => t.dueDate && new Date(t.dueDate).getTime() < now).length,
-      dueSoonCount: openTasks.filter((t) => t.dueDate && new Date(t.dueDate).getTime() >= now && new Date(t.dueDate).getTime() < now + dueSoonMs).length,
+      overdueCount: openTasks.filter((t) => pastDue(t.dueDate, { now, timeZone })).length,
+      dueSoonCount: openTasks.filter((t) => t.dueDate && !pastDue(t.dueDate, { now, timeZone }) && new Date(t.dueDate).getTime() < now + dueSoonMs).length,
       byStatus,
     };
 
