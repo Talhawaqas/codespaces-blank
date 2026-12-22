@@ -110,7 +110,7 @@ export async function evaluate({ orgId, now = new Date(), transitDays = null, on
       sources.sort((x, y) => (y.spare || 0) - (x.spare || 0));
       const arrival = transitDays === null ? null : addDays(today, transitDays); const need = calc ? calc.openGap : 0; const best = sources.find((x) => x.spare > 0) || null;
       if (transitDays === null) missing.push({ code: "TRANSIT", text: "How many days a delivery between branches takes isn't set.", link: { view: "actionInbox", section: "settings" } });
-      const late = arrival && lasts && arrival > lasts; if (late) cautions.push({ code: "ARRIVES_LATE", text: `A transfer would arrive ${arrival}, after the stock runs out on ${lasts}.` });
+      const late = arrival && lasts && arrival > lasts; if (late) cautions.push({ code: "ARRIVES_LATE", text: `A transfer would arrive ${day(arrival, now)}, after the stock runs out on ${day(lasts, now)}.` });
       const move = best && need > 0 ? Math.min(best.spare, need) : 0; const residual = need > 0 ? r6(need - move) : 0;
       evidence.push(
         line("Free stock now", `${amount(free, unit)}`, { detail: `${show(a.onHand)} on hand, ${show(a.reserved)} reserved${a.held ? `, ${show(a.held)} on quality hold` : ""}${promised.get(k(p._id, w._id)) ? `, ${show(promised.get(k(p._id, w._id)))} asked for by other branches` : ""}`, link: inv("availability"), warehouseId: sid(w._id), source: { type: "STOCK_BALANCE", id: k(p._id, w._id), at: h?.last || null } }),

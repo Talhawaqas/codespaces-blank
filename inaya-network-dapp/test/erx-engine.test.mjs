@@ -14,6 +14,7 @@ import { createTransfer, transitionTransfer } from "../src/lib/stock-control/tra
 import { requestFromRecommendation } from "../src/lib/stock-control/replenish.js";
 import { createTaskFromProposal } from "../src/lib/ai-record-creation.js";
 import { getFreeStock, recordStockMovement } from "../src/lib/inventory.js";
+import { noRawDates } from "./_erx-fixtures.mjs";
 
 const orgs = []; let c, x;
 const DAY = 86400000; const iso = (ms) => new Date(ms).toISOString(); const noon = (d) => { const t = new Date(Date.now() - d * DAY); t.setUTCHours(12, 0, 0, 0); return t.toISOString(); };
@@ -44,7 +45,7 @@ async function shop({ sourceOnHand = 52, mode = "APPROVE", feature = true, lead 
   const sell = async (n) => assert.ok(!(await recordStockMovement({ orgId: ORG, productId: String(pid), warehouseId: String(D), delta: -n, type: "SALE", actorEmail: "till" })).error);
   return { orgId, ORG, S, D, dep, dep2, pid, sup, owner, admin, manager, staff, other, props, transfers, scan, approve, rule, sell, level: (w) => getFreeStock(ORG, String(pid), String(w)) };
 }
-const open = async (s, wf = "inventory.shortage") => (await s.props({ workflow: wf, xStatus: { $in: ["OPEN", "REVIEW", "SHADOW"] } })).at(-1);
+const open = async (s, wf = "inventory.shortage") => { const p = (await s.props({ workflow: wf, xStatus: { $in: ["OPEN", "REVIEW", "SHADOW"] } })).at(-1); if (p) noRawDates(p); return p; };
 
 test("arithmetic: 42/7=6, 18/6=3 days, 4x6+6=30, gap 12; inbound, packs and rounding", () => {
   assert.deepEqual(calculate({ free: 18, sold: 42, leadDays: 4, safety: 6, unit: "carton" }), { daily: 6, coverDays: 3, needed: 30, gap: 12, openGap: 12 });
@@ -166,6 +167,7 @@ test("late deliveries, reserved stock, returns and other units are each counted 
   const res = await shop(); await c.stockLevels.updateOne({ orgId: res.orgId, warehouseId: res.D }, { $set: { reserved: 6 } }); await res.scan(); let p = await open(res); assert.equal(p.command.args.quantity, 18, "6 of the 18 are promised to customers"); assert.match(label(p, "Free stock now").detail, /18 on hand, 6 reserved/);
   const ret = await shop(); await c.stockMovements.insertOne({ orgId: ret.orgId, productId: ret.pid, warehouseId: ret.D, delta: 7, type: "RETURN", createdAt: noon(2), createdByEmail: "till" }); await ret.scan(); p = await open(ret); assert.equal(p.command.args.quantity, 8, "(42 - 7) / 7 = 5 a day, 4 x 5 + 6 = 26, 26 - 18 = 8"); assert.match(label(p, "Sold in the last 7 completed days").detail, /after 7 returned/);
   const late = await shop({ mode: "POLICY" }); await late.rule(); await order(late, { expectedDeliveryDate: iso(Date.now() + 9 * DAY).slice(0, 10), item: { quantity: 4 } }); await late.scan(); p = await open(late); assert.equal(p.command.args.quantity, 8, "4 of the 12 come, but too late"); assert.match(JSON.stringify([p.cautions, p.waitingBecause]), /after the stock runs out/); assert.equal((await late.transfers()).length, 0, "a person decides when a delivery is late");
+  const empty = await shop({ dest: 2 }); await empty.scan(); p = await open(empty); assert.match(p.summary, /enough for less than a day\./); assert.match(p.cautions.find((k) => k.code === "ARRIVES_LATE").text, /^A transfer would arrive \w{3} \d{1,2} \w{3}, after the stock runs out on \w{3} \d{1,2} \w{3}\.$/);
   const packs = await shop(); await order(packs, { item: { quantity: 1, unit: "pallet", unitsPerPurchaseUnit: 4 } }); await packs.scan(); p = await open(packs); assert.equal(p.command.args.quantity, 8, "one pallet of 4 cartons counts as 4 cartons");
   const odd = await shop({ mode: "POLICY" }); await odd.rule(); await order(odd, { item: { quantity: 1, unit: "pallet" } }); await odd.scan(); p = await open(odd); assert.equal(p.xStatus, "REVIEW"); assert.equal(p.command, null); assert.match(p.missing.find((m) => m.code === "UNITS").text, /written in pallet, but .* counted in carton/); assert.equal((await odd.transfers()).length, 0);
 });

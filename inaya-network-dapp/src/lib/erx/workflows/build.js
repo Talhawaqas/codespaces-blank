@@ -18,7 +18,7 @@ import { ccol } from "../../commerce/store.js";
 import { responsible } from "../actions.js";
 import { oid, sid, clean, memberByEmail } from "../store.js";
 import { addDays } from "../shortage.js";
-import { zonedDateKey } from "../../engagement/time.js";
+import { zonedDateKey, zonedParts } from "../../engagement/time.js";
 import { day, plural } from "../words.js";
 
 export const DAY = 86400000;
@@ -37,7 +37,16 @@ export const todayOf = (ctx) => zonedDateKey(ctx.now, ctx.tz || "UTC");
 /** The number or name a list shows for this record, so its line can be pointed out when somebody follows the link. */
 const NAMES = ["orderNumber", "poNumber", "invoiceNumber", "ticketNumber", "number", "reference", "hostname", "fullName", "title", "name", "fileName", "filename", "label", "subject"];
 export const nameOnScreen = (row) => { const k = NAMES.find((n) => typeof row[n] === "string" && row[n].trim().length >= 3); return k ? row[k].trim().slice(0, 80) : null; };
-export const dayKey = (v) => (v instanceof Date ? v.toISOString() : String(v || "")).slice(0, 10);
+/** The calendar day of a stored value. A plain day ("2026-12-22", also stored as midnight) or a time written without a zone stays that day; a moment is the
+ *  day it was in the company's time zone: 03:00 in London is still the evening before in New York. */
+const PLAIN_DAY = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.000)?Z)?$/; const MOMENT = /T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/;
+export const dayKey = (v, tz) => { const s = v instanceof Date ? (Number.isNaN(v.getTime()) ? "" : v.toISOString()) : String(v || ""); return tz && MOMENT.test(s) && !PLAIN_DAY.test(s) && !Number.isNaN(Date.parse(s)) ? zonedDateKey(new Date(s), tz) : s.slice(0, 10); };
+/** That day the way a person writes it: "Tue 22 Dec". */
+export const on = (v, x) => day(dayKey(v, x.tz), x.now);
+/** The same day inside a database query, for a stored moment such as "$createdAt". */
+export const dayIn = (field, x) => ({ $dateToString: { date: { $dateFromString: { dateString: field } }, format: "%Y-%m-%d", timezone: x.tz || "UTC" } });
+/** The same with the time: "Mon 21 Dec, 22:25", in the company's time zone. */
+export const onAt = (v, x) => { const p = zonedParts(new Date(v), x.tz || "UTC"); return `${on(v instanceof Date ? v : new Date(v), x)}, ${String(p.hour % 24).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`; };
 export const num = (key, label, dflt, min = 0, max = 365) => ({ key, label, type: "number", min, max, default: dflt });
 export const setting = (ctx, wf, key) => (Number.isFinite(ctx.config?.[key]) ? ctx.config[key] : wf.config.find((f) => f.key === key).default);
 
