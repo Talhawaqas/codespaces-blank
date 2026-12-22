@@ -1364,6 +1364,19 @@ export const ROADMAP_STAGES = [
     ],
     notes: "Live 15 to 21 December 2026. Switch to Inaya and the department picker are covered by automated tests against a real database and were used in a success manager's practice demo. The Migration Agent is tested with simulated clouds (including a dropped upload that resumes) and built on all three systems by GitHub; it has not yet been run against a customer's real AWS, Azure or Google account.",
   },
+  {
+    number: 55,
+    title: "Action Inbox: Problems Found in Your Records, Fixed After You Approve",
+    status: ROADMAP_STATUS.IN_PROGRESS,
+    description: "Inaya looks through a company's own records, finds what needs attention, shows the numbers behind it and prepares one step. A person approves, and Inaya creates the record in the right module and follows it to the result. Example: a branch will run out of milk before the supplier can deliver, so Inaya proposes a transfer from the main warehouse.",
+    securityStatement: "Switched off for every company. Approval uses the approver's own permissions, and stock, limits and permissions are read again just before anything is created. Sending and receiving stock, supplier orders, payments, payroll and access changes always need a person. Every decision is in the company's audit trail.",
+    groups: [
+      { title: "Built and tested", items: ["Branch shortages: a transfer from another branch first, then a draft purchase request in whole packs", "Bank lines matched to one invoice, with unclear lines left for a person", "Paid web orders and customer orders nobody has started, and shifts without enough people", "Rules for 93 of the 94 modules, each with its own automated test"] },
+      { title: "Control", items: ["Four settings per workflow: observe only, recommend, approve, or act by itself within limits the owner sets", "Only a request to move stock between branches can run by itself", "Pause one workflow or stop everything at once", "Measures: accepted, dismissed and why, held back, and what was asked for against what arrived"] },
+      { title: "Still to do", items: ["A pilot with one company that agrees: first watching, then approving", "Inaya Code, which first needs its own server"] },
+    ],
+    notes: "In testing, December 2026. It runs in our demo company with fictional data. No customer uses it yet, and it isn't on sale.",
+  },
 ];
 
 export const VISION = {
