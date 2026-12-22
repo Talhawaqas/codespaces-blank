@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 93 of 94 modules (98.9%).** 1 blocked. 109 rules, 6 of them shown end to end in the demo company.
+**Covered: 93 of 93 modules (100%).** 0 blocked. 108 rules, 6 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -87,7 +87,6 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Integrations | Enterprise | Built and tested | 1 | API: data-quality, integrations |
 | API Keys | Enterprise | Built and tested | 1 | API: api-keys |
 | Microsoft Power BI | Enterprise | Built and tested | 1 | API: powerbi; switch: FEATURE_POWER_BI |
-| Inaya Code | Enterprise | Blocked | 1 | API: code; switch: FEATURE_INAYA_CODE |
 | AI Assistants (ChatGPT, Claude) | Enterprise | Built and tested | 1 | API: ai-gateway; switch: FEATURE_AI_GATEWAY |
 | Payroll & Tax Providers | Enterprise | Built and tested | 1 | API: payroll-tax; jobs: payroll-tax-sync; switch: FEATURE_PAYROLL_TAX_PROVIDERS |
 | Storage Control Plane | Enterprise | Built and tested | 1 | API: replication, storage; jobs: storage-backup-run; switch: FEATURE_CUSTOMER_MANAGED_KEYS |
@@ -112,7 +111,6 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 
 | Module | What is missing | Next step |
 |---|---|---|
-| Inaya Code | A server for the private code projects (the module isn't open to customers without it). | Choose the server, install it, then run the token rule against a real code project. |
 
 ## Outside services
 
@@ -130,7 +128,6 @@ Tracked apart from module coverage. The rules read results these services leave 
 | Cloud storage and databases (AWS, Azure, Google, NAS devices) | Cloud Backup, Storage Control Plane, Sovereign NAS, Databases, Data Sources, SQL Console, S3-Compatible Storage, Infrastructure | Backups, databases | Stored run results only. |
 | Power BI, ChatGPT and Claude | Microsoft Power BI, AI Assistants (ChatGPT, Claude) | Connections people approve | Stored connections only. |
 | Storage network nodes | DePIN Storage | Company storage nodes | Stored heartbeats only. |
-| Code server | Inaya Code | Private code projects | Tokens and access rules only. The server itself isn't set up yet. |
 | AI model | AI Assistant, AI Action Requests, AI Security, Action Inbox | Optional wording of an explanation | With a stand-in model, and with the model off: every decision works without it. |
 
 ## Shared parts
@@ -599,19 +596,6 @@ Outside services: Power BI, ChatGPT and Claude.
 - **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
 - **Solved when:** The connection is removed, or used again. Checked again after 336 hours if it isn't.
 - **Needs:** FEATURE_POWER_BI.
-- **Tests:** erx-modules-enterprise.test.mjs
-
-### Inaya Code
-
-Outside services: Code server.
-
-**Your code access ends soon** (`code.token_ending`) - Blocked
-
-- Tells people a few days before their code token stops working.
-- **When:** End date close, no newer token. **Does:** Open a task (makes one task, private). No token is made for you.
-- **Owner:** The person who made the token. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
-- **Solved when:** A newer token exists. Checked again after 72 hours if it isn't.
-- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
 - **Tests:** erx-modules-enterprise.test.mjs
 
 ### AI Assistants (ChatGPT, Claude)
