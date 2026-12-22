@@ -63,7 +63,11 @@ The pricing page shows your own currency: euros in Europe, pounds in the UK, rup
 
 For: Everyone
 
-Inaya has two layouts. Both have exactly the same features; choose the one you like under your name (top right) > Appearance, and change it at any time.
+Inaya has three layouts. They all have the same features; you can change yours at any time, and it changes only for you.
+
+**Simple view (what new users start with)**
+
+A short menu, larger text and a Home page with the jobs an owner does every day. Everything else is under "More". To switch to it from the standard layout, press "Switch to simple view" at the bottom of the menu. From ERP mode, press your email address (top right) and choose "Simple view". You can also choose it under Appearance.
 
 **Standard layout (the website's default)**
 

@@ -168,7 +168,7 @@ function ContextMenu({ menu, pins, onOpen, onTogglePin, onClose }) {
   );
 }
 
-function UserMenu({ email, role, prefs, onUpdatePrefs, onNavigate, onLogout, desktop, onShowShortcuts }) {
+function UserMenu({ email, role, prefs, onUpdatePrefs, onChooseLayout, onNavigate, onLogout, desktop, onShowShortcuts }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -200,7 +200,10 @@ function UserMenu({ email, role, prefs, onUpdatePrefs, onNavigate, onLogout, des
           <button type="button" role="menuitemradio" aria-checked={true} className="erp-menu-item" onClick={() => setOpen(false)}>
             <Icon path={ERP_ICONS.check} className="w-3.5 h-3.5" /> ERP mode
           </button>
-          <button type="button" role="menuitemradio" aria-checked={false} className="erp-menu-item erp-menu-item-plain" onClick={() => { setOpen(false); onUpdatePrefs({ layout: "standard" }); }}>
+          <button type="button" role="menuitemradio" aria-checked={false} className="erp-menu-item erp-menu-item-plain" title="A short menu, larger text and the daily jobs on Home" onClick={() => { setOpen(false); onChooseLayout("simple"); }}>
+            Simple view
+          </button>
+          <button type="button" role="menuitemradio" aria-checked={false} className="erp-menu-item erp-menu-item-plain" title="The sidebar layout with every tool" onClick={() => { setOpen(false); onChooseLayout("standard"); }}>
             Standard layout
           </button>
           <p className="erp-menu-label">Theme</p>
@@ -228,7 +231,7 @@ function UserMenu({ email, role, prefs, onUpdatePrefs, onNavigate, onLogout, des
 export default function ErpShell({
   orgId, orgName, email, role, canManage, orgs, selectedOrgId, onSwitchOrg, onLogout,
   activeView, browseSection, section, screenSections, onNavigate, visibleItems, navLoading = false, pins = [], onTogglePin,
-  title, description, prefs, onUpdatePrefs, desktop, search, notifications, children, brand = null,
+  title, description, prefs, onUpdatePrefs, onChooseLayout, desktop, search, notifications, children, brand = null,
 }) {
   useErpDocumentTheme(prefs.theme);
   const online = useOnline();
@@ -346,7 +349,7 @@ export default function ErpShell({
             </span>
           </div>
         </div>
-        <UserMenu email={email} role={role} prefs={prefs} onUpdatePrefs={onUpdatePrefs} onNavigate={onNavigate} onLogout={onLogout} desktop={desktop} onShowShortcuts={() => setShowShortcuts(true)} />
+        <UserMenu email={email} role={role} prefs={prefs} onUpdatePrefs={onUpdatePrefs} onChooseLayout={onChooseLayout} onNavigate={onNavigate} onLogout={onLogout} desktop={desktop} onShowShortcuts={() => setShowShortcuts(true)} />
       </header>
 
       <div className="erp-modbar">

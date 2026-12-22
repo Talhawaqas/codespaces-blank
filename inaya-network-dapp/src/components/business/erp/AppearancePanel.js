@@ -3,8 +3,8 @@
 // src/components/business/erp/AppearancePanel.js
 //
 // ERP mode (docs/erp-mode-plan.md) -- Settings > Appearance. Personal to
-// this person on this device: the workspace layout (ERP mode or the standard
-// layout) and ERP mode's theme. Shown in Settings and, for everyone, from
+// this person on this device: the workspace layout (Simple view, ERP mode or
+// the standard layout) and ERP mode's theme. Shown in Settings and, for everyone, from
 // the "Appearance" entry in the standard header and the ERP title bar menu.
 
 import { useErpLayout } from "./useErpPrefs";
@@ -39,11 +39,12 @@ function ThemePreview({ theme }) {
   );
 }
 
-export default function AppearancePanel() {
+export default function AppearancePanel({ simple = false, onChooseLayout }) {
   const { layout, wide, prefs, update, desktop } = useErpLayout();
+  const current = layout === "erp" ? "erp" : simple ? "simple" : "standard";
   const option = (value, label, hint) => (
-    <label className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${layout === value ? "border-[var(--inaya-accent)] bg-[var(--inaya-accent-soft)]" : "border-[var(--inaya-border)]"}`}>
-      <input type="radio" name="bw-layout" className="mt-1" checked={layout === value} onChange={() => update({ layout: value })} />
+    <label className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${current === value ? "border-[var(--inaya-accent)] bg-[var(--inaya-accent-soft)]" : "border-[var(--inaya-border)]"}`}>
+      <input type="radio" name="bw-layout" className="mt-1" checked={current === value} onChange={() => onChooseLayout(value)} />
       <span>
         <span className="block text-sm font-bold text-[var(--inaya-text-primary)]">{label}</span>
         <span className="block text-[13px] text-[var(--inaya-text-muted)]">{hint}</span>
@@ -62,12 +63,13 @@ export default function AppearancePanel() {
 
       <fieldset className="space-y-2">
         <legend className="text-[12px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-2">Layout</legend>
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className="grid gap-2 md:grid-cols-3">
+          {option("simple", "Simple view", "A short menu, larger text and the daily jobs on Home. The easiest place to start.")}
           {option("erp", "ERP mode", "Module tiles across the top and a task panel on the left, like a classic desktop ERP.")}
-          {option("standard", "Standard layout", "The sidebar layout, which also works on tablets and phones.")}
+          {option("standard", "Standard layout", "The sidebar with every tool. It also works on tablets and phones.")}
         </div>
         {layout === "erp" && !wide && (
-          <p className="text-[13px] text-[var(--inaya-warning)]">ERP mode needs a window at least {ERP_MIN_WIDTH}px wide. Until it&apos;s wider, the standard layout is shown.</p>
+          <p className="text-[13px] text-[var(--inaya-warning)]">ERP mode needs a window at least {ERP_MIN_WIDTH}px wide. Until it&apos;s wider, {simple ? "Simple view" : "the standard layout"} is shown.</p>
         )}
       </fieldset>
 
