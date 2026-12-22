@@ -233,7 +233,7 @@ const Row = ({ k, v }) => <div className="flex justify-between gap-2"><span>{k}<
 
 function Modal({ title, children, onClose, wide = false }) {
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-2" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-2" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div className={`${card} p-4 w-full ${wide ? "max-w-2xl" : "max-w-md"} max-h-[90vh] overflow-auto`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center mb-3"><h3 className="font-bold flex-1">{title}</h3><button className={btn} aria-label="Close" onClick={onClose}>✕</button></div>
         {children}

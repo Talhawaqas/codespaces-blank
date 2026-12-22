@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOrg } from "../../contexts/OrgContext";
 import { formatCurrency } from "../../lib/format";
+import { pastDue } from "../../lib/calendar-day.js";
 import { useBrand, termsFor, moduleHidden } from "../../lib/customization/client";
 import { Icon, ICONS } from "./ui/icons";
 import { actionsApi } from "./ActionInboxView";
@@ -57,7 +58,7 @@ export default function SimpleHomeView({ onNavigate, visibleKeys, useCase, posRe
   useEffect(() => { if (erx) actionsApi("inbox?tab=waiting", { orgId }).then((x) => setActions(x.items || [])).catch(() => setActions([])); }, [orgId, erx]);
 
   const dash = d?.dash; const invoices = d?.invoices;
-  const overdue = (invoices || []).filter((i) => i.status === "OVERDUE");
+  const overdue = (invoices || []).filter((i) => i.status === "OVERDUE" || (i.status === "SENT" && pastDue(i.dueDate)));
   const owed = Object.entries((invoices || []).filter((i) => ["SENT", "OVERDUE"].includes(i.status)).reduce((m, i) => ({ ...m, [i.currency || "USD"]: (m[i.currency || "USD"] || 0) + (Number(i.total) || 0) }), {}));
   const low = d?.stock;
 
@@ -96,7 +97,7 @@ export default function SimpleHomeView({ onNavigate, visibleKeys, useCase, posRe
 
   const selling = !useCase || useCase === "run" || useCase === "money";
   const steps = !dash ? [] : [
-    ...(selling && useCase !== "money" ? [["inventory", dash.inventorySummary?.totalProducts > 0, `Add your first ${t("product", "product", { lower: true })}`, "Name, price and how many you have", { section: "products", action: "new" }]] : []),
+    ...(selling && useCase !== "money" ? [["inventory", dash.inventorySummary?.totalProducts > 0, `Add your first ${t("product", "product", { lower: true })}`, "A name and a product code (SKU) is enough", { section: "products", action: "new" }]] : []),
     ...(selling ? [["crm", dash.crmSummary?.totalContacts > 0, `Add your first ${t("customer", "customer", { lower: true })}`, "A name and a phone number or email is enough", { section: "contacts", action: "new" }]] : []),
     ...(posReady && useCase !== "money" && selling ? [["pos", (sales?.month?.sales || 0) > 0, "Make your first sale", "Pick a product and take the payment", undefined]] : []),
     ...(selling && invoices ? [["finance", invoices.length > 0, `Create your first ${t("invoice", "invoice", { lower: true })}`, "Choose the customer, add a line, save", { section: "invoices", action: "new" }]] : []),
