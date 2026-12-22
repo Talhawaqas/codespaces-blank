@@ -73,5 +73,5 @@ These stay with people in every mode: sending and receiving stock, supplier orde
 | Release to the live site, switched off | Half a day including checks | Founder's OK |
 | Pilot, first company | 2 calendar weeks: 1 watching, 1 approving | A company that agrees, and its owner's time (about 15 minutes a day) |
 | Inaya Code rule in use | About 1 day after the server exists | A server for Inaya Code |
-| Selling the two levels | About half a day | Pilot review, final prices in PKR, EUR and GBP |
+| Selling the two levels | About half a day | Pilot review. The prices are decided in all four currencies |
 | Letting more kinds of action run by themselves | Separate decision per action | Pilot results |
