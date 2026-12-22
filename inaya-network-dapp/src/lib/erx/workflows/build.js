@@ -69,7 +69,7 @@ export function watch(spec) {
       const src = await spec.from(x); if (!src) return { findings: [], checked: 0 }; let rows; let nextCursor = null;
       if (src.rows) rows = ctx.caseKey ? src.rows.filter((r) => String(r._id) === ctx.caseKey) : src.rows;
       else {
-        const id = (v) => (src.textId ? v : oid(v)); const q = { ...src.q }; if (ctx.caseKey) q._id = id(ctx.caseKey); else if (ctx.cursor) q._id = { $gt: id(ctx.cursor) }; if (ctx.caseKey && !q._id) return { findings: [], checked: 0 };
+        const id = (v) => (src.textId ? v : oid(v)); const at = ctx.caseKey ? id(ctx.caseKey) : ctx.cursor ? { $gt: id(ctx.cursor) } : null; const q = at ? { $and: [src.q, { _id: at }] } : src.q; if (ctx.caseKey && !at) return { findings: [], checked: 0 };
         rows = await src.c.find(q, src.project ? { projection: src.project } : {}).sort({ _id: 1 }).limit(ctx.caseKey ? 1 : limit).toArray(); if (!ctx.caseKey && rows.length === limit) nextCursor = String(rows.at(-1)._id);
       }
       if (!rows.length) return { findings: [], nextCursor, checked: 0 }; const extra = spec.prepare ? await spec.prepare(rows, x) : null; const findings = [];
