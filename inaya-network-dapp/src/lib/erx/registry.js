@@ -13,8 +13,9 @@ import { PEOPLE } from "./workflows/people.js";
 import { DOCS } from "./workflows/docs.js";
 import { TRUST } from "./workflows/trust.js";
 import { INDUSTRY } from "./workflows/industry.js";
+import { ENTERPRISE } from "./workflows/enterprise.js";
 
-export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY];
+export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY, ...ENTERPRISE];
 const BY_KEY = new Map(WORKFLOWS.map((w) => [w.key, w]));
 if (BY_KEY.size !== WORKFLOWS.length) throw new Error("Two workflows share a key.");
 export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;

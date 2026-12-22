@@ -50,7 +50,7 @@ const reachable = (m, dept) => canManageOrg(m) || (dept && canAccessDepartment(m
 /** Who does it, looked up once per scan for the same question: the person the record names when they still have access to it,
  *  else whoever may decide about it there. */
 async function person(ctx, f, { doer, decider }) {
-  const dept = sid(f.dept) || null; const branch = sid(f.branch) || null; const key = `${f.who || ""}|${dept || ""}|${branch || ""}`; const memo = ctx.memo;
+  const dept = sid(f.dept) || null; const branch = sid(f.branch) || null; const key = `${f.who || ""}|${dept || ""}|${branch || ""}|${JSON.stringify(f.inputs || {})}`; const memo = ctx.memo;
   if (!memo.has(key)) {
     const named = f.who ? await memberByEmail(ctx.orgId, f.who) : null; const ok = named && doer(named) && reachable(named, dept) && (!branch || allowedLocation(named, branch));
     memo.set(key, ok ? named.email : await responsible({ orgId: ctx.orgId, can: (m) => reachable(m, dept) && decider(m, { departmentId: dept, warehouseIds: branch ? [branch] : [], inputs: f.inputs }), warehouseId: branch }));
