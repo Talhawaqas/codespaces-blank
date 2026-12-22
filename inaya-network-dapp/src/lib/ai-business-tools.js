@@ -56,6 +56,8 @@ import {
   listActiveGuidedTasksForUser,
 } from "./guided-tasks.js";
 import { getGuidedWorkflow, listGuidedWorkflowKeys } from "./guided-workflow-catalog.js";
+import { pastDue } from "./calendar-day.js";
+import { companyTimeZone } from "./company-day.js";
 
 const ALLOWED_STATUSES = ["DRAFT", "PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED", "ARCHIVED"];
 // deal-workflow.js/leave-workflow.js validate these inline rather than
@@ -161,10 +163,11 @@ function listProjects(args, ctx) {
   return { count: results.length, projects: results };
 }
 
-function listTasks(args, ctx) {
+async function listTasks(args, ctx) {
   const { status, assigneeEmail, projectName, departmentName, overdueOnly, limit } = args || {};
   const wantedStatuses = Array.isArray(status) ? status.filter((s) => TASK_STATES.includes(s)) : null;
   const now = Date.now();
+  const timeZone = overdueOnly ? await companyTimeZone(ctx.orgId) : "UTC";
   const normalizedAssignee = assigneeEmail ? assigneeEmail.trim().toLowerCase() : null;
 
   const results = ctx.scope.visibleTasks
@@ -173,7 +176,7 @@ function listTasks(args, ctx) {
       if (normalizedAssignee && (t.assigneeEmail || "").toLowerCase() !== normalizedAssignee) return false;
       if (!matchesName(ctx.deptNameById.get(t.departmentId.toString()), departmentName)) return false;
       if (!matchesName(ctx.projNameById.get(t.projectId.toString()), projectName)) return false;
-      if (overdueOnly && !(t.dueDate && new Date(t.dueDate).getTime() < now && !["DONE", "CANCELLED"].includes(t.status))) return false;
+      if (overdueOnly && !(pastDue(t.dueDate, { now, timeZone }) && !["DONE", "CANCELLED"].includes(t.status))) return false;
       return true;
     })
     .slice(0, Math.min(Math.max(limit || 10, 1), 25))

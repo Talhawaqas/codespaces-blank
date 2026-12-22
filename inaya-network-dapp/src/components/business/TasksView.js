@@ -28,6 +28,7 @@ import FormField from "./ui/FormField";
 import RecordRow, { RecordList, RecordRows } from "./ui/RecordRow";
 import RecordSharingPanel from "./RecordSharingPanel";
 import { useErpCreate, useNavRecord } from "./erp/ErpNavContext";
+import { pastDue, showDay } from "../../lib/calendar-day.js";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -63,12 +64,12 @@ const ACTIONS_BY_STATUS = {
 };
 
 function isOverdue(task) {
-  return task.dueDate && new Date(task.dueDate).getTime() < Date.now() && !["DONE", "CANCELLED"].includes(task.status);
+  return pastDue(task.dueDate) && !["DONE", "CANCELLED"].includes(task.status);
 }
 
 function formatDueDate(dueDate) {
   if (!dueDate) return null;
-  return new Date(dueDate).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return showDay(dueDate, { month: "short", day: "numeric" });
 }
 
 const CLOSED = ["DONE", "CANCELLED"];

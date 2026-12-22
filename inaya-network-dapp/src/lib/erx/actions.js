@@ -56,7 +56,8 @@ export async function responsible({ orgId, email = null, can = null, departmentI
   const all = await orgMembers.find({ orgId: oid(orgId), status: "active" }).sort({ joinedAt: 1, _id: 1 }).limit(500).toArray();
   // a person at that branch comes first, then one with the role itself; owners and admins, who can do everything, come last
   const there = warehouseId ? all.find((m) => !canManageOrg(m) && fits(m) && (m.locationIds || []).some((id) => sid(id) === sid(warehouseId))) : null; if (there) return there.email;
-  const boss = all.filter(canManageOrg).sort((a, b) => (b.role === "owner") - (a.role === "owner"));
+  // in a demo copy the presenter is the person at the screen, so the work goes to them and not to the made-up owner
+  const boss = all.filter(canManageOrg).sort((a, b) => !!b.demoPresenter - !!a.demoPresenter || (b.role === "owner") - (a.role === "owner"));
   // an owner who isn't allowed to decide this one (their own request, or they gave the first yes) isn't asked while another admin can
   return (all.find((m) => !canManageOrg(m) && can && fits(m)) || boss.find(fits) || boss[0] || null)?.email || null;
 }

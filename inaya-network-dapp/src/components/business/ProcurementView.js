@@ -265,7 +265,7 @@ function RequestsTab({ orgId, departments }) {
         ) : (
           <div className="space-y-2">
             {filtered.map((r) => (
-              <div key={r.id} aria-current={r.id === linked || undefined} className={`flex items-center justify-between gap-3 bg-black/20 border rounded-lg p-3 ${r.id === linked ? "border-[#00f2fe]/50" : "border-white/5"}`}>
+              <div key={r.id} data-record={r.id} aria-current={r.id === linked || undefined} className={`flex items-center justify-between gap-3 bg-black/20 border rounded-lg p-3 ${r.id === linked ? "border-[#00f2fe]/50" : "border-white/5"}`}>
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{r.title}</span>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{r.estimatedCost ? `$${r.estimatedCost.toLocaleString()}` : "No estimate"}</p>
@@ -403,7 +403,7 @@ function OrdersTab({ orgId, departments }) {
         ) : (
           <div className="space-y-2">
             {filtered.map((po) => (
-              <button key={po.id} onClick={() => setSelectedId(po.id)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
+              <button key={po.id} data-record={po.id} onClick={() => setSelectedId(po.id)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{supplierNameById.get(po.supplierId) || "Unknown supplier"} · {po.items.length} item{po.items.length === 1 ? "" : "s"}</span>
                   <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{po.currency} · {new Date(po.createdAt).toLocaleDateString()}</p>

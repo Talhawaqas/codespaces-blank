@@ -249,6 +249,9 @@ html[data-theme="white"]:has(.bw) :is([class~="hover:bg-[#00f2fe]/20"],[class~="
 html[data-theme="white"]:has(.bw) :is([class~="border-[#00f2fe]/20"],[class~="border-[#00f2fe]/30"],[class~="border-[#00f2fe]/40"],[class~="border-[#00f2fe]/50"],[class~="border-[#4facfe]/40"]) { border-color: rgba(11,110,117,0.35); }
 html[data-theme="white"]:has(.bw) :is([class~="border-[#00f2fe]"],[class~="focus:border-[#00f2fe]/40"]:focus,[class~="focus:border-[#00f2fe]/50"]:focus,[class~="hover:border-[#00f2fe]/30"]:hover) { border-color: var(--inaya-accent); }
 html[data-theme="white"]:has(.bw) :is([class~="bg-[#00f2fe]"],[class~="bg-[#00f2fe]/60"]) { background-color: var(--inaya-accent); color: var(--inaya-on-accent); }
+/* selected filters written with "!" keep the pale cyan otherwise, which can't be read on white */
+html[data-theme="white"]:has(.bw) [class~="!text-[#00f2fe]"] { color: var(--inaya-accent) !important; }
+html[data-theme="white"]:has(.bw) :is([class~="!border-[#00f2fe]/40"],[class~="!border-[#00f2fe]/50"]) { border-color: var(--inaya-accent) !important; }
 /* The cyan->blue gradient primary buttons become one solid teal with white text */
 html[data-theme="white"]:has(.bw) [class~="from-[#00f2fe]"] { background-image: none; background-color: var(--inaya-accent); color: var(--inaya-on-accent); }
 html[data-theme="white"]:has(.bw) [class~="from-[#00f2fe]"]:hover { background-color: #08555b; }

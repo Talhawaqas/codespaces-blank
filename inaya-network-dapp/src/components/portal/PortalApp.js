@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { uploadFile } from "../support/chunkedUpload";
 import PortalTodo from "./PortalTodo";
 import { useScreenshots, CoverUpDialog, ScreenshotTray, AiConsentChoice, AttachMenu, PRIVACY_WARNING, grantConsent } from "../support/ScreenshotComposer.js";
+import { showDay } from "../../lib/calendar-day.js";
 
 const CSS = `
 .pt{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mut:#5b6472;--line:#dfe3ea;--acc:#1f4fd8;--acc-ink:#fff;--ok:#12703a;--warn:#8a5a00;--bad:#a4262c;--soft:#eef2fb;
@@ -401,7 +402,7 @@ function Invoices({ call, go }) {
       )}
       <div className="pt-card">{!d ? <p className="pt-muted">Loading…</p> : !d.invoices.length ? <p className="pt-muted">{d.note || "No invoices found on your account."}</p> : (
         <div className="pt-table-wrap"><table className="pt-table"><caption className="pt-muted" style={{ textAlign: "left" }}>Read-only. Invoices come from the company's billing records.</caption><thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Amount</th><th>Balance due</th><th>Status</th><th><span className="pt-muted">Help</span></th></tr></thead>
-          <tbody>{d.invoices.map((i) => <tr key={i.id}><td>{i.invoiceNumber}</td><td>{new Date(i.issueDate).toLocaleDateString()}</td><td>{new Date(i.dueDate).toLocaleDateString()}</td><td>{i.currency} {i.total}</td><td>{i.outstanding > 0 ? <>{i.currency} {i.outstanding}{i.daysOverdue > 0 && <span className="pt-tag bad" style={{ marginLeft: 6 }}>{i.daysOverdue}d overdue</span>}</> : <span className="pt-muted">None</span>}</td><td><span className={`pt-tag ${i.status === "PAID" ? "ok" : i.status === "OVERDUE" ? "bad" : ""}`}>{i.status.toLowerCase()}</span></td><td><button className="pt-link" onClick={() => go("new", { subject: `Question about invoice ${i.invoiceNumber}`, invoice: i.invoiceNumber, description: "" })}>Ask about this invoice</button></td></tr>)}</tbody></table></div>)}</div>
+          <tbody>{d.invoices.map((i) => <tr key={i.id}><td>{i.invoiceNumber}</td><td>{showDay(i.issueDate)}</td><td>{showDay(i.dueDate)}</td><td>{i.currency} {i.total}</td><td>{i.outstanding > 0 ? <>{i.currency} {i.outstanding}{i.daysOverdue > 0 && <span className="pt-tag bad" style={{ marginLeft: 6 }}>{i.daysOverdue}d overdue</span>}</> : <span className="pt-muted">None</span>}</td><td><span className={`pt-tag ${i.status === "PAID" ? "ok" : i.status === "OVERDUE" ? "bad" : ""}`}>{i.status.toLowerCase()}</span></td><td><button className="pt-link" onClick={() => go("new", { subject: `Question about invoice ${i.invoiceNumber}`, invoice: i.invoiceNumber, description: "" })}>Ask about this invoice</button></td></tr>)}</tbody></table></div>)}</div>
     </>
   );
 }

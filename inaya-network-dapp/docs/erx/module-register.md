@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 93 of 94 modules (98.9%).** 1 blocked. 109 rules, 3 of them shown end to end in the demo company.
+**Covered: 93 of 94 modules (98.9%).** 1 blocked. 109 rules, 6 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -36,21 +36,21 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Projects | Operations | Built and tested | 2 | API: projects |
 | Documents | Operations | Built and tested | 7 | API: documents, export-zip, file-locks, file-prefs, uploads; switch: FEATURE_FILE_WORKFLOW_AUTOMATION |
 | Tasks | Operations | Built and tested | 2 | API: tasks |
-| CRM | Operations | Built and tested | 4 | API: crm, sales |
+| CRM | Operations | Demo-verified | 4 | API: crm, sales |
 | Appointments | Operations | Built and tested | 1 | API: appointments |
 | Email Campaigns | Operations | Built and tested | 2 | API: campaigns; jobs: engagement |
 | Manage Orders | Operations | Built and tested | 1 | API: ops; jobs: ops; switch: FEATURE_MANAGE_ORDERS |
 | Inaya Connect (WhatsApp) | Operations | Built and tested | 1 | API: connect; jobs: connect; switch: FEATURE_INAYA_CONNECT |
 | Procurement | Operations | Built and tested | 3 | API: procurement |
 | Inventory | Operations | Demo-verified | 4 | API: inventory, stock; switch: FEATURE_QUALITY_ATP |
-| Point of Sale | Operations | Built and tested | 2 | API: commerce |
+| Point of Sale | Operations | Demo-verified | 2 | API: commerce |
 | Customer Growth | Operations | Built and tested | 1 | API: growth |
-| Online Store | Operations | Built and tested | 1 | API: online; jobs: online-commerce; switch: FEATURE_COMMERCE |
+| Online Store | Operations | Demo-verified | 1 | API: online; jobs: online-commerce; switch: FEATURE_COMMERCE |
 | Finance | Operations | Demo-verified | 4 | API: finance; jobs: invoices-mark-overdue |
 | AI Bookkeeper | Operations | Demo-verified | 2 | jobs: bookkeeper |
 | Document Automation | Operations | Built and tested | 3 | API: documents-automation; jobs: document-automation |
-| HR | Operations | Built and tested | 5 | API: hr, training |
-| Time & Rota | Operations | Built and tested | 3 | API: workforce |
+| HR | Operations | Demo-verified | 5 | API: hr, training |
+| Time & Rota | Operations | Demo-verified | 3 | API: workforce |
 | Payroll | Operations | Built and tested | 3 | API: payroll |
 | My payslips | Operations | Built and tested | 1 | - |
 | Inaya Sign | Operations | Built and tested | 1 | API: sign |
@@ -819,7 +819,7 @@ Outside services: Email delivery.
 
 - **Paid online order to the branch that ships it** (`online.fulfillment`): see Online Store.
 
-**Customer order due and not shipped** (`crm.order_due`) - Built and tested
+**Customer order due and not shipped** (`crm.order_due`) - Demo-verified
 
 - Finds confirmed customer orders whose delivery date is close or past and that haven't left the branch.
 - **When:** Delivery date within the chosen days, order not dispatched. **Does:** Open a task (makes one task). The order isn't changed.
@@ -962,7 +962,7 @@ Outside services: WhatsApp Business.
 
 Outside services: Payment providers (Stripe, manual transfer).
 
-**Paid online order to the branch that ships it** (`online.fulfillment`) - Built and tested
+**Paid online order to the branch that ships it** (`online.fulfillment`) - Demo-verified
 
 - When an online order is paid (or is cash on delivery) and nobody has started picking it, the branch that holds the stock gets one fulfillment task.
 - **When:** Paid online order, stock reserved, picking not started. **Does:** Open a task (makes one task). The order, its stock and the payment aren't changed.
@@ -1059,7 +1059,7 @@ Outside services: Bank feeds and statement files.
 
 - **Leave request waiting for an answer** (`hr.leave_waiting`): see HR.
 
-**Shift without enough people** (`workforce.coverage`) - Built and tested
+**Shift without enough people** (`workforce.coverage`) - Demo-verified
 
 - Compares the staff each branch needs with the rota for the coming days, leaves out people who are on approved leave, and gives the branch manager one task per day that is short.
 - **When:** Fewer people on the rota than the branch needs. **Does:** Open a task (makes one task, private). No shift is created, moved or offered to anyone.

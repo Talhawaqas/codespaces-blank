@@ -22,6 +22,7 @@ import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import ConfirmButton from "./ConfirmButton";
 import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
 import { useTerms } from "../../lib/customization/client";
+import { showDay } from "../../lib/calendar-day.js";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -122,7 +123,7 @@ function InvoicesTab({ orgId, email, departments }) {
               <button key={inv.id} data-record={inv.id} onClick={() => setSelected(inv)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{inv.invoiceNumber}</span>
-                  <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">Due {new Date(inv.dueDate).toLocaleDateString()}</p>
+                  <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">Due {showDay(inv.dueDate)}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm font-mono tabular-nums">{inv.currency} {inv.total.toFixed(2)}</span>
@@ -293,7 +294,7 @@ function InvoiceDetailModal({ orgId, invoice, onClose, onChanged }) {
           <StatusBadge status={invoice.status} />
           <span className="text-[var(--inaya-text-primary)] text-lg font-mono tabular-nums">{invoice.currency} {invoice.total.toFixed(2)}</span>
         </div>
-        <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">Issued {new Date(invoice.issueDate).toLocaleDateString()} · Due {new Date(invoice.dueDate).toLocaleDateString()}</p>
+        <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">Issued {showDay(invoice.issueDate)} · Due {showDay(invoice.dueDate)}</p>
         <a
           href={`/api/orgs/finance/invoices/${invoice.id}/pdf?orgId=${orgId}`}
           target="_blank" rel="noreferrer"
@@ -591,7 +592,7 @@ function ExpenseDetailModal({ orgId, expense, onClose, onChanged }) {
           <StatusBadge status={expense.status} />
           <span className="text-[var(--inaya-text-primary)] text-lg font-mono tabular-nums">{expense.currency || "USD"} {expense.amount.toFixed(2)}</span>
         </div>
-        <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">{expense.category} · {new Date(expense.expenseDate).toLocaleDateString()}</p>
+        <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">{expense.category} · {showDay(expense.expenseDate)}</p>
         {expense.description && <p className="text-[var(--inaya-text-primary)] text-xs">{expense.description}</p>}
 
         {(EXPENSE_ACTIONS[expense.status] || []).length > 0 && (
@@ -741,7 +742,7 @@ function PaymentsTab({ orgId, departments }) {
                   {g.payments.map((p) => (
                     <div key={p.id} data-record={p.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-2.5">
                       <span className={p.direction === "INCOMING" ? "text-emerald-400 text-xs" : "text-red-400 text-xs"}>{p.direction === "INCOMING" ? "+" : "−"}{p.currency || "USD"} {p.amount.toFixed(2)}</span>
-                      <span className="text-[var(--inaya-text-muted)] text-[11px] font-mono">{p.method || "—"} · {new Date(p.paymentDate).toLocaleDateString()}</span>
+                      <span className="text-[var(--inaya-text-muted)] text-[11px] font-mono">{p.method || "—"} · {showDay(p.paymentDate)}</span>
                       <StatusBadge status={p.status} />
                     </div>
                   ))}
@@ -752,10 +753,10 @@ function PaymentsTab({ orgId, departments }) {
         ) : (
           <div className="space-y-2">
             {filtered.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3">
+              <div key={p.id} data-record={p.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3">
                 <div className="min-w-0">
                   <span className={p.direction === "INCOMING" ? "text-emerald-400 text-sm" : "text-red-400 text-sm"}>{p.direction === "INCOMING" ? "+" : "−"}{p.currency || "USD"} {p.amount.toFixed(2)}</span>
-                  <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{p.method || "—"} · {new Date(p.paymentDate).toLocaleDateString()}</p>
+                  <p className="text-[var(--inaya-text-muted)] text-[12px] font-mono mt-0.5">{p.method || "—"} · {showDay(p.paymentDate)}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <StatusBadge status={p.status} />

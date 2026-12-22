@@ -58,7 +58,7 @@ export const EXTERNAL = [
 export const BLOCKED = { inayaCode: { dependency: "A server for the private code projects (the module isn't open to customers without it).", next: "Choose the server, install it, then run the token rule against a real code project." } };
 
 /** Shown end to end on screen in the resettable demo company. The rest passed the same automated run, without a demo story. */
-export const DEMO_VERIFIED = new Set(["inventory.shortage", "bookkeeper.match", "finance.unmatched"]);
+export const DEMO_VERIFIED = new Set(["inventory.shortage", "bookkeeper.match", "finance.unmatched", "online.fulfillment", "crm.order_due", "workforce.coverage"]);
 export const STATUS = { planned: "Planned", built: "Built and tested", demo: "Demo-verified", pilot: "Pilot-enabled", ga: "Generally available", blocked: "Blocked" };
 
 const SPECIAL = {
