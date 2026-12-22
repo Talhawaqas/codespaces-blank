@@ -239,9 +239,10 @@ export function erpIconFor(key) {
   return NAV_BY_KEY.get(view)?.icon || null;
 }
 
-/** Every view ERP mode places, once each, in module order. */
+const KNOWN = new Set([...NAV_ITEMS.map((n) => n.key), ...ERP_EXTRA_VIEWS]);
+/** Every view ERP mode places, once each, in module order. A module that isn't released yet has a place but no view. */
 export function erpPlacedViews() {
-  return [...new Set(ERP_MODULES.flatMap((m) => m.groups.flatMap((g) => g.items.map((i) => parseErpItem(i).view))))];
+  return [...new Set(ERP_MODULES.flatMap((m) => m.groups.flatMap((g) => g.items.map((i) => parseErpItem(i).view))))].filter((k) => KNOWN.has(k));
 }
 
 /** The section a view opens on when none is named: its first listed section, if it has any. */

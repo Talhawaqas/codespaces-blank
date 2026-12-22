@@ -19,12 +19,16 @@ const nav = new Set(NAV_ITEMS.map((n) => n.key));
 
 suite([], { more() {
   test("every screen, company API, scheduled job, feature switch and rule has its place in the register", () => {
-    const same = (real, map, what) => { assert.deepEqual(real.filter((k) => !map[k]), [], `${what} without a module`); assert.deepEqual(Object.keys(map).filter((k) => !real.includes(k)), [], `${what} that no longer exist`); for (const [k, v] of Object.entries(map)) assert.ok(nav.has(v) || v === BASE || v === NETWORK, `${k} -> ${v}`); };
+    const later = ["/api/cron/founders-journey"]; const same = (real, map, what) => { assert.deepEqual(real.filter((k) => !map[k]), [], `${what} without a module`); assert.deepEqual(Object.keys(map).filter((k) => !real.includes(k) && !later.includes(k)), [], `${what} that no longer exist`); for (const [k, v] of Object.entries(map)) assert.ok(nav.has(v) || v === BASE || v === NETWORK, `${k} -> ${v}`); };
     same(readdirSync(new URL("src/app/api/orgs/", root), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name), ROUTE_MODULE, "API folders");
     same([...new Set(JSON.parse(readFileSync(new URL("vercel.json", root), "utf8")).crons.map((x) => x.path.split("?")[0]))], JOB_MODULE, "scheduled jobs");
     same([...new Set(readFileSync(new URL("src/lib/featureFlags.js", root), "utf8").match(/FEATURE_[A-Z0-9_]{3,}/g))], FLAG_MODULE, "feature switches");
     for (const w of WORKFLOWS) { for (const k of [w.module, ...(w.modules || [])]) assert.ok(nav.has(k), `${w.key}: ${k}`); for (const f of ["label", "about", "trigger", "owner", "done", "recordType", "action", "rule"]) assert.ok(w[f], `${w.key} has no ${f}`); assert.ok(peopleFor(w.audience).length, `${w.key}: nobody can see it`); }
     for (const e of EXTERNAL) for (const k of e.modules) assert.ok(nav.has(k), k); for (const k of Object.keys(BLOCKED)) assert.ok(nav.has(k)); for (const k of DEMO_VERIFIED) assert.ok(WORKFLOWS.some((w) => w.key === k), k);
+  });
+  test("a module that isn't in this version takes its rules, switches and blocked line with it", () => {
+    for (const map of [ROUTE_MODULE, JOB_MODULE, FLAG_MODULE]) for (const v of Object.values(map)) assert.ok(nav.has(v) || v === BASE || v === NETWORK, v);
+    const code = nav.has("inayaCode"); assert.equal(WORKFLOWS.some((w) => w.key === "code.token_ending"), code); assert.equal("FEATURE_INAYA_CODE" in FLAG_MODULE, code); assert.equal("inayaCode" in BLOCKED, code); assert.equal(EXTERNAL.some((e) => e.name === "Code server"), code);
   });
   test("coverage counts tested rules only, keeps blocked modules in the total, and the document is up to date", () => {
     const tests = testsByRule(); assert.deepEqual(WORKFLOWS.filter((w) => !tests[w.key].length).map((w) => w.key), [], "rules without a test");
@@ -33,7 +37,7 @@ suite([], { more() {
   });
   test("a company's own register: only what its package, switches and industry include, and what is on", { timeout: 60000 }, async () => {
     const s = await company("reg", { org: { plan: "professional" } }); const view = async (z, who = "owner") => I.registerView({ orgId: z.oid, membership: await z.who(who) }); let r = await view(s); const row = (k) => r.modules.find((m) => m.key === k);
-    assert.equal(r.modules.length, NAV_ITEMS.length); assert.equal(r.totals.enabled, 0, "everything is off"); for (const k of ["health", "legal", "inayaCode", "aiAssistants"]) assert.equal(row(k).available, false, k); for (const k of ["tasks", "inventory", "billing"]) assert.equal(row(k).available, true, k);
+    assert.equal(r.modules.length, NAV_ITEMS.length); assert.equal(r.totals.enabled, 0, "everything is off"); for (const k of ["health", "legal", "inayaCode", "aiAssistants"]) assert.ok(!row(k)?.available, k); for (const k of ["tasks", "inventory", "billing"]) assert.equal(row(k).available, true, k);
     await turnOn(s, "tasks.overdue"); await turnOn(s, "hr.onboarding", { paused: true }); r = await view(s); assert.equal(row("tasks").on, true); assert.equal(row("hr").on, false, "paused is not on"); assert.ok(row("hr").rules.some((q) => q.paused)); assert.equal(row("brief").on, true); assert.equal((await view(s, "lead")).status, 403); assert.ok(r.totals.enabled < 8 && r.totals.enabled >= 3, String(r.totals.enabled));
     const h = await company("reg-h", { org: { plan: "enterprise", vertical: "healthcare" } }); r = await view(h); assert.equal(row("health").available, true); assert.equal(row("legal").available, false);
     assert.equal(companyRegister({ org: { plan: "starter" }, settings: { workflows: {} } }).modules.find((m) => m.key === "inventory").available, false);

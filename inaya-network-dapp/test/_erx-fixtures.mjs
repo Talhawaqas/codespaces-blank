@@ -15,7 +15,7 @@ import { getOrgCollections, ensureOrgIndexes } from "../src/lib/orgs.js";
 import mongoClientPromise from "../src/lib/mongodb.js";
 import { ccol } from "../src/lib/commerce/store.js";
 import { K, mutateSettings, ensureErxIndexes } from "../src/lib/erx/store.js";
-import { getWorkflow } from "../src/lib/erx/registry.js";
+import { getWorkflow, HERE } from "../src/lib/erx/registry.js";
 import * as E from "../src/lib/erx/engine.js";
 import * as I from "../src/lib/erx/inbox.js";
 import { zonedDateKey } from "../src/lib/engagement/time.js";
@@ -77,5 +77,5 @@ export function suite(cases, { more = null } = {}) {
   before(async () => { await ensureOrgIndexes(); await ensureErxIndexes(); c = await getOrgCollections(); x = await ccol(); db = c.orgs.db ?? (await mongoClientPromise).db("inaya_network_corporate"); });
   after(async () => { for (const n of new Set([...extra, "orgs"])) await db.collection(n).deleteMany({ testRun: RUN }); // records a case wrote for someone else (a partner company, the help desk)
     const o = { orgId: { $in: orgIds } }; const text = { orgId: { $in: orgIds.map(String) } }; for (const n of ["orgMembers", "departments", "projects", "tasks", "orgActivity", "auditChainEntries", "auditChainHeads", "businessEvents"]) await c[n]?.deleteMany(o); for (const n of extra) { await db.collection(n).deleteMany(o); await db.collection(n).deleteMany(text); } await x.deleteMany(o); await db.collection("notifications").deleteMany(o); await c.orgs.deleteMany({ _id: { $in: orgIds } }); await (await mongoClientPromise).close(); });
-  for (const k of cases) test(`${k.key}${k.name ? ` (${k.name})` : ""}: found once, right people only, one task, solved when the record is`, { timeout: 60000 }, () => runCase(k)); if (more) more();
+  for (const k of cases) if (!k.only || HERE.has(k.only)) test(`${k.key}${k.name ? ` (${k.name})` : ""}: found once, right people only, one task, solved when the record is`, { timeout: 60000 }, () => runCase(k)); if (more) more();
 }

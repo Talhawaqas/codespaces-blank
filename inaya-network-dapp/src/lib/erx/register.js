@@ -6,7 +6,7 @@
 //
 // Coverage = modules with a tested way from a finding to a checked result ÷ every module. A blocked module stays in the total.
 import { NAV_ITEMS, GROUP_LABELS } from "../navigation/navItems.js";
-import { WORKFLOWS, availableFor } from "./registry.js";
+import { WORKFLOWS, HERE, availableFor } from "./registry.js";
 import { SUMMARY_VIEWS } from "./inbox.js";
 import { getAction } from "./actions.js";
 import { resolveFeature } from "../featureFlags.js";
@@ -16,9 +16,12 @@ import { workflowSettings } from "./store.js";
 
 /** Shared parts that every module uses (sign-in, search, bell, start-up). They have no screen of their own to put in order. */
 export const BASE = "base";
+export const NETWORK = "network";
+/** Leaves out what belongs to a module this version doesn't have yet. */
+const here = (map) => Object.fromEntries(Object.entries(map).filter(([, m]) => m === BASE || m === NETWORK || HERE.has(m)));
 
 /** Every folder under src/app/api/orgs -> the module it serves. */
-export const ROUTE_MODULE = {
+export const ROUTE_MODULE = here({
   actions: "actionInbox", activity: "activity", "activity-center": "whatChanged", "admin-dashboard": "adminDashboard", "admin-roles": "adminDashboard", "ai-actions": "aiActions", "ai-gateway": "aiAssistants", "ai-security": "aiSecurity", "api-keys": "apiKeys", "app-handoff": BASE, appointments: "appointments", attestations: "attestations", audit: "auditTrail",
   "backup-credentials": "cloudBackup", "backup-schedules": "cloudBackup", billing: "billing", "board-reports": "executive", branding: "studio", brief: "brief", "business-events": "evidence", campaigns: "campaigns", chat: "chat", code: "inayaCode", commerce: "pos", compliance: "complianceReadiness", connect: "inayaConnect", "continuity-plans": "resilience", create: BASE, "critical-functions": "resilience", crm: "crm", customization: "studio",
   dashboard: "osHome", "dashboard-trends": "osHome", "data-quality": "integrations", "data-residency-policy": "storageManager", "data-room-templates": "dataRooms", "data-rooms": "dataRooms", "data-sources": "dataSources", "demo-reset": BASE, departments: "departments", devices: "deviceProtection", "digital-twin": "whatIf", "doc-intelligence": "docIntelligence", documents: "documents", "documents-automation": "documentAutomation", "dr-runbooks": "resilience",
@@ -26,19 +29,18 @@ export const ROUTE_MODULE = {
   health: "health", hospitality: "hospitality", hr: "hr", "ict-assets": "resilience", ideas: "ideas", imports: "dataImport", incidents: "resilience", infrastructure: "infrastructure", insights: "insights", integrations: "integrations", inventory: "inventory", invite: "settings", legal: "legal", license: "billing", login: BASE, logout: BASE, members: "settings", metrics: "adminDashboard", mfa: "security", migrations: "enterpriseHardening", "ml-studio": "mlStudio", nas: "nas", notes: "notes", notifications: BASE, notify: BASE,
   office: "office", online: "online", "operational-resilience": "resilience", ops: "manageOrders", passkeys: "security", payroll: "payroll", "payroll-tax": "payrollTax", "pending-approvals": "approvals", "portal-requests": "portalRequests", powerbi: "powerBi", pqc: "deviceProtection", "private-capital": "financial", "privileged-sessions": "resilience", procurement: "procurement", projects: "projects", rds: "databases", regulated: "regulated", "regulated-export-packages": "regulated", replication: "storageControlPlane", resilience: "resilience", "resilience-tests": "resilienceTesting", "risk-register": "resilience",
   "s3-compat": "s3Compat", sales: "crm", search: BASE, security: "security", session: BASE, settings: "settings", "setup-checklist": "osHome", share: "shares", shares: "shares", sign: "sign", "sod-rules": "resilience", sso: "identity", "step-up": "security", stock: "inventory", storage: "storageControlPlane", support: "support", switchover: "switchover", tasks: "tasks", training: "hr", "trust-health": "osHome", "trust-relationships": "trustRelationships", uploads: "documents", "vendor-records": "resilience", webhooks: "webhooks", workflows: "workflows", workforce: "workforce",
-};
+});
 /** Every scheduled job in vercel.json -> its module. "network" jobs belong to the storage network and wallet app, not to Inaya Business OS. */
-export const NETWORK = "network";
-export const JOB_MODULE = {
+export const JOB_MODULE = here({
   "/api/cron/actions": "actionInbox", "/api/cron/invoices-mark-overdue": "finance", "/api/cron/health-report-email": "adminDashboard", "/api/cron/business-ops": "osHome", "/api/cron/online-commerce": "online", "/api/cron/share-expiry": "shares", "/api/cron/governance-lifecycle": "governance", "/api/cron/org-webhooks": "webhooks", "/api/cron/notes-purge": "notes", "/api/cron/execute-approved-ai-actions": "aiActions", "/api/cron/no-plan-reminders": "billing", "/api/cron/licenses": "billing",
   "/api/cron/resilience-tests": "resilienceTesting", "/api/cron/nas-watchdog": "nas", "/api/cron/s3-lifecycle": "s3Compat", "/api/cron/s3-notifications": "s3Compat", "/api/cron/cloud-backup-run": "cloudBackup", "/api/cron/storage-backup-run": "storageControlPlane", "/api/cron/document-automation": "documentAutomation", "/api/cron/workflows": "workflows", "/api/cron/support": "support", "/api/cron/engagement": "campaigns", "/api/cron/ai-security-anomalies": "aiSecurity", "/api/cron/identity": "identity", "/api/cron/bookkeeper": "bookkeeper", "/api/cron/ops": "manageOrders", "/api/cron/payroll-tax-sync": "payrollTax", "/api/cron/connect": "inayaConnect", "/api/cron/rag-reingest": "ai",
   "/api/cron/ha-gateway": NETWORK, "/api/nodes/settlements/release": NETWORK, "/api/cron/watcher-backup": NETWORK, "/api/security/cron/checkpoint-reputation": NETWORK, "/api/cron/db-backup": NETWORK, "/api/bridge/cron/index-events": NETWORK, "/api/bridge/cron/relay-messages": NETWORK, "/api/interop/wtt/relay": NETWORK, "/api/backup/cron/check-pins": NETWORK, "/api/backup/cron/verify-integrity": NETWORK, "/api/backup/cron/recover": NETWORK, "/api/cron/nodes-snapshot": NETWORK, "/api/cron/proof-spotcheck": NETWORK, "/api/cron/founders-journey": NETWORK, "/api/cron/uptime": NETWORK,
-};
+});
 /** Every feature switch -> its module. */
-export const FLAG_MODULE = {
+export const FLAG_MODULE = here({
   FEATURE_ADVANCED_SHARING: "shares", FEATURE_AI_GATEWAY: "aiAssistants", FEATURE_COMMERCE: "online", FEATURE_COMPLIANCE_READINESS: "complianceReadiness", FEATURE_CUSTOMER_MANAGED_KEYS: "storageControlPlane", FEATURE_DATA_ROOM_V2: "dataRooms", FEATURE_DEVICE_CONTROL: "deviceProtection", FEATURE_DLP: "governance", FEATURE_DRM_VIEWER: "shares", FEATURE_ENDPOINT_BACKUP_V2: "deviceProtection", FEATURE_ERX: "actionInbox", FEATURE_FILE_GOVERNANCE: "governance", FEATURE_FILE_WORKFLOW_AUTOMATION: "documents", FEATURE_GOVERNMENT_SECURITY_PROFILE: "government", FEATURE_INAYA_CODE: "inayaCode", FEATURE_INAYA_CONNECT: "inayaConnect",
   FEATURE_INFRASTRUCTURE: "infrastructure", FEATURE_MANAGE_ORDERS: "manageOrders", FEATURE_MEET: "meet", FEATURE_PAYROLL_TAX_PROVIDERS: "payrollTax", FEATURE_POWER_BI: "powerBi", FEATURE_PQC: "deviceProtection", FEATURE_QUALITY_ATP: "inventory", FEATURE_RANSOMWARE_SIGNALS: "ransomware", FEATURE_SECURE_CHAT: "chat", FEATURE_SECURE_NOTES: "notes", FEATURE_SMART_CLASSIFICATION: "governance", FEATURE_SOVEREIGN_GATEWAY: "gateway",
-};
+});
 /** Services outside Inaya. Rules that read their results were tested with stored results (fixtures), not against the live service. */
 export const EXTERNAL = [
   { name: "Bank feeds and statement files", modules: ["bookkeeper", "finance"], use: "Bank lines to match", tested: "Imported statement files (real importer). A live bank feed wasn't used." },
@@ -53,9 +55,9 @@ export const EXTERNAL = [
   { name: "Storage network nodes", modules: ["storageManager"], use: "Company storage nodes", tested: "Stored heartbeats only." },
   { name: "Code server", modules: ["inayaCode"], use: "Private code projects", tested: "Tokens and access rules only. The server itself isn't set up yet." },
   { name: "AI model", modules: ["ai", "aiActions", "aiSecurity", "actionInbox"], use: "Optional wording of an explanation", tested: "With a stand-in model, and with the model off: every decision works without it." },
-];
+].map((e) => ({ ...e, modules: e.modules.filter((k) => HERE.has(k)) })).filter((e) => e.modules.length);
 /** Built and tested as far as possible here, but not counted as covered until something outside this work exists. */
-export const BLOCKED = { inayaCode: { dependency: "A server for the private code projects (the module isn't open to customers without it).", next: "Choose the server, install it, then run the token rule against a real code project." } };
+export const BLOCKED = Object.fromEntries(Object.entries({ inayaCode: { dependency: "A server for the private code projects (the module isn't open to customers without it).", next: "Choose the server, install it, then run the token rule against a real code project." } }).filter(([k]) => HERE.has(k)));
 
 /** Shown end to end on screen in the resettable demo company. The rest passed the same automated run, without a demo story. */
 export const DEMO_VERIFIED = new Set(["inventory.shortage", "bookkeeper.match", "finance.unmatched", "online.fulfillment", "crm.order_due", "workforce.coverage"]);
