@@ -4,6 +4,7 @@
 //   audience(member), approver(member), detect(ctx) -> { findings, nextCursor?, checked? }, edit?, config?, delegable? }
 // `detect` reads the company's own records and never writes. With ctx.caseKey it answers for that one case, which is how a
 // case is checked again right before anything is done, and how the outcome is confirmed afterwards.
+import { NAV_ITEMS } from "../navigation/navItems.js";
 import { planAllows } from "../planGates.js";
 import { resolveFeature } from "../featureFlags.js";
 import { inLevel } from "./levels.js";
@@ -16,7 +17,9 @@ import { TRUST } from "./workflows/trust.js";
 import { INDUSTRY } from "./workflows/industry.js";
 import { ENTERPRISE } from "./workflows/enterprise.js";
 
-export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY, ...ENTERPRISE];
+/** The modules this version of the product has. A rule for one that isn't here (built, not released yet) isn't here either. */
+export const HERE = new Set(NAV_ITEMS.map((n) => n.key));
+export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY, ...ENTERPRISE].filter((w) => HERE.has(w.module));
 const BY_KEY = new Map(WORKFLOWS.map((w) => [w.key, w]));
 if (BY_KEY.size !== WORKFLOWS.length) throw new Error("Two workflows share a key.");
 export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;
