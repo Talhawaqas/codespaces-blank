@@ -34,9 +34,13 @@ export const ADD_ONS = {
   payroll: { name: "Payroll (payslips, tax, bank files)", usd: 35, pkr: 7500, eur: 35, gbp: 30, planFeature: "payroll" },
   aiGateway: { name: "AI Gateway: ChatGPT, Claude and payroll/tax connections", usd: 99, pkr: 12000, eur: 99, gbp: 85, planFeature: "aiGateway", plans: ["business"] },
   qualityAtp: { name: "Quality control & available-to-promise", usd: 29, pkr: 5000, eur: 29, gbp: 25, planFeature: "qualityAtp", plans: ["professional", "business"] }, // owner decision 7 Dec 2026
+  // Founder decision 22 Dec 2026: two levels, see src/lib/erx/levels.js. Not on sale: `forSale: false` keeps them out of every price list and
+  // request until the pilot is done. The USD prices are approved; PKR, EUR and GBP still need the founder's OK before they go on sale.
+  actions: { name: "Action Inbox (stock, purchasing, sales, finance, tasks)", usd: 49, pkr: 8000, eur: 49, gbp: 42, plans: ["professional", "business"], forSale: false },
+  actionsPlus: { name: "Action Inbox Plus (every module, and rules that act within your limits)", usd: 99, pkr: 12000, eur: 99, gbp: 85, plans: ["professional", "business"], forSale: false },
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
 };
-for (const a of Object.values(ADD_ONS)) a.plans ||= [ADD_ON_PLAN];
+for (const a of Object.values(ADD_ONS)) { a.plans ||= [ADD_ON_PLAN]; a.forSale ??= true; }
 /** Pure: is this add-on sold on this package? */
 export const addOnForPlan = (key, planId) => !!ADD_ONS[key]?.plans.includes(planId);
 /** Packages that sell at least one add-on. */
@@ -53,6 +57,8 @@ export function cleanAddOns(input, planId) {
     if (k === "storageTB") { const n = Number(src.storageTB || 0); if (!Number.isInteger(n) || n < 0 || n > MAX_STORAGE_TB) return { error: `Extra storage must be 0 to ${MAX_STORAGE_TB} TB. For more, choose Business.` }; if (n) out.storageTB = n; }
     else if (src[k] === true) out[k] = true;
   }
+  const hidden = Object.keys(out).find((k) => !ADD_ONS[k].forSale); if (hidden) return { error: `${ADD_ONS[hidden].name} isn't on sale yet.` };
+  if (out.actions && out.actionsPlus) return { error: "Action Inbox Plus already includes Action Inbox. Choose one of the two." };
   const PLAN_RANK = ["starter", "professional", "business", "enterprise"];
   for (const k of Object.keys(out)) {
     if (addOnForPlan(k, planId)) continue;
@@ -82,7 +88,7 @@ export function upgradeHint(addOns, { currency = "USD" } = {}) {
   const intl = INTL_PRICES[currency]?.plans;
   const pro = currency === "PKR" ? PK_PACKAGES.professional.monthly : intl ? intl.professional.monthly : PLANS.professional.priceMonthly;
   const biz = currency === "PKR" ? PK_PACKAGES.business.monthly : intl ? intl.business.monthly : PLANS.business.priceMonthly;
-  const own = Object.fromEntries(Object.entries(addOns || {}).filter(([k]) => addOnForPlan(k, ADD_ON_PLAN)));
+  const own = Object.fromEntries(Object.entries(addOns || {}).filter(([k]) => addOnForPlan(k, ADD_ON_PLAN) && !addOnForPlan(k, "business"))); // one that Business sells too isn't part of Business
   const total = pro + addOnsPrice(own, { currency });
   if (total < biz * 0.85) return null;
   const fmt = (n) => formatMoney(currency, n);
@@ -98,5 +104,5 @@ export function addOnStorageGB(org) { return org?.plan === ADD_ON_PLAN ? Math.mi
 
 /** The catalogue for the pricing page and the request form. */
 export function addOnCatalogue() {
-  return ADD_ON_KEYS.map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
+  return ADD_ON_KEYS.filter((k) => ADD_ONS[k].forSale).map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
 }

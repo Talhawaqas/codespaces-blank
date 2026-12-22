@@ -3,12 +3,14 @@
 import { canManageOrg } from "../orgGates.js";
 import { getOrgCollections } from "../orgs.js";
 import { allowedLocation, memberLocations } from "../workforce/scope.js";
-import { ccol, K, oid, sid, nowIso, fail, clean, MODES, getErxSettings, mutateSettings, workflowSettings, auditAction, memberByEmail, addUsage } from "./store.js";
+import { ccol, K, FLAG, oid, sid, nowIso, fail, clean, MODES, getErxSettings, mutateSettings, workflowSettings, auditAction, memberByEmail, addUsage } from "./store.js";
 import { WORKFLOWS, getWorkflow, availableFor } from "./registry.js";
 import { getAction, validateCommand } from "./actions.js";
 import { visibleTo, approveObjection, currentFinding, getProposal, DISMISS_REASONS } from "./engine.js";
 import { canSetPolicies } from "./policies.js";
-import { amount, unitWord } from "./words.js";
+import { erxLevel, mayActAlone, PLUS_ONLY } from "./levels.js";
+import { amount, unitWord, plural } from "./words.js";
+import { NAV_ITEMS, GROUP_LABELS } from "../navigation/navItems.js";
 
 export const TABS = { waiting: ["OPEN", "REVIEW", "FAILED", "UNCERTAIN", "EXECUTING"], tracking: ["TRACKING"], done: ["CLOSED", "DISMISSED", "WITHDRAWN", "EXPIRED"], observed: ["SHADOW"] };
 const RANK = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -46,21 +48,45 @@ export async function detail({ orgId, membership, proposalId }) {
   return { action: proposalView(p, membership, await getErxSettings(orgId), { full: true }), reasons: DISMISS_REASONS };
 }
 
+/** Screens that sum up the whole company show actions from every module. */
+export const SUMMARY_VIEWS = ["brief", "whatChanged"];
 /** What a module's own screen shows: its open actions and the results that came back. */
 export async function moduleActions({ orgId, membership, module }) {
-  const c = await ccol(); const settings = await getErxSettings(orgId); const wfs = WORKFLOWS.filter((w) => w.modules?.includes(module) || w.module === module).filter((w) => workflowSettings(settings, w.key).mode !== "OFF"); if (!wfs.length) return { items: [], on: false };
+  const c = await ccol(); const settings = await getErxSettings(orgId); const wfs = WORKFLOWS.filter((w) => SUMMARY_VIEWS.includes(module) || w.modules?.includes(module) || w.module === module).filter((w) => workflowSettings(settings, w.key).mode !== "OFF"); if (!wfs.length) return { items: [], on: false };
   const rows = await c.find({ orgId: oid(orgId), kind: K.proposal, workflow: { $in: wfs.map((w) => w.key) }, $or: [{ xStatus: { $in: [...TABS.waiting, "TRACKING"] } }, { xStatus: "CLOSED", closedAt: { $gt: new Date(Date.now() - 7 * 86400000).toISOString() } }] }, { projection: { evidence: 0, history: 0, workings: 0, alternatives: 0 } }).sort({ updatedAt: -1 }).limit(100).toArray();
   const seen = rows.filter((p) => visibleTo(membership, p)); const open = seen.filter((p) => TABS.waiting.includes(p.xStatus)); const rest = seen.filter((p) => !TABS.waiting.includes(p.xStatus));
   return { on: true, items: [...open.slice(0, 5), ...rest.slice(0, 3)].map((p) => proposalView(p, membership, settings)), waiting: open.length, tracking: seen.filter((p) => p.xStatus === "TRACKING").length };
 }
 
+/** Lines for the Brief and What Changed: decisions that are waiting and results that were checked in the records. Only what this
+ *  person may see is counted, a private or branch-limited action is counted but never named, and nothing is said while it is off. */
+export async function resultLines({ orgId, membership, email = null, sinceIso }) {
+  const { isFeatureEnabled } = await import("../featureFlags.js"); if (!(await isFeatureEnabled(FLAG, orgId))) return [];
+  const m = { ...membership, email: membership?.email || email }; const settings = await getErxSettings(orgId); const keys = WORKFLOWS.filter((w) => workflowSettings(settings, w.key).mode !== "OFF" && w.audience(m)).map((w) => w.key); if (!keys.length) return [];
+  const c = await ccol(); const rows = (await c.find({ orgId: oid(orgId), kind: K.proposal, workflow: { $in: keys }, $or: [{ xStatus: { $in: TABS.waiting } }, { xStatus: "CLOSED", closedAt: { $gte: sinceIso } }] }, { projection: { evidence: 0, history: 0, workings: 0, alternatives: 0, preview: 0 } }).sort({ closedAt: -1, updatedAt: -1 }).limit(1000).toArray()).filter((p) => visibleTo(m, p));
+  const open = rows.filter((p) => TABS.waiting.includes(p.xStatus)); const urgent = open.filter((p) => p.priority === "URGENT").length; const stuck = open.filter((p) => ["FAILED", "UNCERTAIN"].includes(p.xStatus)).length; const good = rows.filter((p) => p.outcome?.achieved === true); const bad = rows.filter((p) => p.xStatus === "CLOSED" && p.outcome?.achieved === false);
+  const names = good.filter((p) => !p.sensitive && !p.viewers && (p.warehouseIds || []).every((id) => allowedLocation(m, id))).slice(0, 2).map((p) => p.title); const out = [];
+  if (open.length) out.push(`${plural(open.length, "action")} ${open.length === 1 ? "is" : "are"} waiting for a decision in the Action Inbox${urgent ? `, ${urgent} of them urgent` : ""}.`);
+  if (stuck) out.push(`${plural(stuck, "action")} didn't go through and ${stuck === 1 ? "needs" : "need"} a look.`);
+  if (good.length) out.push(`${plural(good.length, "problem")} solved and checked in the records${names.length ? `, for example: ${names.join("; ")}` : ""}.`);
+  if (bad.length) out.push(`${plural(bad.length, "action")} ended without solving the problem.`);
+  return out;
+}
+
 // ---------------------------------------------------------------- settings
+const NAV = new Map(NAV_ITEMS.map((n) => [n.key, n]));
 const orgOf = async (orgId) => { const { orgs } = await getOrgCollections(); return orgs.findOne({ _id: oid(orgId) }); };
 export async function settingsView({ orgId, membership }) {
   const s = await getErxSettings(orgId); const org = await orgOf(orgId); const { warehouses } = await getOrgCollections(); const c = await ccol(); const cursors = new Map((await c.find({ orgId: oid(orgId), kind: K.cursor }).toArray()).map((x) => [x.workflow, x]));
-  return { stop: s.stop, policyManagers: s.policyManagers, version: s.version, canManage: canManageOrg(membership), isOwner: membership.role === "owner", canSetRules: canSetPolicies(membership, s), modes: MODES,
+  const { orgMembers } = await getOrgCollections(); const admins = membership.role === "owner" ? (await orgMembers.find({ orgId: oid(orgId), role: "admin", status: "active" }, { projection: { email: 1, name: 1 } }).limit(50).toArray()).map((m) => ({ email: m.email, name: m.name || m.email })) : [];
+  return { stop: s.stop, policyManagers: s.policyManagers, admins, version: s.version, canManage: canManageOrg(membership), isOwner: membership.role === "owner", canSetRules: canSetPolicies(membership, s), modes: MODES, level: erxLevel(org), actsAlone: mayActAlone(org),
     branches: (await warehouses.find({ orgId: oid(orgId) }, { projection: { name: 1 } }).sort({ name: 1 }).toArray()).map((w) => ({ id: sid(w._id), name: w.name })),
-    workflows: WORKFLOWS.filter((w) => availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); return { key: w.key, module: w.module, label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, delegable: !!w.delegable, mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null, held: cursors.get(w.key)?.held || 0 }; }) };
+    workflows: WORKFLOWS.filter((w) => availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); const nav = NAV.get(w.module); return { key: w.key, module: w.module, moduleLabel: nav?.label || w.module, area: GROUP_LABELS[nav?.group] || "Other", label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, delegable: !!w.delegable, mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null, held: cursors.get(w.key)?.held || 0 }; }) };
+}
+
+/** Every module of this company, and whether a rule works in it. */
+export async function registerView({ orgId, membership }) {
+  if (!canManageOrg(membership)) return fail("Only an owner or admin can see this.", 403); const { companyRegister } = await import("./register.js"); return companyRegister({ org: await orgOf(orgId), settings: await getErxSettings(orgId) });
 }
 
 /** Modes, pauses and scope. Owner or admin; letting a rule act by itself needs someone who may set rules. */
@@ -70,6 +96,7 @@ export async function saveSettings({ orgId, membership, email, input }) {
   if (input.mode !== undefined && !MODES.includes(input.mode)) return fail("Choose how this workflow works."); if (input.approver !== undefined && !["module", "owner"].includes(input.approver)) return fail("Choose who approves.");
   let locations; if (input.locations !== undefined) { locations = [...new Set((input.locations || []).map(String))]; for (const id of locations) if (!oid(id) || !(await warehouses.findOne({ _id: oid(id), orgId: oid(orgId) }))) return fail("One of those branches doesn't exist.", 404); }
   const before = await getErxSettings(orgId); if (input.mode === "POLICY" && !canSetPolicies(membership, before)) return fail("Only the company owner, or an admin the owner named, can let a rule act by itself.", 403, "POLICY_OWNER");
+  if (input.mode === "POLICY" && !mayActAlone(org)) return fail(PLUS_ONLY, 403, "PLAN_UPGRADE_REQUIRED");
   if (input.mode === "POLICY" && keys.some((k) => !getWorkflow(k).delegable)) return fail("This action always needs a person's approval.", 400, "NOT_DELEGABLE");
   const config = {}; for (const k of keys) for (const f of getWorkflow(k).config || []) { if (f.sharedWith || input.config?.[f.key] === undefined) continue; const v = input.config[f.key]; if (v === null || v === "") { config[f.key] = null; continue; } const n = Number(v); if (f.type === "number" && (!Number.isFinite(n) || n < f.min || n > f.max)) return fail(`${f.label}: enter a number from ${f.min} to ${f.max}.`); config[f.key] = f.type === "number" ? n : clean(v, 200); }
   const r = await mutateSettings(orgId, email, (s) => { s.workflows = { ...s.workflows }; for (const k of keys) { const cur = workflowSettings({ workflows: s.workflows }, k); s.workflows[k] = { ...cur, ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.paused !== undefined ? { paused: input.paused === true } : {}), ...(input.approver !== undefined ? { approver: input.approver } : {}), ...(locations ? { locations } : {}), config: { ...cur.config, ...config } }; } return s; }); if (r.error) return r;

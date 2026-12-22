@@ -332,6 +332,12 @@ test("add-ons: requested with the package, charged, and applied on activation", 
   const org = await d.collection("orgs").findOne({ _id: new ObjectId(usdOrg) });
   assert.deepEqual(org.addOns, { connect: true, storageTB: 1 });
   assert.equal(org.plan, "professional");
+  { // a Business add-on is paid for with the request, so it has to arrive with the activation too
+    const bizOrg = await mkOrg(null, { plan: null }); const b = await requestUsdPlan({ orgId: bizOrg, planId: "business", addOns: { powerBi: true }, actorEmail: `c-${RUN}@plancap.test`, membership: owner }); assert.equal(b.request.amountUsd, 199 + 79);
+    const doc = await d.collection("billing_requests").findOne({ orgId: new ObjectId(bizOrg), status: "pending" }); const a = await activatePkRequest({ requestId: String(doc._id), months: 1, paymentReference: `tb-${RUN}`, adminLabel: "test" }); assert.equal(a.activated, true, JSON.stringify(a));
+    const got = await d.collection("orgs").findOne({ _id: new ObjectId(bizOrg) }); assert.deepEqual(got.addOns, { powerBi: true }); assert.equal(planAllows(got, "powerBi"), true);
+    for (const c of ["billing_requests", "org_subscriptions"]) await d.collection(c).deleteMany({ orgId: new ObjectId(bizOrg) });
+  }
   await d.collection("billing_requests").deleteMany({ orgId: { $in: [new ObjectId(usdOrg), new ObjectId(pkOrg)] } });
   await d.collection("org_subscriptions").deleteMany({ orgId: { $in: [new ObjectId(usdOrg), new ObjectId(pkOrg)] } });
 });

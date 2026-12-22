@@ -11,6 +11,7 @@
 //
 // Existing users and organizations are unaffected until a flag is turned on.
 
+import { bought as erxBought } from "./erx/levels.js";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { FLAG_PLAN_FEATURE, DEFAULT_ON_FLAGS, planAllows, PLAN_GATE_PROJECTION } from "./planGates.js";
 
@@ -79,6 +80,7 @@ export function resolveFeature(name, orgFeatures, env = process.env, orgPlan = n
     // the $29 add-on on Professional / Business), unless switched off on purpose. Legacy companies with no package don't get it by default.
     if (name === "FEATURE_QUALITY_ATP" && org.plan && orgFeatures?.[name] !== false) return true;
   }
+  if (name === "FEATURE_ERX" && org && erxBought(org) && orgFeatures?.[name] !== false) return true; // paid for (src/lib/erx/levels.js), unless the company switched it off
   if (e === "on") return true;
   // Pricing approved 23 Nov 2026: Commerce is INCLUDED in Enterprise (unless switched off for that company on purpose).
   if (name === "FEATURE_COMMERCE" && orgPlan === "enterprise" && orgFeatures?.[name] !== false) return true;

@@ -25,7 +25,7 @@ function base(x) {
 const buyText = (x, q) => (x.supplier?.price != null ? `about ${money(q * x.supplier.price, x.supplier.currency)} with ${x.supplier.name}` : `price not recorded${x.supplier?.name ? ` for ${x.supplier.name}` : ""}`);
 
 export const shortage = {
-  key: "inventory.shortage", module: "inventory", modules: ["inventory"], label: "Stock shortage to branch transfer", rule: RULE, action: "transfer.request", delegable: true, entitlement: "inventory",
+  key: "inventory.shortage", recordType: "PRODUCT", done: "The goods are received at the branch that ran short", nothing: "Stock on hand doesn't change until someone receives the goods.", module: "inventory", modules: ["inventory"], label: "Stock shortage to branch transfer", rule: RULE, action: "transfer.request", delegable: true, entitlement: "inventory",
   about: "Finds a branch that will run out before its supplier can deliver, and asks another branch for stock you already own.",
   trigger: "Free stock and open deliveries won't cover the supplier's lead time plus the safety stock", owner: "Branch or stock manager", editable: "quantity",
   config: [{ key: "transitDays", label: "Days a delivery between branches takes", type: "number", min: 0, max: 30, help: "Used to work out when a transfer would arrive. Until it is set, shortages go to review." }],
@@ -77,7 +77,7 @@ export const shortage = {
 };
 
 export const shortfall = {
-  key: "procurement.shortfall", module: "procurement", modules: ["procurement"], label: "Remaining shortage to purchase request", rule: `${RULE}+pack`, action: "purchase.request", entitlement: "inventory",
+  key: "procurement.shortfall", recordType: "PRODUCT", done: "The ordered goods are received", nothing: "Nothing is ordered from the supplier.", module: "procurement", modules: ["procurement"], label: "Remaining shortage to purchase request", rule: `${RULE}+pack`, action: "purchase.request", entitlement: "inventory",
   about: "When no branch can cover a shortage, drafts a purchase request for the rest, rounded to the supplier's pack size.",
   trigger: "A shortage remains after what other branches can spare and what is already ordered", owner: "Buyer",
   config: shortage.config.map((x) => ({ ...x, sharedWith: "inventory.shortage" })), sharesConfigWith: "inventory.shortage",

@@ -13,7 +13,7 @@ import { PK_PACKAGES, PK_EXTRA_USER_MONTHLY, PK_PILOT, formatPkr, pkPilotPrice, 
 import { PLANS, planChangeError, EXTRA_USER_MONTHLY_USD } from "./orgPlans.js";
 import { sendEmail } from "./email.js";
 import { logOrgActivity } from "./org-activity-log.js";
-import { cleanAddOns, addOnsPrice, describeAddOns } from "./addOns.js";
+import { cleanAddOns, addOnsPrice, describeAddOns, addOnForPlan } from "./addOns.js";
 
 const sameAddOns = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
 
@@ -325,8 +325,9 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
   const now = new Date();
   const paidUntil = new Date(license.paymentDueAt);
   const { orgs } = await getOrgCollections();
-  // Add-ons only exist on Professional; moving to another package clears them (a larger one includes them).
-  await orgs.updateOne({ _id: reqDoc.orgId }, { $set: { extraUsers: reqDoc.extraUsers || 0, addOns: reqDoc.planId === "professional" ? reqDoc.addOns || {} : {} } });
+  // Only the add-ons sold on the package that was paid for: moving up clears the ones the larger package includes, and Business keeps its
+  // own (Power BI, AI Gateway, quality control), which were paid for with this request.
+  await orgs.updateOne({ _id: reqDoc.orgId }, { $set: { extraUsers: reqDoc.extraUsers || 0, addOns: Object.fromEntries(Object.entries(reqDoc.addOns || {}).filter(([k]) => addOnForPlan(k, reqDoc.planId))) } });
   await col.updateOne({ _id: reqDoc._id }, { $set: { status: "active", activatedAt: now.toISOString(), paidUntil: paidUntil.toISOString(), paymentReference: String(paymentReference || "").slice(0, 120) || null, activatedBy: adminLabel, licenseId: license.licenseId } });
   await logOrgActivity({ orgId: String(reqDoc.orgId), recordType: "ORGANIZATION", recordId: String(reqDoc.orgId), actorEmail: adminLabel, action: "PK_PLAN_ACTIVATED", previousState: null, newState: reqDoc.planId, metadata: { months: m, paidUntil: paidUntil.toISOString(), licenseId: license.licenseId } }).catch(() => {});
 

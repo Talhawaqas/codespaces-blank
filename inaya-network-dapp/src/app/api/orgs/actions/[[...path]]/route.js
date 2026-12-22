@@ -34,6 +34,7 @@ export async function GET(req, { params }) {
     if (path === "module") return json(await I.moduleActions({ orgId, membership, module: String(qs.get("module") || "") }));
     if (path === "find") return out(await I.findByReceipt({ orgId, membership, q: qs.get("q") }), c);
     if (path === "settings") return json(await I.settingsView({ orgId, membership }));
+    if (path === "register") return out(await I.registerView({ orgId, membership }), c);
     if (path === "rules") return json(await P.listPolicies({ orgId }));
     if (path === "measures") return out(await I.metrics({ orgId, membership, days: qs.get("days") }), c);
     if (seg.length === 1) return out(await I.detail({ orgId, membership, proposalId: seg[0] }), c);

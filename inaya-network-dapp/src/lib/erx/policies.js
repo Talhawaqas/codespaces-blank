@@ -6,6 +6,7 @@
 //
 // Allowances are counted per business day in the company's time zone with one conditional update, so two workers, or a
 // person and the rule at the same moment, can never go over a limit together.
+import { mayActAlone, PLUS_ONLY } from "./levels.js";
 import { getOrgCollections } from "../orgs.js";
 import { amount, unitWord } from "./words.js";
 import { canManageOrg } from "../orgGates.js";
@@ -29,6 +30,7 @@ export async function createPolicy({ orgId, membership, email, input }) {
   if (!canSetPolicies(membership, settings)) return fail("Only the company owner, or an admin the owner named, can set delegation rules.", 403, "POLICY_OWNER");
   const { getWorkflow } = await import("./registry.js"); const wf = getWorkflow(input?.workflow);
   if (!wf) return fail("Unknown workflow.", 404);
+  { const { orgs } = await getOrgCollections(); if (!mayActAlone(await orgs.findOne({ _id: oid(orgId) }, { projection: { plan: 1, addOns: 1, features: 1 } }))) return fail(PLUS_ONLY, 403, "PLAN_UPGRADE_REQUIRED"); }
   if (!wf.delegable) return fail("This action always needs a person's approval. It can't be delegated to a rule.", 400, "NOT_DELEGABLE");
   await ensureErxIndexes();
   const { products, warehouses } = await getOrgCollections(); const o = oid(orgId);
@@ -93,7 +95,8 @@ export const policyStamp = (p) => (p ? `${p.policyId}@${p.version}` : "none");
 /** Every reason the rule does NOT cover this action. Empty = covered. Limits per day are enforced again when reserved. */
 export async function policyObjections({ orgId, policy, finding, now = new Date() }) {
   if (!policy) return ["No delegation rule covers this product and pair of branches."];
-  const out = []; const { args } = finding.command; const L = policy.limits;
+  const out = []; const { args } = finding.command; const L = policy.limits; const { orgs } = await getOrgCollections();
+  if (!mayActAlone(await orgs.findOne({ _id: oid(orgId) }, { projection: { plan: 1, addOns: 1, features: 1 } }))) return [PLUS_ONLY]; // the package changed after the rule was made
   if (policy.expiresAt <= now.toISOString()) out.push(`Rule ${policy.policyId} ended on ${policy.expiresAt.slice(0, 10)}.`);
   if (args.unit !== policy.unit) out.push(`The rule counts in ${policy.unit}, this product is now counted in ${args.unit}.`);
   // read-only look at today's allowance, so a used-up rule doesn't start work it can't finish (reserveAllowance decides)

@@ -22,6 +22,7 @@ const PERIOD_OPTIONS = [
 const MODULE_LABELS = {
   business: "Business",
   ai: "AI Actions",
+  actions: "Action Inbox",
   evidence: "Evidence",
   documents: "Documents",
   notifications: "Notifications",
