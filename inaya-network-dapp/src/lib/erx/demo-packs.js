@@ -6,7 +6,10 @@ import { getBookkeeperCollections } from "../bookkeeper/db.js";
 import { createSource, getSource } from "../bookkeeper/sources.js";
 import { importStatement } from "../bookkeeper/bank.js";
 import { reconcile } from "../bookkeeper/reconcile.js";
-import { mutateSettings, sid } from "./store.js";
+import { createSalesOrder, transitionSalesOrder } from "../sales-orders.js";
+import { setNeed } from "../workforce/time.js";
+import { saveShift, K as WF } from "../workforce/time.js";
+import { ccol, mutateSettings, oid, sid } from "./store.js";
 import { addDays } from "./shortage.js";
 
 const TAG = "action-inbox-demo";
@@ -29,4 +32,32 @@ async function finance({ orgId, o, owner, today }) {
   await mutateSettings(orgId, owner.email, (v) => ({ ...v, workflows: { ...v.workflows, "bookkeeper.match": { mode: "APPROVE" }, "finance.unmatched": { mode: "APPROVE" }, "finance.overdue": { mode: "APPROVE" } } }));
 }
 
-export const PACKS = [finance];
+export const ORDERS = { sku: "COF-1KG", stock: 40, web: "WEB-1042", webQty: 3, order: "SO-1043", orderQty: 5, price: 18.5 };
+
+/** A paid web order nobody has picked, and a customer's order that is promised for today and still on the shelf. */
+async function orders({ orgId, o, owner, today, now }) {
+  const c = await getOrgCollections(); const cal = await ccol(); const old = await c.products.findOne({ orgId: o, sku: ORDERS.sku });
+  if (old) { const ids = (await c.salesOrders.find({ orgId: o, "lines.productId": old._id }).project({ _id: 1 }).toArray()).map((r) => r._id); await Promise.all([c.stockMovements.deleteMany({ orgId: o, productId: old._id }), c.stockLevels.deleteMany({ orgId: o, productId: old._id }), cal.deleteMany({ orgId: o, kind: "i_transfer", "lines.productId": old._id }), c.invoices.deleteMany({ orgId: o, salesOrderId: { $in: ids } }), c.salesOrders.deleteMany({ orgId: o, _id: { $in: ids } })]); await c.products.deleteOne({ _id: old._id, orgId: o }); }
+  const [cafe, shopper, main] = await Promise.all([c.crmContacts.findOne({ orgId: o, name: "Bayview Cafe" }), c.crmContacts.findOne({ orgId: o, name: { $ne: "Bayview Cafe" } }, { sort: { createdAt: -1, _id: -1 } }), c.warehouses.findOne({ orgId: o }, { sort: { createdAt: 1, _id: 1 } })]); if (!cafe || !shopper || !main) return;
+  const at = new Date(now.getTime() - 20 * 86400000).toISOString(); const paidAt = new Date(now.getTime() - 3 * 3600000).toISOString();
+  const pid = (await c.products.insertOne({ orgId: o, departmentId: main.departmentId, sku: ORDERS.sku, name: "Coffee beans, 1 kg bag", description: "", unit: "bag", unitPrice: ORDERS.price, costPrice: 11.2, reorderThreshold: null, status: "ACTIVE", createdByEmail: owner.email, createdAt: at, updatedAt: at, deletedAt: null })).insertedId;
+  await c.stockMovements.insertOne({ orgId: o, productId: pid, warehouseId: main._id, delta: ORDERS.stock, type: "OPENING", balanceAfter: ORDERS.stock, reason: "Opening balance", createdByEmail: owner.email, createdAt: at }); await c.stockLevels.insertOne({ orgId: o, productId: pid, warehouseId: main._id, quantity: ORDERS.stock, reserved: 0 });
+  const make = async (contact, quantity, set, extra = {}) => {
+    const r = await createSalesOrder({ orgId, membership: owner, actorEmail: owner.email, departmentId: sid(main.departmentId), contactId: sid(contact._id), warehouseId: sid(main._id), currency: "USD", lines: [{ productId: sid(pid), quantity, unitPrice: ORDERS.price }], ...extra }); if (r.error) throw new Error(`Demo order: ${r.error}`);
+    const k = await transitionSalesOrder({ orgId, orderId: r.order.id, action: "confirm", membership: owner, actorEmail: owner.email }); if (k.error) throw new Error(`Demo order: ${k.error}`); await c.salesOrders.updateOne({ _id: oid(r.order.id), orgId: o }, { $set: { demoStory: TAG, ...set } });
+  };
+  await make(shopper, ORDERS.webQty, { orderNumber: ORDERS.web, channel: "ONLINE", createdAt: paidAt, orderDate: paidAt, onlinePayment: { method: "CARD", state: "PAID", paidAt, provider: "demo" } }); await make(cafe, ORDERS.orderQty, { orderNumber: ORDERS.order }, { deliveryDate: today, notes: "Promised for today" });
+  await on(orgId, owner, ["online.fulfillment", "crm.order_due"]);
+}
+
+/** The Riverside store needs two people the day after tomorrow and has one on the rota. */
+async function staff({ orgId, o, owner, today }) {
+  const c = await getOrgCollections(); const cal = await ccol(); await cal.deleteMany({ orgId: o, demoStory: TAG, kind: { $in: [WF.need, WF.shift] } }); const shop = await c.warehouses.findOne({ orgId: o, name: "Riverside store" }); if (!shop) return;
+  const d = addDays(today, 2); await cal.deleteMany({ orgId: o, kind: WF.shift, locationId: shop._id, start: { $gte: `${d}T`, $lt: `${addDays(d, 1)}T` } }); // the shift a presenter added last time
+  const n = await setNeed({ orgId, membership: owner, actorEmail: owner.email, input: { locationId: sid(shop._id), weekday: new Date(`${d}T12:00:00Z`).getUTCDay(), fromHour: 9, toHour: 17, staff: 2 } }); if (n.error) throw new Error(`Demo rota: ${n.error}`);
+  const s = await saveShift({ orgId, membership: owner, actorEmail: owner.email, input: { email: owner.email, locationId: sid(shop._id), start: `${d}T09:00:00Z`, end: `${d}T17:00:00Z` } }); if (s.error) throw new Error(`Demo rota: ${s.error}`);
+  await cal.updateMany({ orgId: o, kind: { $in: [WF.need, WF.shift] }, locationId: shop._id }, { $set: { demoStory: TAG } }); await on(orgId, owner, ["workforce.coverage"]);
+}
+
+const on = (orgId, owner, keys) => mutateSettings(orgId, owner.email, (v) => ({ ...v, workflows: { ...v.workflows, ...Object.fromEntries(keys.map((k) => [k, { mode: "APPROVE" }])) } }));
+export const PACKS = [finance, orders, staff];

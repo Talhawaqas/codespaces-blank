@@ -26,7 +26,6 @@
 // collection, already populated by real write-hooks like the backup
 // state-change one in backupEngine.js).
 
-import { resultLines } from "./erx/inbox.js";
 import { generateBusinessBrief, BRIEF_PERIODS } from "./business-brief.js";
 import { computeTrustHealthSnapshot } from "./trustHealth.js";
 import { getOrgCollections, toObjectId } from "./orgs.js";
@@ -125,7 +124,7 @@ async function generateOrgWhatChanged({ orgId, membership, email, period, orgNam
     notificationVolumeBullets({ scope: "org", orgId, sinceIso }).catch(() => []),
     businessEventBullets({ orgId, sinceIso }).catch(() => []),
     documentAutomationBullets({ orgId, membership, email, sinceIso }).catch(() => []),
-    resultLines({ orgId, membership, email, sinceIso }).catch(() => []),
+    import("./erx/inbox.js").then((m) => m.resultLines({ orgId, membership, email, sinceIso })).catch(() => []), // loaded when needed (import cycle)
   ]);
 
   return {

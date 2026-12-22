@@ -24,7 +24,6 @@ import { GoogleGenAI } from "@google/genai";
 import { computeBusinessInsights } from "./business-insights.js";
 import { documentAutomationBullets } from "./documentAutomation/briefIntegration.js";
 import { evidenceGraphBullets } from "./evidenceBriefIntegration.js";
-import { resultLines } from "./erx/inbox.js";
 
 export const BRIEF_PERIODS = { daily: 1, weekly: 7, monthly: 30, yearly: 365 };
 const PERIOD_LABELS = { daily: "day", weekly: "week", monthly: "month", yearly: "year" };
@@ -112,7 +111,7 @@ export async function generateBusinessBrief({ orgId, membership, email, period, 
   // Evidence Graph SOW follow-up: business events opened in the period and those still awaiting a decision (permission-filtered).
   highlights.push(...(await evidenceGraphBullets({ orgId, membership, sinceIso }).catch(() => [])));
   // Action Inbox: decisions waiting and results checked in the records (nothing while it is switched off).
-  if (includeActions) highlights.push(...(await resultLines({ orgId, membership, email, sinceIso }).catch(() => [])));
+  if (includeActions) highlights.push(...(await import("./erx/inbox.js").then((m) => m.resultLines({ orgId, membership, email, sinceIso })).catch(() => []))); // loaded when needed: the inbox reads modules that read this file
 
   const summary = includeNarrative
     ? await generateNarrative({ periodLabel, orgName: orgName || "your company", highlights, alerts: insights.alerts })
