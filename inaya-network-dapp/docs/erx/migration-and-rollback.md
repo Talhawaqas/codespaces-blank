@@ -17,7 +17,7 @@ Indexes are made the first time a company uses the inbox, or the background chec
 
 Nobody. `FEATURE_ERX` is off unless Inaya switches it on for one company. For everyone else:
 
-- the menu has no Action Inbox entry, and its API answers "not found";
+- the menu has no ERX entry, and its API answers "not found";
 - the background check asks the database once for companies with an active workflow, gets none, and stops.
 
 Small fixes that come along and are visible to everyone are listed in [acceptance-evidence.md](acceptance-evidence.md), "Changes outside the inbox".
@@ -26,12 +26,12 @@ Small fixes that come along and are visible to everyone are listed in [acceptanc
 
 Only after the founder's OK, from the development branch to `main`:
 
-1. Fetch `main`, check it out detached, cherry-pick the Action Inbox commits in order.
+1. Fetch `main`, check it out detached, cherry-pick ERX commits in order.
    `featureFlags.js` collides with the unreleased Inaya Code switch: keep only the `FEATURE_ERX` lines. Then run `scripts/erx-register.mjs`, because the released version has one module less.
 2. Run the `erx-*` tests and a production build on exactly that commit.
 3. Check on the hosting, by name only, that `INTEGRATION_ENCRYPTION_KEY` and the scheduler key exist. Never open their values.
 4. Push to `main`. The hosting deploys it.
-5. Check: `/business` signs in; a normal company sees no Action Inbox; `/api/cron/actions` without its key answers 401; `/admin/actions` lists no company.
+5. Check: `/business` signs in; a normal company sees no ERX; `/api/cron/actions` without its key answers 401; `/admin/actions` lists no company.
 
 ## Rollback
 

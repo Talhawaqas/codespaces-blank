@@ -36,8 +36,8 @@ export const ADD_ONS = {
   qualityAtp: { name: "Quality control & available-to-promise", usd: 29, pkr: 5000, eur: 29, gbp: 25, planFeature: "qualityAtp", plans: ["professional", "business"] }, // owner decision 7 Dec 2026
   // Founder decision 22 Dec 2026: two levels, see src/lib/erx/levels.js. Not on sale: `forSale: false` keeps them out of every price list and
   // request until the pilot is done. The USD prices are approved; PKR, EUR and GBP still need the founder's OK before they go on sale.
-  actions: { name: "Action Inbox (stock, purchasing, sales, finance, tasks)", usd: 49, pkr: 8000, eur: 49, gbp: 42, plans: ["professional", "business"], forSale: false },
-  actionsPlus: { name: "Action Inbox Plus (every module, and rules that act within your limits)", usd: 99, pkr: 12000, eur: 99, gbp: 85, plans: ["professional", "business"], forSale: false },
+  actions: { name: "ERX (stock, purchasing, sales, finance, tasks)", usd: 49, pkr: 8000, eur: 49, gbp: 42, plans: ["professional", "business"], forSale: false },
+  actionsPlus: { name: "ERX Plus (every module, and rules that act within your limits)", usd: 99, pkr: 12000, eur: 99, gbp: 85, plans: ["professional", "business"], forSale: false },
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
 };
 for (const a of Object.values(ADD_ONS)) { a.plans ||= [ADD_ON_PLAN]; a.forSale ??= true; }
@@ -58,7 +58,7 @@ export function cleanAddOns(input, planId) {
     else if (src[k] === true) out[k] = true;
   }
   const hidden = Object.keys(out).find((k) => !ADD_ONS[k].forSale); if (hidden) return { error: `${ADD_ONS[hidden].name} isn't on sale yet.` };
-  if (out.actions && out.actionsPlus) return { error: "Action Inbox Plus already includes Action Inbox. Choose one of the two." };
+  if (out.actions && out.actionsPlus) return { error: "ERX Plus already includes ERX. Choose one of the two." };
   const PLAN_RANK = ["starter", "professional", "business", "enterprise"];
   for (const k of Object.keys(out)) {
     if (addOnForPlan(k, planId)) continue;

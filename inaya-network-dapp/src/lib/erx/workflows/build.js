@@ -1,4 +1,4 @@
-// src/lib/erx/workflows/build.js -- one way to connect a module to the Action Inbox: "this record needs someone".
+// src/lib/erx/workflows/build.js -- one way to connect a module to ERX: "this record needs someone".
 //
 // Most modules don't need a new engine, they need ONE hand-over that can't be lost or doubled: the module's own record shows
 // a problem, one internal task goes to the person responsible, and the case only counts as solved when the module's record

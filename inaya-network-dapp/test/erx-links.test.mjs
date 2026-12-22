@@ -1,4 +1,4 @@
-// test/erx-links.test.mjs -- every link of an Action Inbox rule opens a real screen, on a tab that screen has. Reads the source files.
+// test/erx-links.test.mjs -- every link of an ERX rule opens a real screen, on a tab that screen has. Reads the source files.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";

@@ -31,7 +31,7 @@ export const BUILTIN_FIELDS = [
   { key: "compliance_class", label: "Compliance class", type: "vocabulary", options: ["none", "gdpr", "hipaa", "sox", "pci", "other"], builtin: true },
   { key: "region", label: "Region / residency class", type: "vocabulary", options: ["any", "eu", "us", "uk", "apac", "me"], builtin: true },
   { key: "origin", label: "Origin / source", type: "text", builtin: true },
-  { key: "review_date", label: "Next review date", type: "date", builtin: true }, // read by the Action Inbox (documents.review_date)
+  { key: "review_date", label: "Next review date", type: "date", builtin: true }, // read by ERX (documents.review_date)
   { key: "legal_hold", label: "Legal hold", type: "boolean", builtin: true, readOnly: true },
   { key: "classification_source", label: "Classification source", type: "text", builtin: true, readOnly: true },
   { key: "classification_confidence", label: "Classification confidence", type: "number", builtin: true, readOnly: true },

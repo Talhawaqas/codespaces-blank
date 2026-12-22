@@ -49,7 +49,7 @@ export const FEATURES = [
   "FEATURE_QUALITY_ATP",
   // Inaya Code (private git hosting, Business + Enterprise): pilot-first, switched on by Inaya per company. Default off.
   "FEATURE_INAYA_CODE",
-  // Action Inbox (Inaya proposes, a person or an owner's rule decides, the normal service carries it out): pilot-first,
+  // ERX (Inaya proposes, a person or an owner's rule decides, the normal service carries it out): pilot-first,
   // switched on by Inaya per company. Default off. Each workflow inside it is off too until the company chooses a mode.
   "FEATURE_ERX",
 ];

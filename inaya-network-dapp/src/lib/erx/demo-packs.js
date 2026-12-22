@@ -1,4 +1,4 @@
-// src/lib/erx/demo-packs.js -- more fictional records for the demo company's Action Inbox, one pack per workflow family.
+// src/lib/erx/demo-packs.js -- more fictional records for the demo company's ERX, one pack per workflow family.
 // Every pack removes exactly what it made before, then builds it again from the same numbers, so "Restart" always gives
 // the same opening state. Runs only from seedStory (demo.js), which only runs in a demo copy.
 import { getOrgCollections } from "../orgs.js";

@@ -47,7 +47,7 @@ export async function GET(req) {
         // Manage Orders menu entry (server re-checks every call): only when the company is entitled.
         manageOrders: entitledFromOrg(org),
         inayaConnect: connectEntitledFromOrg(org),
-        // Action Inbox (pilot): menu entry only when Inaya switched it on for this company.
+        // ERX (pilot): menu entry only when Inaya switched it on for this company.
         erx: resolveFeature("FEATURE_ERX", org?.features, process.env, org?.plan || null, org || {}),
         opsRole: m.opsRole || null,
         // Restricted members work in their own portal (e.g. /ops); the Business OS client sends them there.

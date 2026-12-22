@@ -25,7 +25,7 @@ const SECTIONS = [
   ["/admin/status", "Public status page"],
   ["/admin/switchover", "Switch to Inaya (assisted)"],
   ["/admin/demo-company", "Demo company"],
-  ["/admin/actions", "Action Inbox pilots"],
+  ["/admin/actions", "ERX pilots"],
   ["/admin/billing", "Billing & invoices"],
   ["/admin/leads", "Leads (outreach)"],
   ["/admin/dataroom", "Data Room"],

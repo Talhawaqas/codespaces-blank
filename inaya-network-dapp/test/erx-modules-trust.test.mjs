@@ -1,4 +1,4 @@
-// test/erx-modules-trust.test.mjs -- security, recovery, approvals and proof in the Action Inbox (ERX SOW 2).
+// test/erx-modules-trust.test.mjs -- security, recovery, approvals and proof in ERX (ERX SOW 2).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ObjectId } from "mongodb";

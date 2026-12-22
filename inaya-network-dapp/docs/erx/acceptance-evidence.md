@@ -87,7 +87,7 @@ The milk shortage, from opening the program to the transfer request. Counted in 
 | | Screens | Clicks | Fields filled in |
 |---|---|---|---|
 | By hand | 5 | 6 | 4 |
-| Action Inbox | 2 | 2 | 0 |
+| ERX | 2 | 2 | 0 |
 
 By hand, the person also has to notice the shortage, look up sales one by one and do the sum. **Don't turn this into a time or money claim.** That needs a real company's numbers (see the pilot plan).
 

@@ -1,4 +1,4 @@
-// test/erx-modules-docs.test.mjs -- documents, sharing, signing and automations in the Action Inbox (ERX SOW 2).
+// test/erx-modules-docs.test.mjs -- documents, sharing, signing and automations in ERX (ERX SOW 2).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { suite, ago, ahead, onDay, id, company, uses } from "./_erx-fixtures.mjs";

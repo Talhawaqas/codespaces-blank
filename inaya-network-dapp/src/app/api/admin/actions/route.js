@@ -1,4 +1,4 @@
-// /api/admin/actions -- Action Inbox pilots, for Inaya only (admin session). See src/lib/erx/pilot.js and docs/erx/runbook.md.
+// /api/admin/actions -- ERX pilots, for Inaya only (admin session). See src/lib/erx/pilot.js and docs/erx/runbook.md.
 //   GET                                                       -> companies that take part, with their health and volume
 //   GET ?company=<id or owner email>&q=<number>               -> one action by its number or the number of its record
 //   POST { company, enabled, agreedBy? }                      -> starts or ends a company's part in the pilot

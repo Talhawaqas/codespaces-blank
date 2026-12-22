@@ -1,8 +1,8 @@
-// src/lib/erx/levels.js -- which part of the Action Inbox a company has (founder decision 22 Dec 2026; not on sale yet).
+// src/lib/erx/levels.js -- which part of ERX a company has (founder decision 22 Dec 2026; not on sale yet).
 //
-//   core   Action Inbox ($49 add-on on Professional and Business): stock, purchasing, sales, finance and tasks. A person approves
+//   core   ERX ($49 add-on on Professional and Business): stock, purchasing, sales, finance and tasks. A person approves
 //          every action.
-//   plus   Action Inbox Plus ($99 add-on; part of Enterprise): every module in the company's package, and rules that may act by
+//   plus   ERX Plus ($99 add-on; part of Enterprise): every module in the company's package, and rules that may act by
 //          themselves inside the owner's limits.
 //
 // A pilot company (Inaya switched FEATURE_ERX on for it) has everything until it buys one of the two. The switch itself is a
@@ -16,4 +16,4 @@ export const mayActAlone = (org) => erxLevel(org) === "plus";
 export const inLevel = (org, module) => mayActAlone(org) || CORE_MODULES.has(module);
 /** Once it is on sale, Enterprise can switch it on itself. Until then only Inaya can, for a pilot. */
 export const maySwitchOn = (org) => !!ADD_ONS.actionsPlus.forSale && (org?.plan === "enterprise" || !!bought(org));
-export const PLUS_ONLY = "Letting a rule act by itself is part of Action Inbox Plus. A person approves every action in your package.";
+export const PLUS_ONLY = "Letting a rule act by itself is part of ERX Plus. A person approves every action in your package.";

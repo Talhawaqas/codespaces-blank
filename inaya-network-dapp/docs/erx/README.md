@@ -1,6 +1,6 @@
-# Action Inbox (working name: ERX)
+# ERX (Enterprise Resource Execution)
 
-The part of Inaya Business OS that finds a problem in a company's own records, proposes one exact step, and carries it out after a person approves it, or by a rule the owner made. "ERX" is only used inside this folder and in code. Customers see **Inaya Business OS** and **Action Inbox**.
+The part of Inaya Business OS that finds a problem in a company's own records, proposes one exact step, and carries it out after a person approves it, or by a rule the owner made. Customers see **ERX** inside **Inaya Business OS** (founder decision, 22 December 2026). **Action Inbox** is only the first tab of ERX, where people approve.
 
 | Document | What it answers |
 |---|---|

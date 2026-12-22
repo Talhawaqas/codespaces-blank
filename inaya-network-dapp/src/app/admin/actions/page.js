@@ -1,6 +1,6 @@
 "use client";
 
-// app/admin/actions/page.js -- Action Inbox pilots: who takes part, what needs attention, and one action by its number.
+// app/admin/actions/page.js -- ERX pilots: who takes part, what needs attention, and one action by its number.
 import { useCallback, useEffect, useState } from "react";
 
 const input = "bg-black/30 border border-white/10 rounded px-2 py-1.5 text-white text-[12px] w-full"; const btn = "px-3 py-1.5 rounded text-[12px] font-bold disabled:opacity-40"; const primary = `${btn} bg-[#22d3ee] text-black`; const ghost = `${btn} border border-white/15 text-[#cbd5e1] hover:bg-white/5`;
@@ -14,7 +14,7 @@ export default function AdminActionsPage() {
   const act = async (fn, done) => { setErr(""); setMsg(""); setBusy(true); try { const r = await fn(); if (done) setMsg(done(r)); await load(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   return (
     <div className="space-y-6 max-w-4xl">
-      <div><h1 className="text-xl font-black text-white">Action Inbox pilots</h1><p className={`${mu} mt-1`}>Starting a pilot only makes the Action Inbox appear for that company. Every workflow stays off until its owner turns it on. You see counts and states here, never the company&apos;s records.</p></div>
+      <div><h1 className="text-xl font-black text-white">ERX pilots</h1><p className={`${mu} mt-1`}>Starting a pilot only makes ERX appear for that company. Every workflow stays off until its owner turns it on. You see counts and states here, never the company&apos;s records.</p></div>
       {err && <p className="text-red-300 text-[12px]" role="alert">{err}</p>}{msg && <p className="text-emerald-300 text-[12px]" role="status">{msg}</p>}
       <form className={card} onSubmit={(e) => { e.preventDefault(); act(() => api("", { ...n, enabled: true }), (r) => { setN({ company: "", agreedBy: "" }); return `${r.company.name} takes part now.`; }); }}>
         <h2 className="text-white font-bold text-sm">Start a pilot</h2>

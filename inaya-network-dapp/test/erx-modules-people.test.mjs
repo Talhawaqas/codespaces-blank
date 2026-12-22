@@ -1,4 +1,4 @@
-// test/erx-modules-people.test.mjs -- people, payroll and everyday work in the Action Inbox (ERX SOW 2, 6 "Staff operations").
+// test/erx-modules-people.test.mjs -- people, payroll and everyday work in ERX (ERX SOW 2, 6 "Staff operations").
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ObjectId } from "mongodb";

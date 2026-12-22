@@ -1,4 +1,4 @@
-// test/erx-demo.test.mjs -- the demo story of the Action Inbox and its API (ERX SOW 5, 7, 9). Needs TEST_MONGODB_URI.
+// test/erx-demo.test.mjs -- the demo story of ERX and its API (ERX SOW 5, 7, 9). Needs TEST_MONGODB_URI.
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 const { buildDemo, presenterReset, removeDemo } = await import("../src/lib/demoCompany.js");

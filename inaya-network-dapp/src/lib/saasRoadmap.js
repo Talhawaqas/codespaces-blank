@@ -1366,14 +1366,15 @@ export const ROADMAP_STAGES = [
   },
   {
     number: 55,
-    title: "Action Inbox: Problems Found in Your Records, Fixed After You Approve",
+    title: "ERX (Enterprise Resource Execution): Problems Found in Your Records, Fixed After You Approve",
     status: ROADMAP_STATUS.IN_PROGRESS,
-    description: "Inaya looks through a company's own records, finds what needs attention, shows the numbers behind it and prepares one step. A person approves, and Inaya creates the record in the right module and follows it to the result. Example: a branch will run out of milk before the supplier can deliver, so Inaya proposes a transfer from the main warehouse.",
+    description: "ERP records your business. ERX helps run it. Inaya looks through a company's own records, finds what needs attention, shows the numbers behind it and prepares one step. A person approves, and Inaya creates the record in the right module and follows it to the result. Example: a branch will run out of milk before the supplier can deliver, so Inaya proposes a transfer from the main warehouse.",
     securityStatement: "Switched off for every company. Approval uses the approver's own permissions, and stock, limits and permissions are read again just before anything is created. Sending and receiving stock, supplier orders, payments, payroll and access changes always need a person. Every decision is in the company's audit trail.",
     groups: [
-      { title: "Built and tested", items: ["Branch shortages: a transfer from another branch first, then a draft purchase request in whole packs", "Bank lines matched to one invoice, with unclear lines left for a person", "Paid web orders and customer orders nobody has started, and shifts without enough people", "Rules for 93 of the 94 modules, each with its own automated test"] },
+      { title: "Built and tested", items: ["Branch shortages: a transfer from another branch first, then a draft purchase request in whole packs", "Bank lines matched to one invoice, with unclear lines left for a person", "Paid web orders and customer orders nobody has started, and shifts without enough people", "Rules for 93 of the 94 modules, each with its own automated test. Most open a task for the right person; four do the work after approval"] },
       { title: "Control", items: ["Four settings per workflow: observe only, recommend, approve, or act by itself within limits the owner sets", "Only a request to move stock between branches can run by itself", "Pause one workflow or stop everything at once", "Measures: accepted, dismissed and why, held back, and what was asked for against what arrived"] },
       { title: "Still to do", items: ["A pilot with one company that agrees: first watching, then approving", "Inaya Code, which first needs its own server"] },
+      { title: "Planned next", items: ["More work done after approval, not only a task: supplier orders, invoice reminders, order packing and shift cover", "Alerts by phone, email and WhatsApp, and approval through the AI assistant", "More steps an owner may allow within limits: customer reminders, small supplier orders and exact bank matches", "One approval for a whole process, from shortage to supplier order, delivery and bill"] },
     ],
     notes: "In testing, December 2026. It runs in our demo company with fictional data. No customer uses it yet, and it isn't on sale.",
   },

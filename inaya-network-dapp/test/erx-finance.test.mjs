@@ -1,4 +1,4 @@
-// test/erx-finance.test.mjs -- bank reconciliation through the Action Inbox (ERX SOW 6 "Finance reconciliation", 8 "End-to-end finance").
+// test/erx-finance.test.mjs -- bank reconciliation through ERX (ERX SOW 6 "Finance reconciliation", 8 "End-to-end finance").
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { setup, makeOrg, cleanup, c, bc } from "./_bookkeeper-fixtures.mjs";

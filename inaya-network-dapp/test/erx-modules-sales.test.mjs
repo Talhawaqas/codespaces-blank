@@ -1,4 +1,4 @@
-// test/erx-modules-sales.test.mjs -- sales and customer modules in the Action Inbox (ERX SOW 2, 6 "Sales fulfillment").
+// test/erx-modules-sales.test.mjs -- sales and customer modules in ERX (ERX SOW 2, 6 "Sales fulfillment").
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { suite, ago, ahead, onDay, id, company, turnOn, proposals, uses } from "./_erx-fixtures.mjs";

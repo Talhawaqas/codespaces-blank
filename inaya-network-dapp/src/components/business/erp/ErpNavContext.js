@@ -61,7 +61,7 @@ export function useNavRecord() {
   return useContext(ErpNavContext).record || null;
 }
 
-/** The line, row or card on the screen that shows this text, or null. Never the Action Inbox strip, a form field or the menu. */
+/** The line, row or card on the screen that shows this text, or null. Never the ERX strip, a form field or the menu. */
 export function lineWith(text, root = document.querySelector("main") || document.body) {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
   while ((n = walk.nextNode())) {
