@@ -5,10 +5,12 @@
 // `detect` reads the company's own records and never writes. With ctx.caseKey it answers for that one case, which is how a
 // case is checked again right before anything is done, and how the outcome is confirmed afterwards.
 import { planAllows } from "../planGates.js";
+import { resolveFeature } from "../featureFlags.js";
 import { shortage, shortfall } from "./workflows/stock.js";
 import { bankMatch, unmatched, overdue } from "./workflows/finance.js";
+import { SALES } from "./workflows/sales.js";
 
-export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue];
+export const WORKFLOWS = [shortage, shortfall, bankMatch, unmatched, overdue, ...SALES];
 const BY_KEY = new Map(WORKFLOWS.map((w) => [w.key, w]));
 if (BY_KEY.size !== WORKFLOWS.length) throw new Error("Two workflows share a key.");
 export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;
@@ -16,7 +18,7 @@ export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;
 /** The same gates that decide whether the company has the module at all: package, paid add-on, business type. */
 export function availableFor(wf, org) {
   if (wf.entitlement && !planAllows(org, wf.entitlement)) return false;
-  if (wf.feature && org?.features?.[wf.feature] !== true) return false;
+  if (wf.feature && !resolveFeature(wf.feature, org?.features, process.env, org?.plan || null, org || {})) return false;
   if (wf.vertical && ![].concat(wf.vertical).includes(org?.vertical || "general")) return false;
   return true;
 }

@@ -13,6 +13,7 @@ import { confirmMatch, findConfirmation, proposeSettlements } from "../bookkeepe
 import { createTransfer, findTransferByOperation } from "../stock-control/transfers.js";
 import { requestFromRecommendation } from "../stock-control/replenish.js";
 import { createTaskFromProposal } from "../ai-record-creation.js";
+import { allowedLocation } from "../workforce/scope.js";
 import { ccol, oid, sid, fail, nowIso, memberByEmail } from "./store.js";
 
 const isId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
@@ -46,11 +47,12 @@ const derived = (s) => new ObjectId(createHash("sha256").update(s).digest("hex")
 const dup = (e) => { if (e?.code !== 11000) throw e; };
 
 /** Who gets a follow-up: the person named on the record, else the first member with the right role, else the owner. */
-export async function responsible({ orgId, email = null, can = null, departmentId = null }) {
-  const { orgMembers } = await getOrgCollections(); const fits = (m) => m && (!can || can(m)) && (!departmentId || canAccessDepartment(m, departmentId));
+export async function responsible({ orgId, email = null, can = null, departmentId = null, warehouseId = null }) {
+  const { orgMembers } = await getOrgCollections(); const fits = (m) => m && (!can || can(m)) && (!departmentId || canAccessDepartment(m, departmentId)) && (!warehouseId || allowedLocation(m, warehouseId));
   const named = await memberByEmail(orgId, email); if (fits(named)) return named.email;
   const all = await orgMembers.find({ orgId: oid(orgId), status: "active" }).sort({ joinedAt: 1, _id: 1 }).limit(500).toArray();
-  // a person with the role itself comes before owners and admins, who can do everything
+  // a person at that branch comes first, then one with the role itself; owners and admins, who can do everything, come last
+  const there = warehouseId ? all.find((m) => !canManageOrg(m) && fits(m) && (m.locationIds || []).some((id) => sid(id) === sid(warehouseId))) : null; if (there) return there.email;
   return (all.find((m) => !canManageOrg(m) && can && fits(m)) || all.find((m) => m.role === "owner") || all.find(canManageOrg) || null)?.email || null;
 }
 
@@ -129,10 +131,30 @@ export const ACTIONS = {
     },
   },
 
+  // A prepared message: always a DRAFT, always limited to people who agreed to emails. The campaign owner edits, submits and sends it.
+  "campaign.draft": {
+    label: "Prepare a campaign draft", record: "campaign draft",
+    validate: shape({ name: (v) => str(v, 120), useCase: (v) => str(v, 40), templateKey: (v) => /^[a-z_]{3,40}$/.test(v), audience: (v) => !!v && typeof v === "object" && v.consentedOnly === true && Object.keys(v).every((k) => ["atRisk", "consentedOnly"].includes(k)) }),
+    async execute({ orgId, membership, actorEmail, args, operationId, origin }) {
+      const C = await import("../engagement/campaigns.js"); const r = await C.createCampaign({ orgId, membership, actorEmail, name: args.name, useCase: args.useCase, templateId: `starter:${args.templateKey}`, operationId, origin }); if (r.error) return r;
+      if (!r.campaign.audience) { const u = await C.updateCampaign({ orgId, membership, actorEmail, campaignId: r.campaign.id, updates: { audience: { rules: args.audience } } }); if (u.error) return u; }
+      return { receipt: this.toReceipt({ _id: r.campaign.id, createdAt: r.campaign.createdAt }), duplicate: !!r.duplicate };
+    },
+    toReceipt: (d) => ({ ...receipt("CAMPAIGN", d._id, `Draft ${sid(d._id).slice(-6).toUpperCase()}`, { view: "campaigns", section: "campaigns", id: sid(d._id) }), createdAt: d.createdAt }),
+    async doc(orgId, q) { const { engagementCollections } = await import("../engagement/store.js"); return (await engagementCollections()).marketing.findOne({ orgId: oid(orgId), kind: "campaign", ...q }, { projection: { blocks: 0 } }); },
+    // a draft without its audience isn't finished: recovery then runs the same command again, which completes the same draft
+    async find({ orgId, operationId }) { const d = await this.doc(orgId, { operationId: String(operationId) }); return d?.audience ? this.toReceipt(d) : null; },
+    async read({ orgId, receipt: rc }) {
+      const d = await this.doc(orgId, { _id: oid(rc.id) }); if (!d) return { state: "MISSING", label: "Draft deleted", detail: "The campaign draft was deleted. Nothing was sent.", closed: true, ok: false };
+      const [label, detail] = { DRAFT: ["Draft ready", "Waiting for the campaign owner to edit and submit it. Nothing was sent."], PENDING_APPROVAL: ["Waiting for approval", "Submitted. An approver decides before anything is sent."], SCHEDULED: ["Scheduled", "Approved and scheduled by a person."], SENDING: ["Being sent", "Approved by a person and going out now."], SENT: ["Sent", `Sent to ${d.stats?.sent ?? 0} customers after approval.`], CANCELLED: ["Cancelled", "The campaign was cancelled. Nothing more is sent."] }[d.status] || [d.status, ""];
+      return { state: d.status, label, detail, closed: ["SENT", "CANCELLED"].includes(d.status), ok: d.status === "SENT", by: d.approval?.decidedBy || d.updatedBy || d.createdBy };
+    },
+  },
+
   // The hand-over used by most modules: ONE internal task for the responsible person, linked to the record it is about.
   "task.open": {
     label: "Open a task", record: "task", holdsCase: true,
-    validate: shape({ title: (v) => str(v, 200), description: optional((v) => str(v, 1500)), assigneeEmail: optional((v) => str(v, 254)), departmentId: optional(isId), dueDate: optional((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)), priority: (v) => ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(v), private: (v) => typeof v === "boolean" }),
+    validate: shape({ title: (v) => str(v, 200), description: optional((v) => str(v, 1500)), assigneeEmail: optional((v) => str(v, 254)), departmentId: optional(isId), dueDate: optional((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)), dueInDays: optional((v) => Number.isInteger(v) && v >= 0 && v <= 365), priority: (v) => ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(v), private: (v) => typeof v === "boolean" }),
     async execute({ orgId, actorEmail, args, operationId, origin }) {
       const project = await followUpProject({ orgId, departmentId: args.departmentId, actorEmail });
       let assignee = args.assigneeEmail || null; const m = await memberByEmail(orgId, assignee);
@@ -144,7 +166,7 @@ export const ACTIONS = {
       return this.make({ orgId, project, assignee, actorEmail, args, operationId, origin });
     },
     async make({ orgId, project, assignee, actorEmail, args, operationId, origin }) {
-      const r = await createTaskFromProposal({ orgId, projectId: project._id, title: args.title, description: args.description, priority: args.priority, assigneeEmail: assignee, dueDate: args.dueDate, actorEmail, operationId, origin, visibility: args.private ? "PRIVATE" : null, via: "approved action" });
+      const r = await createTaskFromProposal({ orgId, projectId: project._id, title: args.title, description: args.description, priority: args.priority, assigneeEmail: assignee, dueDate: args.dueDate || (Number.isInteger(args.dueInDays) ? new Date(Date.now() + args.dueInDays * 86400000).toISOString().slice(0, 10) : null), actorEmail, operationId, origin, visibility: args.private ? "PRIVATE" : null, via: "approved action" });
       if (r.error) return r; return { receipt: this.toReceipt(r.task), duplicate: !!r.duplicate };
     },
     toReceipt: (t) => ({ ...receipt("TASK", t._id, `Task ${sid(t._id).slice(-6).toUpperCase()}`, { view: "tasks", section: null, id: sid(t._id) }), createdAt: t.createdAt, assignee: t.assigneeEmail || null }),

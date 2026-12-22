@@ -21,6 +21,9 @@ import { policyFor, policyStamp, policyObjections, reserveAllowance, releaseAllo
 export const WAITING = ["OPEN", "REVIEW", "SHADOW"];
 export const LEASE_MS = 2 * 60 * 1000, COMMAND_TIMEOUT_MS = 25 * 1000, MAX_ATTEMPTS = 3;
 const SNOOZE_HOURS = 24, EXPIRE_HOURS = 24;
+/** At most this many undecided actions per workflow, so switching one on in a company with years of records doesn't flood people.
+ *  The rest isn't lost: it is found again as soon as there is room. */
+export const MAX_WAITING = 100;
 export const DISMISS_REASONS = { NOT_NEEDED: "Not needed", WRONG_DATA: "The information is wrong", HANDLED: "Already handled another way", WRONG_AMOUNT: "Wrong amount or choice", TIMING: "Not now", OTHER: "Another reason" };
 const event = (by, what, detail = null) => ({ at: nowIso(), by: by || SYSTEM_ACTOR, event: what, ...(detail ? { detail: clean(detail, 400) } : {}) });
 const orgDoc = async (orgId) => { const { orgs } = await getOrgCollections(); return orgs.findOne({ _id: oid(orgId) }); };
@@ -74,8 +77,11 @@ async function supersede({ orgId, wf, settings, old, finding, edit = null, by = 
   return next;
 }
 
+/** Checked again and nothing changed: the same version stays valid for another period from this check. */
+const stillTrue = (c, wf, p, now) => c.updateOne({ _id: p._id, xStatus: { $in: WAITING } }, { $set: { lastSeenAt: now.toISOString(), expiresAt: new Date(now.getTime() + (wf.expireHours || EXPIRE_HOURS) * 3600000).toISOString() } });
+
 /** Records one finding. Returns { action: created|unchanged|replaced|snoozed|busy, proposal }. */
-async function record({ orgId, wf, settings, finding, now }) {
+async function record({ orgId, wf, settings, finding, now, room = Infinity }) {
   const c = await col(); const o = oid(orgId); const mode = workflowSettings(settings, wf.key).mode;
   const open = await c.findOne({ orgId: o, xKey: caseXKey(wf, finding.caseKey) });
   if (!open) {
@@ -84,6 +90,7 @@ async function record({ orgId, wf, settings, finding, now }) {
     if (dismissed && hashOf({ c: dismissed.command }) === hashOf({ c: finding.command || null })) return { action: "snoozed" };
     // the created task is finished but the situation is still there: don't open a second one straight away
     const done = wf.recheckHours ? await c.findOne({ orgId: o, kind: K.proposal, workflow: wf.key, caseKey: finding.caseKey, xStatus: "CLOSED", quietUntil: { $gt: now.toISOString() } }) : null; if (done) return { action: "snoozed" };
+    if (room <= 0) return { action: "held" };
     const p = await insertVersion({ orgId, wf, settings, finding, mode, now }); if (!p) return { action: "busy" };
     await auditAction({ orgId, recordId: p._id, action: p.xStatus === "SHADOW" ? "ACTION_OBSERVED" : "ACTION_PROPOSED", newState: p.xStatus, metadata: { number: p.number, workflow: wf.key, rule: wf.rule, source: p.source?.type || null, sourceId: p.source?.id || null } });
     return { action: "created", proposal: p, policy: st.policy };
@@ -91,10 +98,10 @@ async function record({ orgId, wf, settings, finding, now }) {
   if (!WAITING.includes(open.xStatus)) return { action: "busy", proposal: open };
   if (open.edit && wf.edit) {
     const cur = await currentFinding({ orgId, wf, settings, caseKey: open.caseKey, edit: open.edit, now });
-    if (cur.finding) { const s2 = await stamp({ orgId, wf, settings, finding: cur.finding }); if (s2.fingerprint === open.fingerprint) { await c.updateOne({ _id: open._id }, { $set: { lastSeenAt: now.toISOString() } }); return { action: "unchanged", proposal: open }; } }
+    if (cur.finding) { const s2 = await stamp({ orgId, wf, settings, finding: cur.finding }); if (s2.fingerprint === open.fingerprint) { await stillTrue(c, wf, open, now); return { action: "unchanged", proposal: open }; } }
   } else {
     const st = await stamp({ orgId, wf, settings, finding });
-    if (st.fingerprint === open.fingerprint && open.xStatus === stateFor(mode, finding)) { await c.updateOne({ _id: open._id }, { $set: { lastSeenAt: now.toISOString() } }); return { action: "unchanged", proposal: open, policy: st.policy }; }
+    if (st.fingerprint === open.fingerprint && open.xStatus === stateFor(mode, finding)) { await stillTrue(c, wf, open, now); return { action: "unchanged", proposal: open, policy: st.policy }; }
   }
   const next = await supersede({ orgId, wf, settings, old: open, finding, mode, why: open.edit ? "The records changed after a manager edited this." : "The records or the rules changed.", now });
   return next ? { action: "replaced", proposal: next } : { action: "busy" };
@@ -105,7 +112,7 @@ async function record({ orgId, wf, settings, finding, now }) {
 export async function scanCompany({ orgId, workflows = null, now = new Date(), heartbeat = null, budget = 400 }) {
   await ensureErxIndexes(); const { isFeatureEnabled } = await import("../featureFlags.js"); if (!(await isFeatureEnabled("FEATURE_ERX", orgId))) return { skipped: "off" };
   const org = await orgDoc(orgId); if (!org) return { skipped: "no company" };
-  const settings = await getErxSettings(orgId); const out = { created: 0, replaced: 0, unchanged: 0, withdrawn: 0, expired: 0, executed: 0, checked: 0, errors: [], byWorkflow: {} }; const c = await col();
+  const settings = await getErxSettings(orgId); const out = { created: 0, replaced: 0, unchanged: 0, held: 0, withdrawn: 0, expired: 0, executed: 0, checked: 0, errors: [], byWorkflow: {} }; const c = await col();
   out.recovered = await recoverCompany({ orgId, now });
   out.tracked = await trackCompany({ orgId, now });
   if (settings.stop?.on) return { ...out, skipped: "stopped" };
@@ -115,12 +122,13 @@ export async function scanCompany({ orgId, workflows = null, now = new Date(), h
     if (heartbeat) await heartbeat();
     try {
       const cur = await c.findOne({ orgId: oid(orgId), xKey: `cursor:${wf.key}` }); const ctx = await contextFor({ orgId, wf, settings, now, cursor: cur?.cursor || null, limit: Math.min(budget, wf.batch || 200) });
-      const r = await wf.detect(ctx); const seen = new Set(); const n = { found: r.findings.length, created: 0, executed: 0 };
+      const r = await wf.detect(ctx); const seen = new Set(); const n = { found: r.findings.length, created: 0, executed: 0, held: 0 };
+      let room = MAX_WAITING - (r.findings.length ? await c.countDocuments({ orgId: oid(orgId), kind: K.proposal, workflow: wf.key, xStatus: { $in: WAITING } }) : 0);
       for (const f of r.findings) {
         if (seen.has(f.caseKey)) continue; seen.add(f.caseKey);
         if (w.locations?.length && (f.warehouseIds || []).some((id) => !w.locations.includes(sid(id)))) continue;
         const bad = f.command ? await validateCommand({ orgId, command: f.command }) : null; if (bad) { out.errors.push(`${wf.key}: ${bad}`); continue; }
-        const x = await record({ orgId, wf, settings, finding: f, now }); if (out[x.action] !== undefined) out[x.action]++; if (x.action === "created") n.created++;
+        const x = await record({ orgId, wf, settings, finding: f, now, room }); if (out[x.action] !== undefined) out[x.action]++; if (x.action === "created") { n.created++; room--; } if (x.action === "held") n.held++;
         if (x.proposal && x.proposal.xStatus === "OPEN" && w.mode === "POLICY" && wf.delegable && ["created", "replaced", "unchanged"].includes(x.action)) { const e = await tryPolicy({ orgId, wf, proposal: x.proposal, finding: f, now }); if (e?.executed) { out.executed++; n.executed++; } }
       }
       // cases that were open but are no longer true: check each one itself, then withdraw it
@@ -130,7 +138,7 @@ export async function scanCompany({ orgId, workflows = null, now = new Date(), h
         else if (p.expiresAt <= now.toISOString()) { if (await closeWaiting(p, "EXPIRED", { what: "EXPIRED" })) out.expired++; }
         else if (st.finding) { const x = await record({ orgId, wf, settings, finding: st.finding, now }); if (out[x.action] !== undefined) out[x.action]++; }
       }
-      const upd = { $set: { cursor: r.nextCursor || null, lastScanAt: now.toISOString(), highWaterAt: r.findings.map((f) => f.eventAt).filter(Boolean).sort().at(-1) || cur?.highWaterAt || null, updatedAt: nowIso() }, $inc: { scans: 1, checked: r.checked ?? r.findings.length }, $setOnInsert: { orgId: oid(orgId), kind: K.cursor, xKey: `cursor:${wf.key}`, workflow: wf.key } };
+      const upd = { $set: { cursor: r.nextCursor || null, held: n.held, lastScanAt: now.toISOString(), highWaterAt: r.findings.map((f) => f.eventAt).filter(Boolean).sort().at(-1) || cur?.highWaterAt || null, updatedAt: nowIso() }, $inc: { scans: 1, checked: r.checked ?? r.findings.length }, $setOnInsert: { orgId: oid(orgId), kind: K.cursor, xKey: `cursor:${wf.key}`, workflow: wf.key } };
       await c.updateOne({ orgId: oid(orgId), xKey: `cursor:${wf.key}` }, upd, { upsert: true }).catch((e) => { if (!isKeyConflict(e)) throw e; });
       out.checked += r.checked ?? r.findings.length; out.byWorkflow[wf.key] = n;
     } catch (e) { console.error("action scan failed:", wf.key, e?.name || "error"); out.errors.push(`${wf.key}: ${clean(e?.message, 120)}`); }
@@ -322,8 +330,12 @@ async function trackOne({ orgId, p, now = new Date() }) {
   if (action.holdsCase && wf) {
     // a task is only a means: the result counts when the record it was about is in order again
     const cur = wf.confirmBy === "person" ? { finding: true } : await currentFinding({ orgId, wf, settings: await getErxSettings(orgId), caseKey: p.caseKey, now });
-    if (!cur.finding) { outcome = { ...outcome, state: "ACHIEVED", label: "Done and checked", detail: seen.ok ? "The task is done and the record is in order." : "The record is in order again.", achieved: true }; closed = true; }
-    else if (seen.ok && wf.confirmBy === "person") { outcome = { ...outcome, state: "CONFIRMED", label: "Confirmed by a person", detail: `${seen.by || "The assignee"} finished the review.`, achieved: true }; closed = true; quietUntil = new Date(now.getTime() + (wf.recheckHours || 168) * 3600000).toISOString(); }
+    if (!cur.finding) {
+      // a deleted or cancelled record isn't a success, so the workflow may say why the case is over
+      const why = wf.resolution ? await wf.resolution(await contextFor({ orgId, wf, settings: await getErxSettings(orgId), caseKey: p.caseKey, now })) : null;
+      outcome = why ? { ...outcome, ...why } : { ...outcome, state: "ACHIEVED", label: "Done and checked", detail: seen.ok ? "The task is done and the record is in order." : "The record is in order again.", achieved: true }; closed = true;
+    }
+    else if (seen.ok && ["person", "either"].includes(wf.confirmBy)) { outcome = { ...outcome, state: "CONFIRMED", label: "Confirmed by a person", detail: `${seen.by || "The assignee"} finished the review.`, achieved: true }; closed = true; quietUntil = new Date(now.getTime() + (wf.recheckHours || 168) * 3600000).toISOString(); }
     else if (seen.closed) { outcome = { ...outcome, state: seen.ok ? "NOT_FIXED" : seen.state, label: seen.ok ? "Task done, but not fixed" : seen.label, detail: seen.ok ? "The task was marked done, but the record still shows the same problem." : seen.detail, achieved: false }; closed = true; quietUntil = new Date(now.getTime() + (wf.recheckHours || 24) * 3600000).toISOString(); }
   }
   const changed = p.outcome?.state !== outcome.state;

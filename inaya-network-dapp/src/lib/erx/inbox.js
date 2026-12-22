@@ -31,7 +31,9 @@ export function proposalView(p, m, settings, { full = false } = {}) {
 }
 
 export async function inbox({ orgId, membership, tab = "waiting", module = null, limit = 100 }) {
-  const c = await ccol(); const settings = await getErxSettings(orgId); const base = { orgId: oid(orgId), kind: K.proposal, ...(module ? { module: String(module) } : {}) };
+  const c = await ccol(); const settings = await getErxSettings(orgId); const me = String(membership.email || "").toLowerCase();
+  // only workflows this person has a role for, and personal actions only for the person they are about
+  const base = { orgId: oid(orgId), kind: K.proposal, workflow: { $in: WORKFLOWS.filter((w) => w.audience(membership)).map((w) => w.key) }, $or: [{ viewers: null }, { viewers: me }], ...(module ? { module: String(module) } : {}) };
   const states = TABS[tab] || TABS.waiting; const rows = (await c.find({ ...base, xStatus: { $in: states } }, { projection: { evidence: 0, history: 0, workings: 0, alternatives: 0 } }).sort({ updatedAt: -1 }).limit(400).toArray()).filter((p) => visibleTo(membership, p));
   if (tab === "waiting") rows.sort((a, b) => (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || (a.detectedAt < b.detectedAt ? -1 : 1));
   const all = await c.find({ ...base, xStatus: { $in: [...TABS.waiting, ...TABS.tracking, ...TABS.observed] } }, { projection: { xStatus: 1, workflow: 1, warehouseIds: 1, departmentId: 1, viewers: 1, module: 1, sensitive: 1 } }).limit(2000).toArray(); const counts = { waiting: 0, tracking: 0, observed: 0 }; const modules = {};
@@ -58,7 +60,7 @@ export async function settingsView({ orgId, membership }) {
   const s = await getErxSettings(orgId); const org = await orgOf(orgId); const { warehouses } = await getOrgCollections(); const c = await ccol(); const cursors = new Map((await c.find({ orgId: oid(orgId), kind: K.cursor }).toArray()).map((x) => [x.workflow, x]));
   return { stop: s.stop, policyManagers: s.policyManagers, version: s.version, canManage: canManageOrg(membership), isOwner: membership.role === "owner", canSetRules: canSetPolicies(membership, s), modes: MODES,
     branches: (await warehouses.find({ orgId: oid(orgId) }, { projection: { name: 1 } }).sort({ name: 1 }).toArray()).map((w) => ({ id: sid(w._id), name: w.name })),
-    workflows: WORKFLOWS.filter((w) => availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); return { key: w.key, module: w.module, label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, delegable: !!w.delegable, mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null }; }) };
+    workflows: WORKFLOWS.filter((w) => availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); return { key: w.key, module: w.module, label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, delegable: !!w.delegable, mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null, held: cursors.get(w.key)?.held || 0 }; }) };
 }
 
 /** Modes, pauses and scope. Owner or admin; letting a rule act by itself needs someone who may set rules. */
