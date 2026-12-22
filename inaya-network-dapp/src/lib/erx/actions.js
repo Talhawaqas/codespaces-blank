@@ -15,6 +15,9 @@ import { requestFromRecommendation } from "../stock-control/replenish.js";
 import { createTaskFromProposal } from "../ai-record-creation.js";
 import { allowedLocation } from "../workforce/scope.js";
 import { ccol, oid, sid, fail, nowIso, memberByEmail } from "./store.js";
+import { companyZone } from "./policies.js";
+import { addDays } from "./shortage.js";
+import { zonedDateKey } from "../engagement/time.js";
 
 const isId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
 const str = (v, max = 200) => typeof v === "string" && v.length > 0 && v.length <= max;
@@ -168,7 +171,7 @@ export const ACTIONS = {
       return this.make({ orgId, project, assignee, actorEmail, args, operationId, origin });
     },
     async make({ orgId, project, assignee, actorEmail, args, operationId, origin }) {
-      const r = await createTaskFromProposal({ orgId, projectId: project._id, title: args.title, description: args.description, priority: args.priority, assigneeEmail: assignee, dueDate: args.dueDate || (Number.isInteger(args.dueInDays) ? new Date(Date.now() + args.dueInDays * 86400000).toISOString().slice(0, 10) : null), actorEmail, operationId, origin, visibility: args.private ? "PRIVATE" : null, via: "approved action" });
+      const r = await createTaskFromProposal({ orgId, projectId: project._id, title: args.title, description: args.description, priority: args.priority, assigneeEmail: assignee, dueDate: args.dueDate || (Number.isInteger(args.dueInDays) ? addDays(zonedDateKey(new Date(), await companyZone(orgId)), args.dueInDays) : null), actorEmail, operationId, origin, visibility: args.private ? "PRIVATE" : null, via: "approved action" });
       if (r.error) return r; return { receipt: this.toReceipt(r.task), duplicate: !!r.duplicate };
     },
     toReceipt: (t) => ({ ...receipt("TASK", t._id, `Task ${sid(t._id).slice(-6).toUpperCase()}`, { view: "tasks", section: null, id: sid(t._id) }), createdAt: t.createdAt, assignee: t.assigneeEmail || null }),

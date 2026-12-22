@@ -10,7 +10,9 @@ import { WORKFLOWS, availableFor } from "../src/lib/erx/registry.js";
 import { ADD_ONS, addOnCatalogue, cleanAddOns, addOnsPrice, upgradeHint, addOnForPlan } from "../src/lib/addOns.js";
 import { resolveFeature, isFeatureEnabled } from "../src/lib/featureFlags.js";
 import { NAV_ITEMS } from "../src/lib/navigation/navItems.js";
-uses("hr_leave_requests", "invoices");
+import { ccol } from "../src/lib/erx/store.js";
+import { KINDS } from "../src/lib/commerce/store.js";
+uses("calendar_records");
 
 suite([], { more() {
   test("prices are fixed but nothing is on sale: not in a price list, not in a request, for any package or currency", () => {
@@ -38,4 +40,19 @@ suite([], { more() {
     await turnOn(s, "tasks.overdue"); await s.put("tasks", { departmentId: s.A, title: "Late job", assigneeEmail: s.team.lead, status: "TODO", dueDate: onDay(-9), createdByEmail: s.team.owner }); await E.scanCompany({ orgId: s.oid }); const [p] = await proposals(s, "tasks.overdue"); const a = await E.approve({ ...base, proposalId: String(p._id), version: p.version }); assert.ok(!a.error, a.error);
     await s.c.orgs.updateOne({ _id: s.orgId }, { $set: { addOns: {} } }); assert.equal((await E.scanCompany({ orgId: s.oid })).skipped, "off", "the add-on ended: nothing runs, the records stay"); assert.equal((await proposals(s, "tasks.overdue")).length, 1);
   });
+  test("days are counted in the company's own time zone: an order due today isn't late because it is already tomorrow elsewhere", { timeout: 60000 }, async () => {
+    const { zonedDateKey } = await import("../src/lib/engagement/time.js"); const { addDays } = await import("../src/lib/erx/shortage.js"); const now = new Date(); const s = await company("zone"); const cal = await ccol(); await turnOn(s, "crm.order_due"); const w = await s.warehouse("Harbor Front"); const k = await s.contact("Bayview Cafe");
+    const zones = ["Pacific/Kiritimati", "Pacific/Pago_Pago"]; assert.notEqual(zonedDateKey(now, zones[0]), zonedDateKey(now, zones[1]), "these two are always on different days");
+    for (const [i, tz] of zones.entries()) { // eslint-disable-line no-await-in-loop
+      await cal.updateOne({ orgId: s.orgId, kind: KINDS.settings }, { $set: { "settings.timezone": tz } }, { upsert: true }); assert.equal(await P.companyZone(s.oid), tz); const today = zonedDateKey(now, tz);
+      const put = (d) => s.put("salesOrders", { departmentId: s.A, contactId: k, warehouseId: w, orderNumber: `Z${i}-${d.slice(-2)}`, currency: "USD", total: 10, lines: [], channel: "MANUAL", status: "CONFIRMED", stage: "RESERVED", deliveryDate: d, createdAt: now.toISOString(), createdByEmail: s.team.worker }); const a = String(await put(today)), b = String(await put(addDays(today, -1)));
+      await E.scanCompany({ orgId: s.oid }); const all = await proposals(s, "crm.order_due"); const T = all.find((p) => p.caseKey === a), L = all.find((p) => p.caseKey === b); assert.match(T.title, /is due$/, tz); assert.match(L.title, /is late$/, tz);
+      const r = await E.approve({ orgId: s.oid, membership: await s.who("owner"), email: s.team.owner, proposalId: String(L._id), version: L.version }); assert.ok(!r.error, r.error); assert.equal((await s.c.tasks.findOne({ orgId: s.orgId, title: new RegExp(`Z${i}-${addDays(today, -1).slice(-2)}`) })).dueDate, today, "the task is due today, on their calendar");
+    }
+  });
 } });
+
+test("the rest of the product never depends on the Action Inbox at load time (that made an import cycle once)", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs"); const root = new URL("../src/lib/", import.meta.url).pathname; const files = []; const walk = (d) => { for (const n of readdirSync(d)) { const f = `${d}${n}`; if (statSync(f).isDirectory()) { if (f !== `${root}erx`) walk(`${f}/`); } else if (f.endsWith(".js")) files.push(f); } }; walk(root); assert.ok(files.length > 300);
+  const bad = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/^import .*from "([^"]*\/erx\/[^"]+)";/gm)].map((m) => `${f.slice(root.length)} -> ${m[1]}`)); assert.deepEqual(bad.sort(), ["demoCompany.js -> ./erx/demo.js", "featureFlags.js -> ./erx/levels.js"]);
+});

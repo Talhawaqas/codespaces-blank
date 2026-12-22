@@ -18,6 +18,7 @@ import { ccol } from "../../commerce/store.js";
 import { responsible } from "../actions.js";
 import { oid, sid, clean, memberByEmail } from "../store.js";
 import { addDays } from "../shortage.js";
+import { zonedDateKey } from "../../engagement/time.js";
 import { day, plural } from "../words.js";
 
 export const DAY = 86400000;
@@ -31,6 +32,8 @@ export const records = async (name) => { const c = await getOrgCollections(); re
 export const daysSince = (at, now) => Math.floor((now.getTime() - new Date(at).getTime()) / DAY);
 export const hoursSince = (at, now) => Math.floor((now.getTime() - new Date(at).getTime()) / 3600000);
 export const before = (now, days) => new Date(now.getTime() - days * DAY).toISOString();
+/** Today in the company's own time zone: an order due today isn't late because it is already tomorrow in London. */
+export const todayOf = (ctx) => zonedDateKey(ctx.now, ctx.tz || "UTC");
 export const dayKey = (v) => (v instanceof Date ? v.toISOString() : String(v || "")).slice(0, 10);
 export const num = (key, label, dflt, min = 0, max = 365) => ({ key, label, type: "number", min, max, default: dflt });
 export const setting = (ctx, wf, key) => (Number.isFinite(ctx.config?.[key]) ? ctx.config[key] : wf.config.find((f) => f.key === key).default);
@@ -65,7 +68,7 @@ export function watch(spec) {
   const wf = {
     action: "task.open", recheckHours: 72, config: [], owner: "Module manager", ...spec, rule: spec.rule || `${spec.key.replace(/[._]/g, "-")}-v1`, modules: spec.modules || [spec.module], scope, audience, approver, canSee: sees, canApproveFinding: decides, sees: undefined, decides: undefined, from: undefined, each: undefined, prepare: undefined,
     async detect(ctx) {
-      const get = (key) => setting(ctx, wf, key); const x = { ...ctx, get, today: ctx.now.toISOString().slice(0, 10), since: (days) => (ctx.caseKey ? "" : before(ctx.now, days)), memo: new Map() }; const limit = ctx.limit || LIMIT;
+      const get = (key) => setting(ctx, wf, key); const x = { ...ctx, get, today: todayOf(ctx), since: (days) => (ctx.caseKey ? "" : before(ctx.now, days)), memo: new Map() }; const limit = ctx.limit || LIMIT;
       const src = await spec.from(x); if (!src) return { findings: [], checked: 0 }; let rows; let nextCursor = null;
       if (src.rows) rows = ctx.caseKey ? src.rows.filter((r) => String(r._id) === ctx.caseKey) : src.rows;
       else {
@@ -79,7 +82,7 @@ export function watch(spec) {
     /** Why a case is over: a removed record isn't a success. */
     async resolution(ctx) {
       if (spec.resolution) { const r = await spec.resolution(ctx); if (r) return r; }
-      const src = await spec.from({ ...ctx, get: (key) => setting(ctx, wf, key), today: ctx.now.toISOString().slice(0, 10), since: () => "", memo: new Map() }); if (!src?.c) return null;
+      const src = await spec.from({ ...ctx, get: (key) => setting(ctx, wf, key), today: todayOf(ctx), since: () => "", memo: new Map() }); if (!src?.c) return null;
       const row = await src.c.findOne({ _id: src.textId ? ctx.caseKey : oid(ctx.caseKey) }, { projection: { deletedAt: 1, status: 1 } });
       if (!row || row.deletedAt) return { state: "GONE", label: "Record removed", detail: "The record this was about was deleted.", achieved: null };
       if (/^cancell?ed$/i.test(String(row.status || "")) && !spec.cancelledIsFine) return { state: "SOURCE_CANCELLED", label: "Record cancelled", detail: "The record this was about was cancelled, so nothing more is needed.", achieved: null };

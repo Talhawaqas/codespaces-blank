@@ -13,6 +13,7 @@ import { cents, fromCents } from "../../bookkeeper/common.js";
 import { responsible } from "../actions.js";
 import { oid, sid, clean, r6 } from "../store.js";
 import { addDays } from "../shortage.js";
+import { zonedDateKey } from "../../engagement/time.js";
 import { money, day, stop, plural } from "../words.js";
 
 const PENDING = ["SUGGESTED", "AUTO_MATCHED", "HUMAN_REVIEW", "UNMATCHED", "EXCEPTION"];
@@ -91,7 +92,7 @@ export const unmatched = {
   about: "Opens one private case for a bank line that fits nothing, so someone finds out what it is.", trigger: "No invoice, bill or expense fits a bank line some days after it was imported",
   config: [{ key: "waitDays", label: "Days before a case is opened", type: "number", min: 0, max: 60, default: 3 }], audience: canAccessFinance, approver: canPrepareFinance, canSee: seesFinance, canApproveFinding: seesFinance,
   async detect(ctx) {
-    const { rows, byTxn, nextCursor } = await pending(ctx); const findings = []; const wait = Number.isFinite(ctx.config?.waitDays) ? ctx.config.waitDays : 3; const today = ctx.now.toISOString().slice(0, 10); let who = null;
+    const { rows, byTxn, nextCursor } = await pending(ctx); const findings = []; const wait = Number.isFinite(ctx.config?.waitDays) ? ctx.config.waitDays : 3; const today = zonedDateKey(ctx.now, ctx.tz || "UTC"); let who = null;
     for (const t of rows) {
       if (byTxn.has(sid(t._id)) || !t.date) continue; const date = String(t.date).slice(0, 10); if (addDays(date, wait) > today) continue; const sum = money(t.amount, t.currency); const incoming = t.direction === "CREDIT";
       who ||= await responsible({ orgId: ctx.orgId, can: canPrepareFinance });
@@ -110,7 +111,7 @@ export const overdue = {
   about: "Opens one follow-up for an invoice that is past its due date and still unpaid.", trigger: "A sent invoice is unpaid some days after its due date",
   config: [{ key: "graceDays", label: "Days after the due date", type: "number", min: 0, max: 90, default: 7 }], audience: canAccessFinance, approver: canPrepareFinance, canSee: seesFinance, canApproveFinding: seesFinance,
   async detect(ctx) {
-    const { invoices, crmContacts } = await getOrgCollections(); const o = oid(ctx.orgId); const grace = Number.isFinite(ctx.config?.graceDays) ? ctx.config.graceDays : 7; const today = ctx.now.toISOString().slice(0, 10); const limit = ctx.limit || 200;
+    const { invoices, crmContacts } = await getOrgCollections(); const o = oid(ctx.orgId); const grace = Number.isFinite(ctx.config?.graceDays) ? ctx.config.graceDays : 7; const today = zonedDateKey(ctx.now, ctx.tz || "UTC"); const limit = ctx.limit || 200;
     const q = { orgId: o, deletedAt: null, status: { $in: ["SENT", "OVERDUE"] }, dueDate: { $type: "string", $lt: addDays(today, -grace) } }; if (ctx.caseKey) q._id = oid(ctx.caseKey); else if (ctx.cursor) q._id = { $gt: oid(ctx.cursor) };
     const rows = await invoices.find(q).sort({ _id: 1 }).limit(limit).toArray(); const findings = []; if (!rows.length) return { findings, checked: 0 };
     const people = new Map((await crmContacts.find({ orgId: o, _id: { $in: rows.map((i) => i.contactId).filter(Boolean) } }).project({ name: 1, company: 1 }).toArray()).map((x) => [sid(x._id), x])); const c = await getBookkeeperCollections(); const al = new Map((await c.bkMatches.aggregate([{ $match: { orgId: o, targetKind: "INVOICE", targetId: { $in: rows.map((i) => sid(i._id)) }, status: { $in: ["AUTO_MATCHED", "CONFIRMED", "RECONCILED"] } } }, { $group: { _id: "$targetId", sum: { $sum: "$allocation" } } }]).toArray()).map((x) => [x._id, x.sum]));

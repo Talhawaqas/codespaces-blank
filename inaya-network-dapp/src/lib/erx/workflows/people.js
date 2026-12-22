@@ -4,7 +4,7 @@ import { canManageHR } from "../../orgGates.js";
 import { K as WF, isMgr } from "../../workforce/time.js";
 import { listProfiles, getSettings as payrollSettings, K as PAY } from "../../payroll/store.js";
 import { chatDb } from "../../chat/common.js";
-import { watch, records, ccol, num, anyone, leads, isMe, before, oid, day, dayKey, daysSince, plural, sid, canManageOrg, addDays } from "./build.js";
+import { watch, records, ccol, num, anyone, leads, isMe, before, oid, day, dayKey, daysSince, plural, sid, canManageOrg, addDays, todayOf } from "./build.js";
 
 const DONE = ["DONE", "CANCELLED"]; const ME = { scope: "person", audience: anyone, approver: anyone }; const HR = { scope: "company", audience: canManageHR, approver: canManageHR, sensitive: true, owner: "HR manager" };
 const staff = async (o, ids) => new Map((await (await records("employees")).find({ orgId: o, _id: { $in: ids.filter(Boolean) }, deletedAt: null }, { projection: { fullName: 1, departmentId: 1, memberEmail: 1, contactEmail: 1, employmentStatus: 1 } }).toArray()).map((e) => [sid(e._id), e]));
@@ -68,7 +68,7 @@ const hh = (h) => `${String(h).padStart(2, "0")}:00`;
 export const shiftGap = watch({
   key: "workforce.coverage", module: "workforce", modules: ["workforce", "hr"], label: "Shift without enough people", entitlement: "hr", scope: "branch", audience: isMgr, approver: isMgr, sensitive: true, owner: "Manager of the branch", recordType: "ROTA_DAY", recheckHours: 24,
   about: "Compares the staff each branch needs with the rota for the coming days, leaves out people who are on approved leave, and gives the branch manager one task per day that is short.", trigger: "Fewer people on the rota than the branch needs", config: [num("daysAhead", "Days to look ahead", 7, 1, 28)], done: "The rota for that day has enough people", nothing: "No shift is created, moved or offered to anyone.",
-  from: async (x) => ({ rows: await coverage(x) }), resolution: async (x) => (x.caseKey.split(":")[1] < x.now.toISOString().slice(0, 10) ? { state: "TOO_LATE", label: "The day has passed", detail: "The day went by and the rota was still short.", achieved: false } : null),
+  from: async (x) => ({ rows: await coverage(x) }), resolution: async (x) => (x.caseKey.split(":")[1] < todayOf(x) ? { state: "TOO_LATE", label: "The day has passed", detail: "The day went by and the rota was still short.", achieved: false } : null),
   each: (r, x) => { const short = Math.max(...r.gaps.map((g) => g.need - g.have)); const when = day(r.date, x.now); const list = r.gaps.map((g) => `${hh(g.from)}-${hh(g.to)}: ${g.have} of ${g.need}`); return { dept: r.branch.departmentId, branch: r.branch._id, at: x.now, priority: r.date <= addDays(x.today, 2) ? "URGENT" : "HIGH", label: `${r.branch.name}, ${when}`, link: { view: "workforce", section: "rota", id: r._id }, title: `${r.branch.name} is short of staff on ${when}`, summary: `${plural(short, "more person", "more people")} needed.${r.away ? ` ${plural(r.away, "person", "people")} on the rota ${r.away === 1 ? "is" : "are"} on approved leave that day.` : ""}`, facts: [...list.map((t) => ["Hours (UTC)", t])], task: { title: `Find cover for ${r.branch.name} on ${when}`, description: `${list.join("; ")}. Add a shift or arrange a swap in Time & Rota.`, due: r.date <= addDays(x.today, 1) ? 0 : 1 }, material: { gaps: r.gaps }, inputs: { date: r.date } }; },
 });
 
