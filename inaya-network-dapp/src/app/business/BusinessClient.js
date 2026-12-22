@@ -45,6 +45,7 @@ import { Icon, ICONS } from "../../components/business/ui/icons";
 import WorkflowVisualization from "../../components/business/WorkflowVisualization";
 const AIWidget = dynamic(() => import("../../components/business/AIWidget"), { ssr: false, loading: () => null });
 import VoiceAssistantControl from "../../components/business/VoiceAssistantControl";
+import { assistantMayOpen } from "../../components/business/ui/assistantAutoOpen";
 const SetupChecklist = dynamic(() => import("../../components/business/SetupChecklist"), { ssr: false, loading: () => null });
 const DataImportView = dynamic(() => import("../../components/business/DataImportView"), { ssr: false, loading: ScreenLoading });
 const SwitchToInayaView = dynamic(() => import("../../components/business/SwitchToInayaView"), { ssr: false, loading: ScreenLoading });
@@ -1907,7 +1908,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {/* Hidden on the dedicated AI Assistant tab itself -- showing the
           floating bubble/panel on top of that full page would be redundant. */}
       {activeView !== "ai" && (
-        <AIWidget orgId={orgId} currentView={activeView} guidedTask={guidedTask} onGuidedTaskChange={setGuidedTask} voiceEnabled={!!orgAiPolicy?.voiceEnabled} autoOpen={!erp.active} />
+        <AIWidget orgId={orgId} currentView={activeView} guidedTask={guidedTask} onGuidedTaskChange={setGuidedTask} voiceEnabled={!!orgAiPolicy?.voiceEnabled} autoOpen={assistantMayOpen({ erp: erp.active, view: activeView, demoPresenter: !!membership.demoPresenter })} />
       )}
       <GuideHintBubble
         orgId={orgId}
