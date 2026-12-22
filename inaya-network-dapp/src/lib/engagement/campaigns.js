@@ -12,6 +12,8 @@
 // always exactly what was approved. Approver must be a different person
 // from the submitter, unless the org has switched approval off.
 
+import { createHash } from "node:crypto";
+import { ObjectId } from "mongodb";
 import { toObjectId } from "../orgs.js";
 import { sendEmail } from "../email.js";
 import { createNotification } from "../notifications.js";
@@ -90,6 +92,7 @@ export function campaignView(c, { full = false } = {}) {
   return v;
 }
 
+export const campaignIdFor = (orgId, operationId) => new ObjectId(createHash("sha256").update(`${orgId}:campaign:${operationId}`).digest("hex").slice(0, 24));
 async function load(orgId, campaignId) {
   const { marketing } = await engagementCollections();
   return oid(campaignId) ? marketing.findOne({ _id: oid(campaignId), orgId: toObjectId(orgId), kind: "campaign" }) : null;
@@ -109,7 +112,8 @@ export async function getCampaign({ orgId, membership, campaignId }) {
   return c ? { campaign: campaignView(c, { full: true }) } : fail("Campaign not found.", 404);
 }
 
-export async function createCampaign({ orgId, membership, actorEmail, name, useCase, templateId }) {
+/** `operationId` (optional, ERX SOW 4.5) makes the call repeatable: the same id always gives the same draft. `origin` links it back. */
+export async function createCampaign({ orgId, membership, actorEmail, name, useCase, templateId, operationId = null, origin = null }) {
   if (!canEditCampaigns(membership)) return fail("You need the marketing editor or manager role to create campaigns.", 403);
   await ensureEngagementIndexes();
   const n = clean(name, 120); if (!n) return fail("Name the campaign.");
@@ -119,9 +123,14 @@ export async function createCampaign({ orgId, membership, actorEmail, name, useC
     orgId: toObjectId(orgId), kind: "campaign", name: n, useCase: USE_CASES[useCase] ? useCase : tpl?.useCase || "other", status: "DRAFT",
     subject: tpl?.subject || "", preheader: tpl?.preheader || "", blocks: tpl?.blocks || [{ type: "text", text: "Hi {{first_name|there}},\n\nWrite your message here." }],
     audience: null, schedule: { sendAt: null, recurrence: null }, stats: { ...EMPTY_STATS }, runs: [], approval: null, followUpSequenceId: null,
-    createdBy: actorEmail, createdAt: nowIso(), updatedAt: nowIso(),
+    createdBy: actorEmail, createdAt: nowIso(), updatedAt: nowIso(), ...(origin ? { origin } : {}),
   };
   const { marketing } = await engagementCollections();
+  if (operationId) {
+    doc._id = campaignIdFor(orgId, operationId); doc.operationId = String(operationId);
+    try { await marketing.insertOne(doc); } catch (e) { if (e?.code !== 11000) throw e; return { campaign: campaignView(await marketing.findOne({ _id: doc._id }), { full: true }), duplicate: true }; }
+    return { campaign: campaignView(doc, { full: true }) };
+  }
   const r = await marketing.insertOne(doc);
   return { campaign: campaignView({ ...doc, _id: r.insertedId }, { full: true }) };
 }
