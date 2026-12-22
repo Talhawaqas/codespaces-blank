@@ -809,7 +809,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 - **When:** Due date passed by the chosen number of days. **Does:** Open a task (makes one task). The late task itself isn't changed.
 - **Owner:** Department manager. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager.
 - **Solved when:** The task is finished, closed or gets a new date. Checked again after 72 hours if it isn't.
-- **Tests:** erx-levels.test.mjs, erx-modules-people.test.mjs
+- **Tests:** erx-levels.test.mjs, erx-modules-people.test.mjs, erx-pilot.test.mjs
 
 - **Project standing still** (`projects.stalled`): see Projects.
 
@@ -826,7 +826,7 @@ Outside services: Email delivery.
 - **Owner:** The person who took the order. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
 - **Solved when:** The order is dispatched or collected. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
-- **Tests:** erx-modules-sales.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-levels.test.mjs, erx-modules-sales.test.mjs
 
 **Open deal nobody has touched** (`crm.quiet_deal`) - Built and tested
 
@@ -969,7 +969,7 @@ Outside services: Payment providers (Stripe, manual transfer).
 - **Owner:** Store manager of the branch. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager.
 - **Solved when:** The order moves to picking, or is handed over. Checked again after 24 hours if it isn't.
 - **Needs:** package: inventory, FEATURE_COMMERCE.
-- **Tests:** erx-modules-sales.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-modules-sales.test.mjs
 
 ### Finance
 
@@ -1066,7 +1066,7 @@ Outside services: Bank feeds and statement files.
 - **Owner:** Manager of the branch. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager.
 - **Solved when:** The rota for that day has enough people. Checked again after 24 hours if it isn't.
 - **Needs:** package: hr.
-- **Tests:** erx-modules-people.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-modules-people.test.mjs
 
 **Time correction or shift swap waiting** (`workforce.request`) - Built and tested
 

@@ -24,7 +24,7 @@ export async function actionsApi(path, { orgId, method = "GET", body } = {}) {
   const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || `Request failed (${r.status}).`), { code: d.code, action: d.action, status: r.status }); return d;
 }
 const Msg = ({ err, ok }) => <>{err ? <p role="alert" className="text-red-400 text-[13px]">{err}</p> : null}{ok ? <p role="status" className="text-emerald-400 text-[13px]">{ok}</p> : null}</>;
-const go = (onNavigate, l) => l && onNavigate(l.view, { section: l.section || undefined, id: l.id || undefined });
+const go = (onNavigate, l, find) => l && onNavigate(l.view, { section: l.section || undefined, id: l.id || undefined, find: l.find || find || undefined });
 
 const SECTIONS = [["inbox", "Inbox"], ["rules", "Rules"], ["settings", "Settings"], ["modules", "Modules"], ["measures", "Measures"]];
 export default function ActionInboxView({ orgId, onNavigate, record = null, demo = false }) {
@@ -82,7 +82,7 @@ function Detail({ orgId, id, onNavigate, onBack, onOpen }) {
       <p className={`text-[12px] mt-2 ${muted}`}>{a.number} · version {a.version}{a.editedBy ? ` · changed by ${a.editedBy}` : ""} · {a.workflowLabel} · found {full(a.detectedAt)}{["OPEN", "REVIEW"].includes(a.state) ? ` · valid until ${full(a.expiresAt)}` : ""}</p>
       {a.state === "SUPERSEDED" && a.nextId && <p className="text-[13px] mt-2"><button className={link} onClick={() => onOpen(a.nextId)}>Open the current version</button></p>}</div>
     <Msg err={err} ok={ok} />
-    {a.receipt && <div className={`${box} ${a.outcome?.achieved === false ? "!border-red-400/30" : "!border-emerald-400/30"}`}><p className={`text-[12px] font-bold ${muted}`}>Result</p><div className="flex flex-wrap items-center gap-3 mt-1"><p className={`text-base font-bold ${prim}`}>{a.receipt.number}</p>{a.outcome && <Tag tone={toneOf(a)}>{a.outcome.label}</Tag>}<button className={link} onClick={() => go(onNavigate, a.receipt.link)}>Open the {a.record || "record"}</button></div>
+    {a.receipt && <div className={`${box} ${a.outcome?.achieved === false ? "!border-red-400/30" : "!border-emerald-400/30"}`}><p className={`text-[12px] font-bold ${muted}`}>Result</p><div className="flex flex-wrap items-center gap-3 mt-1"><p className={`text-base font-bold ${prim}`}>{a.receipt.number}</p>{a.outcome && <Tag tone={toneOf(a)}>{a.outcome.label}</Tag>}<button className={link} onClick={() => go(onNavigate, a.receipt.link, a.receipt.number)}>Open the {a.record || "record"}</button></div>
       {a.outcome && <p className={`text-[13px] mt-1 ${muted}`}>{a.outcome.detail}{a.outcome.achieved && a.outcome.actual != null ? ` Asked for ${a.outcome.predicted}, received ${a.outcome.actual}.` : ""}</p>}
       {a.decision && <p className={`text-[13px] mt-1 ${muted}`}>{a.decision.kind === "AUTOMATIC" ? `Done by rule ${a.decision.rule}, set by ${a.decision.by}` : `Approved by ${a.decision.by}`} on {full(a.decision.at)}{a.decision.kind !== "AUTOMATIC" && a.decision.reason ? `. Reason: ${a.decision.reason}` : ""}</p>}</div>}
     {a.state === "DISMISSED" && a.decision && <div className={box}><p className={`text-[13px] ${prim}`}>Dismissed by {a.decision.by}: {a.decision.reason}{a.decision.note ? `. ${a.decision.note}` : ""}</p></div>}
