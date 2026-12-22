@@ -163,7 +163,7 @@ Found on the way:
 
 - The virtual machine had no `samba-vfs-modules`. Without that package every share with a recycle bin refuses to open. It is now in the [storage runbook](../nas-runbook.md).
 - Two tests expected older behaviour and were corrected: copies between machines exist since 8 December, and off-site backups are all kept since 7 December.
-- Running two suites against one machine showed a real fault: two share changes at the same second used the same temporary file, so one failed, and a share could drop out of the list. The storage program now merges its own changes under a lock. A test with 13 changes at once covers it. This fix isn't part of the Action Inbox release.
+- Running two suites against one machine showed a real fault: two share changes at the same second used the same temporary file, so one failed, and a share could drop out of the list. The storage program now merges its own changes under a lock. A test with 13 changes at once covers it. The fix went live separately, later the same day.
 
 
 ## Closing each milestone
