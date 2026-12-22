@@ -6,6 +6,10 @@
 // Run: node --env-file=.env.local --test test/nas-unit.test.mjs
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import mongoClientPromise from "../src/lib/mongodb.js";
 import { orgEligibility, buildShareSpec, accessPolicyHash } from "../src/lib/nas/access.js";
 import { quotaState, isWorse, QUOTA_STATES } from "../src/lib/nas/quotas.js";
@@ -123,4 +127,34 @@ test("evidence vocabulary covers every SOW Workstream U event; twin scenarios ar
   for (const t of NAS_SCENARIO_TYPES) assert.ok(SCENARIO_TYPES.includes(t), t);
   assert.deepEqual(JOB_STATES, ["QUEUED", "RUNNING", "PAUSED", "COMPLETED", "FAILED", "CANCELLED", "RETRYING", "DEGRADED", "RECOVERY_REQUIRED"], "SOW 39 states");
   assert.equal(typeof enqueueJob, "function");
+});
+
+test("the storage program: many share changes at the same second all succeed and none is lost", { timeout: 60000 }, async () => {
+  const dir = mkdtempSync(`${tmpdir()}/nas-reg-`); const agent = fileURLToPath(new URL("../src/lib/nas/appliance/inaya-nas-agent.py", import.meta.url));
+  // The real program, with its state and Samba folders pointed at a temporary one. Every process loads, waits for the others, then saves.
+  const code = `
+import importlib.util, os, sys, time
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("agent", sys.argv[1]); a = importlib.util.module_from_spec(spec); spec.loader.exec_module(a)
+d, n, at = sys.argv[2], sys.argv[3], float(sys.argv[4])
+a.STATE_DIR = d; a.REGISTRY = d + "/registry.json"; a.SMB_DIR = d + "/shares.d"; a.SMB_SHARES_INCLUDE = d + "/shares.conf"
+os.makedirs(a.SMB_DIR, exist_ok=True)
+reg = a.load_reg()
+time.sleep(max(0, at - time.time()))
+if n == "remove": reg["shares"].pop("old", None)
+elif n == "seed": reg["shares"]["old"] = {"path": "/old"}
+else: reg["shares"][n] = {"path": "/" + n}; open(a.SMB_DIR + "/" + n + ".conf", "w").close(); a.write_shares_include()
+a.save_reg(reg)
+if n not in ("remove", "seed"):
+    reg["shares"][n]["again"] = True; a.save_reg(reg)
+`;
+  const run = (name, at) => new Promise((ok, no) => execFile("python3", ["-c", code, agent, dir, name, String(at)], (e, _o, err) => (e ? no(new Error(`${name}: ${err}`)) : ok())));
+  try {
+    await run("seed", 0); const names = Array.from({ length: 12 }, (_, i) => `s${String(i).padStart(2, "0")}`); const at = Date.now() / 1000 + 3;
+    await Promise.all([...names, "remove"].map((n) => run(n, at)));
+    const reg = JSON.parse(readFileSync(`${dir}/registry.json`, "utf8"));
+    assert.deepEqual(Object.keys(reg.shares).sort(), names, "every added share is there, and the removed one is gone"); assert.ok(names.every((n) => reg.shares[n].again), "a second save in the same run counts too");
+    const include = readFileSync(`${dir}/shares.conf`, "utf8"); assert.deepEqual(names.filter((n) => !include.includes(`/${n}.conf`)), [], "Samba's list names every share");
+    assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith(".tmp")), []);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

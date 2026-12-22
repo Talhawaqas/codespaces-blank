@@ -16,6 +16,9 @@
 # value, and metrics carry a MEASURED/DERIVED/ESTIMATED/UNKNOWN label.
 
 import collections
+import contextlib
+import copy
+import fcntl
 import hashlib
 import ipaddress
 import json
@@ -163,24 +166,64 @@ def check_temp(path):
 
 
 # -------------------------------------------------------------------- state
+class Registry(dict):
+    """The registry plus the state it was loaded from, so a save writes only what this run changed."""
+
+
+@contextlib.contextmanager
+def state_lock():
+    # Two requests can run at the same second (two people, or the nightly job and a person).
+    # Held only while a state file is read back and replaced, never during a long operation.
+    os.makedirs(STATE_DIR, exist_ok=True)
+    with open(STATE_DIR + "/state.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def replace_file(path, text, mode=None):
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    try:
+        with open(tmp, "w", encoding="utf8") as f:
+            f.write(text)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
 def load_reg():
     try:
         with open(REGISTRY, "r", encoding="utf8") as f:
-            reg = json.load(f)
+            reg = Registry(json.load(f))
     except (FileNotFoundError, ValueError):
-        reg = {}
+        reg = Registry()
     for k in ("pools", "shares", "volumes", "settings"):
         reg.setdefault(k, {})
+    reg.loaded = copy.deepcopy(dict(reg))
     return reg
 
 
 def save_reg(reg):
-    os.makedirs(STATE_DIR, exist_ok=True)
-    tmp = REGISTRY + ".tmp"
-    with open(tmp, "w", encoding="utf8") as f:
-        json.dump(reg, f, indent=1, sort_keys=True)
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, REGISTRY)
+    with state_lock():
+        now = load_reg()
+        for section in set(reg) | set(reg.loaded):
+            mine, before = reg.get(section), reg.loaded.get(section)
+            if mine == before:
+                continue
+            if not isinstance(mine, dict) or not isinstance(before, dict):
+                now[section] = mine
+                continue
+            target = now.setdefault(section, {})
+            for key in set(mine) | set(before):
+                if key not in mine:
+                    target.pop(key, None)
+                elif key not in before or mine[key] != before[key]:
+                    target[key] = mine[key]
+        replace_file(REGISTRY, json.dumps(now, indent=1, sort_keys=True), 0o600)
+    reg.loaded = copy.deepcopy(dict(reg))  # a second save in the same run writes only what changed since
 
 
 def share_dir(reg, name):
@@ -269,11 +312,9 @@ def ensure_samba_layout():
 
 
 def write_shares_include():
-    names = sorted(n[:-5] for n in os.listdir(SMB_DIR) if n.endswith(".conf")) if os.path.isdir(SMB_DIR) else []
-    with open(SMB_SHARES_INCLUDE, "w", encoding="utf8") as f:
-        f.write(GLOBAL_DEFAULT)
-        for n in names:
-            f.write("include = %s/%s.conf\n" % (SMB_DIR, n))
+    with state_lock():  # list and write as one step, or a share added in between drops out of the list
+        names = sorted(n[:-5] for n in os.listdir(SMB_DIR) if n.endswith(".conf")) if os.path.isdir(SMB_DIR) else []
+        replace_file(SMB_SHARES_INCLUDE, GLOBAL_DEFAULT + "".join("include = %s/%s.conf\n" % (SMB_DIR, n) for n in names))
 
 
 def render_conf(spec, path):

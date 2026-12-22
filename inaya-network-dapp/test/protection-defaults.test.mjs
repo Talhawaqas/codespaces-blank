@@ -66,7 +66,7 @@ test("a new NAS share gets a daily snapshot schedule (14 kept, immutable 7 days)
   assert.equal(policy.enabled, true);
   const b = (await getBackupPolicy({ ...M(), shareId: String(s.share._id) })).policy;
   assert.equal(b.intervalMinutes, DEFAULT_NAS_BACKUP_POLICY.intervalMinutes);
-  assert.equal(b.keepRecoveryPoints, 14);
+  assert.equal(b.keepRecoveryPoints, 0, "off-site copies are all kept unless the company chooses a number");
   assert.deepEqual(b.targetIds, ["inaya"]);
   assert.equal(b.enabled, true);
 });

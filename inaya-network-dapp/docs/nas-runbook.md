@@ -17,7 +17,7 @@ was measured).
 | Drive types | Virtual only. Physical SATA/SAS/NVMe drives have **not** been used |
 | Filesystem / storage stack | mdadm RAID1 → Btrfs (pool shares); ext4 with quota (per-user quota shares); ext4 directory (legacy shares) |
 | Distribution | Ubuntu 26.04 LTS, kernel 6.18.33.2-microsoft-standard-WSL2 |
-| Required services/packages | `samba` 4.23, `nfs-kernel-server`, `mdadm` 4.5, `btrfs-progs` 6.17, `acl`, `quota`, `rsync`, `smartmontools`, `avahi-daemon`, `python3` ≥ 3.10 (tested 3.14) |
+| Required services/packages | `samba` 4.23 with `samba-vfs-modules` (a package of its own on Ubuntu 24.04 and Debian; without it every share with a recycle bin refuses to open), `nfs-kernel-server`, `mdadm` 4.5, `btrfs-progs` 6.17, `acl`, `quota`, `rsync`, `smartmontools`, `avahi-daemon`, `python3` ≥ 3.10 (tested 3.14) |
 | Network | WSL2 NAT virtual switch (Windows reaches the appliance at its WSL address); Linux clients over loopback |
 | Storage controller / UPS | None (virtual). UPS awareness is UNKNOWN by design |
 | Optional | SMART (returns a hypervisor value on virtual disks, labelled as such), avahi mDNS |

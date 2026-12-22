@@ -270,7 +270,7 @@ test("replication: NAS -> NAS with verification, tamper detection, cross-org ref
     assert.ok(!p.error, p.error);
     policy = p.policy;
     assert.equal(policy.transport, "local-host");
-    assert.match(policy.transportNote, /Cross-host transport is not implemented/);
+    assert.match(policy.transportNote, /stored on the target appliance's host/);
     const run = await replicateNow({ ...M(), policyId: String(policy._id), idempotencyKey: "rep-" + fx.RUN });
     assert.equal(run.status, "COMPLETED", JSON.stringify(run));
     fx.created.replicas.add("r" + String(policy._id).slice(-12));
