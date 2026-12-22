@@ -65,6 +65,25 @@ export const WORK = {
     async read({ orgId, receipt: rc }) { const { po, ...r } = await readPo(orgId, rc.id); return r.state === "ORDER_ORDERED" ? { ...r, label: "Order sent", detail: `${LEFT[po.supplierMail?.state] || "Sent"}. The goods haven't arrived yet.` } : r; },
   },
 
+  "bill.record": {
+    label: "Record the bill", record: "draft expense",
+    validate: shape({ documentId: isId, orderId: isId, orderRef: (v) => str(v, 40), invoiceNumber: optional((v) => str(v, 80)), supplierName: optional((v) => str(v, 200)), amount: amountOf, currency: cur }),
+    async execute({ orgId, membership, actorEmail, args, operationId, origin }) {
+      const { getBookkeeperCollections } = await import("../bookkeeper/db.js"); const { postBill, threeWayMatch } = await import("../bookkeeper/reconcile.js"); const { bkDocuments, expenses } = await getBookkeeperCollections(); const q = { _id: oid(args.documentId), orgId: oid(orgId) }; let doc = await bkDocuments.findOne(q);
+      if (!doc || !canPrepareFinance(membership) || !(canManageOrg(membership) || !doc.departmentId || canAccessDepartment(membership, doc.departmentId))) return fail("Bill not found.", 404); const mine = doc.recordOperationId === operationId; if (mine && doc.postedExpenseId) return { receipt: await this.find({ orgId, operationId }), duplicate: true };
+      const m = await threeWayMatch({ orgId, doc }); if (!mine && (m.status !== "MATCHED" || m.purchaseOrderId !== args.orderId || doc.fields?.total?.value !== args.amount)) return fail("The bill, the order or the delivery changed in the meantime.", 409, "CHANGED");
+      doc = await bkDocuments.findOneAndUpdate({ ...q, postedExpenseId: null, recordOperationId: { $in: [null, operationId] } }, { $set: { recordOperationId: operationId, purchaseOrderId: oid(args.orderId) } }, { returnDocument: "after" }); if (!doc) return fail("Someone recorded this bill in the meantime.", 409, "CHANGED");
+      const r = await postBill({ orgId, documentId: args.documentId, membership, actorEmail }); if (r.error) { await bkDocuments.updateOne({ ...q, recordOperationId: operationId }, { $unset: { recordOperationId: "", purchaseOrderId: "" } }); return r; }
+      await expenses.updateOne({ _id: oid(r.expenseId), orgId: oid(orgId) }, { $set: { purchaseOrderId: oid(args.orderId), origin } }); return { receipt: await this.find({ orgId, operationId }) };
+    },
+    async find({ orgId, operationId }) { const { getBookkeeperCollections } = await import("../bookkeeper/db.js"); const { bkDocuments } = await getBookkeeperCollections(); const d = await bkDocuments.findOne({ orgId: oid(orgId), recordOperationId: operationId, postedExpenseId: { $ne: null } }); return d ? { ...receipt("EXPENSE", d.postedExpenseId, `Expense ${sid(d.postedExpenseId).slice(-6).toUpperCase()}`, { view: "finance", section: "expenses", id: sid(d.postedExpenseId) }), createdAt: d.postedAt } : null; },
+    async read({ orgId, receipt: rc }) {
+      const { expenses } = await getOrgCollections(); const e = await expenses.findOne({ _id: oid(rc.id), orgId: oid(orgId) }); if (!e || e.deletedAt) return { state: "MISSING", label: "Expense deleted", detail: "The draft expense was deleted.", closed: true, ok: false };
+      const [label, detail, closed, ok] = { DRAFT: ["Bill recorded", "A draft expense. Someone submits it for approval in Finance.", false, false], PENDING_APPROVAL: ["Waits for approval in Finance", "The expense has its own approval.", false, false], APPROVED: ["Bill approved", "Finance approved the expense. Paying it stays with a person.", true, true], REJECTED: ["Bill rejected", "Finance rejected the expense.", true, false], CANCELLED: ["Bill cancelled", "The expense was cancelled.", true, false] }[e.status] || [e.status, "", false, false];
+      return { state: `EXPENSE_${e.status}`, label, detail, closed, ok };
+    },
+  },
+
   "invoice.remind": {
     label: "Send the payment reminder", record: "payment reminder", holdsCase: true, doneText: "The invoice is paid.",
     validate: shape({ invoiceId: isId, invoiceNumber: (v) => str(v, 80), round: (v) => Number.isInteger(v) && v >= 1 && v <= 10, amount: amountOf, currency: cur, ...MESSAGE }),
@@ -140,6 +159,7 @@ export async function checkRecords({ orgId, type, args: x }) {
   if (type === "purchase.order" && !(await departments.findOne({ _id: oid(x.departmentId), orgId: o }, { projection: { _id: 1 } }))) return "That department doesn't exist in this company.";
   if (type === "purchase.send") { const po = await purchaseOrders.findOne({ _id: oid(x.orderId), orgId: o, deletedAt: null }); if (!po || sid(po.supplierId) !== x.supplierId) return "That purchase order doesn't exist in this company."; const s = await suppliers.findOne({ _id: po.supplierId, orgId: o }); if (address(s?.contactEmail || s?.email) !== x.to) return "That isn't the supplier's address."; }
   if (type === "invoice.remind") { const i = await invoices.findOne({ _id: oid(x.invoiceId), orgId: o, deletedAt: null }); if (!i || i.invoiceNumber !== x.invoiceNumber) return "That invoice doesn't exist in this company."; const p = i.contactId ? await crmContacts.findOne({ _id: i.contactId, orgId: o }) : null; if (address(p?.email) !== x.to) return "That isn't the customer's address."; }
+  if (type === "bill.record") { const { getBookkeeperCollections } = await import("../bookkeeper/db.js"); const { bkDocuments } = await getBookkeeperCollections(); const d = await bkDocuments.findOne({ _id: oid(x.documentId), orgId: o }); const po = await purchaseOrders.findOne({ _id: oid(x.orderId), orgId: o, deletedAt: null }); if (!d || !po || sid(d.vendorId) !== sid(po.supplierId)) return "That bill and that order don't belong together."; }
   if (type === "order.start") { const s = await salesOrders.findOne({ _id: oid(x.orderId), orgId: o, deletedAt: null }, { projection: { orderNumber: 1 } }); if (!s || s.orderNumber !== x.orderNumber) return "That order doesn't exist in this company."; }
   if (type === "shift.offer") for (const e of x.to) if (!(await memberByEmail(orgId, e))) return "Someone the shift is offered to isn't an active member of this company.";
   return null;

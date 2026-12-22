@@ -8,6 +8,7 @@ import { WORKFLOWS, getWorkflow, availableFor } from "./registry.js";
 import { getAction, validateCommand } from "./actions.js";
 import { visibleTo, approveObjection, currentFinding, getProposal, maySettle, DISMISS_REASONS } from "./engine.js";
 import { canSetPolicies } from "./policies.js";
+import { kindOfWorkflow, KINDS, wordingProblem, PLACEHOLDERS } from "./delegation.js";
 import { erxLevel, mayActAlone, PLUS_ONLY } from "./levels.js";
 import { amount, unitWord, plural } from "./words.js";
 import { NAV_ITEMS, GROUP_LABELS } from "../navigation/navItems.js";
@@ -79,9 +80,10 @@ const orgOf = async (orgId) => { const { orgs } = await getOrgCollections(); ret
 export async function settingsView({ orgId, membership }) {
   const s = await getErxSettings(orgId); const org = await orgOf(orgId); const { warehouses } = await getOrgCollections(); const c = await ccol(); const cursors = new Map((await c.find({ orgId: oid(orgId), kind: K.cursor }).toArray()).map((x) => [x.workflow, x]));
   const { orgMembers } = await getOrgCollections(); const admins = membership.role === "owner" ? (await orgMembers.find({ orgId: oid(orgId), role: "admin", status: "active" }, { projection: { email: 1, name: 1 } }).limit(50).toArray()).map((m) => ({ email: m.email, name: m.name || m.email })) : [];
-  return { stop: s.stop, policyManagers: s.policyManagers, admins, version: s.version, canManage: canManageOrg(membership), isOwner: membership.role === "owner", canSetRules: canSetPolicies(membership, s), modes: MODES, level: erxLevel(org), actsAlone: mayActAlone(org),
+  const setter = canSetPolicies(membership, s); const { suppliers, purchaseOrders, invoices } = await getOrgCollections(); const latest = async (x) => (await x.find({ orgId: oid(orgId), currency: { $type: "string" } }, { projection: { currency: 1 } }).sort({ _id: -1 }).limit(1).next())?.currency;
+  return { suppliers: setter ? (await suppliers.find({ orgId: oid(orgId), deletedAt: null }, { projection: { name: 1 } }).sort({ name: 1 }).limit(500).toArray()).map((x) => ({ id: sid(x._id), name: x.name })) : [], currency: setter ? (await latest(purchaseOrders)) || (await latest(invoices)) || "USD" : null, stop: s.stop, policyManagers: s.policyManagers, admins, version: s.version, canManage: canManageOrg(membership), isOwner: membership.role === "owner", canSetRules: canSetPolicies(membership, s), modes: MODES, level: erxLevel(org), actsAlone: mayActAlone(org), kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, { label: v.label, money: !!v.money, noun: v.noun }])), wording: await wordingView(s),
     branches: (await warehouses.find({ orgId: oid(orgId) }, { projection: { name: 1 } }).sort({ name: 1 }).toArray()).map((w) => ({ id: sid(w._id), name: w.name })),
-    workflows: WORKFLOWS.filter((w) => availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); const nav = NAV.get(w.module); return { key: w.key, module: w.module, moduleLabel: nav?.label || w.module, area: GROUP_LABELS[nav?.group] || "Other", label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, delegable: !!w.delegable, mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null, held: cursors.get(w.key)?.held || 0 }; }) };
+    workflows: WORKFLOWS.filter((w) => availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); const nav = NAV.get(w.module); return { key: w.key, module: w.module, moduleLabel: nav?.label || w.module, area: GROUP_LABELS[nav?.group] || "Other", label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, delegable: !!kindOfWorkflow(w), ruleKind: kindOfWorkflow(w), mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null, held: cursors.get(w.key)?.held || 0 }; }) };
 }
 
 /** Every module of this company, and whether a rule works in it. */
@@ -97,11 +99,25 @@ export async function saveSettings({ orgId, membership, email, input }) {
   let locations; if (input.locations !== undefined) { locations = [...new Set((input.locations || []).map(String))]; for (const id of locations) if (!oid(id) || !(await warehouses.findOne({ _id: oid(id), orgId: oid(orgId) }))) return fail("One of those branches doesn't exist.", 404); }
   const before = await getErxSettings(orgId); if (input.mode === "POLICY" && !canSetPolicies(membership, before)) return fail("Only the company owner, or an admin the owner named, can let a rule act by itself.", 403, "POLICY_OWNER");
   if (input.mode === "POLICY" && !mayActAlone(org)) return fail(PLUS_ONLY, 403, "PLAN_UPGRADE_REQUIRED");
-  if (input.mode === "POLICY" && keys.some((k) => !getWorkflow(k).delegable)) return fail("This action always needs a person's approval.", 400, "NOT_DELEGABLE");
+  if (input.mode === "POLICY" && keys.some((k) => !kindOfWorkflow(getWorkflow(k)))) return fail("This action always needs a person's approval.", 400, "NOT_DELEGABLE");
   const config = {}; for (const k of keys) for (const f of getWorkflow(k).config || []) { if (f.sharedWith || input.config?.[f.key] === undefined) continue; const v = input.config[f.key]; if (v === null || v === "") { config[f.key] = null; continue; } const n = Number(v); if (f.type === "number" && (!Number.isFinite(n) || n < f.min || n > f.max)) return fail(`${f.label}: enter a number from ${f.min} to ${f.max}.`); config[f.key] = f.type === "number" ? n : clean(v, 200); }
   const r = await mutateSettings(orgId, email, (s) => { s.workflows = { ...s.workflows }; for (const k of keys) { const cur = workflowSettings({ workflows: s.workflows }, k); s.workflows[k] = { ...cur, ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.paused !== undefined ? { paused: input.paused === true } : {}), ...(input.approver !== undefined ? { approver: input.approver } : {}), ...(locations ? { locations } : {}), config: { ...cur.config, ...config } }; } return s; }); if (r.error) return r;
   await auditAction({ orgId, actorEmail: email, action: "ACTION_SETTINGS_CHANGED", metadata: { workflows: keys.length > 5 ? `${keys.length} workflows` : keys, ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.paused !== undefined ? { paused: input.paused === true } : {}), ...(Object.keys(config).length ? { config } : {}) } });
   return settingsView({ orgId, membership });
+}
+
+/** The words of the three payment reminders: the owner's own, or the standard ones until someone approves them. */
+async function wordingView(s) {
+  const { standardWording, MAX_REMINDERS } = await import("./workflows/finance.js"); const own = s.reminderWording || null; const std = standardWording();
+  return { rounds: Array.from({ length: MAX_REMINDERS }, (_, i) => ({ round: i + 1, ...(own?.[`round${i + 1}`] || std[`round${i + 1}`]) })), placeholders: PLACEHOLDERS, approvedBy: own?.approvedBy || null, approvedAt: own?.approvedAt || null };
+}
+/** Approving the words is what lets a rule send them without a person. Whoever may set rules may do it; people keep seeing every email they approve themselves. */
+export async function saveWording({ orgId, membership, email, input }) {
+  const before = await getErxSettings(orgId); if (!canSetPolicies(membership, before)) return fail("Only the company owner, or an admin the owner named, can approve the wording.", 403, "POLICY_OWNER");
+  const { MAX_REMINDERS } = await import("./workflows/finance.js"); const rows = Array.isArray(input?.rounds) ? input.rounds : []; const next = {};
+  for (let i = 1; i <= MAX_REMINDERS; i++) { const r = rows.find((x) => Number(x?.round) === i); if (!r) return fail(`Reminder ${i} is missing.`); const w = { subject: String(r.subject ?? "").trim(), text: String(r.text ?? "").replace(/\r\n/g, "\n").trim() }; const bad = wordingProblem(w); if (bad) return fail(`Reminder ${i}: ${bad}`); next[`round${i}`] = w; }
+  const r = await mutateSettings(orgId, email, (s) => ({ ...s, reminderWording: { ...next, approvedBy: email, approvedAt: nowIso() } })); if (r.error) return r;
+  await auditAction({ orgId, actorEmail: email, action: "ACTION_WORDING_APPROVED", metadata: { reminders: MAX_REMINDERS } }); return settingsView({ orgId, membership });
 }
 
 /** The stop switch. Any owner or admin can stop everything at once; the same people can start it again. */

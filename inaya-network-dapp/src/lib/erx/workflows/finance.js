@@ -78,8 +78,8 @@ function judge(t, own, cands, found) {
   const parts = chosen.map((x) => ({ kind: x.m.targetKind, id: sid(x.m.targetId), number: x.cand.number || null, amount: x.m.allocation })); const total = fromCents(parts.reduce((n, p) => n + cents(p.amount), 0)); const names = chosen.map((x) => named(x.cand)).join(" and ");
   if (chosen.some((x) => x.cand.kind === "BK_DOCUMENT" && incoming)) return exception(`It matches ${names}, which was captured from a file. Confirm it in the AI Bookkeeper.`, chosen.map((x) => x.cand), "CAPTURED");
   const why = manual ? "A person in finance chose this." : (found.combined || found.best).explanation.join(" ");
-  return { ...base, title: `${sum} ${incoming ? "received" : "paid"} is for ${names}`, summary: `${stop(names[0].toUpperCase() + names.slice(1))} ${why}`, material: { parts, status: "EXACT" }, missing: [],
-    cautions: total < t.amount - 0.005 ? [`${money(r6(t.amount - total), t.currency)} of the bank line stays without a record.`] : [],
+  return { ...base, title: `${sum} ${incoming ? "received" : "paid"} is for ${names}`, summary: `${stop(names[0].toUpperCase() + names.slice(1))} ${why}`, material: { parts, status: "EXACT", ...(manual ? { manual: true } : {}) }, missing: [],
+    cautions: total < t.amount - 0.005 ? [{ code: "REST", text: `${money(r6(t.amount - total), t.currency)} of the bank line stays without a record.` }] : [],
     evidence: [...base.evidence, ...chosen.map((x) => line(x.cand)), { label: manual ? "Chosen by a person" : "Why it fits", value: manual ? "Yes" : `${Math.round((found.combined || found.best).confidence * 1000) / 10}% match`, detail: why, link: txnLink(t) }],
     workings: [{ label: "Bank line", formula: sum, result: money(t.amount, t.currency) }, { label: "Open amount", formula: chosen.map((x) => money(x.cand.open, x.cand.currency)).join(" + "), result: money(fromCents(chosen.reduce((n, x) => n + cents(x.cand.open), 0)), t.currency) }, { label: "Recorded against it", formula: parts.map((p) => money(p.amount, t.currency)).join(" + "), result: money(total, t.currency) }],
     command: { type: "bank.confirm_match", args: { transactionId: sid(t._id), date: String(t.date).slice(0, 10), direction: t.direction, amount: t.amount, currency: t.currency, targets: parts } },
@@ -110,10 +110,12 @@ export const unmatched = {
 /** How a payment reminder reads. The owner's own wording (Settings) replaces the text; the same placeholders are filled in. */
 export const MAX_REMINDERS = 3;
 const TEXTS = [null, "Our records show that invoice {invoice} for {amount}, due {due}, is still open.\n\nIf you have already paid, thank you, and please ignore this message. If not, could you let us know when we can expect the payment?", "We wrote to you about invoice {invoice} for {amount}, due {due}. It is still open.\n\nPlease pay it this week, or reply with the date you plan to pay.", "Invoice {invoice} for {amount}, due {due}, is still unpaid after two reminders.\n\nPlease pay it now or contact us today, so we can agree on a solution."];
+const SUBJECTS = [null, "Reminder: invoice {invoice} is due", "Second reminder: invoice {invoice}", "Final reminder: invoice {invoice}"];
 export function reminderText({ wording = null, round, customer, invoice, amount: sum, due, company }) {
-  const fill = (t) => t.replace(/\{(customer|invoice|amount|due|company)\}/g, (_, k) => ({ customer, invoice, amount: sum, due, company })[k]); const body = wording?.[`round${round}`]?.text || `Hello {customer},\n\n${TEXTS[round]}\n\nKind regards,\n{company}`; const subject = wording?.[`round${round}`]?.subject || (round === 1 ? "Reminder: invoice {invoice} is due" : round === 2 ? "Second reminder: invoice {invoice}" : "Final reminder: invoice {invoice}");
+  const fill = (t) => t.replace(/\{(customer|invoice|amount|due|company)\}/g, (_, k) => ({ customer, invoice, amount: sum, due, company })[k]); const std = standardWording()[`round${round}`]; const body = wording?.[`round${round}`]?.text || std.text; const subject = wording?.[`round${round}`]?.subject || std.subject;
   return { subject: clean(fill(subject), 200), text: fill(body).slice(0, 5000) };
 }
+export const standardWording = () => Object.fromEntries([1, 2, 3].map((n) => [`round${n}`, { subject: SUBJECTS[n], text: `Hello {customer},\n\n${TEXTS[n]}\n\nKind regards,\n{company}` }]));
 const reminderWording = async (orgId) => (await getErxSettings(orgId)).reminderWording || null;
 
 export const overdue = {

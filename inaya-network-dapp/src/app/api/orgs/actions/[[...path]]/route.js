@@ -1,11 +1,12 @@
 // app/api/orgs/actions/[[...path]]/route.js -- ERX (pilot: FEATURE_ERX, off by default).
 //   GET  inbox (?tab=waiting|tracking|done|observed &module)   GET module (?module)   GET find (?q)
-//   GET  settings   GET rules   GET measures (?days)   GET register   GET {id}
+//   GET  settings   GET rules   GET cases   GET measures (?days)   GET register   GET {id}
 //   POST scan   POST {id}/approve { version, contentHash?, override? }   POST {id}/dismiss { version, reasonCode, note? }
 //   POST {id}/change { version, quantity, note? }   POST {id}/explain   POST {id}/close { note? }   POST candidate { workflow, caseKey, command? }
 //   POST settings { workflow | "*", mode?, paused?, approver?, locations?, config? }   POST stop { on, reason? }   POST rule-managers { emails }
 //   POST phone { token, platform, on? }   (this phone gets the lock-screen messages of the signed-in person)
-//   POST rules { ... }   POST rules/{RULE-0001}/end   POST demo { step }   (demo: a presenter's own demo copy only)
+//   POST wording { rounds: [{ round, subject, text }] }   (approves the words of the payment reminders)
+//   POST rules { workflow, ...scope, perAction, perDayCount, ... }   POST rules/{RULE-0001}/end   POST demo { step }   (demo: a presenter's own demo copy only)
 // Session + membership first; the company always comes from the membership check, never from the action or a client's word.
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
@@ -36,6 +37,7 @@ export async function GET(req, { params }) {
     if (path === "find") return out(await I.findByReceipt({ orgId, membership, q: qs.get("q") }), c);
     if (path === "settings") return json(await I.settingsView({ orgId, membership }));
     if (path === "register") return out(await I.registerView({ orgId, membership }), c);
+    if (path === "cases") return json(await (await import("../../../../../lib/erx/process.js")).processes({ orgId, membership }));
     if (path === "rules") return json(await P.listPolicies({ orgId }));
     if (path === "measures") return out(await I.metrics({ orgId, membership, days: qs.get("days") }), c);
     if (seg.length === 1) return out(await I.detail({ orgId, membership, proposalId: seg[0] }), c);
@@ -52,6 +54,7 @@ export async function POST(req, { params }) {
     if (path === "settings") return out(await I.saveSettings({ ...base, input: b }), c);
     if (path === "stop") return out(await I.setStop({ ...base, on: b.on === true, reason: b.reason }), c);
     if (path === "rule-managers") return out(await I.setPolicyManagers({ ...base, emails: b.emails }), c);
+    if (path === "wording") return out(await I.saveWording({ ...base, input: b }), c);
     if (path === "rules") return out(await P.createPolicy({ ...base, input: b }), c);
     if (seg[0] === "rules" && seg[2] === "end") return out(await P.endPolicy({ ...base, policyId: seg[1] }), c);
     if (path === "phone") { const { registerPushToken } = await import("../../../../../lib/ops/core.js"); return out(await registerPushToken({ orgId, membership, token: b.token, platform: b.platform, unregister: b.on === false }), c); }

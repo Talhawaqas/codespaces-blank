@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 93 of 94 modules (98.9%).** 1 blocked. 111 rules, 6 of them shown end to end in the demo company.
+**Covered: 93 of 94 modules (98.9%).** 1 blocked. 112 rules, 6 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -41,13 +41,13 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Email Campaigns | Operations | Built and tested | 2 | API: campaigns; jobs: engagement |
 | Manage Orders | Operations | Built and tested | 1 | API: ops; jobs: ops; switch: FEATURE_MANAGE_ORDERS |
 | Inaya Connect (WhatsApp) | Operations | Built and tested | 1 | API: connect; jobs: connect; switch: FEATURE_INAYA_CONNECT |
-| Procurement | Operations | Built and tested | 4 | API: procurement |
+| Procurement | Operations | Built and tested | 5 | API: procurement |
 | Inventory | Operations | Demo-verified | 5 | API: inventory, stock; switch: FEATURE_QUALITY_ATP |
 | Point of Sale | Operations | Demo-verified | 2 | API: commerce |
 | Customer Growth | Operations | Built and tested | 1 | API: growth |
 | Online Store | Operations | Demo-verified | 1 | API: online; jobs: online-commerce; switch: FEATURE_COMMERCE |
-| Finance | Operations | Demo-verified | 4 | API: finance; jobs: invoices-mark-overdue |
-| AI Bookkeeper | Operations | Demo-verified | 2 | jobs: bookkeeper |
+| Finance | Operations | Demo-verified | 5 | API: finance; jobs: invoices-mark-overdue |
+| AI Bookkeeper | Operations | Demo-verified | 3 | jobs: bookkeeper |
 | Document Automation | Operations | Built and tested | 3 | API: documents-automation; jobs: document-automation |
 | HR | Operations | Demo-verified | 5 | API: hr, training |
 | Time & Rota | Operations | Demo-verified | 3 | API: workforce |
@@ -147,7 +147,7 @@ Scheduled jobs of the storage network and wallet app, outside Inaya Business OS:
 
 - Finds setup steps that are still open, so invoices and reports are right from the start.
 - **When:** Steps open after the chosen number of days. **Does:** Open a task (makes one task). No setting is changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Every step is done or marked as not needed. Checked again after 336 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -157,7 +157,7 @@ Scheduled jobs of the storage network and wallet app, outside Inaya Business OS:
 
 - Compares the last full month with the month before and asks someone to find out why sales fell.
 - **When:** Invoiced sales fell by the chosen percentage. **Does:** Open a task (makes one task). No price, order or customer is changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, finance manager. **Approved by:** owner, admin, finance manager.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, finance manager. **Approved by:** owner, admin, finance manager; or by a limited rule the company owner made.
 - **Solved when:** Someone wrote down the reason and closed the task. A person confirms it. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -198,7 +198,7 @@ Outside services: AI model.
 
 - Someone asked to chat with you and is still waiting. Only you see this.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task, private). The request isn't answered for you.
-- **Owner:** The person who was asked. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person who was asked. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** You accept or decline. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-people.test.mjs
 
@@ -210,7 +210,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - A meeting you planned came and went without starting. Only you see this.
 - **When:** Planned time passed, meeting never opened. **Does:** Open a task (makes one task, private). Nobody is invited again.
-- **Owner:** The host. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The host. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** The meeting is held or ended, or you say it's settled. The record shows it, or a person confirms it. Checked again after 336 hours if it isn't.
 - **Tests:** erx-modules-people.test.mjs
 
@@ -220,7 +220,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - When someone leaves a shared note, it gets a new key the next time its owner opens it. This reminds only the owner. Note titles are encrypted, so Inaya can't show them.
 - **When:** Someone left, the owner hasn't opened the note since. **Does:** Open a task (makes one task, private). Inaya can't open or change the note: only your device can.
-- **Owner:** The note's owner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The note's owner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** The note has a new key. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-people.test.mjs
 
@@ -230,7 +230,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - Finds links that still open a file although the person who made them is no longer in the company.
 - **When:** Active link, its maker isn't an active member. **Does:** Open a task (makes one task, private). No link is switched off by itself.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The link is switched off, or it runs out. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -240,7 +240,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - When a file request is full or has ended with files in it, the person who asked gets one task to check them and save them as documents.
 - **When:** Request full or ended, files received. **Does:** Open a task (makes one task, private). The files stay where they are.
-- **Owner:** The person who asked for the files. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person who asked for the files. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** The person confirms the files are saved or not needed. A person confirms it. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -252,7 +252,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - You opened a file in Word, Excel or PowerPoint and no new version arrived. Only you see this.
 - **When:** Editing time ran out without a saved version. **Does:** Open a task (makes one task, private). The file in Inaya isn't changed.
-- **Owner:** The person who edited. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person who edited. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A new version is saved, or you say there was nothing to save. The record shows it, or a person confirms it. Checked again after 720 hours if it isn't.
 - **Tests:** erx-modules-people.test.mjs
 
@@ -262,7 +262,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - Finds requests to customers that are past their date and not complete.
 - **When:** Due date passed, items still missing. **Does:** Open a task (makes one task). The customer isn't contacted.
-- **Owner:** The person who sent the request. **Seen by:** owner, admin, help desk admin. **Approved by:** owner, admin, help desk admin.
+- **Owner:** The person who sent the request. **Seen by:** owner, admin, help desk admin. **Approved by:** owner, admin, help desk admin; or by a limited rule the company owner made.
 - **Solved when:** The customer completes it, or it gets cancelled. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-sales.test.mjs
 
@@ -270,7 +270,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - When a customer finishes a request, the person who asked gets one task to check the answer and use it.
 - **When:** Request completed by the customer. **Does:** Open a task (makes one task). The answer isn't changed.
-- **Owner:** The person who sent the request. **Seen by:** owner, admin, help desk admin. **Approved by:** owner, admin, help desk admin.
+- **Owner:** The person who sent the request. **Seen by:** owner, admin, help desk admin. **Approved by:** owner, admin, help desk admin; or by a limited rule the company owner made.
 - **Solved when:** The person confirms they checked it. A person confirms it. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-sales.test.mjs
 
@@ -282,7 +282,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - Finds invitations that have waited too long: the person may need a new link, or shouldn't join any more.
 - **When:** Not accepted for the chosen number of days. **Does:** Open a task (makes one task). No new invitation is sent.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The person joined, or the invitation is withdrawn. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -292,7 +292,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - A data protection rule stopped someone and asked an administrator. This finds requests nobody has answered.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task, private). The file stays blocked until an administrator decides.
-- **Owner:** Governance or security administrator. **Seen by:** owner, admin, security admin, data governance admin. **Approved by:** owner, admin, security admin, data governance admin.
+- **Owner:** Governance or security administrator. **Seen by:** owner, admin, security admin, data governance admin. **Approved by:** owner, admin, security admin, data governance admin; or by a limited rule the company owner made.
 - **Solved when:** The request is approved or refused. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -302,7 +302,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - An accepted gap always has an end date. This finds the ones that end soon or have ended.
 - **When:** End date close or past. **Does:** Open a task (makes one task, private). No control changes its status.
-- **Owner:** Compliance manager. **Seen by:** owner, admin, compliance admin. **Approved by:** owner, admin, compliance admin.
+- **Owner:** Compliance manager. **Seen by:** owner, admin, compliance admin. **Approved by:** owner, admin, compliance admin; or by a limited rule the company owner made.
 - **Solved when:** The gap is closed, or accepted again with a new date. Checked again after 72 hours if it isn't.
 - **Needs:** FEATURE_COMPLIANCE_READINESS.
 - **Tests:** erx-modules-industry.test.mjs
@@ -315,7 +315,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - Finds gateways that haven't reported for a while, so file access at that site may be down.
 - **When:** No report for the chosen number of hours. **Does:** Open a task (makes one task). The gateway isn't restarted from here.
-- **Owner:** Gateway administrator. **Seen by:** owner, admin, security admin, integration admin, storage admin. **Approved by:** owner, admin, security admin, integration admin, storage admin.
+- **Owner:** Gateway administrator. **Seen by:** owner, admin, security admin, integration admin, storage admin. **Approved by:** owner, admin, security admin, integration admin, storage admin; or by a limited rule the company owner made.
 - **Solved when:** The gateway reports again, or it is removed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -325,7 +325,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - Finds computers whose backup keeps failing or is far too late.
 - **When:** Last run failed, or no good run for three schedule periods. **Does:** Open a task (makes one task). Nothing on the computer is changed.
-- **Owner:** The computer's user. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The computer's user. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A backup finishes, or the backup is paused or removed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -333,7 +333,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - After a suspected attack, a restore needs a second administrator. This finds restores nobody has decided.
 - **When:** Waiting for the chosen number of hours. **Does:** Open a task (makes one task, private). No file is restored from here.
-- **Owner:** Storage administrator. **Seen by:** owner, admin, storage admin. **Approved by:** owner, admin, storage admin.
+- **Owner:** Storage administrator. **Seen by:** owner, admin, storage admin. **Approved by:** owner, admin, storage admin; or by a limited rule the company owner made.
 - **Solved when:** The restore is approved or refused. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -345,7 +345,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds your own servers that stopped reporting.
 - **When:** No heartbeat for the chosen number of minutes. **Does:** Open a task (makes one task). Nothing is restarted or moved.
-- **Owner:** Infrastructure manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Infrastructure manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The server reports again, or it is removed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -355,7 +355,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds open warnings about files being changed, deleted or encrypted in bulk.
 - **When:** Warning is still open. **Does:** Open a task (makes one task, private). No access is blocked or given back here.
-- **Owner:** Security administrator. **Seen by:** owner, admin, security admin. **Approved by:** owner, admin, security admin.
+- **Owner:** Security administrator. **Seen by:** owner, admin, security admin. **Approved by:** owner, admin, security admin; or by a limited rule the company owner made.
 - **Solved when:** A security administrator confirmed it, dismissed it or took it on. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -367,7 +367,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Reminds owners and admins who sign in with one step only. Each person sees only their own.
 - **When:** Admin powers, no second step. **Does:** Open a task (makes one task, private). Nothing changes on the account, and nobody else is told.
-- **Owner:** Each owner or admin, for their own sign-in. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** Each owner or admin, for their own sign-in. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A second step is switched on. Checked again after 2160 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -379,7 +379,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Emergency or temporary access must be reviewed by someone else afterwards. This finds reviews that are missing.
 - **When:** Access was used and nobody has reviewed it. **Does:** Open a task (makes one task, private). No access is given, extended or taken away.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A second person has recorded the review. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -387,7 +387,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds business continuity plans that were never tested, or whose last test is too old.
 - **When:** Test date passed. **Does:** Open a task (makes one task). The plan isn't changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A new test is recorded. Checked again after 720 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -395,7 +395,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds recovery plans whose latest test failed or asked for a repeat.
 - **When:** Latest test failed or needs a retest. **Does:** Open a task (makes one task). Nothing is restored or switched over.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A newer test passes. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -407,7 +407,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds recovery goals whose latest automatic test failed: your data may not come back as fast as you planned.
 - **When:** Latest test failed. **Does:** Open a task (makes one task). The goal isn't changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A newer test passes, or the goal is paused. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -421,7 +421,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds documents that were sent for approval and nobody has decided.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task, private). Nothing is approved or rejected.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The document is approved or rejected. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -435,7 +435,7 @@ Outside services: AI model.
 
 - The assistant can only propose. This finds proposals that will run out before anyone has looked at them.
 - **When:** Proposal ends within the chosen number of days. **Does:** Open a task (makes one task). The proposal isn't approved.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Someone approved or rejected the proposal. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -445,7 +445,7 @@ Outside services: AI model.
 
 - When Inaya's support team answered your question and needs something from you, you get one reminder. Only you see it.
 - **When:** Your ticket waits for your answer. **Does:** Open a task (makes one task, private). Nothing is sent to support.
-- **Owner:** The person who asked for help. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person who asked for help. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** You answered, or the ticket is closed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -455,7 +455,7 @@ Outside services: AI model.
 
 - When Inaya builds something you suggested, you get one task to try it.
 - **When:** Your idea is marked as shipped. **Does:** Open a task (makes one task, private). Nothing is switched on for you.
-- **Owner:** The person who sent the idea. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person who sent the idea. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** You tried it. A person confirms it. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -465,7 +465,7 @@ Outside services: AI model.
 
 - Every official document gets a proof record. This finds documents where that step kept failing.
 - **When:** Proof not recorded for the chosen number of hours. **Does:** Open a task (makes one task). The document itself isn't changed.
-- **Owner:** The person who made the document. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The person who made the document. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The proof is recorded, or the document is cancelled. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -477,7 +477,7 @@ Outside services: AI model.
 
 - When a What-If scenario shows that real records would be hit, the person who ran it gets one task to write down what to do about it.
 - **When:** Scenario found an impact. **Does:** Open a task (makes one task, private). Nothing in the scenario is carried out.
-- **Owner:** The person who ran the scenario. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person who ran the scenario. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** You confirm that there is a plan. A person confirms it. Checked again after 4320 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -487,7 +487,7 @@ Outside services: AI model.
 
 - Checks the newest entries of the audit trail. If an entry was changed or removed outside Inaya, an owner must look into it.
 - **When:** An entry doesn't match its seal. **Does:** Open a task (makes one task, private). The audit trail isn't changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** An owner confirms what happened. A person confirms it. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -497,7 +497,7 @@ Outside services: AI model.
 
 - Finds approved evidence that ends soon with nothing newer for the same control.
 - **When:** Valid-until date close or past, no newer evidence. **Does:** Open a task (makes one task, private). No evidence is added or approved.
-- **Owner:** Compliance manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Compliance manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Newer evidence is approved. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-industry.test.mjs
 
@@ -507,7 +507,7 @@ Outside services: AI model.
 
 - Finds partner companies waiting for your answer, and active links that end soon.
 - **When:** Unanswered proposal, or the end date is close. **Does:** Open a task (makes one task, private). No access is given to the partner.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The proposal is answered, or the link is renewed, ended or has run out. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -517,7 +517,7 @@ Outside services: AI model.
 
 - Finds days on which one person deleted unusually many records, so someone can ask whether it was meant.
 - **When:** More deletions in one day than the limit. **Does:** Open a task (makes one task, private). Nothing is restored and nobody is blocked.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Someone confirms it was meant, or the records are restored. A person confirms it. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
 
@@ -529,7 +529,7 @@ Outside services: AI model.
 
 - Finds connections where messages to another system were given up after several tries.
 - **When:** Messages given up in the last days. **Does:** Open a task (makes one task). No message is sent again.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, integration admin. **Approved by:** owner, admin, integration admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, integration admin. **Approved by:** owner, admin, integration admin; or by a limited rule the company owner made.
 - **Solved when:** The messages have arrived, or someone confirms it is solved. The record shows it, or a person confirms it. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -541,7 +541,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds managed databases that failed or never finished starting.
 - **When:** Not running after the chosen number of hours. **Does:** Open a task (makes one task). No database is changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The database is running, or removed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -551,7 +551,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds data checks whose last run found bad rows, before a model learns from them.
 - **When:** Last run failed. **Does:** Open a task (makes one task). No data or model is changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The next run passes. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -563,7 +563,7 @@ Outside services: Identity providers (Microsoft, Google, Okta, AD/LDAP).
 
 - Finds access changes for joining or leaving staff that failed part of the way.
 - **When:** Failed, no later success for the person. **Does:** Open a task (makes one task, private). No access is given or taken away.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A later run for this person finishes. The record shows it, or a person confirms it. Checked again after 24 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -573,7 +573,7 @@ Outside services: Identity providers (Microsoft, Google, Okta, AD/LDAP).
 
 - Finds connected apps whose last sync failed.
 - **When:** Last sync failed. **Does:** Open a task (makes one task). No data is synced and no password is changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, integration admin. **Approved by:** owner, admin, integration admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, integration admin. **Approved by:** owner, admin, integration admin; or by a limited rule the company owner made.
 - **Solved when:** The next sync works. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -583,7 +583,7 @@ Outside services: Identity providers (Microsoft, Google, Okta, AD/LDAP).
 
 - Finds keys that end soon (the other system will stop) and keys nobody uses (a risk).
 - **When:** End date close, or unused. **Does:** Open a task (makes one task, private). No key is made or removed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The key is replaced or removed. Checked again after 336 hours if it isn't.
 - **Needs:** package: apiAccess.
 - **Tests:** erx-modules-enterprise.test.mjs
@@ -596,7 +596,7 @@ Outside services: Power BI, ChatGPT and Claude.
 
 - Finds Power BI connections of people who left or stopped using them.
 - **When:** Person has left, or not used for the chosen number of days. **Does:** Open a task (makes one task, private). No connection is removed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The connection is removed, or used again. Checked again after 336 hours if it isn't.
 - **Needs:** FEATURE_POWER_BI.
 - **Tests:** erx-modules-enterprise.test.mjs
@@ -609,7 +609,7 @@ Outside services: Code server.
 
 - Tells people a few days before their code token stops working.
 - **When:** End date close, no newer token. **Does:** Open a task (makes one task, private). No token is made for you.
-- **Owner:** The person who made the token. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person who made the token. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A newer token exists. Checked again after 72 hours if it isn't.
 - **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
 - **Tests:** erx-modules-enterprise.test.mjs
@@ -622,7 +622,7 @@ Outside services: Power BI, ChatGPT and Claude.
 
 - Finds outside AI assistants (such as ChatGPT or Claude) still connected for people who left or stopped using them.
 - **When:** Person has left, or not used for the chosen number of days. **Does:** Open a task (makes one task, private). No connection is removed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The connection is removed, or used again. Checked again after 336 hours if it isn't.
 - **Needs:** package: aiGateway.
 - **Tests:** erx-modules-enterprise.test.mjs
@@ -635,7 +635,7 @@ Outside services: Payroll and tax providers.
 
 - Finds records from your payroll or tax provider that don't match Inaya. Pay amounts are never shown.
 - **When:** Still open after the chosen number of days. **Does:** Open a task (makes one task, private). No pay run, employee or tax figure is changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, HR manager, finance manager. **Approved by:** owner, admin, HR manager, finance manager.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, HR manager, finance manager. **Approved by:** owner, admin, HR manager, finance manager; or by a limited rule the company owner made.
 - **Solved when:** The record is matched. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -647,7 +647,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds backup plans that fail or miss their time.
 - **When:** Failed, or missed three times. **Does:** Open a task (makes one task). No backup is started.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, storage manager. **Approved by:** owner, admin, storage manager.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, storage manager. **Approved by:** owner, admin, storage manager; or by a limited rule the company owner made.
 - **Solved when:** The next backup works. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -659,7 +659,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds connected databases that refuse the sign-in or don't answer.
 - **When:** Last check failed. **Does:** Open a task (makes one task). No password is changed and no data is read.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, data source manager, data source staff. **Approved by:** owner, admin, data source manager.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, data source manager, data source staff. **Approved by:** owner, admin, data source manager; or by a limited rule the company owner made.
 - **Solved when:** The check works again. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -671,7 +671,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds shared folders with no recent backup, or with a backup nobody has ever tested.
 - **When:** Backup too old, or never tested. **Does:** Open a task (makes one task). No backup or restore is started.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, NAS manager. **Approved by:** owner, admin, NAS manager.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, NAS manager. **Approved by:** owner, admin, NAS manager; or by a limited rule the company owner made.
 - **Solved when:** A recent backup exists and a test restore worked. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -683,7 +683,7 @@ Outside services: AI model.
 
 - Finds people whose AI requests were blocked for a serious reason. What they typed isn't shown here.
 - **When:** Serious requests blocked on one day. **Does:** Open a task (makes one task, private). Nobody loses access.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A person has looked at it and closed the task. A person confirms it. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -697,7 +697,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds a query that keeps failing for the same person. The query text isn't shown here.
 - **When:** Failed several times, never worked since. **Does:** Open a task (makes one task). No query is run.
-- **Owner:** Owner or admin. **Seen by:** owner, admin, data source manager, data source staff. **Approved by:** owner, admin, data source manager.
+- **Owner:** Owner or admin. **Seen by:** owner, admin, data source manager, data source staff. **Approved by:** owner, admin, data source manager; or by a limited rule the company owner made.
 - **Solved when:** The query works, or someone confirms it is solved. The record shows it, or a person confirms it. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -709,7 +709,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds storage keys that were never changed for a long time.
 - **When:** Older than the chosen number of days. **Does:** Open a task (makes one task, private). No key is made or removed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The old key is removed. Checked again after 336 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -719,7 +719,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds board reports that stay a draft.
 - **When:** Still a draft after the chosen number of days. **Does:** Open a task (makes one task, private). The report isn't published.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The report is published. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -729,7 +729,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds questions that investors, buyers or auditors asked in a data room and nobody has answered.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task, private). Nobody answers for you.
-- **Owner:** The room's manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** The room's manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The question is answered, or the room is closed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -741,7 +741,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds cloud backups that fail or miss their time.
 - **When:** Failed, or missed three times. **Does:** Open a task (makes one task). No backup is started.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The next backup works. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -751,7 +751,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds requests to export company data that nobody has decided. Nobody decides about their own.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task, private). No data leaves the company.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The request is approved or refused. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -763,7 +763,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Department managers approve and look after their team's records. This finds departments with people and no manager.
 - **When:** Enough people, no manager. **Does:** Open a task (makes one task). Nobody's role is changed: that stays your decision.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Someone is named manager of the department. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-people.test.mjs
 
@@ -775,7 +775,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Finds projects with open tasks where nothing has changed for a while.
 - **When:** Open tasks, none changed for the chosen number of days. **Does:** Open a task (makes one task). The project and its tasks aren't changed.
-- **Owner:** The person who started the project. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The person who started the project. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** A task in the project moves, or its open tasks are closed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-people.test.mjs
 
@@ -787,7 +787,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - Give a document a "Next review date" in its details. Shortly before, its owner gets one task to read it again and set the next date.
 - **When:** Next review date is close or past. **Does:** Open a task (makes one task, private). The document isn't opened or changed.
-- **Owner:** The document's owner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The document's owner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** The document has a new review date, a newer version or is archived. Checked again after 336 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -807,7 +807,7 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 
 - When a task is well past its date, the department manager gets one task to decide: a new date, another person, or close it.
 - **When:** Due date passed by the chosen number of days. **Does:** Open a task (makes one task). The late task itself isn't changed.
-- **Owner:** Department manager. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager.
+- **Owner:** Department manager. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The task is finished, closed or gets a new date. Checked again after 72 hours if it isn't.
 - **Tests:** erx-levels.test.mjs, erx-modules-people.test.mjs, erx-pilot.test.mjs
 
@@ -823,7 +823,7 @@ Outside services: Email delivery.
 
 - Finds confirmed customer orders whose delivery date is close or past and that haven't left the branch.
 - **When:** Delivery date within the chosen days, order not dispatched. **Does:** Start the order (makes one customer order). The promised date isn't changed.
-- **Owner:** The person who took the order. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The person who took the order. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The order is dispatched or collected. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
 - **Tests:** erx-demo.test.mjs, erx-levels.test.mjs, erx-modules-sales.test.mjs
@@ -832,7 +832,7 @@ Outside services: Email delivery.
 
 - Finds customer orders that are still a draft, chooses the branch that has everything, and reserves and starts them after your approval.
 - **When:** Draft order, nothing done for the chosen time. **Does:** Start the order (makes one customer order). The price and the customer aren't changed.
-- **Owner:** The person who took the order. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The person who took the order. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The order is confirmed or cancelled. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
 - **Tests:** erx-work.test.mjs
@@ -841,7 +841,7 @@ Outside services: Email delivery.
 
 - Finds open deals with no change and no logged call, meeting or email for a while.
 - **When:** No activity for the chosen number of days. **Does:** Open a task (makes one task). The deal isn't changed and nobody is contacted.
-- **Owner:** The deal's owner. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The deal's owner. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** A call, meeting or email is logged, or the deal is won or lost. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-sales.test.mjs
 
@@ -855,7 +855,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 
 - When a booking is cancelled and the customer has no new date, the person who was booked gets one task to offer another time.
 - **When:** Booking cancelled, no new booking for that customer. **Does:** Open a task (makes one task). No message is sent to the customer.
-- **Owner:** The person who was booked. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The person who was booked. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The customer has a new booking, or the person confirms none is needed. The record shows it, or a person confirms it. Checked again after 336 hours if it isn't.
 - **Tests:** erx-modules-sales.test.mjs
 
@@ -867,7 +867,7 @@ Outside services: Email delivery.
 
 - Finds campaigns that were submitted and that no approver has looked at.
 - **When:** Waiting for approval longer than the chosen hours. **Does:** Open a task (makes one task). The campaign isn't approved or sent by this.
-- **Owner:** Campaign approver. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Campaign approver. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** An approver approves it or sends it back. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-sales.test.mjs
 
@@ -879,7 +879,7 @@ Outside services: Email delivery.
 
 - Finds open work orders and repairs whose promised date has passed.
 - **When:** Due date passed, job not finished. **Does:** Open a task (makes one task). The job isn't changed.
-- **Owner:** Dispatcher. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Dispatcher. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The job is finished, or gets a new date. Checked again after 72 hours if it isn't.
 - **Needs:** FEATURE_MANAGE_ORDERS.
 - **Tests:** erx-modules-sales.test.mjs
@@ -892,7 +892,7 @@ Outside services: WhatsApp Business.
 
 - Finds WhatsApp chats handed to a person where nobody has answered yet. WhatsApp allows a normal reply only within 24 hours of the customer's last message.
 - **When:** Handed to a person, no reply after the chosen minutes. **Does:** Open a task (makes one task, private). No message is sent to the customer.
-- **Owner:** Support agent. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Support agent. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Someone answers or closes the chat. Checked again after 4 hours if it isn't.
 - **Needs:** FEATURE_INAYA_CONNECT.
 - **Tests:** erx-modules-sales.test.mjs
@@ -903,28 +903,30 @@ Outside services: WhatsApp Business.
 
 - When no branch can cover a shortage, prepares the order to the supplier for the rest, rounded to the supplier's pack size. Products bought in another unit than they are counted in become a request a buyer checks first.
 - **When:** A shortage remains after what other branches can spare and what is already ordered. **Does:** Create the supplier order (makes one purchase order). The supplier isn't contacted.
-- **Owner:** Buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** Buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The ordered goods are received.
 - **Needs:** package: inventory.
-- **Tests:** erx-engine.test.mjs, erx-work.test.mjs
+- **Tests:** erx-engine.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
 
 **Approved order to the supplier** (`procurement.order_send`) - Built and tested
 
 - Finds approved orders the supplier doesn't have yet and prepares the email. Without an email address for the supplier, the buyer gets a task.
 - **When:** Order approved, not sent. **Does:** Send the order to the supplier (makes one supplier email). The order isn't sent.
-- **Owner:** The buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The supplier has the order. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
-- **Tests:** erx-work.test.mjs
+- **Tests:** erx-rules.test.mjs, erx-work.test.mjs
+
+- **Supplier bill against the order** (`bookkeeper.supplier_bill`): see AI Bookkeeper.
 
 **Purchase order past its delivery date** (`procurement.late_delivery`) - Built and tested
 
 - Finds orders to suppliers that should have arrived.
 - **When:** Expected delivery date passed, goods not fully received. **Does:** Open a task (makes one task). The order isn't changed and the supplier isn't contacted.
-- **Owner:** The buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager.
+- **Owner:** The buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The goods are received, or the order gets a new date. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
-- **Tests:** erx-modules-sales.test.mjs
+- **Tests:** erx-modules-sales.test.mjs, erx-rules.test.mjs
 
 - **Held payment that needs a decision** (`escrow.milestone_due`): see Milestone Escrow.
 
@@ -949,7 +951,7 @@ Outside services: WhatsApp Business.
 
 - Finds transfers that left one branch and were never counted in at the other.
 - **When:** Dispatched longer than the chosen days, not received. **Does:** Open a task (makes one task). No stock moves.
-- **Owner:** Receiving branch. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager.
+- **Owner:** Receiving branch. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The receiving branch counts it in. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
 - **Tests:** erx-modules-sales.test.mjs
@@ -962,7 +964,7 @@ Outside services: WhatsApp Business.
 
 - Finds closed till shifts where the counted cash was off by more than the allowed difference and no manager has reviewed it.
 - **When:** Shift closed with a flagged difference, not reviewed. **Does:** Open a task (makes one task, private). No money or count is changed.
-- **Owner:** Store manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Store manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A manager who didn't close the till reviews it. Checked again after 72 hours if it isn't.
 - **Needs:** FEATURE_COMMERCE.
 - **Tests:** erx-modules-sales.test.mjs
@@ -986,7 +988,7 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 - When an online order is paid (or is cash on delivery) and nobody has started picking it, reserves it at the branch that has everything and starts picking. When no branch has it all, the branch gets one task.
 - **When:** Paid online order, stock reserved, picking not started. **Does:** Start the order (makes one customer order). The payment isn't changed.
-- **Owner:** Store manager of the branch. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager.
+- **Owner:** Store manager of the branch. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The order moves to picking, or is handed over. Checked again after 24 hours if it isn't.
 - **Needs:** package: inventory, FEATURE_COMMERCE.
 - **Tests:** erx-demo.test.mjs, erx-modules-sales.test.mjs
@@ -995,13 +997,15 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 Outside services: Bank feeds and statement files; Payment providers (Stripe, manual transfer).
 
+- **Supplier bill against the order** (`bookkeeper.supplier_bill`): see AI Bookkeeper.
+
 - **Bank line to recorded payment** (`bookkeeper.match`): see AI Bookkeeper.
 
 **Unexplained bank line to a case** (`finance.unmatched`) - Demo-verified
 
 - Opens one private case for a bank line that fits nothing, so someone finds out what it is.
 - **When:** No invoice, bill or expense fits a bank line some days after it was imported. **Does:** Open a task (makes one task, private). Nothing is posted to the books.
-- **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager.
+- **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager; or by a limited rule the company owner made.
 - **Solved when:** The bank line is matched or explained. Checked again after 72 hours if it isn't.
 - **Tests:** erx-demo.test.mjs, erx-finance.test.mjs
 
@@ -1009,9 +1013,9 @@ Outside services: Bank feeds and statement files; Payment providers (Stripe, man
 
 - Prepares a payment reminder for an invoice that is past its due date and still unpaid, at most three with a week in between. After that, or without an email address, finance gets a task to call.
 - **When:** A sent invoice is unpaid some days after its due date. **Does:** Send the payment reminder (makes one payment reminder). The invoice isn't changed.
-- **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager.
+- **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager; or by a limited rule the company owner made.
 - **Solved when:** The invoice is paid. Checked again after 168 hours if it isn't.
-- **Tests:** erx-alerts.test.mjs, erx-assistant.test.mjs, erx-finance.test.mjs, erx-work.test.mjs
+- **Tests:** erx-alerts.test.mjs, erx-assistant.test.mjs, erx-finance.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
 
 - **Financial statement that isn't verified** (`attestations.unproven`): see Attestations.
 
@@ -1019,11 +1023,20 @@ Outside services: Bank feeds and statement files; Payment providers (Stripe, man
 
 Outside services: Bank feeds and statement files.
 
+**Supplier bill against the order** (`bookkeeper.supplier_bill`) - Built and tested
+
+- Compares a supplier's bill with the order and with what was delivered. When all three agree, it prepares the expense. When a price or a quantity differs, it stops and asks.
+- **When:** A bill from a supplier you order from was read by the AI Bookkeeper. **Does:** Record the bill (makes one draft expense, private). The bill isn't recorded and nobody is paid.
+- **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager.
+- **Solved when:** The bill is recorded, or the difference is settled. Checked again after 72 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-rules.test.mjs
+
 **Bank line to recorded payment** (`bookkeeper.match`) - Demo-verified
 
 - Finds a bank line that fits one open invoice or bill exactly and records the payment once after someone in finance confirms. Anything unclear stays with a person.
 - **When:** An imported bank line has the same amount and the same reference or customer as one open invoice or bill. **Does:** Record the payment (makes one recorded payment, private). No money moves.
-- **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager.
+- **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager; or by a limited rule the company owner made.
 - **Solved when:** One payment is recorded and the bank line is matched.
 - **Tests:** erx-demo.test.mjs, erx-finance.test.mjs
 
@@ -1035,7 +1048,7 @@ Outside services: Bank feeds and statement files.
 
 - Inaya retries a failed invoice, letter or report by itself. When it gives up, the person who made it gets one task.
 - **When:** All automatic retries failed. **Does:** Open a task (makes one task). Nothing is sent and no new number is used.
-- **Owner:** The person who made the document. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager, finance manager, finance staff.
+- **Owner:** The person who made the document. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager, finance manager, finance staff; or by a limited rule the company owner made.
 - **Solved when:** The document is made, or cancelled. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -1043,7 +1056,7 @@ Outside services: Bank feeds and statement files.
 
 - Finds invoices, letters and reports that have waited too long for approval.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task). The document isn't approved or sent.
-- **Owner:** Someone who may approve it. **Seen by:** owner, admin, department manager, finance manager, finance staff. **Approved by:** owner, admin, department manager, finance manager, finance staff.
+- **Owner:** Someone who may approve it. **Seen by:** owner, admin, department manager, finance manager, finance staff. **Approved by:** owner, admin, department manager, finance manager, finance staff; or by a limited rule the company owner made.
 - **Solved when:** It is approved or rejected. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -1057,7 +1070,7 @@ Outside services: Bank feeds and statement files.
 
 - Finds leave requests that have waited too long, or that start soon.
 - **When:** Waiting for the chosen days, or starting within a week. **Does:** Open a task (makes one task, private). The request isn't decided: that stays with a person.
-- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager.
+- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** The request is approved or declined. Checked again after 72 hours if it isn't.
 - **Needs:** package: hr.
 - **Tests:** erx-modules-people.test.mjs
@@ -1066,7 +1079,7 @@ Outside services: Bank feeds and statement files.
 
 - Finds people who have started work and whose onboarding list still has open steps.
 - **When:** Started more than the chosen days ago, steps still open. **Does:** Open a task (makes one task, private). The employee record isn't changed.
-- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager.
+- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** Every step on the list is ticked. Checked again after 72 hours if it isn't.
 - **Needs:** package: hr.
 - **Tests:** erx-modules-people.test.mjs
@@ -1086,13 +1099,13 @@ Outside services: Bank feeds and statement files.
 - **Owner:** Manager of the branch. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager.
 - **Solved when:** The rota for that day has enough people. Checked again after 24 hours if it isn't.
 - **Needs:** package: hr.
-- **Tests:** erx-demo.test.mjs, erx-modules-people.test.mjs, erx-work.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-engine.test.mjs, erx-modules-people.test.mjs, erx-work.test.mjs
 
 **Time correction or shift swap waiting** (`workforce.request`) - Built and tested
 
 - Finds time corrections and shift swaps nobody has answered. An unanswered correction means wrong hours on the payslip.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task, private). The request isn't decided: that stays with a manager who isn't part of it.
-- **Owner:** Manager of the branch. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager.
+- **Owner:** Manager of the branch. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** It is approved or declined. Checked again after 72 hours if it isn't.
 - **Needs:** package: hr.
 - **Tests:** erx-modules-people.test.mjs
@@ -1105,7 +1118,7 @@ Outside services: Bank feeds and statement files.
 
 - Before payday, finds employees who would be left out of payroll or can't be paid: no pay details, or no bank account.
 - **When:** Payroll is set up, details missing. **Does:** Open a task (makes one task, private). Pay isn't changed and no payroll is run. Amounts and account numbers are never shown here.
-- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager.
+- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** The missing details are filled in. Checked again after 72 hours if it isn't.
 - **Needs:** package: payroll.
 - **Tests:** erx-modules-people.test.mjs
@@ -1118,7 +1131,7 @@ Outside services: Bank feeds and statement files.
 
 - Payslips appear under My Payslips for people who can sign in. This finds paid employees whose email doesn't belong to anyone in the company.
 - **When:** Paid payslip, no matching sign-in. **Does:** Open a task (makes one task, private). Nobody is invited and no payslip is sent.
-- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager.
+- **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** The employee's email belongs to an active member. Checked again after 72 hours if it isn't.
 - **Needs:** package: payroll.
 - **Tests:** erx-modules-people.test.mjs
@@ -1129,7 +1142,7 @@ Outside services: Bank feeds and statement files.
 
 - Finds signing requests whose deadline is close, or that ran out, with signatures missing.
 - **When:** Deadline close or past, not everyone has signed. **Does:** Open a task (makes one task). Nobody is reminded or signs for anyone.
-- **Owner:** The person who sent it. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** The person who sent it. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Everyone has signed, or the request is withdrawn or declined. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -1139,7 +1152,7 @@ Outside services: Bank feeds and statement files.
 
 - Finds agreements that end soon with milestones open, and milestones that are confirmed but not paid out.
 - **When:** End date close, or a confirmed milestone waiting. **Does:** Open a task (makes one task, private). No money moves: a payout always needs its own approval.
-- **Owner:** Escrow manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Escrow manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Every milestone is settled, or the agreement is closed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -1151,7 +1164,7 @@ Outside services: Storage network nodes.
 
 - Finds storage nodes that stopped reporting or report a problem.
 - **When:** No sign of life, or a problem reported. **Does:** Open a task (makes one task). No data is moved.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The node reports that it is healthy. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -1161,7 +1174,7 @@ Outside services: Storage network nodes.
 
 - Finds statements made for a bank, investor or partner that failed the check, or that nobody has verified.
 - **When:** Check failed, or not verified for the chosen number of days. **Does:** Open a task (makes one task, private). The statement isn't changed, and its totals aren't shown here.
-- **Owner:** Attestation manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Attestation manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The statement is verified or replaced. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -1171,7 +1184,7 @@ Outside services: Storage network nodes.
 
 - Finds automations whose latest real run failed.
 - **When:** Latest run failed. **Does:** Open a task (makes one task). The automation isn't run again or changed.
-- **Owner:** The automation's owner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The automation's owner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A later run works, or the automation is paused. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -1185,7 +1198,7 @@ Outside services: Email delivery.
 
 - Finds open tickets that broke, or are about to break, the reply or solution time you promised.
 - **When:** Service target broken or at risk. **Does:** Open a task (makes one task). The ticket isn't changed and the customer isn't contacted.
-- **Owner:** The ticket's agent. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** The ticket's agent. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The ticket is answered in time again or solved. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-sales.test.mjs
 
@@ -1199,7 +1212,7 @@ Outside services: Email delivery.
 
 - When Inaya reads a document and isn't sure, it asks for a check. This finds checks nobody has done.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task). The reading isn't accepted for you.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The reading is approved, corrected or rejected. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-docs.test.mjs
 
@@ -1211,7 +1224,7 @@ Outside services: Email delivery.
 
 - Finds requests to release patient records that nobody has decided. No patient is named.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task, private). No record is released.
-- **Owner:** Health manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Health manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The request is authorized or refused. Checked again after 72 hours if it isn't.
 - **Needs:** industry: healthcare.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1220,7 +1233,7 @@ Outside services: Email delivery.
 
 - Finds past visits still marked as planned, so nobody knows whether the patient came. No patient is named.
 - **When:** Visit has passed, still planned. **Does:** Open a task (makes one task, private). No visit is changed and no patient is contacted.
-- **Owner:** The provider. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** The provider. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The visit is marked as done, missed or cancelled. Checked again after 72 hours if it isn't.
 - **Needs:** industry: healthcare.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1229,7 +1242,7 @@ Outside services: Email delivery.
 
 - Every emergency opening of a patient record must be reviewed by someone else. This finds missing reviews.
 - **When:** Not reviewed after the chosen number of days. **Does:** Open a task (makes one task, private). No access is given or taken away.
-- **Owner:** Health manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Health manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A second person has recorded the review. Checked again after 72 hours if it isn't.
 - **Needs:** industry: healthcare.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1240,7 +1253,7 @@ Outside services: Email delivery.
 
 - Finds deadlines that came from a document or a rule and that no lawyer has checked, shortly before the date.
 - **When:** Date close, not confirmed. **Does:** Open a task (makes one task, private). The date isn't confirmed or changed.
-- **Owner:** The responsible partner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The responsible partner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A lawyer confirms the date. Checked again after 72 hours if it isn't.
 - **Needs:** industry: legal.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1249,7 +1262,7 @@ Outside services: Email delivery.
 
 - Finds signed contracts shortly before they end, so someone decides about renewal in time.
 - **When:** End date close. **Does:** Open a task (makes one task, private). No contract is renewed or ended.
-- **Owner:** The responsible partner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The responsible partner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** The end date is changed, or someone confirms the decision. The record shows it, or a person confirms it. Checked again after 8760 hours if it isn't.
 - **Needs:** industry: legal.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1262,7 +1275,7 @@ Outside services: Email delivery.
 
 - Finds audit and control findings that nobody has moved forward.
 - **When:** No change for the chosen number of days. **Does:** Open a task (makes one task, private). The finding isn't changed or closed.
-- **Owner:** Compliance manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Compliance manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The finding moves to the next step or is closed. Checked again after 72 hours if it isn't.
 - **Needs:** industry: regulated.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1271,7 +1284,7 @@ Outside services: Email delivery.
 
 - Finds things a regulator asked for that are still unanswered shortly before their date.
 - **When:** Due date close or past, no answer. **Does:** Open a task (makes one task, private). Nothing is sent to the regulator.
-- **Owner:** The person named on the request. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to.
+- **Owner:** The person named on the request. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** An answer is recorded. Checked again after 72 hours if it isn't.
 - **Needs:** industry: regulated.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1282,7 +1295,7 @@ Outside services: Email delivery.
 
 - Finds open due diligence questions close to their date.
 - **When:** Date close or past, not submitted. **Does:** Open a task (makes one task, private). Nothing is submitted for you.
-- **Owner:** The person named on the question. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** The person named on the question. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The answer is submitted. Checked again after 72 hours if it isn't.
 - **Needs:** industry: financial or private_capital.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1291,7 +1304,7 @@ Outside services: Email delivery.
 
 - Every valuation needs approval by someone other than the person who recorded it. This finds the ones still waiting.
 - **When:** Not approved for the chosen number of days. **Does:** Open a task (makes one task, private). The valuation isn't approved, and its amount isn't shown here.
-- **Owner:** Financial manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Financial manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** Someone else approved it. Checked again after 72 hours if it isn't.
 - **Needs:** industry: financial or private_capital.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1302,7 +1315,7 @@ Outside services: Email delivery.
 
 - Finds cases with no progress: 1 day for urgent, 3 for high, 7 for medium and 14 for low. No citizen is named.
 - **When:** No progress within the time for its priority. **Does:** Open a task (makes one task, private). The case isn't changed.
-- **Owner:** The case owner. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** The case owner. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The case moves forward or is resolved. Checked again after 72 hours if it isn't.
 - **Needs:** industry: government.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1313,7 +1326,7 @@ Outside services: Email delivery.
 
 - Finds fee bills that are unpaid well after their date, so accounts can speak to the family.
 - **When:** Unpaid for the chosen number of days after the date. **Does:** Open a task (makes one task, private). No family is contacted and no fee is added.
-- **Owner:** Accounts staff. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Accounts staff. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The bill is paid or cancelled. Checked again after 336 hours if it isn't.
 - **Needs:** industry: education.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1322,7 +1335,7 @@ Outside services: Email delivery.
 
 - Finds applications nobody has looked at, or that are accepted and not enrolled. No child is named.
 - **When:** No progress for the chosen number of days. **Does:** Open a task (makes one task, private). No application is accepted, refused or enrolled.
-- **Owner:** Admissions staff. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Admissions staff. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The application moves to the next step. Checked again after 72 hours if it isn't.
 - **Needs:** industry: education.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1333,7 +1346,7 @@ Outside services: Email delivery.
 
 - Finds bookings that need your confirmation while the time is getting close. The guest isn't named.
 - **When:** Waiting for confirmation, time close. **Does:** Open a task (makes one task). The booking isn't confirmed and the guest isn't contacted.
-- **Owner:** Host. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Host. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The booking is confirmed or declined. Checked again after 72 hours if it isn't.
 - **Needs:** industry: hospitality.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1342,7 +1355,7 @@ Outside services: Email delivery.
 
 - Finds opening, closing and safety checklists that were started and never finished.
 - **When:** Day is over, items left. **Does:** Open a task (makes one task). Nothing is ticked off for anyone.
-- **Owner:** Location manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Location manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The rest is ticked off or explained. The record shows it, or a person confirms it. Checked again after 8760 hours if it isn't.
 - **Needs:** industry: hospitality.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1351,7 +1364,7 @@ Outside services: Email delivery.
 
 - Finds incidents nobody has closed. What happened stays inside the incident.
 - **When:** Open for the chosen number of days. **Does:** Open a task (makes one task, private). The incident isn't changed.
-- **Owner:** Location manager. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Location manager. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The incident is resolved. Checked again after 72 hours if it isn't.
 - **Needs:** industry: hospitality.
 - **Tests:** erx-modules-industry.test.mjs
@@ -1372,7 +1385,7 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 - Finds a payment for your Inaya package that is due soon or late, before anyone is locked out.
 - **When:** Payment close or late. **Does:** Open a task (makes one task, private). No payment is made.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The payment is recorded. Checked again after 24 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -1384,7 +1397,7 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 - Finds a company with a team but only one owner or admin. If that person can't sign in, nobody can help.
 - **When:** Team with one owner or admin. **Does:** Open a task (makes one task). Nobody's role is changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** There is a second admin. Checked again after 720 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -1394,7 +1407,7 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 - Finds imports that failed or left rows behind. The corrected file can be imported again: rows already saved are skipped, so nothing is doubled.
 - **When:** Rows left behind, no good import since. **Does:** Open a task (makes one task). Nothing is imported.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A later import of the same kind finishes, or someone confirms it is solved. The record shows it, or a person confirms it. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -1404,7 +1417,7 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 - Finds a move from your old system that stopped half way.
 - **When:** Started or planned, not finished. **Does:** Open a task (makes one task). Nothing is moved.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The move is finished, or someone confirms it isn't needed. The record shows it, or a person confirms it. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -1414,7 +1427,7 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 - Finds changes to your logo, colours or words that are saved but that nobody else can see.
 - **When:** Draft not published for the chosen number of days. **Does:** Open a task (makes one task). Nothing changes for your team or customers.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The draft is published or thrown away. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
 
@@ -1426,6 +1439,6 @@ Outside services: Payment providers (Stripe, manual transfer).
 
 - Finds a company colour Inaya has to change on screen because text in it would be hard to read.
 - **When:** Published colour is changed for reading. **Does:** Open a task (makes one task). Your colour isn't changed.
-- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** A colour that is easy to read is published. Checked again after 8760 hours if it isn't.
 - **Tests:** erx-modules-enterprise.test.mjs
