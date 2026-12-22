@@ -125,8 +125,9 @@ async function seed(orgId, ownerEmail, presenter = null) {
   if (run.error) return { error: `Demo data could not be loaded: ${run.error}`, status: 500 };
   // Action Inbox story (pilot): a second branch about to run out of milk, and what the main warehouse can spare.
   const story = await seedStory({ orgId: String(orgId), ownerEmail, presenter });
-  if (story.error) return { error: `Demo story could not be loaded: ${story.error}`, status: 500 };
-  return { status: run.plan?.status || null, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
+  // the shop itself is complete without the story, so a problem there never costs a presenter their demo company
+  const missing = story.error ? ["the Action Inbox examples"] : story.missing || [];
+  return { status: run.plan?.status || null, missing, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
 }
 
 async function createCopy(presenter, actor) {
@@ -173,9 +174,9 @@ export async function resetDemo({ orgId, actor = "admin" } = {}) {
 }
 
 export async function resetAll({ actor = "admin" } = {}) {
-  const copies = await listDemos(); let removedRecords = 0;
-  for (const c of copies) { const r = await resetDemo({ orgId: c.orgId, actor }); if (r.error) return r; removedRecords += r.removedRecords; }
-  return { ok: true, reset: true, copies: copies.length, removedRecords };
+  const copies = await listDemos(); let removedRecords = 0; const missing = new Set();
+  for (const c of copies) { const r = await resetDemo({ orgId: c.orgId, actor }); if (r.error) return r; removedRecords += r.removedRecords; (r.missing || []).forEach((m) => missing.add(m)); }
+  return { ok: true, reset: true, copies: copies.length, removedRecords, missing: [...missing] };
 }
 
 /** A presenter resets their own copy from inside the workspace. Only a presenter of that demo copy may. */
