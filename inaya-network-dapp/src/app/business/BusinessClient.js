@@ -3238,7 +3238,7 @@ function BillingView({ orgId, canManage }) {
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Add-ons</p>
             <p className="text-[var(--inaya-text-secondary)] text-xs mt-1">
               {Object.keys(plan.addOns || {}).length
-                ? `Active: ${[plan.addOns.appointments && "Appointments", plan.addOns.campaigns && "Email campaigns", plan.addOns.connect && "Inaya Connect", plan.addOns.clientPortal && "Client portal", plan.addOns.customDomain && "Custom domain", plan.addOns.apiAccess && "API access", plan.addOns.storageTB && `${plan.addOns.storageTB} TB extra storage`, plan.addOns.powerBi && "Microsoft Power BI", plan.addOns.payroll && "Payroll"].filter(Boolean).join(", ")}.`
+                ? `Active: ${[plan.addOns.appointments && "Appointments", plan.addOns.campaigns && "Email campaigns", plan.addOns.connect && "Inaya Connect", plan.addOns.clientPortal && "Client portal", plan.addOns.customDomain && "Custom domain", plan.addOns.apiAccess && "API access", plan.addOns.storageTB && `${plan.addOns.storageTB} TB extra storage`, plan.addOns.powerBi && "Microsoft Power BI", plan.addOns.payroll && "Payroll", plan.addOns.aiGateway && "AI Gateway", plan.addOns.qualityAtp && "Quality control", plan.addOns.actions && "Action Inbox", plan.addOns.actionsPlus && "Action Inbox Plus"].filter(Boolean).join(", ")}.`
                 : plan.id === "business" ? "Add Microsoft Power BI reporting (otherwise included in Enterprise)." : "Add Business features one at a time: payroll, appointments, email campaigns, Inaya Connect, a client portal, a custom domain, API access or extra storage."}
             </p>
           </div>

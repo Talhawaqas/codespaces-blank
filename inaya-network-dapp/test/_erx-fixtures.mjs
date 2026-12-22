@@ -37,7 +37,7 @@ export async function company(label, { org = {}, people = {} } = {}) {
   return s;
 }
 export const proposals = (s, key, st) => x.find({ orgId: s.orgId, kind: K.proposal, workflow: key, ...(st ? { xStatus: st } : {}) }).sort({ createdAt: 1 }).toArray();
-export const turnOn = (s, key, over = {}) => mutateSettings(s.oid, s.team.owner, (v) => ({ ...v, workflows: { ...v.workflows, [key]: { mode: "APPROVE", ...over } } }));
+export const turnOn = (s, key, over = {}) => assert.ok(getWorkflow(key), `${key} isn't registered`) ?? mutateSettings(s.oid, s.team.owner, (v) => ({ ...v, workflows: { ...v.workflows, [key]: { mode: "APPROVE", ...over } } }));
 const clean = (t, where) => { const v = typeof t === "string" ? t : JSON.stringify(t ?? ""); assert.doesNotMatch(v, /undefined|\bNaN\b|\[object |Invalid|unknown date|\bnull\b(?=[^,}\]])/, `${where}: ${v.slice(0, 300)}`); };
 
 export async function runCase(k) {

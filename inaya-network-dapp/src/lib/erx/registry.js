@@ -6,6 +6,7 @@
 // case is checked again right before anything is done, and how the outcome is confirmed afterwards.
 import { planAllows } from "../planGates.js";
 import { resolveFeature } from "../featureFlags.js";
+import { inLevel } from "./levels.js";
 import { shortage, shortfall } from "./workflows/stock.js";
 import { bankMatch, unmatched, overdue } from "./workflows/finance.js";
 import { SALES } from "./workflows/sales.js";
@@ -22,6 +23,7 @@ export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;
 
 /** The same gates that decide whether the company has the module at all: package, paid add-on, business type. */
 export function availableFor(wf, org) {
+  if (!inLevel(org, wf.module)) return false; // Action Inbox covers the daily business, Plus every module
   if (wf.entitlement && !planAllows(org, wf.entitlement)) return false;
   if (wf.feature && !resolveFeature(wf.feature, org?.features, process.env, org?.plan || null, org || {})) return false;
   if (wf.vertical && ![].concat(wf.vertical).includes(org?.vertical || "general")) return false;

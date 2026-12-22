@@ -24,6 +24,7 @@ import { GoogleGenAI } from "@google/genai";
 import { computeBusinessInsights } from "./business-insights.js";
 import { documentAutomationBullets } from "./documentAutomation/briefIntegration.js";
 import { evidenceGraphBullets } from "./evidenceBriefIntegration.js";
+import { resultLines } from "./erx/inbox.js";
 
 export const BRIEF_PERIODS = { daily: 1, weekly: 7, monthly: 30, yearly: 365 };
 const PERIOD_LABELS = { daily: "day", weekly: "week", monthly: "month", yearly: "year" };
@@ -96,7 +97,7 @@ ${alerts.length ? `\nAlerts:\n${alerts.map((a) => `- ${a.message}`).join("\n")}`
  *  the get_business_brief AI tool, whose own OUTER model call already
  *  narrates this data conversationally, so a nested narrative call would
  *  be redundant latency and cost for no benefit. */
-export async function generateBusinessBrief({ orgId, membership, email, period, orgName, includeNarrative = true }) {
+export async function generateBusinessBrief({ orgId, membership, email, period, orgName, includeNarrative = true, includeActions = true }) {
   if (!BRIEF_PERIODS[period]) {
     return { error: `Unknown period "${period}". Valid periods: ${Object.keys(BRIEF_PERIODS).join(", ")}.` };
   }
@@ -110,6 +111,8 @@ export async function generateBusinessBrief({ orgId, membership, email, period, 
   highlights.push(...(await documentAutomationBullets({ orgId, membership, email, sinceIso }).catch(() => [])));
   // Evidence Graph SOW follow-up: business events opened in the period and those still awaiting a decision (permission-filtered).
   highlights.push(...(await evidenceGraphBullets({ orgId, membership, sinceIso }).catch(() => [])));
+  // Action Inbox: decisions waiting and results checked in the records (nothing while it is switched off).
+  if (includeActions) highlights.push(...(await resultLines({ orgId, membership, email, sinceIso }).catch(() => [])));
 
   const summary = includeNarrative
     ? await generateNarrative({ periodLabel, orgName: orgName || "your company", highlights, alerts: insights.alerts })

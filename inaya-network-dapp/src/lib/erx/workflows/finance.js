@@ -37,7 +37,7 @@ function candidatesFor(all, own) {
 }
 
 export const bankMatch = {
-  key: "bookkeeper.match", module: "bookkeeper", modules: ["bookkeeper", "finance"], label: "Bank line to recorded payment", rule: "bank-match-v1", action: "bank.confirm_match", owner: "Finance", sensitive: true,
+  key: "bookkeeper.match", recordType: "BANK_LINE", done: "One payment is recorded and the bank line is matched", nothing: "No money moves.", module: "bookkeeper", modules: ["bookkeeper", "finance"], label: "Bank line to recorded payment", rule: "bank-match-v1", action: "bank.confirm_match", owner: "Finance", sensitive: true,
   about: "Finds a bank line that fits one open invoice or bill exactly and records the payment once after someone in finance confirms. Anything unclear stays with a person.",
   trigger: "An imported bank line has the same amount and the same reference or customer as one open invoice or bill",
   config: [], audience: canAccessFinance, approver: canPrepareFinance, canSee: seesFinance, canApproveFinding: seesFinance, confirmBy: null,
@@ -87,7 +87,7 @@ function judge(t, own, cands, found) {
 }
 
 export const unmatched = {
-  key: "finance.unmatched", module: "finance", modules: ["finance", "bookkeeper"], label: "Unexplained bank line to a case", rule: "bank-unmatched-v1", action: "task.open", owner: "Finance", sensitive: true, recheckHours: 72,
+  key: "finance.unmatched", recordType: "BANK_LINE", done: "The bank line is matched or explained", nothing: "Nothing is posted to the books.", module: "finance", modules: ["finance", "bookkeeper"], label: "Unexplained bank line to a case", rule: "bank-unmatched-v1", action: "task.open", owner: "Finance", sensitive: true, recheckHours: 72,
   about: "Opens one private case for a bank line that fits nothing, so someone finds out what it is.", trigger: "No invoice, bill or expense fits a bank line some days after it was imported",
   config: [{ key: "waitDays", label: "Days before a case is opened", type: "number", min: 0, max: 60, default: 3 }], audience: canAccessFinance, approver: canPrepareFinance, canSee: seesFinance, canApproveFinding: seesFinance,
   async detect(ctx) {
@@ -106,7 +106,7 @@ export const unmatched = {
 };
 
 export const overdue = {
-  key: "finance.overdue", module: "finance", modules: ["finance"], label: "Overdue invoice to a follow-up", rule: "invoice-overdue-v1", action: "task.open", owner: "Finance", recheckHours: 168,
+  key: "finance.overdue", recordType: "INVOICE", done: "The invoice is paid", nothing: "No message is sent to the customer.", module: "finance", modules: ["finance"], label: "Overdue invoice to a follow-up", rule: "invoice-overdue-v1", action: "task.open", owner: "Finance", recheckHours: 168,
   about: "Opens one follow-up for an invoice that is past its due date and still unpaid.", trigger: "A sent invoice is unpaid some days after its due date",
   config: [{ key: "graceDays", label: "Days after the due date", type: "number", min: 0, max: 90, default: 7 }], audience: canAccessFinance, approver: canPrepareFinance, canSee: seesFinance, canApproveFinding: seesFinance,
   async detect(ctx) {

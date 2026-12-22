@@ -26,6 +26,7 @@
 // collection, already populated by real write-hooks like the backup
 // state-change one in backupEngine.js).
 
+import { resultLines } from "./erx/inbox.js";
 import { generateBusinessBrief, BRIEF_PERIODS } from "./business-brief.js";
 import { computeTrustHealthSnapshot } from "./trustHealth.js";
 import { getOrgCollections, toObjectId } from "./orgs.js";
@@ -117,13 +118,14 @@ function trustHealthBullets(snapshot) {
 
 async function generateOrgWhatChanged({ orgId, membership, email, period, orgName }) {
   const { sinceIso } = periodBounds(period);
-  const [brief, trustSnapshot, aiBullets, notifBullets, evidenceBullets, documentBullets] = await Promise.all([
-    generateBusinessBrief({ orgId, membership, email, period, orgName, includeNarrative: false }),
+  const [brief, trustSnapshot, aiBullets, notifBullets, evidenceBullets, documentBullets, actionBullets] = await Promise.all([
+    generateBusinessBrief({ orgId, membership, email, period, orgName, includeNarrative: false, includeActions: false }), // its own section below
     computeTrustHealthSnapshot({ scope: "org", orgId, membership, email }).catch(() => null),
     orgAiActionBullets({ orgId, sinceIso }).catch(() => []),
     notificationVolumeBullets({ scope: "org", orgId, sinceIso }).catch(() => []),
     businessEventBullets({ orgId, sinceIso }).catch(() => []),
     documentAutomationBullets({ orgId, membership, email, sinceIso }).catch(() => []),
+    resultLines({ orgId, membership, email, sinceIso }).catch(() => []),
   ]);
 
   return {
@@ -132,6 +134,7 @@ async function generateOrgWhatChanged({ orgId, membership, email, period, orgNam
     generatedAt: new Date().toISOString(),
     sections: [
       { module: "business", bullets: brief.error ? [] : brief.highlights },
+      ...(actionBullets.length ? [{ module: "actions", bullets: actionBullets }] : []),
       { module: "ai", bullets: aiBullets },
       { module: "evidence", bullets: evidenceBullets },
       { module: "documents", bullets: documentBullets },
