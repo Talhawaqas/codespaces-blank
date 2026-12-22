@@ -303,6 +303,8 @@ async function gcAssets(orgId) {
 export async function publishDraft({ orgId, membership, actorEmail, rev, note = null }) {
   mustManage(membership);
   const s = await load(orgId);
+  // The page sends the draft it shows, so a missing one was published or discarded by someone else a moment ago.
+  if (!s.draft && rev) fail(409, "This draft was already published or discarded. Reload to see the current version.", "CONFLICT");
   if (!s.draft) fail(400, "There is no draft to publish.");
   if (s.draft.rev !== rev) fail(409, "The draft changed since you previewed it. Preview again before publishing.", "CONFLICT");
   const current = s.published?.version || 0;

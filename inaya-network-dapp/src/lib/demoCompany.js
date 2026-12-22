@@ -69,7 +69,7 @@ export function demoRecords() {
   ];
 }
 
-export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length + 2 /* the milk carton of the ERX story, erx/demo.js */, employees: EMPLOYEES.length };
+export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length + 3 /* milk, coffee and eggs of the ERX examples, erx/demo.js and erx/demo-packs.js */, employees: EMPLOYEES.length };
 
 const DEMO_FILTER = { isDemo: true, ownerEmail: { $regex: "@inaya-demo\\.test$" } };
 const oidOf = (id) => (/^[a-f0-9]{24}$/i.test(String(id || "")) ? toObjectId(String(id)) : null);
