@@ -27,10 +27,12 @@ The Security Layer ("Inaya Firewall") is a decentralized threat-intelligence net
 
 ## Post-quantum key establishment (October 2026)
 
-A hybrid post-quantum cryptography layer sits underneath device keys and encrypted sharing: every new key establishment combines the classical X25519 exchange already in use with an ML-KEM-768 (Kyber) encapsulation, derived together through a single domain-separated HKDF-SHA256 — never a bare concatenation of the two secrets. Losing either the classical or the post-quantum half alone does not break the result; an attacker needs both.
+**Status:** the cryptography and the device key registry are built and tested, but Inaya's apps don't create device keys yet. Files, chats and meetings are not protected by this layer today; they keep their existing encryption.
+
+The hybrid design combines a classical X25519 exchange with an ML-KEM-768 (Kyber) encapsulation, derived together through a single domain-separated HKDF-SHA256 — never a bare concatenation of the two secrets. Losing either the classical or the post-quantum half alone does not break the result; an attacker needs both.
 
 - Exposed through `custody-sdk`'s `Pqc` namespace (`wrapForRecipient`, `isAgileHybridEnvelope`, `capabilityInfo`) and `src/lib/pqc/deviceKeys.js` for per-device key registration, rotation, and revocation.
-- Sharing envelopes are algorithm-agile (`LEGACY_CLASSICAL` / `HYBRID_PQC` / `PQC_REQUIRED`): existing classical-only shares keep working, and an organization can require the hybrid mode going forward without breaking older links.
+- Sharing envelopes are algorithm-agile (`LEGACY_CLASSICAL` / `HYBRID_PQC` / `PQC_REQUIRED`): the format supports classical, hybrid and hybrid-only modes, so existing classical shares keep working when the apps adopt it. File sharing doesn't use the hybrid mode yet.
 - Revoking a device cascades to revoking that device's PQC keys — verified by an automated test, not just asserted.
 - **Honest limit:** this is hybrid key *establishment*, not a claim that every downstream primitive (symmetric ciphers, signatures) is independently quantum-hardened. ML-KEM-768 is a NIST-standardized, audited, pure-JS implementation (`@noble/post-quantum`) rather than a custom one.
 
