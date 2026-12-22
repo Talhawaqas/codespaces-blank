@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOrg } from "../../contexts/OrgContext";
 import { formatCurrency } from "../../lib/format";
-import { pastDue } from "../../lib/calendar-day.js";
+import { invoiceOverdue } from "../../lib/calendar-day.js";
 import { useBrand, termsFor, moduleHidden } from "../../lib/customization/client";
 import { Icon, ICONS } from "./ui/icons";
 import { actionsApi } from "./ActionInboxView";
@@ -58,7 +58,7 @@ export default function SimpleHomeView({ onNavigate, visibleKeys, useCase, posRe
   useEffect(() => { if (erx) actionsApi("inbox?tab=waiting", { orgId }).then((x) => setActions(x.items || [])).catch(() => setActions([])); }, [orgId, erx]);
 
   const dash = d?.dash; const invoices = d?.invoices;
-  const overdue = (invoices || []).filter((i) => i.status === "OVERDUE" || (i.status === "SENT" && pastDue(i.dueDate)));
+  const overdue = (invoices || []).filter((i) => invoiceOverdue(i));
   const owed = Object.entries((invoices || []).filter((i) => ["SENT", "OVERDUE"].includes(i.status)).reduce((m, i) => ({ ...m, [i.currency || "USD"]: (m[i.currency || "USD"] || 0) + (Number(i.total) || 0) }), {}));
   const low = d?.stock;
 

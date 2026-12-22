@@ -21,7 +21,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } from "../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../lib/document-permissions.js";
 import { isLowStock } from "../../../../lib/inventory.js";
-import { pastDue } from "../../../../lib/calendar-day.js";
+import { pastDue, invoiceOverdue } from "../../../../lib/calendar-day.js";
 import { companyTimeZone } from "../../../../lib/company-day.js";
 
 export async function GET(req) {
@@ -145,7 +145,7 @@ export async function GET(req) {
     const outstandingInvoices = visibleInvoices.filter((i) => ["SENT", "OVERDUE"].includes(i.status));
     const financeSummary = {
       outstandingTotal: outstandingInvoices.reduce((sum, i) => sum + (i.total || 0), 0),
-      overdueCount: visibleInvoices.filter((i) => i.status === "OVERDUE").length,
+      overdueCount: visibleInvoices.filter((i) => invoiceOverdue(i, { timeZone })).length,
       pendingExpenseApprovals: visibleExpenses.filter((e) => e.status === "PENDING_APPROVAL").length,
     };
 

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import TrustHealthCard from "../../TrustHealthCard";
 import { OsAssistantWidget, PermissionsSummary } from "../OsHomeView";
 import { formatCurrency } from "../../../lib/format";
+import { invoiceOverdue } from "../../../lib/calendar-day.js";
 import ErpPanel from "./ErpPanel";
 
 async function api(path) {
@@ -90,7 +91,7 @@ export default function ErpHomeView({ orgId, orgName, canManage, desktop, visibl
 
   const { dashboard, trust, changed, tasks, invoices, stock } = data;
   const allInvoices = invoices?.invoices || [];
-  const overdueInvoices = allInvoices.filter((i) => i.status === "OVERDUE");
+  const overdueInvoices = allInvoices.filter((i) => invoiceOverdue(i));
   const openInvoices = allInvoices.filter((i) => i.status === "SENT" || i.status === "OVERDUE");
   const overdueTasks = tasks?.tasks || [];
   const lowStock = stock?.products || [];
