@@ -116,7 +116,7 @@ export async function listProfiles({ orgId, membership }) {
   const { employees } = await getOrgCollections(); const c = await ccol();
   const emps = await employees.find({ orgId: toObjectId(orgId), deletedAt: null, employmentStatus: { $ne: "TERMINATED" } }).project({ fullName: 1, jobTitle: 1, memberEmail: 1, contactEmail: 1, employmentStatus: 1, departmentId: 1, joiningDate: 1 }).toArray();
   const profs = await c.find({ orgId: oid(orgId), kind: K.profile }).toArray(); const byEmp = new Map(profs.map((p) => [sid(p.employeeId), p]));
-  return { employees: emps.map((e) => { const p = byEmp.get(sid(e._id)); const d = p ? unseal(p.data) : null; return { employeeId: sid(e._id), name: e.fullName, jobTitle: e.jobTitle || null, email: empEmail(e), status: e.employmentStatus, joiningDate: e.joiningDate || null, hasProfile: !!p, active: p ? p.active !== false : false, basic: d?.basic ?? null, hasPayslipPassword: !!d?.payslipPassword, hasWhatsapp: !!d?.whatsapp }; }) };
+  return { employees: emps.map((e) => { const p = byEmp.get(sid(e._id)); const d = p ? unseal(p.data) : null; return { employeeId: sid(e._id), name: e.fullName, jobTitle: e.jobTitle || null, email: empEmail(e), status: e.employmentStatus, joiningDate: e.joiningDate || null, hasProfile: !!p, active: p ? p.active !== false : false, basic: d?.basic ?? null, hasBank: !!(d?.iban || d?.accountNumber), hasPayslipPassword: !!d?.payslipPassword, hasWhatsapp: !!d?.whatsapp }; }) };
 }
 export async function getProfile({ orgId, membership, employeeId }) {
   if (!isPreparer(membership)) return fail("Only an HR manager or an owner/admin can see a pay profile.", 403);
