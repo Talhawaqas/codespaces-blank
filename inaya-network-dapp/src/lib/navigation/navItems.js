@@ -171,7 +171,7 @@ const SEARCH_SYNONYMS = {
   nas: "nas network attached storage appliances shares",
   dataRooms: "data rooms vdr diligence investors",
   whatIf: "what if simulation digital twin scenario",
-  appearance: "appearance layout erp mode classic theme display",
+  appearance: "appearance layout simple view erp mode classic theme display",
 };
 
 /** Search terms for one nav item -- used by the command palette (unifiedSearch). */

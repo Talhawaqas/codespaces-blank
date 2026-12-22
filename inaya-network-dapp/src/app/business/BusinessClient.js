@@ -1505,9 +1505,16 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     api(`/api/orgs/commerce/settings?orgId=${orgId}`).then(() => known(true)).catch(() => known(false)); // no till on this plan, or no till role: it is left out of the menu
     return () => { live = false; };
   }, [simple, orgId]);
-  const toggleSimple = useCallback(() => {
-    saveNavPrefs({ pins: navPrefs?.pins ?? defaultPins(null), useCase: navPrefs?.useCase || null, simplePins: navPrefs?.simplePins, welcomed: true, simple: !navPrefs?.simple });
+  const setSimple = useCallback((on) => {
+    saveNavPrefs({ pins: navPrefs?.pins ?? defaultPins(null), useCase: navPrefs?.useCase || null, simplePins: navPrefs?.simplePins, welcomed: true, simple: on });
   }, [navPrefs, saveNavPrefs]);
+  const toggleSimple = useCallback(() => setSimple(!navPrefs?.simple), [navPrefs, setSimple]);
+  // The three layouts, from the ERP title bar menu and Settings > Appearance: "simple", "standard" (the full view) or "erp".
+  const updateErp = erp.update;
+  const chooseLayout = useCallback((name) => {
+    if (name !== "erp") setSimple(name === "simple");
+    updateErp({ layout: name === "erp" ? "erp" : "standard" });
+  }, [setSimple, updateErp]);
   const pins = simple ? navPrefs?.simplePins || [] : navPrefs?.pins ?? defaultPins(null);
   const togglePin = useCallback((key) => {
     const flip = (list) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
@@ -1745,7 +1752,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     billing: { title: "Billing", description: "Plan, usage, and payment details." },
     settings: { title: "Settings", description: "Company type, AI features, team, and departments." },
     apps: { title: "All apps", description: "Everything in your workspace. Pin the ones you use to keep them in the sidebar." },
-    appearance: { title: "Appearance", description: "Choose ERP mode or the standard layout, and ERP mode's theme. Only changes it for you." },
+    appearance: { title: "Appearance", description: "Choose Simple view, ERP mode or the standard layout. Only changes it for you." },
     moduleOverview: { title: `${(activeSection || "Module").replace(/^./, (c) => c.toUpperCase())} overview`, description: "Key figures, what needs attention and the latest records." },
   };
 
@@ -1917,7 +1924,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
         <AIAssistantView orgId={orgId} currentView={activeView} guidedTask={guidedTask} onGuidedTaskChange={setGuidedTask} voiceEnabled={!!orgAiPolicy?.voiceEnabled} />
       )}
       {activeView === "billing" && canManage && <div className="space-y-6"><LicenseCard orgId={orgId} /><BillingView orgId={orgId} canManage={canManage} /></div>}
-      {activeView === "appearance" && <AppearancePanel />}
+      {activeView === "appearance" && <AppearancePanel simple={!!navPrefs?.simple} onChooseLayout={chooseLayout} />}
       {activeView === "studio" && canManage && <CustomizationStudio orgId={orgId} onNavigate={navigate} onPublished={() => setBrandReload((x) => x + 1)} />}
       {activeView === "switchover" && canManage && <SwitchToInayaView key={`sw-${orgId}`} orgId={orgId} />}
       {activeView === "dataImport" && canManage && <div className="space-y-6"><SetupChecklist key={`sc-${orgId}`} orgId={orgId} onNavigate={navigate} /><DataImportView orgId={orgId} /></div>}
@@ -1928,7 +1935,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
             <div><p className="font-bold">Customization Studio</p><p className="text-[13px] text-[var(--inaya-text-muted)]">Your logo, colours, words and menu for the whole company.</p></div>
             <button className="px-3 py-2 rounded-lg text-[13px] font-bold bg-[var(--inaya-accent,#00f2fe)] text-[var(--inaya-on-accent,#000)]" onClick={() => navigate("studio")}>Open Customization Studio</button>
           </div>
-          <AppearancePanel />
+          <AppearancePanel simple={!!navPrefs?.simple} onChooseLayout={chooseLayout} />
           <CompanyNameSettings key={orgId} orgId={orgId} currentName={membership.orgName} onRenamed={onSessionChanged} />
           <OrgVerticalSettings orgId={orgId} vertical={orgVertical} onChanged={setOrgVertical} />
           <BetaFeaturesPanel orgId={orgId} canManage={canManage} />
@@ -2005,6 +2012,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
           description={VIEW_TITLES[activeView]?.description}
           prefs={erp.prefs}
           onUpdatePrefs={erp.update}
+          onChooseLayout={chooseLayout}
           desktop={erp.desktop}
           search={<CommandPalette searchUrl={`/api/orgs/search?orgId=${membership.orgId}`} onSelect={(r) => navigate(r.view)} localSearch={searchLiveChat} />}
           notifications={<NotificationsBell scope="org" orgId={membership.orgId} email={email} />}
