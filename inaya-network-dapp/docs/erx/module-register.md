@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 93 of 94 modules (98.9%).** 1 blocked. 112 rules, 6 of them shown end to end in the demo company.
+**Covered: 93 of 93 modules (100%).** 0 blocked. 111 rules, 10 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -41,7 +41,7 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Email Campaigns | Operations | Built and tested | 2 | API: campaigns; jobs: engagement |
 | Manage Orders | Operations | Built and tested | 1 | API: ops; jobs: ops; switch: FEATURE_MANAGE_ORDERS |
 | Inaya Connect (WhatsApp) | Operations | Built and tested | 1 | API: connect; jobs: connect; switch: FEATURE_INAYA_CONNECT |
-| Procurement | Operations | Built and tested | 5 | API: procurement |
+| Procurement | Operations | Demo-verified | 5 | API: procurement |
 | Inventory | Operations | Demo-verified | 5 | API: inventory, stock; switch: FEATURE_QUALITY_ATP |
 | Point of Sale | Operations | Demo-verified | 2 | API: commerce |
 | Customer Growth | Operations | Built and tested | 1 | API: growth |
@@ -87,7 +87,6 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Integrations | Enterprise | Built and tested | 1 | API: data-quality, integrations |
 | API Keys | Enterprise | Built and tested | 1 | API: api-keys |
 | Microsoft Power BI | Enterprise | Built and tested | 1 | API: powerbi; switch: FEATURE_POWER_BI |
-| Inaya Code | Enterprise | Blocked | 1 | API: code; switch: FEATURE_INAYA_CODE |
 | AI Assistants (ChatGPT, Claude) | Enterprise | Built and tested | 1 | API: ai-gateway; switch: FEATURE_AI_GATEWAY |
 | Payroll & Tax Providers | Enterprise | Built and tested | 1 | API: payroll-tax; jobs: payroll-tax-sync; switch: FEATURE_PAYROLL_TAX_PROVIDERS |
 | Storage Control Plane | Enterprise | Built and tested | 1 | API: replication, storage; jobs: storage-backup-run; switch: FEATURE_CUSTOMER_MANAGED_KEYS |
@@ -112,7 +111,6 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 
 | Module | What is missing | Next step |
 |---|---|---|
-| Inaya Code | A server for the private code projects (the module isn't open to customers without it). | Choose the server, install it, then run the token rule against a real code project. |
 
 ## Outside services
 
@@ -130,7 +128,6 @@ Tracked apart from module coverage. The rules read results these services leave 
 | Cloud storage and databases (AWS, Azure, Google, NAS devices) | Cloud Backup, Storage Control Plane, Sovereign NAS, Databases, Data Sources, SQL Console, S3-Compatible Storage, Infrastructure | Backups, databases | Stored run results only. |
 | Power BI, ChatGPT and Claude | Microsoft Power BI, AI Assistants (ChatGPT, Claude) | Connections people approve | Stored connections only. |
 | Storage network nodes | DePIN Storage | Company storage nodes | Stored heartbeats only. |
-| Code server | Inaya Code | Private code projects | Tokens and access rules only. The server itself isn't set up yet. |
 | AI model | AI Assistant, AI Action Requests, AI Security, ERX | Optional wording of an explanation | With a stand-in model, and with the model off: every decision works without it. |
 
 ## Shared parts
@@ -601,19 +598,6 @@ Outside services: Power BI, ChatGPT and Claude.
 - **Needs:** FEATURE_POWER_BI.
 - **Tests:** erx-modules-enterprise.test.mjs
 
-### Inaya Code
-
-Outside services: Code server.
-
-**Your code access ends soon** (`code.token_ending`) - Blocked
-
-- Tells people a few days before their code token stops working.
-- **When:** End date close, no newer token. **Does:** Open a task (makes one task, private). No token is made for you.
-- **Owner:** The person who made the token. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
-- **Solved when:** A newer token exists. Checked again after 72 hours if it isn't.
-- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
-- **Tests:** erx-modules-enterprise.test.mjs
-
 ### AI Assistants (ChatGPT, Claude)
 
 Outside services: Power BI, ChatGPT and Claude.
@@ -899,23 +883,23 @@ Outside services: WhatsApp Business.
 
 ### Procurement
 
-**Remaining shortage to supplier order** (`procurement.shortfall`) - Built and tested
+**Remaining shortage to supplier order** (`procurement.shortfall`) - Demo-verified
 
 - When no branch can cover a shortage, prepares the order to the supplier for the rest, rounded to the supplier's pack size. Products bought in another unit than they are counted in become a request a buyer checks first.
 - **When:** A shortage remains after what other branches can spare and what is already ordered. **Does:** Create the supplier order (makes one purchase order). The supplier isn't contacted.
 - **Owner:** Buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The ordered goods are received.
 - **Needs:** package: inventory.
-- **Tests:** erx-engine.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-engine.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
 
-**Approved order to the supplier** (`procurement.order_send`) - Built and tested
+**Approved order to the supplier** (`procurement.order_send`) - Demo-verified
 
 - Finds approved orders the supplier doesn't have yet and prepares the email. Without an email address for the supplier, the buyer gets a task.
 - **When:** Order approved, not sent. **Does:** Send the order to the supplier (makes one supplier email). The order isn't sent.
 - **Owner:** The buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The supplier has the order. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
-- **Tests:** erx-rules.test.mjs, erx-work.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
 
 - **Supplier bill against the order** (`bookkeeper.supplier_bill`): see AI Bookkeeper.
 
@@ -1009,13 +993,13 @@ Outside services: Bank feeds and statement files; Payment providers (Stripe, man
 - **Solved when:** The bank line is matched or explained. Checked again after 72 hours if it isn't.
 - **Tests:** erx-demo.test.mjs, erx-finance.test.mjs
 
-**Overdue invoice to a payment reminder** (`finance.overdue`) - Built and tested
+**Overdue invoice to a payment reminder** (`finance.overdue`) - Demo-verified
 
 - Prepares a payment reminder for an invoice that is past its due date and still unpaid, at most three with a week in between. After that, or without an email address, finance gets a task to call.
 - **When:** A sent invoice is unpaid some days after its due date. **Does:** Send the payment reminder (makes one payment reminder). The invoice isn't changed.
 - **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager; or by a limited rule the company owner made.
 - **Solved when:** The invoice is paid. Checked again after 168 hours if it isn't.
-- **Tests:** erx-alerts.test.mjs, erx-assistant.test.mjs, erx-finance.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
+- **Tests:** erx-alerts.test.mjs, erx-assistant.test.mjs, erx-demo.test.mjs, erx-finance.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
 
 - **Financial statement that isn't verified** (`attestations.unproven`): see Attestations.
 
@@ -1023,14 +1007,14 @@ Outside services: Bank feeds and statement files; Payment providers (Stripe, man
 
 Outside services: Bank feeds and statement files.
 
-**Supplier bill against the order** (`bookkeeper.supplier_bill`) - Built and tested
+**Supplier bill against the order** (`bookkeeper.supplier_bill`) - Demo-verified
 
 - Compares a supplier's bill with the order and with what was delivered. When all three agree, it prepares the expense. When a price or a quantity differs, it stops and asks.
 - **When:** A bill from a supplier you order from was read by the AI Bookkeeper. **Does:** Record the bill (makes one draft expense, private). The bill isn't recorded and nobody is paid.
 - **Owner:** Finance. **Seen by:** owner, admin, finance manager, finance staff. **Approved by:** owner, admin, finance manager.
 - **Solved when:** The bill is recorded, or the difference is settled. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
-- **Tests:** erx-rules.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-rules.test.mjs
 
 **Bank line to recorded payment** (`bookkeeper.match`) - Demo-verified
 

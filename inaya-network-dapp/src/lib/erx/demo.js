@@ -69,5 +69,6 @@ export async function demoStep({ orgId, membership, step }) {
     const r = await transitionTransfer({ orgId, membership: owner, actorEmail: org.ownerEmail, transferId: sid(t._id), action, input }); if (r.error) return fail(r.error, r.status || 409, r.code); const { trackCompany } = await import("./engine.js"); await trackCompany({ orgId });
     return { ok: true, transfer: t.number, message: { approve: `${t.number}: a colleague approved it and the stock is held.`, dispatch: `${t.number}: the main warehouse sent it.`, receive: `${t.number}: Riverside received it, and the stock is on the shelf.` }[action] };
   }
+  if (step === "supplier" || step === "staff") { const k = await import("./demo-packs.js"); const r = await (step === "supplier" ? k.supplierStep : k.staffStep)({ orgId, o, owner }); if (r.error) return fail(r.error, r.status || 409, r.code); const E = await import("./engine.js"); await E.trackCompany({ orgId }); await E.scanCompany({ orgId }); return { ok: true, message: r.message }; }
   return fail("Unknown demo step.");
 }

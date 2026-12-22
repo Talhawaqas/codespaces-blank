@@ -25,7 +25,7 @@ Session and membership checks, branch limits (`locationIds`), departments, the h
 | Shortage arithmetic, without database or AI | `src/lib/erx/shortage.js` |
 | Five supported actions, each with strict input checks | `src/lib/erx/actions.js` |
 | Owner's rules and daily allowances | `src/lib/erx/policies.js` |
-| 109 rules in 9 files | `src/lib/erx/registry.js`, `src/lib/erx/workflows/` |
+| 112 rules in 10 files | `src/lib/erx/registry.js`, `src/lib/erx/workflows/` |
 | What people see | `src/lib/erx/inbox.js`, `src/components/business/ActionInboxView.js`, `src/app/api/orgs/actions/[[...path]]/route.js` |
 | Background check, every 15 minutes | `src/lib/erx/scan.js`, `src/app/api/cron/actions/route.js` |
 | Inaya's pilot panel | `src/lib/erx/pilot.js`, `/admin/actions` |
@@ -53,7 +53,11 @@ Session and membership checks, branch limits (`locationIds`), departments, the h
 | Approve, then do it | After approval | The branch or module manager, or the owner |
 | Let a rule act by itself | Only a stock transfer **request** | The owner, in advance, per product, two branches, amount per request and per day, hours and end date |
 
-These stay with people in every mode: sending and receiving stock, supplier orders, payments, payroll, journals in a closed period, and changes to access rights.
+These stay with people in every mode: sending and receiving stock, paying suppliers, payroll, journals in a closed period, and changes to access rights.
+
+A rule may act by itself only for five kinds of work (`src/lib/erx/delegation.js`), each switched on by the owner with its own limits: a transfer between two branches, an internal step, a payment reminder in wording the owner approved, an order to one known supplier below an amount, and a bank line that fits exactly one invoice. A price that moved more than 5% since the last order, or any other caution, stops the rule and a person decides.
+
+The buying process is shown as one case (`src/lib/erx/process.js`): shortage, order, message to the supplier, delivery, stock, bill. Nothing is stored for it; every step is read from the record that proves it.
 
 ## 6. Milestones
 
