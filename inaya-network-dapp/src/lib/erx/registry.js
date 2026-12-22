@@ -26,7 +26,7 @@ export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;
 
 /** The same gates that decide whether the company has the module at all: package, paid add-on, business type. */
 export function availableFor(wf, org) {
-  if (!inLevel(org, wf.module)) return false; // Action Inbox covers the daily business, Plus every module
+  if (!inLevel(org, wf.module)) return false; // ERX covers the daily business, Plus every module
   if (wf.entitlement && !planAllows(org, wf.entitlement)) return false;
   if (wf.feature && !resolveFeature(wf.feature, org?.features, process.env, org?.plan || null, org || {})) return false;
   if (wf.vertical && ![].concat(wf.vertical).includes(org?.vertical || "general")) return false;

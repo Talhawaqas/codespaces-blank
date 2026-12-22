@@ -1684,7 +1684,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     cloudBackup: { title: "Cloud Backup", description: "Recurring, incremental backups of your own cloud storage into Inaya, with health monitoring." },
     enterpriseHardening: { title: "Export & Migration", description: "Export company data and manage migration tooling." },
     approvals: { title: "Approvals", description: "Documents awaiting your review." },
-    actionInbox: { title: "Action Inbox", description: "What Inaya found in your records, what it proposes, and what came of it." },
+    actionInbox: { title: "ERX", description: "Enterprise Resource Execution: what Inaya found in your records, what it proposes, and what came of it." },
     aiActions: { title: "AI Action Requests", description: "AI-proposed changes awaiting human approval." },
     evidence: { title: "Evidence", description: "Business Events connecting invoices, purchase orders, and AI decisions into one traceable, provable story." },
     whatIf: { title: "What-If Studio", description: "Model a business disruption using your organization's own real data — read-only, before anything real changes." },
@@ -3241,7 +3241,7 @@ function BillingView({ orgId, canManage }) {
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Add-ons</p>
             <p className="text-[var(--inaya-text-secondary)] text-xs mt-1">
               {Object.keys(plan.addOns || {}).length
-                ? `Active: ${[plan.addOns.appointments && "Appointments", plan.addOns.campaigns && "Email campaigns", plan.addOns.connect && "Inaya Connect", plan.addOns.clientPortal && "Client portal", plan.addOns.customDomain && "Custom domain", plan.addOns.apiAccess && "API access", plan.addOns.storageTB && `${plan.addOns.storageTB} TB extra storage`, plan.addOns.powerBi && "Microsoft Power BI", plan.addOns.payroll && "Payroll", plan.addOns.aiGateway && "AI Gateway", plan.addOns.qualityAtp && "Quality control", plan.addOns.actions && "Action Inbox", plan.addOns.actionsPlus && "Action Inbox Plus"].filter(Boolean).join(", ")}.`
+                ? `Active: ${[plan.addOns.appointments && "Appointments", plan.addOns.campaigns && "Email campaigns", plan.addOns.connect && "Inaya Connect", plan.addOns.clientPortal && "Client portal", plan.addOns.customDomain && "Custom domain", plan.addOns.apiAccess && "API access", plan.addOns.storageTB && `${plan.addOns.storageTB} TB extra storage`, plan.addOns.powerBi && "Microsoft Power BI", plan.addOns.payroll && "Payroll", plan.addOns.aiGateway && "AI Gateway", plan.addOns.qualityAtp && "Quality control", plan.addOns.actions && "ERX", plan.addOns.actionsPlus && "ERX Plus"].filter(Boolean).join(", ")}.`
                 : plan.id === "business" ? "Add Microsoft Power BI reporting (otherwise included in Enterprise)." : "Add Business features one at a time: payroll, appointments, email campaigns, Inaya Connect, a client portal, a custom domain, API access or extra storage."}
             </p>
           </div>

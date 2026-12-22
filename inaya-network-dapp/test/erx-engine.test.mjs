@@ -1,4 +1,4 @@
-// test/erx-engine.test.mjs -- Action Inbox engine: the acceptance cases of ERX SOW section 8 for the retail workflow.
+// test/erx-engine.test.mjs -- ERX engine: the acceptance cases of ERX SOW section 8 for the retail workflow.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { ObjectId } from "mongodb";

@@ -12,7 +12,7 @@ One company, one workflow, two weeks. No other company is touched. The founder d
 ## Week 1: observe only
 
 1. Inaya: `/admin/actions`, **Start the pilot**.
-2. Owner: Action Inbox, Settings, "Stock shortage to branch transfer": days between branches, then **Observe only**.
+2. Owner: ERX, Settings, "Stock shortage to branch transfer": days between branches, then **Observe only**.
 3. Every day the manager compares the **Observed only** list with what they would have done, and notes: right, wrong quantity, not needed, missed.
 
 **Gate 1, the founder looks at:** at least 10 observed cases or 7 days; wrong or not needed under 20%; every miss explained; no error in `/admin/actions`.
@@ -58,4 +58,4 @@ There are 96 checks a day. AI is used only when someone presses **Explain it sim
 
 ## Prices, not public yet
 
-Two levels were agreed: Action Inbox (every step approved by a person) and Action Inbox Plus (also by itself within limits, and all modules). They aren't on sale and aren't quoted until Gate 2 has passed.
+Two levels were agreed: ERX (every step approved by a person) and ERX Plus (also by itself within limits, and all modules). They aren't on sale and aren't quoted until Gate 2 has passed.

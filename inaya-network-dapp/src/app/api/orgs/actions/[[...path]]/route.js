@@ -1,4 +1,4 @@
-// app/api/orgs/actions/[[...path]]/route.js -- Action Inbox (pilot: FEATURE_ERX, off by default).
+// app/api/orgs/actions/[[...path]]/route.js -- ERX (pilot: FEATURE_ERX, off by default).
 //   GET  inbox (?tab=waiting|tracking|done|observed &module)   GET module (?module)   GET find (?q)
 //   GET  settings   GET rules   GET measures (?days)   GET register   GET {id}
 //   POST scan   POST {id}/approve { version, contentHash?, override? }   POST {id}/dismiss { version, reasonCode, note? }

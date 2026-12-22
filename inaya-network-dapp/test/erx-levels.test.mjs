@@ -1,4 +1,4 @@
-// test/erx-levels.test.mjs -- Action Inbox and Action Inbox Plus (founder decision 22 Dec 2026): not on sale, and what each level allows.
+// test/erx-levels.test.mjs -- ERX and ERX Plus (founder decision 22 Dec 2026): not on sale, and what each level allows.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { suite, company, turnOn, proposals, onDay, uses } from "./_erx-fixtures.mjs";
@@ -36,7 +36,7 @@ suite([], { more() {
     let r = await I.saveSettings({ ...base, input: { workflow: "inventory.shortage", mode: "POLICY" } }); assert.ok(!r.error, r.error); assert.equal(r.level, "plus"); const all = r.workflows.length; const hr = WORKFLOWS.find((w) => w.module === "hr"); r = await I.saveSettings({ ...base, input: { workflow: hr.key, mode: "APPROVE" } }); assert.ok(!r.error, r.error);
     await s.c.orgs.updateOne({ _id: s.orgId }, { $set: { addOns: { actions: true } } }); r = await I.settingsView({ orgId: s.oid, membership: owner }); assert.equal(r.level, "core"); assert.ok(r.workflows.length < all && !r.workflows.some((w) => w.module === "hr")); assert.ok(r.workflows.every((w) => w.area && w.moduleLabel));
     for (const input of [{ workflow: "inventory.shortage", mode: "POLICY" }, { workflow: hr.key, mode: "APPROVE" }]) { const x = await I.saveSettings({ ...base, input }); assert.equal(x.code, "PLAN_UPGRADE_REQUIRED"); }
-    assert.equal((await P.createPolicy({ ...base, input: { workflow: "inventory.shortage" } })).code, "PLAN_UPGRADE_REQUIRED"); assert.match((await P.policyObjections({ orgId: s.oid, policy: { policyId: "RULE-0001", limits: {}, unit: "carton", expiresAt: "2099" }, finding: { command: { args: { unit: "carton" } } } }))[0], /part of Action Inbox Plus/, "an older rule stops acting");
+    assert.equal((await P.createPolicy({ ...base, input: { workflow: "inventory.shortage" } })).code, "PLAN_UPGRADE_REQUIRED"); assert.match((await P.policyObjections({ orgId: s.oid, policy: { policyId: "RULE-0001", limits: {}, unit: "carton", expiresAt: "2099" }, finding: { command: { args: { unit: "carton" } } } }))[0], /part of ERX Plus/, "an older rule stops acting");
     await turnOn(s, "tasks.overdue"); await s.put("tasks", { departmentId: s.A, title: "Late job", assigneeEmail: s.team.lead, status: "TODO", dueDate: onDay(-9), createdByEmail: s.team.owner }); await E.scanCompany({ orgId: s.oid }); const [p] = await proposals(s, "tasks.overdue"); const a = await E.approve({ ...base, proposalId: String(p._id), version: p.version }); assert.ok(!a.error, a.error);
     await s.c.orgs.updateOne({ _id: s.orgId }, { $set: { addOns: {} } }); assert.equal((await E.scanCompany({ orgId: s.oid })).skipped, "off", "the add-on ended: nothing runs, the records stay"); assert.equal((await proposals(s, "tasks.overdue")).length, 1);
   });
@@ -52,7 +52,7 @@ suite([], { more() {
   });
 } });
 
-test("the rest of the product never depends on the Action Inbox at load time (that made an import cycle once)", async () => {
+test("the rest of the product never depends on ERX at load time (that made an import cycle once)", async () => {
   const { readFileSync, readdirSync, statSync } = await import("node:fs"); const root = new URL("../src/lib/", import.meta.url).pathname; const files = []; const walk = (d) => { for (const n of readdirSync(d)) { const f = `${d}${n}`; if (statSync(f).isDirectory()) { if (f !== `${root}erx`) walk(`${f}/`); } else if (f.endsWith(".js")) files.push(f); } }; walk(root); assert.ok(files.length > 300);
   const bad = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/^import .*from "([^"]*\/erx\/[^"]+)";/gm)].map((m) => `${f.slice(root.length)} -> ${m[1]}`)); assert.deepEqual(bad.sort(), ["demoCompany.js -> ./erx/demo.js", "featureFlags.js -> ./erx/levels.js"]);
 });

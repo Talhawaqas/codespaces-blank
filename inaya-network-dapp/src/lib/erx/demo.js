@@ -1,4 +1,4 @@
-// src/lib/erx/demo.js -- the demo company's story for the Action Inbox (ERX SOW 5, 7, 9): "Can Inaya keep my shop supplied
+// src/lib/erx/demo.js -- the demo company's story for ERX (ERX SOW 5, 7, 9): "Can Inaya keep my shop supplied
 // before Friday, using stock I already own?" Fictional records only, and only ever inside a presenter's own demo copy.
 //
 // The story: the Riverside store sells 6 cartons of milk a day and has 18 left. Northfield Dairy needs 4 days. The main

@@ -1,4 +1,4 @@
-// src/lib/erx/pilot.js -- Inaya's own view of the Action Inbox: which companies take part, whether anything needs attention, and
+// src/lib/erx/pilot.js -- Inaya's own view of ERX: which companies take part, whether anything needs attention, and
 // looking up one action by its number (docs/erx/runbook.md). Support sees numbers, states and times, never a company's titles,
 // amounts, customers or evidence. Switching a company on changes one switch: every workflow stays off until its owner turns it on.
 import { getOrgCollections } from "../orgs.js";
@@ -8,7 +8,7 @@ import { getWorkflow } from "./registry.js";
 import { metrics } from "./inbox.js";
 
 const SUPPORT = { role: "owner", email: null, departmentIds: [] }; // only for counting; no record is returned with it
-const LEVEL = { plus: "Action Inbox Plus", core: "Action Inbox" };
+const LEVEL = { plus: "ERX Plus", core: "ERX" };
 
 async function row(org) {
   const orgId = sid(org._id); const [{ companyRegister }, settings, m] = [await import("./register.js"), await getErxSettings(orgId), await metrics({ orgId, membership: SUPPORT, days: 30 })]; const reg = companyRegister({ org, settings }); const c = await ccol(); const raw = await c.findOne({ orgId: org._id, kind: K.settings }, { projection: { lastScanAt: 1 } });

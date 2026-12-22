@@ -68,7 +68,7 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Security & Resilience Controls | Trust & Security | Built and tested | 5 | API: continuity-plans, critical-functions, dr-runbooks, ict-assets, incidents, operational-resilience, privileged-sessions, resilience, risk-register, sod-rules, vendor-records |
 | Resilience Testing | Trust & Security | Built and tested | 1 | API: resilience-tests; jobs: resilience-tests |
 | Approvals | Trust & Security | Built and tested | 4 | API: pending-approvals |
-| Action Inbox | Core | Built and tested | shows results | API: actions; jobs: actions; switch: FEATURE_ERX |
+| ERX | Core | Built and tested | shows results | API: actions; jobs: actions; switch: FEATURE_ERX |
 | AI Action Requests | Trust & Security | Built and tested | 1 | API: ai-actions; jobs: execute-approved-ai-actions |
 | Automations | Operations | Built and tested | 1 | API: workflows; jobs: workflows |
 | Customer Support | Operations | Built and tested | 4 | API: support; jobs: support |
@@ -128,7 +128,7 @@ Tracked apart from module coverage. The rules read results these services leave 
 | Cloud storage and databases (AWS, Azure, Google, NAS devices) | Cloud Backup, Storage Control Plane, Sovereign NAS, Databases, Data Sources, SQL Console, S3-Compatible Storage, Infrastructure | Backups, databases | Stored run results only. |
 | Power BI, ChatGPT and Claude | Microsoft Power BI, AI Assistants (ChatGPT, Claude) | Connections people approve | Stored connections only. |
 | Storage network nodes | DePIN Storage | Company storage nodes | Stored heartbeats only. |
-| AI model | AI Assistant, AI Action Requests, AI Security, Action Inbox | Optional wording of an explanation | With a stand-in model, and with the model off: every decision works without it. |
+| AI model | AI Assistant, AI Action Requests, AI Security, ERX | Optional wording of an explanation | With a stand-in model, and with the model off: every decision works without it. |
 
 ## Shared parts
 
@@ -163,7 +163,7 @@ Scheduled jobs of the storage network and wallet app, outside Inaya Business OS:
 - **When:** A person opens the Brief
 - **What it shows:** Counts decisions that wait and results that were checked in the records
 - **Does:** Shows them with a link to the same action
-- **Checked by:** The figures are the ones in the Action Inbox, for this person only
+- **Checked by:** The figures are the ones in ERX, for this person only
 - **If it fails:** The Brief still opens; the action lines are left out
 - **Tests:** erx-register.test.mjs, erx-engine.test.mjs
 
@@ -172,11 +172,11 @@ Scheduled jobs of the storage network and wallet app, outside Inaya Business OS:
 - **When:** A person opens What Changed?
 - **What it shows:** Results checked in the records in the chosen period
 - **Does:** Shows them in their own section, with a link to the same action
-- **Checked by:** The figures are the ones in the Action Inbox, for this person only
+- **Checked by:** The figures are the ones in ERX, for this person only
 - **If it fails:** The page still opens; the section is left out
 - **Tests:** erx-register.test.mjs, erx-engine.test.mjs
 
-### Action Inbox
+### ERX
 
 - **When:** The regular check, or a person presses Check now
 - **What it shows:** Every rule below

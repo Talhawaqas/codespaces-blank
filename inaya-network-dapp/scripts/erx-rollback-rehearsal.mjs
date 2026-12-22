@@ -1,4 +1,4 @@
-// scripts/erx-rollback-rehearsal.mjs -- what happens to a company's records when the Action Inbox is switched off or the release is undone.
+// scripts/erx-rollback-rehearsal.mjs -- what happens to a company's records when ERX is switched off or the release is undone.
 //   TEST_MONGODB_URI=<a throwaway database> INAYA_USE_TEST_DB=1 node scripts/erx-rollback-rehearsal.mjs [folder of the version that is live now]
 // 1. two demo copies with waiting actions, one of them approved and one half way  2. everything off: nothing runs, everything is
 // readable  3. the older version of the code finishes the transfer the inbox made  4. on again: every waiting action is checked anew

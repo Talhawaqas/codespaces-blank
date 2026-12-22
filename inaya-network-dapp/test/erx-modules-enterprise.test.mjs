@@ -1,4 +1,4 @@
-// test/erx-modules-enterprise.test.mjs -- connections, keys, backups, imports, billing, setup and figures in the Action Inbox (ERX SOW 2).
+// test/erx-modules-enterprise.test.mjs -- connections, keys, backups, imports, billing, setup and figures in ERX (ERX SOW 2).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { suite, ago, ahead, onDay, id, uses, company, turnOn, proposals, today } from "./_erx-fixtures.mjs";

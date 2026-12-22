@@ -1,4 +1,4 @@
-// src/lib/erx/inbox.js -- what the Action Inbox shows and lets people set (ERX SOW 3, 4.7, 10). Read models and settings;
+// src/lib/erx/inbox.js -- what ERX shows and lets people set (ERX SOW 3, 4.7, 10). Read models and settings;
 // everything that writes business records is in engine.js.
 import { canManageOrg } from "../orgGates.js";
 import { getOrgCollections } from "../orgs.js";
@@ -66,7 +66,7 @@ export async function resultLines({ orgId, membership, email = null, sinceIso })
   const c = await ccol(); const rows = (await c.find({ orgId: oid(orgId), kind: K.proposal, workflow: { $in: keys }, $or: [{ xStatus: { $in: TABS.waiting } }, { xStatus: "CLOSED", closedAt: { $gte: sinceIso } }] }, { projection: { evidence: 0, history: 0, workings: 0, alternatives: 0, preview: 0 } }).sort({ closedAt: -1, updatedAt: -1 }).limit(1000).toArray()).filter((p) => visibleTo(m, p));
   const open = rows.filter((p) => TABS.waiting.includes(p.xStatus)); const urgent = open.filter((p) => p.priority === "URGENT").length; const stuck = open.filter((p) => ["FAILED", "UNCERTAIN"].includes(p.xStatus)).length; const good = rows.filter((p) => p.outcome?.achieved === true); const bad = rows.filter((p) => p.xStatus === "CLOSED" && p.outcome?.achieved === false);
   const names = good.filter((p) => !p.sensitive && !p.viewers && (p.warehouseIds || []).every((id) => allowedLocation(m, id))).slice(0, 2).map((p) => p.title); const out = [];
-  if (open.length) out.push(`${plural(open.length, "action")} ${open.length === 1 ? "is" : "are"} waiting for a decision in the Action Inbox${urgent ? `, ${urgent} of them urgent` : ""}.`);
+  if (open.length) out.push(`${plural(open.length, "action")} ${open.length === 1 ? "is" : "are"} waiting for a decision in ERX${urgent ? `, ${urgent} of them urgent` : ""}.`);
   if (stuck) out.push(`${plural(stuck, "action")} didn't go through and ${stuck === 1 ? "needs" : "need"} a look.`);
   if (good.length) out.push(`${plural(good.length, "problem")} solved and checked in the records${names.length ? `, for example: ${names.join("; ")}` : ""}.`);
   if (bad.length) out.push(`${plural(bad.length, "action")} ended without solving the problem.`);

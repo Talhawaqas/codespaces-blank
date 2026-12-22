@@ -110,7 +110,7 @@ export async function generateBusinessBrief({ orgId, membership, email, period, 
   highlights.push(...(await documentAutomationBullets({ orgId, membership, email, sinceIso }).catch(() => [])));
   // Evidence Graph SOW follow-up: business events opened in the period and those still awaiting a decision (permission-filtered).
   highlights.push(...(await evidenceGraphBullets({ orgId, membership, sinceIso }).catch(() => [])));
-  // Action Inbox: decisions waiting and results checked in the records (nothing while it is switched off).
+  // ERX: decisions waiting and results checked in the records (nothing while it is switched off).
   if (includeActions) highlights.push(...(await import("./erx/inbox.js").then((m) => m.resultLines({ orgId, membership, email, sinceIso })).catch(() => []))); // loaded when needed: the inbox reads modules that read this file
 
   const summary = includeNarrative

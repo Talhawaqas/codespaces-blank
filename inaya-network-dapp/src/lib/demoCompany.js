@@ -69,7 +69,7 @@ export function demoRecords() {
   ];
 }
 
-export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length + 2 /* the milk carton of the Action Inbox story, erx/demo.js */, employees: EMPLOYEES.length };
+export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length + 2 /* the milk carton of the ERX story, erx/demo.js */, employees: EMPLOYEES.length };
 
 const DEMO_FILTER = { isDemo: true, ownerEmail: { $regex: "@inaya-demo\\.test$" } };
 const oidOf = (id) => (/^[a-f0-9]{24}$/i.test(String(id || "")) ? toObjectId(String(id)) : null);
@@ -123,10 +123,10 @@ async function seed(orgId, ownerEmail, presenter = null) {
   // A US shop: the till sells in US dollars on New York time.
   await updateCommerceSettings({ orgId: String(orgId), membership, actorEmail: ownerEmail, input: { currency: "USD", timezone: "America/New_York" } });
   if (run.error) return { error: `Demo data could not be loaded: ${run.error}`, status: 500 };
-  // Action Inbox story (pilot): a second branch about to run out of milk, and what the main warehouse can spare.
+  // The ERX story (pilot): a second branch about to run out of milk, and what the main warehouse can spare.
   const story = await seedStory({ orgId: String(orgId), ownerEmail, presenter });
   // the shop itself is complete without the story, so a problem there never costs a presenter their demo company
-  const missing = story.error ? ["the Action Inbox examples"] : story.missing || [];
+  const missing = story.error ? ["the ERX examples"] : story.missing || [];
   return { status: run.plan?.status || null, missing, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
 }
 

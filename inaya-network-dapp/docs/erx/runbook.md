@@ -6,14 +6,14 @@ For Inaya support and for the company's owner. Nothing here needs database acces
 
 | Who | Screen | Shows |
 |---|---|---|
-| Company | Business OS, Action Inbox, **Measures** | Waiting, oldest, failed, being checked, duplicates, volume |
+| Company | Business OS, ERX, **Measures** | Waiting, oldest, failed, being checked, duplicates, volume |
 | Inaya | `/admin/actions` | Every company that takes part, "Needs attention", and one action by its number |
 
 "Needs attention" means at least one of: an action that failed or whose result is unknown, a duplicate record, or no background check for two hours.
 
 ## Pause one workflow
 
-1. Action Inbox, **Settings**.
+1. ERX, **Settings**.
 2. Find the workflow, press **Pause**.
 
 New work for it stops at once, also work that was approved but hasn't run. Waiting actions stay readable. **Resume** starts it again; each waiting action is checked again before it can run.

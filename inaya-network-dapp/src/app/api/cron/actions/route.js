@@ -1,4 +1,4 @@
-// GET /api/cron/actions -- every 15 minutes (CRON_SECRET bearer token, like every cron). Action Inbox: looks at the records of
+// GET /api/cron/actions -- every 15 minutes (CRON_SECRET bearer token, like every cron). ERX: looks at the records of
 // companies that switched a workflow on, finishes interrupted actions and follows open ones to their outcome. Companies
 // without FEATURE_ERX or with every workflow off are never read.
 import { NextResponse } from "next/server";
