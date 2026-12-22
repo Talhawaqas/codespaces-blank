@@ -157,7 +157,7 @@ export async function threeWayMatch({ orgId, doc, settings }) {
   const checks = []; const f = doc.fields || {};
   if (!doc.vendorId) return { status: "NOT_APPLICABLE", checks: [{ check: "supplier", ok: null, detail: "The vendor is not a known supplier, so no purchase order can be looked up." }] };
   const pos = await c.purchaseOrders.find({ orgId: oid, supplierId: doc.vendorId, deletedAt: null, status: { $in: ["ORDERED", "PARTIALLY_RECEIVED", "RECEIVED", "APPROVED"] } }).limit(200).toArray();
-  const poNum = f.purchaseOrderNumber?.value ? normInvoiceNo(f.purchaseOrderNumber.value) : null;
+  const poNum = f.purchaseOrderNumber?.value ? normInvoiceNo(f.purchaseOrderNumber.value).replace(/^PO(?=[0-9A-F]{6,24}$)/, "") : null;
   const total = (po) => (po.items || []).reduce((s, i) => s + (Number(i.quantity) || 0) * (Number(i.unitPrice) || 0), 0);
   let po = poNum ? pos.find((p) => normInvoiceNo(String(p._id)).endsWith(poNum) || normInvoiceNo(String(p._id).slice(-8)) === poNum) : null;
   if (!po && f.total?.value !== undefined) po = pos.find((p) => Math.abs(total(p) - f.total.value) <= Math.max(0.01, f.total.value * 0.005)) || null;

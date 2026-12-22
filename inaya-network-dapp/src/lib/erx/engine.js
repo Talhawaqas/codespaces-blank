@@ -16,6 +16,7 @@ import { nextNumber } from "../commerce/store.js";
 import { ccol, K, oid, sid, nowIso, fail, clean, hashOf, canonical, ensureErxIndexes, isKeyConflict, auditAction, getErxSettings, workflowSettings, stopReason, memberByEmail, addUsage, SYSTEM_ACTOR } from "./store.js";
 import { getWorkflow, WORKFLOWS, availableFor } from "./registry.js";
 import { getAction, validateCommand } from "./actions.js";
+import { measureOf } from "./delegation.js";
 import { policyFor, policyStamp, policyObjections, reserveAllowance, releaseAllowance, hardCapCheck, companyZone } from "./policies.js";
 
 export const WAITING = ["OPEN", "REVIEW", "SHADOW"];
@@ -38,7 +39,7 @@ async function contextFor({ orgId, wf, settings, now = new Date(), caseKey = nul
 const settingsStamp = (settings, wf) => { const w = workflowSettings(settings, wf.key); const s = wf.sharesConfigWith ? workflowSettings(settings, wf.sharesConfigWith).config : {}; return hashOf({ mode: w.mode, approver: w.approver, locations: w.locations, config: { ...s, ...w.config } }).slice(0, 12); };
 
 async function stamp({ orgId, wf, settings, finding }) {
-  const policy = finding.command && wf.delegable ? await policyFor({ orgId, workflow: wf.key, command: finding.command }) : null;
+  const policy = finding.command ? await policyFor({ orgId, workflow: wf.key, command: finding.command }) : null;
   const parts = { command: finding.command, missing: (finding.missing || []).map((m) => m.code).sort(), cautions: (finding.cautions || []).map((m) => m.code).sort(), material: finding.material || null, rule: wf.rule, settings: settingsStamp(settings, wf), policy: policyStamp(policy) };
   return { policy, fingerprint: hashOf(parts), parts };
 }
@@ -130,7 +131,7 @@ export async function scanCompany({ orgId, workflows = null, now = new Date(), h
         if (w.locations?.length && (f.warehouseIds || []).some((id) => !w.locations.includes(sid(id)))) continue;
         const bad = f.command ? await validateCommand({ orgId, command: f.command }) : null; if (bad) { out.errors.push(`${wf.key}: ${bad}`); continue; }
         const x = await record({ orgId, wf, settings, finding: f, now, room }); if (out[x.action] !== undefined) out[x.action]++; if (x.action === "created") { n.created++; room--; } if (x.action === "held") n.held++;
-        if (x.proposal && x.proposal.xStatus === "OPEN" && w.mode === "POLICY" && wf.delegable && ["created", "replaced", "unchanged"].includes(x.action)) { const e = await tryPolicy({ orgId, wf, proposal: x.proposal, finding: f, now }); if (e?.executed) { out.executed++; n.executed++; } }
+        if (x.proposal && x.proposal.xStatus === "OPEN" && w.mode === "POLICY" && ["created", "replaced", "unchanged"].includes(x.action)) { const e = await tryPolicy({ orgId, wf, proposal: x.proposal, finding: f, now }); if (e?.executed) { out.executed++; n.executed++; } }
       }
       // cases that were open but are no longer true: check each one itself, then withdraw it
       for (const p of await c.find({ orgId: oid(orgId), kind: K.proposal, workflow: wf.key, xStatus: { $in: WAITING }, lastSeenAt: { $lt: now.toISOString() } }).sort({ lastSeenAt: 1 }).limit(100).toArray()) {
@@ -210,7 +211,7 @@ export async function approve({ orgId, membership, email, proposalId, version, c
   const mode = workflowSettings(settings, wf.key).mode; if (!["APPROVE", "POLICY"].includes(mode)) return fail("This workflow only recommends. An owner or admin can switch it to 'Approve and execute'.", 409, "RECOMMEND_ONLY");
   if (p.expiresAt <= now.toISOString()) { await closeWaiting(p, "EXPIRED", { what: "EXPIRED" }); return fail("This action expired. Check again to get a fresh one.", 409, "EXPIRED"); }
   const check = await recheck({ orgId, wf, settings, p, by: email, now }); if (check.error) return check;
-  const cap = p.command.args.quantity ? hardCapCheck({ policy: check.policy, quantity: p.command.args.quantity, membership, override }) : { ok: true }; if (!cap.ok) { const { ok: _ok, ...e } = cap; return e; }
+  const size = measureOf(p.command)?.n; const cap = size ? hardCapCheck({ policy: check.policy, quantity: size, membership, override }) : { ok: true }; if (!cap.ok) { const { ok: _ok, ...e } = cap; return e; }
   return execute({ orgId, wf, p, actor: { email, kind: "person", authorizedBy: email, membership }, policy: check.policy, auto: false, overrideCap: cap.overridden, overrideReason: cap.overridden ? clean(override.reason) : null, now, fault });
 }
 
@@ -236,9 +237,11 @@ async function recheck({ orgId, wf, settings, p, by, now }) {
 // ------------------------------------------------------------------------------------------------ delegated execution
 async function tryPolicy({ orgId, wf, proposal: p, finding, now }) {
   const policy = await policyFor({ orgId, workflow: wf.key, command: p.command }); const c = await col();
-  const no = await policyObjections({ orgId, policy, finding, now });
+  const no = await policyObjections({ orgId, policy, finding, now }); const settings = await getErxSettings(orgId); const setter = policy ? await memberByEmail(orgId, policy.createdBy) : null;
+  // a rule never reaches further than the person who set it: what they couldn't approve themselves, waits
+  if (!no.length) { const own = approveObjection(setter, p, settings); if (own) no.push(`The person who set the rule can't approve this themselves. ${own}`); }
   if (!no.length) {
-    const setter = await memberByEmail(orgId, policy.createdBy); const settings = await getErxSettings(orgId); const check = await recheck({ orgId, wf, settings, p, by: null, now }); if (check.error) return { executed: false };
+    const check = await recheck({ orgId, wf, settings, p, by: null, now }); if (check.error) return { executed: false };
     const r = await execute({ orgId, wf, p, actor: { email: policy.createdBy, kind: "policy", authorizedBy: policy.createdBy, membership: setter }, policy: check.policy, auto: true, now });
     if (r.receipt) return { executed: true }; if (r.code && !["DAILY_COUNT", "DAILY_QUANTITY", "HARD_CAP_DAY"].includes(r.code)) return { executed: false }; no.push(r.error);
   }
@@ -266,7 +269,7 @@ async function carryOut({ orgId, p, actor, policy, auto, overrideCap, now, fault
   const c = await col(); const action = getAction(p.command.type); const { operationId } = p.intent;
   const back = async (why, code) => { await releaseAllowance({ orgId, operationId }); await c.updateOne({ _id: p._id, xStatus: "EXECUTING" }, { $set: { xStatus: returnTo, updatedAt: nowIso() }, $unset: { intent: "", decision: "" }, $push: { history: event(null, "NOT_DONE", why) } }); return fail(why, 409, code); };
   // 2. the day's allowance, taken in one conditional update
-  if (policy && p.command.args.quantity) { const a = await reserveAllowance({ orgId, policy, operationId, quantity: p.command.args.quantity, auto, overrideCap, now }); if (!a.ok) return back(a.message, a.code); }
+  const size = measureOf(p.command)?.n; if (policy && size) { const a = await reserveAllowance({ orgId, policy, operationId, quantity: size, auto, overrideCap, now }); if (!a.ok) return back(a.message, a.code); }
   // 3. the stop switch and pauses are read again at the last moment, so queued work never slips through
   const stop = await stopReason(orgId, p.workflow); if (stop) return back(stop.message, stop.code);
   if (fault === "before_command") throw new Error("fault: worker stopped before the command");
@@ -312,7 +315,7 @@ export async function recoverCompany({ orgId, now = new Date(), only = null }) {
     const stop = await stopReason(orgId, p.workflow); if (stop) { await surface(`${stop.message} Nothing was created. It will be looked at again when work resumes.`, "HELD"); continue; }
     // nothing was created: the operation id makes a second attempt safe, but only if it is still allowed and still right
     const settings = await getErxSettings(orgId); const wf = getWorkflow(p.workflow); const cur = await currentFinding({ orgId, wf, settings, caseKey: p.caseKey, edit: p.edit || null, now }); const st = cur.finding ? await stamp({ orgId, wf, settings, finding: cur.finding }) : null;
-    const policyOk = p.intent.auto ? st && !(await policyObjections({ orgId, policy: st.policy, finding: cur.finding, now })).length : true;
+    const policyOk = p.intent.auto ? st && !(await policyObjections({ orgId, policy: st.policy, finding: cur.finding, now, operationId: p.intent.operationId })).length : true;
     const stillOk = st && st.fingerprint === p.fingerprint && actor.membership && !approveObjection(actor.membership, p, settings) && policyOk;
     if (!stillOk || p.intent.attempt >= MAX_ATTEMPTS) {
       await releaseAllowance({ orgId, operationId: p.intent.operationId }); const why = !actor.membership || (st && approveObjection(actor.membership, p, settings)) ? "The person who approved it no longer has the authority." : p.intent.attempt >= MAX_ATTEMPTS ? "It was tried several times without a result." : "The records changed in the meantime.";

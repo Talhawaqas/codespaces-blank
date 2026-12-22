@@ -7,6 +7,7 @@
 // Coverage = modules with a tested way from a finding to a checked result ÷ every module. A blocked module stays in the total.
 import { NAV_ITEMS, GROUP_LABELS } from "../navigation/navItems.js";
 import { WORKFLOWS, HERE, availableFor } from "./registry.js";
+import { kindOfWorkflow } from "./delegation.js";
 import { SUMMARY_VIEWS } from "./inbox.js";
 import { getAction } from "./actions.js";
 import { resolveFeature } from "../featureFlags.js";
@@ -82,7 +83,7 @@ export function buildRegister({ tests = null } = {}) {
   const modules = NAV_ITEMS.map((n) => {
     const rules = WORKFLOWS.filter((w) => covers(w, n.key)); const special = SPECIAL[n.key] || null; const blocked = BLOCKED[n.key] || null; const proven = rules.length ? rules.some((w) => !tests || tests[w.key]?.length) : !!special;
     return { key: n.key, label: n.label, group: GROUP_LABELS[n.group] || n.group, apis: parts(ROUTE_MODULE, n.key), jobs: parts(JOB_MODULE, n.key), flags: parts(FLAG_MODULE, n.key), industry: n.verticalOnly ? [].concat(n.verticalOnly) : [], external: EXTERNAL.filter((e) => e.modules.includes(n.key)).map((e) => e.name), special, blocked, covered: proven && !blocked, status: blocked ? "blocked" : rules.some((w) => DEMO_VERIFIED.has(w.key)) ? "demo" : proven ? "built" : "planned",
-      rules: rules.map((w) => ({ key: w.key, label: w.label, home: w.module, owner: w.owner, people: peopleFor(w.audience), approvers: peopleFor((m) => w.approver(m)), trigger: w.trigger, about: w.about, action: getAction(w.action)?.label || w.action, record: getAction(w.action)?.record || null, done: w.done, nothing: w.nothing || null, recheckHours: w.recheckHours ?? null, confirmBy: w.confirmBy || "record", delegable: !!w.delegable, private: !!w.sensitive || w.scope === "person", needs: [w.entitlement && `package: ${w.entitlement}`, w.feature, w.vertical && `industry: ${[].concat(w.vertical).join(" or ")}`].filter(Boolean), status: workflowStatus(w), tests: tests?.[w.key] || [] })) };
+      rules: rules.map((w) => ({ key: w.key, label: w.label, home: w.module, owner: w.owner, people: peopleFor(w.audience), approvers: peopleFor((m) => w.approver(m)), trigger: w.trigger, about: w.about, action: getAction(w.action)?.label || w.action, record: getAction(w.action)?.record || null, done: w.done, nothing: w.nothing || null, recheckHours: w.recheckHours ?? null, confirmBy: w.confirmBy || "record", delegable: !!kindOfWorkflow(w), private: !!w.sensitive || w.scope === "person", needs: [w.entitlement && `package: ${w.entitlement}`, w.feature, w.vertical && `industry: ${[].concat(w.vertical).join(" or ")}`].filter(Boolean), status: workflowStatus(w), tests: tests?.[w.key] || [] })) };
   });
   const covered = modules.filter((m) => m.covered).length; return { modules, totals: { modules: modules.length, covered, blocked: modules.filter((m) => m.blocked).length, percent: Math.round((covered / modules.length) * 1000) / 10, rules: WORKFLOWS.length, demo: WORKFLOWS.filter((w) => DEMO_VERIFIED.has(w.key)).length } };
 }

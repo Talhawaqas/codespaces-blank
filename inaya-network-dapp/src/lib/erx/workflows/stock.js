@@ -5,7 +5,7 @@
 import { canManageOrg, canAccessDepartment } from "../../orgGates.js";
 import { allowedLocation } from "../../workforce/scope.js";
 import { evaluate, workings, packRound, addDays, roundUp, RULE } from "../shortage.js";
-import { r6, sid } from "../store.js";
+import { r6, sid, oid } from "../store.js";
 import { getOrgCollections } from "../../orgs.js";
 import { address, writtenBy } from "../mail.js";
 import { computePoTotals } from "../../purchase-order-totals.js";
@@ -31,7 +31,7 @@ function base(x) {
 const buyText = (x, q) => (x.supplier?.price != null ? `about ${money(q * x.supplier.price, x.supplier.currency)} with ${x.supplier.name}` : `price not recorded${x.supplier?.name ? ` for ${x.supplier.name}` : ""}`);
 
 export const shortage = {
-  key: "inventory.shortage", recordType: "PRODUCT", done: "The goods are received at the branch that ran short", nothing: "Stock on hand doesn't change until someone receives the goods.", module: "inventory", modules: ["inventory"], label: "Stock shortage to branch transfer", rule: RULE, action: "transfer.request", delegable: true, entitlement: "inventory",
+  key: "inventory.shortage", recordType: "PRODUCT", done: "The goods are received at the branch that ran short", nothing: "Stock on hand doesn't change until someone receives the goods.", module: "inventory", modules: ["inventory"], label: "Stock shortage to branch transfer", rule: RULE, action: "transfer.request", entitlement: "inventory",
   about: "Finds a branch that will run out before its supplier can deliver, and asks another branch for stock you already own.",
   trigger: "Free stock and open deliveries won't cover the supplier's lead time plus the safety stock", owner: "Branch or stock manager", editable: "quantity",
   config: [{ key: "transitDays", label: "Days a delivery between branches takes", type: "number", min: 0, max: 30, help: "Used to work out when a transfer would arrive. Until it is set, shortages go to review." }],
@@ -82,6 +82,14 @@ export const shortage = {
   canApproveFinding: (m, p) => inWarehouses(m, p.warehouseIds || []) && (canManageOrg(m) || canAccessDepartment(m, p.departmentId || "")),
 };
 
+/** A recorded price this far from the last order's price needs a person. */
+export const PRICE_MOVE = 0.05;
+async function lastPrices(ctx, cases) {
+  const { purchaseOrders } = await getOrgCollections(); const want = cases.filter((x) => x.residual > 0 && x.supplier?.price != null); const out = new Map(); if (!want.length) return out;
+  const rows = await purchaseOrders.aggregate([{ $match: { orgId: ctx.o, deletedAt: null, status: { $in: ["APPROVED", "ORDERED", "PARTIALLY_RECEIVED", "RECEIVED"] }, supplierId: { $in: [...new Set(want.map((x) => x.supplier.id))].map(oid) } } }, { $sort: { createdAt: -1 } }, { $limit: 2000 }, { $unwind: "$items" }, { $match: { "items.productId": { $in: want.map((x) => oid(x.product.id)) }, "items.unitPrice": { $gt: 0 } } }, { $group: { _id: { p: "$items.productId", s: "$supplierId", c: "$currency" }, price: { $first: "$items.unitPrice" }, id: { $first: "$_id" } } }]).toArray();
+  for (const g of rows) out.set(`${sid(g._id.p)}:${sid(g._id.s)}:${g._id.c}`, { price: g.price, id: g.id }); return out;
+}
+
 export const shortfall = {
   key: "procurement.shortfall", recordType: "PRODUCT", done: "The ordered goods are received", nothing: "The supplier isn't contacted.", module: "procurement", modules: ["procurement"], label: "Remaining shortage to supplier order", rule: `${RULE}+pack2`, action: "purchase.order", entitlement: "inventory",
   about: "When no branch can cover a shortage, prepares the order to the supplier for the rest, rounded to the supplier's pack size. Products bought in another unit than they are counted in become a request a buyer checks first.",
@@ -89,7 +97,7 @@ export const shortfall = {
   config: shortage.config.map((x) => ({ ...x, sharedWith: "inventory.shortage" })), sharesConfigWith: "inventory.shortage",
   audience: (m) => !!m, approver: stockManager,
   async detect(ctx) {
-    const r = await run(ctx); const findings = [];
+    const r = await run(ctx); const findings = []; const paid = await lastPrices(ctx, r.cases);
     for (const x of r.cases) {
       if (!x.calc || !(x.residual > 0) || x.missing.some((m) => m.code !== "TRANSIT")) continue; // missing evidence is raised once, by the shortage workflow
       if (x.requests.some((q) => !q.warehouseId || q.warehouseId === x.branch.id)) continue;      // a buyer already has it
@@ -97,6 +105,8 @@ export const shortfall = {
       const missing = []; if (!s) missing.push({ code: "SUPPLIER", text: "No supplier is recorded for this product.", link: { view: "inventory", section: "suppliers" } }); else if (s.price === null) missing.push({ code: "PRICE", text: `${s.name} has no price recorded for this product.`, link: { view: "inventory", section: "suppliers" } });
       // bought in another unit than it is counted in (a box of 12): what the recorded price is for isn't certain, so a buyer checks it first
       const direct = !x.product.purchaseUnit && !!x.product.departmentId; const currency = s?.currency || x.currency; const f = base(x);
+      // the process stops for a person when the price moved, also when a rule could have ordered it
+      const was = s?.price != null ? paid.get(`${x.product.id}:${s.id}:${currency}`) : null; const moved = was?.price > 0 ? (s.price - was.price) / was.price : 0; if (Math.abs(moved) > PRICE_MOVE) f.cautions = [...f.cautions, { code: "PRICE_CHANGED", text: `The price changed: ${money(s.price, currency)} now, ${money(was.price, currency)} in the last order (${poRef(was.id)}), ${Math.round(Math.abs(moved) * 100)}% ${moved > 0 ? "higher" : "lower"}.` }];
       findings.push({ ...f, missing, title: `Buy ${x.product.name} for ${x.branch.name}`, warehouseIds: [x.branch.id], material: { residual: x.residual, move: x.move, price: s?.price ?? null, currency: s?.currency || null },
         evidence: [...f.evidence, { label: "Still missing after transfers", value: `${amount(x.residual, u)}`, detail: x.move ? `${show(x.calc.openGap)} needed, ${show(x.move)} can come from ${x.best.name}` : "No branch can spare any", link: { view: "inventory", section: "transfers" }, warehouseId: x.branch.id }, ...(s ? [{ label: "Supplier price", value: s.price === null ? "Not recorded" : `${money(s.price, s.currency)} per ${u}`, detail: `${s.name}; pack of ${show(s.pack)}${s.moq ? `, minimum ${show(s.moq)}` : ""}`, link: { view: "inventory", section: "suppliers" }, source: { type: "SUPPLIER_ITEM", id: s.itemId, at: null } }] : [])],
         summary: missing.length ? `${amount(x.residual, u)} are still missing at ${x.branch.name}. ${missing.map((m) => m.text).join(" ")} A buyer needs to complete it.` : `${amount(x.residual, u)} are still missing at ${x.branch.name} after transfers. ${s.name} sells it at ${money(s.price, s.currency)}${pack}.`,
