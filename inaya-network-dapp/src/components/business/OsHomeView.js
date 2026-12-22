@@ -19,6 +19,7 @@ import { TileIcon } from "./tileIcons";
 import { useCountUp } from "../../hooks/useCountUp";
 import { Icon, ICONS } from "./ui/icons";
 import { formatCurrency } from "../../lib/format";
+import { invoiceOverdue } from "../../lib/calendar-day.js";
 import { useBrand, termsFor, widgetOn, moduleHidden } from "../../lib/customization/client";
 import HomeCards from "./HomeCards";
 
@@ -241,7 +242,7 @@ export default function OsHomeView({ onNavigate }) {
     if (trendsRes.status === "fulfilled") setTrends(trendsRes.value);
     if (tasksRes.status === "fulfilled") setOverdueTasks(tasksRes.value.tasks || []);
     if (invoicesRes.status === "fulfilled") {
-      setOverdueInvoices((invoicesRes.value.invoices || []).filter((inv) => inv.status === "OVERDUE"));
+      setOverdueInvoices((invoicesRes.value.invoices || []).filter((inv) => invoiceOverdue(inv)));
       setInvoiceCount((invoicesRes.value.invoices || []).length);
       setInvoices(invoicesRes.value.invoices || []);
     }

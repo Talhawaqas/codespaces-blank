@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { formatCurrency, formatDate } from "../../../lib/format";
+import { invoiceOverdue } from "../../../lib/calendar-day.js";
 import ErpPanel from "./ErpPanel";
 
 async function api(path) {
@@ -37,13 +38,13 @@ const MODULES = {
     load: { invoices: "finance/invoices", expenses: "finance/expenses", payments: "finance/payments" },
     figures: (d) => [
       d.invoices && ["Open invoices", count(d.invoices, (i) => i.status === "SENT" || i.status === "OVERDUE"), ["finance", { section: "invoices" }]],
-      d.invoices && ["Receivable", totals(d.invoices.filter((i) => i.status === "SENT" || i.status === "OVERDUE"), "total"), ["finance", { section: "invoices" }]],
+      d.invoices && ["Receivable", totals(d.invoices.filter((i) => i.status === "SENT" || invoiceOverdue(i)), "total"), ["finance", { section: "invoices" }]],
       d.invoices && ["Paid invoices", count(d.invoices, (i) => i.status === "PAID"), ["finance", { section: "invoices" }]],
       d.expenses && ["Expenses to approve", count(d.expenses, (e) => e.status === "PENDING_APPROVAL"), ["finance", { section: "expenses" }]],
       d.payments && ["Payments recorded", d.payments.length, ["finance", { section: "payments" }]],
     ],
     attention: (d) => [
-      d.invoices && count(d.invoices, (i) => i.status === "OVERDUE") > 0 && ["danger", `${count(d.invoices, (i) => i.status === "OVERDUE")} overdue invoice(s)`, totals(d.invoices.filter((i) => i.status === "OVERDUE"), "total"), ["finance", { section: "invoices" }]],
+      d.invoices && count(d.invoices, (i) => invoiceOverdue(i)) > 0 && ["danger", `${count(d.invoices, (i) => invoiceOverdue(i))} overdue invoice(s)`, totals(d.invoices.filter((i) => invoiceOverdue(i)), "total"), ["finance", { section: "invoices" }]],
       d.invoices && count(d.invoices, (i) => i.status === "DRAFT") > 0 && ["warning", `${count(d.invoices, (i) => i.status === "DRAFT")} draft invoice(s) not sent yet`, null, ["finance", { section: "invoices" }]],
       d.expenses && count(d.expenses, (e) => e.status === "PENDING_APPROVAL") > 0 && ["warning", `${count(d.expenses, (e) => e.status === "PENDING_APPROVAL")} expense(s) waiting for approval`, totals(d.expenses.filter((e) => e.status === "PENDING_APPROVAL"), "amount"), ["finance", { section: "expenses" }]],
     ],

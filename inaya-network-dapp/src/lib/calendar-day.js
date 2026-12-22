@@ -16,3 +16,5 @@ export function pastDue(due, { now = Date.now(), timeZone } = {}) {
 export function showDay(value, options = {}) {
   const s = text(value); if (!s) return ""; const d = new Date(s); if (Number.isNaN(d.getTime())) return ""; return d.toLocaleDateString(undefined, PLAIN.test(s) ? { ...options, timeZone: "UTC" } : options);
 }
+/** An invoice that is owed and past its due date, also before the daily job has marked it OVERDUE. */
+export const invoiceOverdue = (i, options) => i.status === "OVERDUE" || (i.status === "SENT" && pastDue(i.dueDate, options));
