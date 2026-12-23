@@ -1,6 +1,6 @@
 "use client";
 
-// src/components/business/ActionInboxView.js -- ERX (pilot, FEATURE_ERX). One place where Inaya's proposals wait for
+// src/components/business/ActionInboxView.js -- ERX (beta, FEATURE_ERX). One place where Inaya's proposals wait for
 // a decision: what was found, the sum, where every number comes from, what will happen, and what became of it.
 // Everything is checked again on the server; this screen only offers what the person may do.
 //   ActionInboxView   the inbox, an action's detail, rules, settings and measures
@@ -108,7 +108,7 @@ function Detail({ orgId, id, onNavigate, onBack, onOpen }) {
     {twin && <div role="status" className={`${box} ${twin.impact ? "!border-amber-400/30" : "!border-emerald-400/30"}`}><p className={`text-[13px] font-bold ${prim}`}>{twin.ask}</p><ul className={`mt-1 space-y-1 text-[13px] ${prim}`}>{twin.lines.map((t, i) => <li key={i}>{t}</li>)}</ul><p className={`text-[12px] mt-2 ${muted}`}>Checked with the Digital Twin, from your real records. Nothing was changed.{twin.unknown ? " Things Inaya can't know, such as transport or other suppliers, aren't counted." : ""} <button className={link} onClick={() => onNavigate("whatIf")}>Open What-If Studio</button></p></div>}
     {why && <div className={box}><p className={`text-[14px] ${prim}`}>{why.text}</p><p className={`text-[12px] mt-1 ${muted}`}>{why.source === "ai" ? "Worded by AI from the facts above. The sum and the action don't depend on it." : why.aiUnavailable ? "AI wording isn't available right now, so this comes straight from the records. You can still decide." : "Straight from the records."}</p></div>}
     {(a.canApprove || a.canChange || a.canDismiss || a.canClose || a.whyNot || a.whatIf || ["OPEN", "REVIEW"].includes(a.state)) && <div className={`${box} !p-3 sticky bottom-3 z-10 shadow-lg flex flex-wrap gap-2 items-center pr-20`}>
-      {a.canApprove && <button className={pbtn} disabled={!!busy} onClick={() => approve()}>{busy === "approve" ? "One moment…" : `Approve: ${a.action?.label?.toLowerCase()}${a.action?.amount ? ` for ${a.action.amount}` : ""}`}</button>}
+      {a.canApprove && <button className={pbtn} disabled={!!busy} onClick={() => approve()}>{busy === "approve" ? "One moment…" : `Approve: ${a.action?.label ? a.action.label[0].toLowerCase() + a.action.label.slice(1) : ""}${a.action?.amount ? ` for ${a.action.amount}` : ""}`}</button>}
       {a.canChange && <button className={gbtn} disabled={!!busy} onClick={() => { setX({ quantity: a.action?.quantity || "" }); setForm("change"); }}>Change the quantity</button>}
       {a.canDismiss && <button className={gbtn} disabled={!!busy} onClick={() => { setX({ reasonCode: "" }); setForm("dismiss"); }}>Dismiss</button>}
       {a.canClose && <button className={gbtn} disabled={!!busy} onClick={() => { if (a.state === "UNCERTAIN") { setX({ note: "" }); setForm("settle"); } else act("close", {}, () => "Closed."); }}>{a.state === "UNCERTAIN" ? "Nothing was made: close it" : "Close it"}</button>}

@@ -100,7 +100,7 @@ const IMPL = {
     });
   },
 
-  /** ERX (pilot): the same actions the person sees on screen, with a link to each. Reads only: deciding happens on the screen. */
+  /** ERX (beta): the same actions the person sees on screen, with a link to each. Reads only: deciding happens on the screen. */
   async action_inbox(args, { orgId, membership, email }) {
     return guard(async () => {
       const { isFeatureEnabled } = await import("./featureFlags.js");
