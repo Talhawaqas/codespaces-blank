@@ -24,6 +24,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { assessRisk } from '@/lib/fraudRisk';
 import { retrieveContext, formatAttribution } from '@/lib/rag/retrieve';
+import { splitSources } from '@/lib/rag/sourceLine';
 import { wrapContextBlock } from '@/lib/rag/sanitize';
 import { guardAiInput } from '@/lib/aiSecurity/routeGuard';
 import {
@@ -337,7 +338,12 @@ export async function POST(req) {
     // Request body
     // ----------------------------------------------------------
 
-    const { messages, walletContext } = await req.json();
+    // sourceLinks: the website renders Markdown, so it asks for linked sources; the phone app shows plain text.
+    const { messages: rawMessages, walletContext, sourceLinks } = await req.json();
+    // Our own source line is not part of the conversation: left in, the model starts writing one itself.
+    const messages = Array.isArray(rawMessages)
+      ? rawMessages.map((m) => (m?.role === "assistant" && typeof m.content === "string" ? { ...m, content: splitSources(m.content).answer } : m))
+      : rawMessages;
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return Response.json(
@@ -593,7 +599,7 @@ export async function POST(req) {
           if (hasResults) {
             controller.enqueue(
               encoder.encode(
-                formatAttribution(ragChunks)
+                formatAttribution(ragChunks, { links: sourceLinks === true })
               )
             );
           }

@@ -138,17 +138,4 @@ async function runRetrieval({ trimmedQuery, domain, sourceId, topK, minRelevance
   }
 }
 
-/** Renders `Source: X — Y` lines for the chunks actually used in a reply —
- *  never lists a source that wasn't really retrieved. */
-export function formatAttribution(chunks) {
-  if (!chunks || chunks.length === 0) return "";
-  const seen = new Set();
-  const lines = [];
-  for (const c of chunks) {
-    const label = c.section ? `${c.title} — ${c.section}` : c.title;
-    if (seen.has(label)) continue;
-    seen.add(label);
-    lines.push(`Source: ${label}`);
-  }
-  return lines.length ? `\n\n${lines.join("\n")}` : "";
-}
+export { formatAttribution } from "./sourceLine.js";
