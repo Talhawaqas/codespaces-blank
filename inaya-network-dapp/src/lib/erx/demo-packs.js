@@ -89,6 +89,31 @@ async function overdue({ orgId, o, owner, today, clear }) {
   await c.invoices.insertOne({ orgId: o, departmentId: main.departmentId, contactId: who._id, invoiceNumber: LATE.invoice, issueDate: addDays(today, -LATE.days - 30), dueDate: addDays(today, -LATE.days), lineItems: [{ description: "Goods supplied", quantity: 1, unitPrice: LATE.total }], subtotal: LATE.total, tax: 0, total: LATE.total, currency: "USD", status: "SENT", notes: "", createdByEmail: owner.email, createdAt: at, updatedAt: at, deletedAt: null, demoStory: TAG }); await on(orgId, owner, ["finance.overdue"]);
 }
 
+export const MORE = { deal: "Office coffee, 12 months", supplier: "Harbor Bakery Supply", file: "Supplier prices 2026.pdf", gone: "omar.quill@crescent-demo.test", leave: "Nadia Rahman", vendor: "Coolroom Repairs Ltd", cost: 1850 };
+/**
+ * One ready example of each thing ERX can do besides opening a task, and the three rules "the company made itself":
+ * write an email, approve a leave request, switch a file link off, ask What-If, tell people, and a plain task.
+ */
+async function everyKind({ orgId, o, owner, presenter, now, today, clear }) {
+  const c = await getOrgCollections(); const mine = { orgId: o, demoStory: TAG };
+  await Promise.all([c.crmDeals.deleteMany(mine), c.leaveRequests.deleteMany(mine), c.documentShares.deleteMany(mine), c.orgDocuments.deleteMany(mine), c.purchaseOrders.deleteMany({ ...mine, "items.description": "Sourdough, frozen" }), c.expenses.deleteMany(mine), c.digitalTwinSnapshots.deleteMany({ orgId: o })]); if (clear) return;
+  const [cafe, sup, main, staffer] = await Promise.all([c.crmContacts.findOne({ orgId: o, name: "Bayview Cafe" }), c.suppliers.findOne({ orgId: o, name: MORE.supplier }), c.warehouses.findOne({ orgId: o }, { sort: { createdAt: 1, _id: 1 } }), c.employees.findOne({ orgId: o, fullName: MORE.leave })]); if (!cafe || !sup || !main || !staffer) throw new Error("the shop's own records are missing");
+  const ago = (d) => new Date(now.getTime() - d * 86400000).toISOString(); const by = owner.email; const row = (f) => ({ orgId: o, demoStory: TAG, createdByEmail: by, deletedAt: null, ...f });
+  await c.crmDeals.insertOne(row({ departmentId: main.departmentId, contactId: cafe._id, title: MORE.deal, value: 4200, currency: "USD", status: "PROPOSAL", createdAt: ago(40), updatedAt: ago(25) }));
+  await c.leaveRequests.insertOne(row({ employeeId: staffer._id, leaveType: "SICK", startDate: addDays(today, 9), endDate: addDays(today, 9), days: 1, reason: "", status: "PENDING", createdAt: ago(4), updatedAt: ago(4) }));
+  const file = (await c.orgDocuments.insertOne(row({ departmentId: main.departmentId, fileName: MORE.file, fileHash: `demo:${orgId}:prices`, uploadedByEmail: by, category: "general", sizeBytes: 48200, createdAt: ago(60), updatedAt: ago(60) }))).insertedId;
+  await c.documentShares.insertOne(row({ documentId: file, tokenHash: `demo:${orgId}:left`, createdByEmail: MORE.gone, expiresAt: new Date(now.getTime() + 30 * 86400000).toISOString(), maxUses: null, useCount: 3, revokedAt: null, createdAt: ago(50) }));
+  for (const [late, n] of [[3, 60], [-6, 40]]) await c.purchaseOrders.insertOne(row({ departmentId: main.departmentId, supplierId: sup._id, items: [{ description: "Sourdough, frozen", quantity: n, unitPrice: 2.1, receivedQuantity: 0 }], currency: "USD", status: "ORDERED", expectedDeliveryDate: addDays(today, -late), createdAt: ago(12), updatedAt: ago(12) }));
+  await c.expenses.insertOne(row({ departmentId: main.departmentId, vendor: MORE.vendor, description: "Cold room compressor", category: "Repairs", amount: MORE.cost, currency: "USD", expenseDate: addDays(today, -1), status: "PENDING_APPROVAL", createdAt: ago(1), updatedAt: ago(1) }));
+  const set = await mutateSettings(orgId, by, (s) => ({ ...s, workflows: { ...s.workflows, "crm.quiet_deal": { mode: "APPROVE", then: { type: "email" } }, "hr.leave_waiting": { mode: "APPROVE", then: { type: "fix" } }, "shares.leaver_link": { mode: "APPROVE", then: { type: "fix" } }, "procurement.late_delivery": { mode: "APPROVE", then: { type: "whatif" } } } })); if (set.error) throw new Error(set.error);
+  const { saveRule } = await import("./own.js"); const to = [presenter || by];
+  for (const input of [
+    { source: "expenses", name: "Large expense", conditions: [{ field: "amount", op: "more", value: 1000 }, { field: "status", op: "is", value: "PENDING_APPROVAL" }], step: { type: "notify", text: "{vendor}: {currency} {amount} is waiting for approval.", to, owner: false } },
+    { source: "deals", name: "Big offer, no news", conditions: [{ field: "status", op: "is", value: "PROPOSAL" }, { field: "value", op: "more", value: 3000 }, { field: "updatedAt", op: "older", value: 14 }], step: { type: "task", title: "Call about {record}", text: "The offer is worth {value}. Nothing changed for two weeks.", due: 1, priority: "HIGH", ...(presenter ? { person: presenter } : {}) } },
+    { source: "suppliers", name: "Supplier paused: what would be hit?", conditions: [{ field: "status", op: "is_not", value: "ACTIVE" }], step: { type: "whatif" } },
+  ]) { const r = await saveRule({ orgId, membership: owner, email: by, input }); if (r.error) throw new Error(`${input.name}: ${r.error}`); }
+}
+
 const TEAM = ["Lena Fischer", "Noah Reyes"];
 /** One of the free colleagues says yes to the open shift. */
 export async function staffStep({ orgId, o }) {
@@ -98,7 +123,7 @@ export async function staffStep({ orgId, o }) {
 
 const on = (orgId, owner, keys) => mutateSettings(orgId, owner.email, (v) => ({ ...v, workflows: { ...v.workflows, ...Object.fromEntries(keys.map((k) => [k, { mode: "APPROVE" }])) } }));
 /** One example that can't be built never takes the rest of the demo with it: it is cleared and named. */
-export const PACKS = [{ label: "bank matching", run: finance }, { label: "customer orders", run: orders }, { label: "the staff rota", run: staff }, { label: "the egg order", run: buying }, { label: "the overdue invoice", run: overdue }];
+export const PACKS = [{ label: "bank matching", run: finance }, { label: "customer orders", run: orders }, { label: "the staff rota", run: staff }, { label: "the egg order", run: buying }, { label: "the overdue invoice", run: overdue }, { label: "the examples of other steps", run: everyKind }];
 export async function buildPacks(args, packs = PACKS) {
   const missing = [];
   for (const p of packs) try { await p.run(args); } catch (e) { console.error(`demo example "${p.label}" could not be built:`, e?.message || "error"); missing.push(p.label); await p.run({ ...args, clear: true }).catch(() => {}); }

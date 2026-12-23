@@ -1,12 +1,12 @@
 // src/lib/erx/delegation.js -- WHAT a rule may do by itself, and how it is measured (ERX SOW 4.4; founder decision 22 Dec 2026).
 //
 //   transfer   ask for stock to be moved between two branches       measured in the product's unit
-//   step       open a task, or reserve and start a customer order   counted
+//   step       open a task, tell people, start one of the company's own automations, run something again, start a customer order   counted
 //   reminder   payment reminder, only in wording the owner approved  money, counted
 //   supplier   create or send an order to one named supplier         money
 //   bank       record an incoming payment that fits exactly one invoice   money
 //
-// Everything else always needs a person. Paying anyone, payroll and access rights are no action at all in ERX, so no rule can
+// Everything else always needs a person: an email to a customer or supplier, a decision (leave, a booking) and switching access off. Paying anyone, payroll and access rights are no action at all in ERX, so no rule can
 // reach them. A money rule is for one currency: an amount in another currency has no rule. Pure: no database here.
 import { r6, sid } from "./store.js";
 import { amount, money, unitWord } from "./words.js";
@@ -14,7 +14,7 @@ import { amount, money, unitWord } from "./words.js";
 const val = (x) => (x.type === "purchase.order" ? r6(x.args.quantity * x.args.unitPrice) : x.args.amount);
 export const KINDS = {
   transfer: { commands: ["transfer.request"], label: "Ask for stock to be moved between two branches", measure: (x) => ({ n: x.args.quantity, unit: x.args.unit }), key: (s) => `${sid(s.productId)}|${sid(s.fromWarehouseId)}|${sid(s.toWarehouseId)}`, from: (x) => x.args, needs: "No delegation rule covers this product and pair of branches.", noun: "request" },
-  step: { commands: ["task.open", "order.start"], label: "Internal steps: open tasks, reserve and start orders", measure: () => ({ n: 1, unit: "step" }), key: () => "step", from: () => ({}), needs: "No delegation rule covers this step.", noun: "step" },
+  step: { commands: ["task.open", "order.start", "people.notify", "automation.start", "twin.check", "job.retry"], label: "Internal steps: open tasks, tell people, run What-If checks, start automations, run again, start orders", measure: () => ({ n: 1, unit: "step" }), key: () => "step", from: () => ({}), needs: "No delegation rule covers this step.", noun: "step" },
   reminder: { commands: ["invoice.remind"], label: "Send payment reminders in the approved wording", money: true, measure: (x) => ({ n: val(x), unit: x.args.currency }), key: (s) => `remind|${s.currency}`, from: (x) => ({ currency: x.args.currency }), needs: "No delegation rule covers reminders in this currency.", noun: "reminder" },
   supplier: { commands: ["purchase.order", "purchase.send"], label: "Small orders with a supplier you know", money: true, measure: (x) => ({ n: val(x), unit: x.args.currency }), key: (s) => `supplier|${sid(s.supplierId)}|${s.currency}`, from: (x) => ({ supplierId: x.args.supplierId, currency: x.args.currency }), needs: "No delegation rule covers this supplier and currency.", noun: "order" },
   bank: { commands: ["bank.confirm_match"], label: "Record incoming payments that fit exactly one invoice", money: true, measure: (x) => ({ n: val(x), unit: x.args.currency }), key: (s) => `bank|${s.currency}`, from: (x) => ({ currency: x.args.currency }), needs: "No delegation rule covers bank lines in this currency.", noun: "payment" },
@@ -41,6 +41,7 @@ export function wordingProblem({ subject, text }) {
 /** Reasons that belong to one kind only. Empty = no objection. */
 export function kindObjections({ kind, policy, finding, settings }) {
   const a = finding.command.args; const out = [];
+  if (finding.material?.ownRule && finding.material.alone !== true) out.push("This rule asks you first. Change the rule to let it act by itself.");
   if (kind === "reminder") {
     if (!settings.reminderWording?.approvedAt) out.push("The owner hasn't approved the wording of the reminders yet (Settings).");
     if (a.round > (policy.limits.maxRound || 1)) out.push(`This is reminder ${a.round}. The rule may send up to reminder ${policy.limits.maxRound || 1}; a person decides about the next one.`);

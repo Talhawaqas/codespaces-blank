@@ -8,6 +8,7 @@
 //   prepare(rows)   optional: loads what every row needs in one go
 //   each(row, ctx)  null when the record is in order, else { title, summary, facts, link, who?, task, ... }
 //   scope           department (default) | company | branch | person: who may see it, on top of `audience`
+//   fix         the work itself, when the module has a button for it: { op, id } from actions-more.js; mail: an email to write
 //   confirmBy       "person": only a person can say it is done; "either": the record or a person
 //
 // Nothing here writes. The command is always the typed `task.open` unless `each` returns another one from actions.js.
@@ -73,6 +74,26 @@ async function person(ctx, f, { doer, decider }) {
   return memo.get(key);
 }
 
+/** Of the people chosen, those who may still see this record today: active, allowed in the module and in its department. */
+export async function mayTell(ctx, { audience, dept }, list) {
+  const out = []; for (const e of [...new Set(list.map((v) => String(v).toLowerCase()))]) { const k = `tell:${e}`; if (!ctx.memo.has(k)) ctx.memo.set(k, await memberByEmail(ctx.orgId, e)); const m = ctx.memo.get(k); if (m && audience(m) && (!dept || canManageOrg(m) || canAccessDepartment(m, dept))) out.push(e); } return out.slice(0, 20);
+}
+/** The other things an owner can choose for a check that normally opens a task ("What happens", stored per workflow as `then`).
+ *  -> { command, preview, expected, alternatives } or null: then the task is opened, so nothing is lost when a choice doesn't fit. */
+async function instead(ctx, { f, wf, spec, who, hush, row, label }) {
+  const then = ctx.then; if (!then?.type || then.type === "task") return null; const link = f.link || { view: spec.module }; const place = { view: link.view, section: link.section || null, recordId: sid(link.id) || null }; const now = clean(f.now || f.title, 200);
+  const said = (command, one, after, expected) => ({ command, preview: { before: [now, "Nothing has been done yet"], after, ...(command.type === "message.send" ? { message: { to: command.args.to, subject: command.args.subject, text: command.args.text, replyTo: command.args.replyTo } } : {}) }, expected, alternatives: [{ key: "do", chosen: true, label: one, detail: after[0] }, { key: "leave", label: "Leave it", detail: spec.leave || "It stays as it is" }] });
+  if (then.type === "fix") { if (!f.fix) return null; const { FIXES, RETRIES } = await import("../actions-more.js"); const retry = Object.hasOwn(RETRIES, f.fix.op); const x = (retry ? RETRIES : FIXES)[f.fix.op]; if (!x) return null; return said({ type: retry ? "job.retry" : "record.fix", args: { op: f.fix.op, id: sid(f.fix.id || row._id), name: clean(f.fix.name || label, 200), ...place } }, x.label, [x.done, x.detail], `${x.label}. ${x.detail}`); }
+  if (then.type === "email") {
+    if (!f.mail) return null; const [{ recipient }, { writtenBy }] = await Promise.all([import("../own-sources.js"), import("../mail.js")]); const to = await recipient({ orgId: ctx.orgId, source: f.mail.source, recordId: sid(row._id) }); if (!to) return null; const me = await ctx.memo.get("me") || await writtenBy(ctx.orgId); ctx.memo.set("me", me);
+    const text = f.mail.text({ name: to.name, company: me.company }); return said({ type: "message.send", args: { source: f.mail.source, to: to.email, subject: clean(f.mail.subject, 200), text, replyTo: me.replyTo, company: me.company, name: clean(label, 200), ...place, recordId: sid(row._id) } }, "Send the email", [`One email to ${to.email}`, "You read the exact words first"], "The email is sent once, exactly as you read it here.");
+  }
+  if (then.type === "notify") { const to = await mayTell(ctx, { audience: wf.audience, dept: sid(f.dept) || null }, [...(then.to || []), ...(then.owner && who ? [who] : [])]); if (!to.length) return null; return said({ type: "people.notify", args: { to, title: clean(f.title, 200), body: clean([then.text, hush ? null : f.summary].filter(Boolean).join(" "), 1000), urgent: ["URGENT", "HIGH"].includes(f.priority), ...place } }, "Tell people in Inaya", [`A message to ${to.length === 1 ? to[0] : `${to.length} people`}`, "They open the record from the message"], "The people you chose get one message in Inaya. The record itself isn't changed."); }
+  if (then.type === "whatif") { const { twinOf, twinCommand } = await import("../twin.js"); const q = await twinOf(ctx.orgId, f.type || spec.recordType, sid(row._id)); return q ? said(twinCommand(q, place), "Run a What-If check", [q.ask, "The answer is saved in What-If Studio"], "Inaya looks at the linked records and tells you what would be hit. Nothing is changed.") : null; }
+  if (then.type === "automation") { const input = { check: wf.key, module: spec.module, record: { type: f.type || spec.recordType || spec.module.toUpperCase(), id: sid(row._id), ...(hush ? {} : { name: label }) }, responsible: who, ...(hush ? {} : { title: clean(f.title, 200), summary: clean(f.summary, 600), facts: Object.fromEntries((f.facts || []).slice(0, 12).map(([k, v]) => [k, clean(v, 160)])) }) }; return said({ type: "automation.start", args: { workflowId: then.automationId, name: then.automationName, input } }, `Start "${then.automationName}"`, [`Your automation "${then.automationName}" runs once`, "It gets the details of this record"], "Your own automation is started once for this record. What it does is set in Automations."); }
+  return null;
+}
+
 export function watch(spec) {
   const scope = spec.scope || "department"; const audience = spec.audience || canManageOrg; const approver = spec.approver || audience; const sees = spec.sees || SEE[scope];
   // a department manager decides about their own department's records only
@@ -82,7 +103,7 @@ export function watch(spec) {
     async detect(ctx) {
       const get = (key) => setting(ctx, wf, key); const x = { ...ctx, get, today: todayOf(ctx), since: (days) => (ctx.caseKey ? "" : before(ctx.now, days)), memo: new Map() }; const limit = ctx.limit || LIMIT;
       const src = await spec.from(x); if (!src) return { findings: [], checked: 0 }; let rows; let nextCursor = null;
-      if (src.rows) rows = ctx.caseKey ? src.rows.filter((r) => String(r._id) === ctx.caseKey) : src.rows;
+      if (src.rows) { rows = ctx.caseKey ? src.rows.filter((r) => String(r._id) === ctx.caseKey) : src.rows; if (!ctx.caseKey) nextCursor = src.next || null; }
       else {
         const id = (v) => (src.textId ? v : oid(v)); const at = ctx.caseKey ? id(ctx.caseKey) : ctx.cursor ? { $gt: id(ctx.cursor) } : null; const q = at ? { $and: [src.q, { _id: at }] } : src.q; if (ctx.caseKey && !at) return { findings: [], checked: 0 };
         rows = await src.c.find(q, src.project ? { projection: src.project } : {}).sort({ _id: 1 }).limit(ctx.caseKey ? 1 : limit).toArray(); if (!ctx.caseKey && rows.length === limit) nextCursor = String(rows.at(-1)._id);
@@ -106,12 +127,12 @@ export function watch(spec) {
     const who = await person(ctx, f, { doer: spec.doer || audience, decider }); if (scope === "person" && (!f.who || who !== String(f.who).toLowerCase())) return null; // it is theirs alone: nobody else is asked
     const label = f.label || spec.label; const source = { type: f.type || spec.recordType || spec.module.toUpperCase(), id: String(row._id), label }; const hush = f.private ?? spec.sensitive ?? scope === "person"; const t = f.task || {}; const due = typeof t.due === "string" ? { dueDate: t.due < ctx.today ? ctx.today : t.due } : { dueInDays: t.due ?? 3 };
     const args = { title: clean(t.title || f.title, 200), description: clean(t.description || f.summary, 1500), assigneeEmail: who, departmentId: sid(f.dept) || null, ...due, priority: t.priority || (f.priority === "URGENT" ? "URGENT" : f.priority === "HIGH" ? "HIGH" : "MEDIUM"), private: !!hush };
-    const link = hush || !f.link ? f.link : { ...f.link, find: f.link.find || nameOnScreen(row) }; const facts = (f.facts || []).map(([lab, value, detail]) => ({ label: lab, value: clean(value, 160), detail: detail ? clean(detail, 400) : null, link, source: { type: source.type, id: source.id, at: f.at ? new Date(f.at).toISOString() : null } }));
+    const link = hush || !f.link ? f.link : { ...f.link, find: f.link.find || nameOnScreen(row) }; const step = f.command ? null : await instead(ctx, { f, wf, spec, who, hush, row, label }); const facts = (f.facts || []).map(([lab, value, detail]) => ({ label: lab, value: clean(value, 160), detail: detail ? clean(detail, 400) : null, link, source: { type: source.type, id: source.id, at: f.at ? new Date(f.at).toISOString() : null } }));
     return { caseKey: String(row._id), departmentId: sid(f.dept) || null, warehouseIds: branches, viewers: scope === "person" ? [who] : null, eventAt: f.at ? new Date(f.at).toISOString() : null, priority: f.priority || "MEDIUM", source, title: clean(f.title, 200), summary: clean(f.summary, 600), inputs: f.inputs || {}, material: f.material || { title: f.title }, evidence: facts, cautions: f.cautions || [],
-      command: (typeof f.command === "function" ? f.command(who) : f.command) || { type: "task.open", args },
-      preview: f.preview || { before: [clean(f.now || f.title, 200), "Nobody has been asked to look at it"], after: [`One ${hush ? "private " : ""}task for ${who}`, spec.done] },
-      expected: f.expected || `One task is opened. ${spec.nothing || "The record itself isn't changed."}`,
-      alternatives: f.alternatives || [{ key: "task", chosen: true, label: "Open a task", detail: `For ${who}, due ${due.dueDate ? day(due.dueDate) : due.dueInDays ? `${plural(due.dueInDays, "day")} after approval` : "the same day"}` }, { key: "leave", label: "Leave it", detail: spec.leave || "It stays as it is" }] };
+      command: (typeof f.command === "function" ? await f.command(who) : f.command) || step?.command || { type: "task.open", args },
+      preview: f.preview || step?.preview || { before: [clean(f.now || f.title, 200), "Nobody has been asked to look at it"], after: [`One ${hush ? "private " : ""}task for ${who}`, spec.done] },
+      expected: f.expected || step?.expected || `One task is opened. ${spec.nothing || "The record itself isn't changed."}`,
+      alternatives: f.alternatives || step?.alternatives || [{ key: "task", chosen: true, label: "Open a task", detail: `For ${who}, due ${due.dueDate ? day(due.dueDate) : due.dueInDays ? `${plural(due.dueInDays, "day")} after approval` : "the same day"}` }, { key: "leave", label: "Leave it", detail: spec.leave || "It stays as it is" }] };
   }
   return wf;
 }

@@ -6,7 +6,7 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
-- **Every rule is off for every company until an owner turns it on.** No module is pilot-enabled or generally available yet.
+- **Every rule is off for every company until an owner turns it on.** ERX is in open beta for the Professional, Business and Enterprise packages.
 - *Same for every rule:* a failed action stays in the inbox with its reason; an uncertain one is looked up by its operation number before anything is tried again; a dismissed one stays quiet for a day unless the facts change.
 
 ## Modules
@@ -106,6 +106,42 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Switch to Inaya | Settings | Built and tested | 1 | API: switchover |
 | Customization Studio | Settings | Built and tested | 2 | API: branding, customization |
 | Appearance | Settings | Built and tested | 1 | - |
+
+## Rules a company makes itself
+
+For 41 kinds of records in 29 modules: up to four conditions on the record's fields (the company's own Studio fields included), then a task, a message, an email to the address on the record, a What-If check or one of the company's automations. Every kind of record is run through in erx-own.test.mjs. They aren't counted in the coverage above.
+
+| Module | Records |
+|---|---|
+| Webhooks | messages to other systems |
+| Shares | shared links |
+| Customer Requests | customer requests |
+| Projects | projects |
+| Documents | documents |
+| Tasks | tasks |
+| CRM | customers and leads, deals, customer orders |
+| Appointments | appointments |
+| Email Campaigns | campaigns |
+| Manage Orders | work and repair orders |
+| Procurement | purchase requests, purchase orders, suppliers |
+| Inventory | products, stock at a branch, production orders |
+| Point of Sale | shop sales |
+| Finance | invoices, expenses, payments |
+| Document Automation | generated documents |
+| HR | employees, leave requests, onboarding steps |
+| Inaya Sign | signature requests |
+| Health OS | visits |
+| Legal OS | matters, contracts |
+| Regulated OS | compliance findings |
+| Financial OS | investment deals |
+| Government OS | cases |
+| Education OS | fee invoices, admission applications |
+| Hospitality OS | bookings |
+| Automations | automation runs |
+| Customer Support | support tickets |
+| What-If Studio | what-if results |
+| API Keys | api keys |
+| Export & Migration | export requests |
 
 ## Blocked
 
@@ -229,7 +265,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 - **When:** Active link, its maker isn't an active member. **Does:** Open a task (makes one task, private). No link is switched off by itself.
 - **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The link is switched off, or it runs out. Checked again after 72 hours if it isn't.
-- **Tests:** erx-modules-docs.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-modules-docs.test.mjs, erx-more.test.mjs
 
 ### File Requests
 
@@ -261,7 +297,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 - **When:** Due date passed, items still missing. **Does:** Open a task (makes one task). The customer isn't contacted.
 - **Owner:** The person who sent the request. **Seen by:** owner, admin, help desk admin. **Approved by:** owner, admin, help desk admin; or by a limited rule the company owner made.
 - **Solved when:** The customer completes it, or it gets cancelled. Checked again after 72 hours if it isn't.
-- **Tests:** erx-modules-sales.test.mjs
+- **Tests:** erx-modules-sales.test.mjs, erx-more.test.mjs
 
 **Customer sent everything, nobody checked it** (`portal.request_done`) - Built and tested
 
@@ -528,7 +564,7 @@ Outside services: AI model.
 - **When:** Messages given up in the last days. **Does:** Open a task (makes one task). No message is sent again.
 - **Owner:** Owner or admin. **Seen by:** owner, admin, integration admin. **Approved by:** owner, admin, integration admin; or by a limited rule the company owner made.
 - **Solved when:** The messages have arrived, or someone confirms it is solved. The record shows it, or a person confirms it. Checked again after 72 hours if it isn't.
-- **Tests:** erx-modules-enterprise.test.mjs
+- **Tests:** erx-modules-enterprise.test.mjs, erx-more.test.mjs
 
 ### Databases
 
@@ -583,7 +619,7 @@ Outside services: Identity providers (Microsoft, Google, Okta, AD/LDAP).
 - **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The key is replaced or removed. Checked again after 336 hours if it isn't.
 - **Needs:** package: apiAccess.
-- **Tests:** erx-modules-enterprise.test.mjs
+- **Tests:** erx-modules-enterprise.test.mjs, erx-more.test.mjs
 
 ### Microsoft Power BI
 
@@ -596,7 +632,7 @@ Outside services: Power BI, ChatGPT and Claude.
 - **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The connection is removed, or used again. Checked again after 336 hours if it isn't.
 - **Needs:** FEATURE_POWER_BI.
-- **Tests:** erx-modules-enterprise.test.mjs
+- **Tests:** erx-modules-enterprise.test.mjs, erx-more.test.mjs
 
 ### AI Assistants (ChatGPT, Claude)
 
@@ -609,7 +645,7 @@ Outside services: Power BI, ChatGPT and Claude.
 - **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The connection is removed, or used again. Checked again after 336 hours if it isn't.
 - **Needs:** package: aiGateway.
-- **Tests:** erx-modules-enterprise.test.mjs
+- **Tests:** erx-modules-enterprise.test.mjs, erx-more.test.mjs
 
 ### Payroll & Tax Providers
 
@@ -827,7 +863,7 @@ Outside services: Email delivery.
 - **When:** No activity for the chosen number of days. **Does:** Open a task (makes one task). The deal isn't changed and nobody is contacted.
 - **Owner:** The deal's owner. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** A call, meeting or email is logged, or the deal is won or lost. Checked again after 72 hours if it isn't.
-- **Tests:** erx-modules-sales.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-modules-sales.test.mjs, erx-more.test.mjs
 
 - **Cancelled appointment to a new date** (`appointments.reschedule`): see Appointments.
 
@@ -841,7 +877,7 @@ Outside services: Microsoft 365, Google and Outlook calendars.
 - **When:** Booking cancelled, no new booking for that customer. **Does:** Open a task (makes one task). No message is sent to the customer.
 - **Owner:** The person who was booked. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The customer has a new booking, or the person confirms none is needed. The record shows it, or a person confirms it. Checked again after 336 hours if it isn't.
-- **Tests:** erx-modules-sales.test.mjs
+- **Tests:** erx-modules-sales.test.mjs, erx-more.test.mjs
 
 ### Email Campaigns
 
@@ -910,7 +946,7 @@ Outside services: WhatsApp Business.
 - **Owner:** The buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The goods are received, or the order gets a new date. Checked again after 72 hours if it isn't.
 - **Needs:** package: inventory.
-- **Tests:** erx-modules-sales.test.mjs, erx-rules.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-modules-sales.test.mjs, erx-more.test.mjs, erx-rules.test.mjs
 
 - **Held payment that needs a decision** (`escrow.milestone_due`): see Milestone Escrow.
 
@@ -1034,7 +1070,7 @@ Outside services: Bank feeds and statement files.
 - **When:** All automatic retries failed. **Does:** Open a task (makes one task). Nothing is sent and no new number is used.
 - **Owner:** The person who made the document. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager, finance manager, finance staff; or by a limited rule the company owner made.
 - **Solved when:** The document is made, or cancelled. Checked again after 72 hours if it isn't.
-- **Tests:** erx-modules-docs.test.mjs
+- **Tests:** erx-modules-docs.test.mjs, erx-more.test.mjs
 
 **Generated document waiting for approval** (`docauto.approval`) - Built and tested
 
@@ -1057,7 +1093,7 @@ Outside services: Bank feeds and statement files.
 - **Owner:** HR manager. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** The request is approved or declined. Checked again after 72 hours if it isn't.
 - **Needs:** package: hr.
-- **Tests:** erx-modules-people.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-modules-people.test.mjs, erx-more.test.mjs
 
 **New employee still missing first steps** (`hr.onboarding`) - Built and tested
 
@@ -1092,7 +1128,7 @@ Outside services: Bank feeds and statement files.
 - **Owner:** Manager of the branch. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** It is approved or declined. Checked again after 72 hours if it isn't.
 - **Needs:** package: hr.
-- **Tests:** erx-modules-people.test.mjs
+- **Tests:** erx-modules-people.test.mjs, erx-more.test.mjs
 
 ### Payroll
 
@@ -1170,7 +1206,7 @@ Outside services: Storage network nodes.
 - **When:** Latest run failed. **Does:** Open a task (makes one task). The automation isn't run again or changed.
 - **Owner:** The automation's owner. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A later run works, or the automation is paused. Checked again after 72 hours if it isn't.
-- **Tests:** erx-modules-docs.test.mjs
+- **Tests:** erx-modules-docs.test.mjs, erx-more.test.mjs
 
 ### Customer Support
 
@@ -1333,7 +1369,7 @@ Outside services: Email delivery.
 - **Owner:** Host. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
 - **Solved when:** The booking is confirmed or declined. Checked again after 72 hours if it isn't.
 - **Needs:** industry: hospitality.
-- **Tests:** erx-modules-industry.test.mjs
+- **Tests:** erx-modules-industry.test.mjs, erx-more.test.mjs
 
 **Checklist that wasn't finished** (`hospitality.checklist_missed`) - Built and tested
 

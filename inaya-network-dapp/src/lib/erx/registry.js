@@ -17,10 +17,11 @@ import { DOCS } from "./workflows/docs.js";
 import { TRUST } from "./workflows/trust.js";
 import { INDUSTRY } from "./workflows/industry.js";
 import { ENTERPRISE } from "./workflows/enterprise.js";
+import { OWN } from "./workflows/own.js";
 
 /** The modules this version of the product has. A rule for one that isn't here (built, not released yet) isn't here either. */
 export const HERE = new Set(NAV_ITEMS.map((n) => n.key));
-export const WORKFLOWS = [shortage, shortfall, orderSend, supplierBill, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY, ...ENTERPRISE].filter((w) => HERE.has(w.module));
+export const WORKFLOWS = [shortage, shortfall, orderSend, supplierBill, bankMatch, unmatched, overdue, ...SALES, ...PEOPLE, ...DOCS, ...TRUST, ...INDUSTRY, ...ENTERPRISE, ...OWN].filter((w) => HERE.has(w.module));
 const BY_KEY = new Map(WORKFLOWS.map((w) => [w.key, w]));
 if (BY_KEY.size !== WORKFLOWS.length) throw new Error("Two workflows share a key.");
 export const getWorkflow = (key) => BY_KEY.get(String(key || "")) || null;
