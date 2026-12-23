@@ -1,5 +1,7 @@
 # Pilot plan
 
+**Open beta since 23 December 2026.** A company can switch ERX on itself (Settings, Beta features). The steps below still describe how to go with one company closely: watch first, then approve.
+
 One company, one workflow, two weeks. No other company is touched. The founder decides at each gate.
 
 ## Before it starts

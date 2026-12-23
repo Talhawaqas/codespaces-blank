@@ -21,6 +21,7 @@ New work for it stops at once, also work that was approved but hasn't run. Waiti
 ## Stop everything for a company
 
 - The company: **Settings, Stop all actions**. Write a reason.
+- The company itself: Settings, Beta features, untick **ERX (beta)**. Records and settings stay.
 - Inaya: `/admin/actions`, **End pilot**. The screen disappears for the company. All records and settings stay.
 
 ## Stop everything for everyone
@@ -83,3 +84,10 @@ Use the module's normal undo: cancel a transfer that hasn't left, reverse one th
 ## Watch after a release
 
 First day: `/admin/actions` twice. "Checked" should never be older than 30 minutes for a company with a workflow on. Duplicates must stay at 0. If either is wrong, stop everything for everyone and read the hosting logs for `cron/actions failed`.
+
+## Own rules, What-If and other steps
+
+- A company's rule misbehaves: ERX, Your rules, **Switch off**. "Stop everything" in Settings stops own rules too.
+- An own rule finds nothing: open it and press **Try it**. It shows how many records match right now, and names examples.
+- "What happens" is set back to a task: the automation it started was removed or switched off, or there is nobody to tell.
+- A What-If check changes nothing. Its answer is kept in What-If Studio.

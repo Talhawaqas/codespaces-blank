@@ -11,4 +11,4 @@ The part of Inaya Business OS that finds a problem in a company's own records, p
 | [migration-and-rollback.md](migration-and-rollback.md) | What changes in the database, and how to undo a release |
 | [pilot-plan.md](pilot-plan.md) | How one company joins, what is measured and when it stops |
 
-**State on 22 December 2026:** released, off for every company, shown in the demo companies. Next: Customer Success tries it in the demo company. If that goes well, it opens for companies, starting with one of the first Enterprise customers as the pilot.
+**State on 23 December 2026:** open beta. An owner or admin on Professional, Business or Enterprise switches it on under Settings, Beta features. Every check starts switched off. Free during the beta and not on sale. It covers 93 of the 94 modules with 112 ready checks; companies can also make their own rules over 41 kinds of records in 29 modules. Success managers try it in their demo company.

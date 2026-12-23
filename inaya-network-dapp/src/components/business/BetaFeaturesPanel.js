@@ -60,7 +60,7 @@ export default function BetaFeaturesPanel({ orgId, canManage }) {
     try {
       const r = await fetch("/api/orgs/features", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, name, enabled }) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error || "Could not change.");
-      setRows(d.features.filter((f) => OFFERED[f.name]));
+      setRows(d.features.filter((f) => OFFERED[f.name])); if (name === "FEATURE_ERX") window.location.reload(); // the menu entry comes with the page
     } catch (e) { setErr(e.message); } finally { setBusy(""); }
   }
 

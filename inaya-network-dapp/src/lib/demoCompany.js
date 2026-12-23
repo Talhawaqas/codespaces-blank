@@ -123,7 +123,7 @@ async function seed(orgId, ownerEmail, presenter = null) {
   // A US shop: the till sells in US dollars on New York time.
   await updateCommerceSettings({ orgId: String(orgId), membership, actorEmail: ownerEmail, input: { currency: "USD", timezone: "America/New_York" } });
   if (run.error) return { error: `Demo data could not be loaded: ${run.error}`, status: 500 };
-  // The ERX story (pilot): a second branch about to run out of milk, and what the main warehouse can spare.
+  // The ERX story: a second branch about to run out of milk, and what the main warehouse can spare.
   const story = await seedStory({ orgId: String(orgId), ownerEmail, presenter });
   // the shop itself is complete without the story, so a problem there never costs a presenter their demo company
   const missing = story.error ? ["the ERX examples"] : story.missing || [];

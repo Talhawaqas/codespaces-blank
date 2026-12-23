@@ -73,6 +73,8 @@ const doing = (table, label, word) => ({
 });
 
 // ---------------------------------------------------------------- the actions
+/** What the button says: the change itself ("Switch the link off"), not the kind of step. */
+export const wordFor = (cmd) => (cmd?.type === "record.fix" ? FIXES[cmd.args?.op]?.label : null) || null;
 export const MORE = {
   "record.fix": doing(FIXES, "Do it in the module", "change"),
   "job.retry": doing(RETRIES, "Run it again", "second run"),

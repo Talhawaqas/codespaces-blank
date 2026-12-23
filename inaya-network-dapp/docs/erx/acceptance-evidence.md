@@ -183,6 +183,15 @@ Found on the way:
 | Modules covered | 93 of 94. Evidence per module: [module-register.md](module-register.md) |
 | Blocked | Inaya Code: it has no server yet. Its rule (code access that ends soon) is built and tested on Inaya's own access records, without a server |
 | Shown end to end in the demo | 6 rules: stock shortage, bank match, unexplained receipt, web order, customer order, staff shift |
-| Companies with it switched on | 0. No pilot, no release |
+| Companies with it switched on | 0 when the beta opened |
 
 By the SOW's own definition the transition is **not complete** until Inaya Code is unblocked. Everything else in the register has passed.
+
+## Open beta, 23 December 2026
+
+| What | Evidence |
+|---|---|
+| Own rules: conditions, permissions, daily limit, on/off, two companies apart | `erx-own` |
+| Steps that do the work: approve or finish a record, retry, tell people, email, What-If, start an automation | `erx-more` |
+| One example of every kind of step in the demo company, approved and followed to the result | `erx-demo` |
+| Only an owner or admin on the right package can switch it on | `erx-levels` |

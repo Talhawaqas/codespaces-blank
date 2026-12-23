@@ -699,9 +699,14 @@ Payroll now also has country rules for Saudi Arabia and Qatar, alongside Pakista
 
 Step by step: the Inaya Migration Agent Guide (PDF) on the download page.
 
-## 22. ERX: Problems Found and Fixed After You Approve (Update, 22 December 2026)
+## 22. ERX: Problems Found and Fixed After You Approve (Beta, 23 December 2026)
 
-For: owners and managers. **Being tested in our demo company. Not available to customers yet.**
+For: owners and managers. **In beta on Professional, Business and Enterprise, free during the beta.**
+
+**Turn it on**
+
+1. An owner or admin opens Settings, then Beta features, and ticks ERX (beta). The page reloads.
+2. Open All apps, then ERX, then the Settings tab. Every check starts switched off. For the ones you want, choose **Approve, then do it**.
 
 ERP records your business. ERX, short for Enterprise Resource Execution, helps run it. Inaya looks through your own records, finds what needs attention, shows the numbers behind it and prepares the next step. You approve, and Inaya does the work.
 
@@ -723,7 +728,34 @@ ERP records your business. ERX, short for Enterprise Resource Execution, helps r
 | Shifts | Offers an open shift to staff who are free. The first to accept gets it |
 | Bank | Records a payment against the invoice it belongs to |
 | Supplier bills | Compares the bill with the order and the delivery, then prepares the expense |
-| Everything else | Opens a task for the right person |
+| Everything else | Opens a task for the right person, or does what you choose under What happens |
+
+**Choose what happens**
+
+In ERX, open Settings. Each check that opens a task has a box called What happens.
+
+| Choice | What it does |
+|---|---|
+| Open a task | One task for the person responsible |
+| Tell people | A message in Inaya to the people you choose |
+| Run a What-If check | Shows which linked records would be hit. Nothing is changed |
+| Start an automation | Starts one of your own automations with this record |
+| Write the email | You read it and approve it before it goes out |
+| Do it for me | For example approves the leave request or switches off a file link, once you approve |
+
+**Make your own rule**
+
+1. In ERX, open Your rules and press Make a rule, or start from an example.
+2. Give it a name and choose what it is about, such as Orders, Invoices or Employees.
+3. Choose up to four conditions. Your own fields from Customization Studio are in the list too.
+4. Press Try it. Inaya shows how many records match right now. Nothing is saved yet.
+5. Choose what happens, and whether Inaya asks you first or does it by itself, up to a number a day.
+6. Press Save the rule. You can switch it off or remove it at any time.
+> An email always waits for a person. Paying suppliers, payroll and access rights are never done by a rule.
+
+**Ask What-If before you decide**
+
+Open a card and press the What if question, for example "What if this supplier can't deliver?". Inaya lists what would be hit, from your own records, and changes nothing. The answer is kept in What-If Studio.
 
 **Follow a purchase from start to finish**
 
@@ -733,7 +765,7 @@ ERP records your business. ERX, short for Enterprise Resource Execution, helps r
 
 **Let Inaya act by itself, inside your limits**
 
-1. Open Rules and press the kind of work you want to allow.
+1. Open Limits and press the kind of work you want to allow.
 2. Set the limits, such as the supplier, the highest amount, how many a day and an end date.
 3. Open Settings and set the workflow to Let a rule act by itself.
 > A rule can move stock between two branches, do internal steps, send reminders in wording you approved, place small orders with a known supplier, and record a bank line that fits exactly one invoice. Everything is off until the owner switches it on.
