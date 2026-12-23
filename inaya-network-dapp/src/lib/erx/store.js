@@ -6,6 +6,7 @@
 //   x_settings  per company: the mode of every workflow, pauses, the stop switch
 //   x_counter   per rule and business day: how much of the allowance is used
 //   x_cursor    per company and workflow: where the last bounded scan stopped
+//   x_own       a rule the company made itself (own.js)      x_op   one run of an action that keeps no operation id of its own
 //   x_usage     per company and day: scans, records checked and AI use
 // Two partial indexes, both limited to documents that carry the field, so no other kind in the collection is affected.
 import { createHash } from "node:crypto";
@@ -16,7 +17,7 @@ import { ccol } from "../commerce/store.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { ensureOperationIndexes } from "../operations.js";
 
-export const K = { proposal: "x_proposal", policy: "x_policy", settings: "x_settings", counter: "x_counter", cursor: "x_cursor", usage: "x_usage", alert: "x_alert" };
+export const K = { proposal: "x_proposal", policy: "x_policy", settings: "x_settings", counter: "x_counter", cursor: "x_cursor", usage: "x_usage", alert: "x_alert", own: "x_own", op: "x_op" };
 export const FLAG = "FEATURE_ERX";
 export const MODES = ["OFF", "OBSERVE", "RECOMMEND", "APPROVE", "POLICY"];
 export const SYSTEM_ACTOR = "inaya-actions";

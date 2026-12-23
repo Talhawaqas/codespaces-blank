@@ -26,6 +26,7 @@ export function useOrgFeatureFlags(orgId) {
 
 // Add an entry here only when the capability is built and verified enough to offer.
 const OFFERED = {
+  FEATURE_ERX: { title: "ERX (beta)", text: "ERX, short for Enterprise Resource Execution, finds what needs attention in your records, prepares the next step and does it when you approve. You can also make your own rules for your modules. Free during the beta, for Professional, Business and Enterprise. Everything starts switched off: open ERX in All apps after turning it on, and choose what it may look at." },
   FEATURE_SECURE_CHAT: { title: "Secure Chat (beta)", text: "End-to-end encrypted conversations and files inside the workspace. Inaya cannot read messages. A new device sees only new messages." },
   FEATURE_SECURE_NOTES: { title: "Secure Notes (beta)", text: "Encrypted notes (text, rich text, Markdown, checklists, code) with history, private tags and sharing with colleagues. Each person sets a notes passphrase that Inaya cannot recover; search happens in the browser." },
   FEATURE_MEET: { title: "Inaya Meet (beta)", text: "Video meetings inside the workspace with camera, microphone and screen sharing, a lobby where the host admits people, moderator controls and guest links. Audio and video go directly between participants, not through Inaya's servers, and are encrypted in transit. Up to 6 people per meeting by default. Some networks with strict firewalls may not connect, because no relay server is set up yet." },

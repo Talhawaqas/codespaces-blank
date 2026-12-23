@@ -9,6 +9,7 @@ import { getAction, validateCommand } from "./actions.js";
 import { visibleTo, approveObjection, currentFinding, getProposal, maySettle, DISMISS_REASONS } from "./engine.js";
 import { canSetPolicies } from "./policies.js";
 import { kindOfWorkflow, KINDS, wordingProblem, PLACEHOLDERS } from "./delegation.js";
+import { hasTwin, questionFor, askTwin } from "./twin.js";
 import { erxLevel, mayActAlone, PLUS_ONLY } from "./levels.js";
 import { amount, unitWord, plural } from "./words.js";
 import { NAV_ITEMS, GROUP_LABELS } from "../navigation/navItems.js";
@@ -46,8 +47,11 @@ export async function inbox({ orgId, membership, tab = "waiting", module = null,
 }
 export async function detail({ orgId, membership, proposalId }) {
   const { refresh } = await import("./engine.js"); let p = await getProposal({ orgId, membership, proposalId }); if (!p) return fail("Action not found.", 404); p = await refresh({ orgId, p });
-  return { action: proposalView(p, membership, await getErxSettings(orgId), { full: true }), reasons: DISMISS_REASONS };
+  const q = p.command ? await questionFor(p) : null; return { action: { ...proposalView(p, membership, await getErxSettings(orgId), { full: true }), whatIf: q?.ask || null }, reasons: DISMISS_REASONS };
 }
+
+/** "What if ...?" on an action: the same engine as What-If Studio, with the rights of the person who asks. Nothing is changed. */
+export async function whatIf({ orgId, membership, email, proposalId }) { const p = await getProposal({ orgId, membership, proposalId }); return p ? askTwin({ orgId, membership, email, proposal: p }) : fail("Action not found.", 404); }
 
 /** Screens that sum up the whole company show actions from every module. */
 export const SUMMARY_VIEWS = ["brief", "whatChanged"];
@@ -83,7 +87,7 @@ export async function settingsView({ orgId, membership }) {
   const setter = canSetPolicies(membership, s); const { suppliers, purchaseOrders, invoices } = await getOrgCollections(); const latest = async (x) => (await x.find({ orgId: oid(orgId), currency: { $type: "string" } }, { projection: { currency: 1 } }).sort({ _id: -1 }).limit(1).next())?.currency;
   return { suppliers: setter ? (await suppliers.find({ orgId: oid(orgId), deletedAt: null }, { projection: { name: 1 } }).sort({ name: 1 }).limit(500).toArray()).map((x) => ({ id: sid(x._id), name: x.name })) : [], currency: setter ? (await latest(purchaseOrders)) || (await latest(invoices)) || "USD" : null, stop: s.stop, policyManagers: s.policyManagers, admins, version: s.version, canManage: canManageOrg(membership), isOwner: membership.role === "owner", canSetRules: canSetPolicies(membership, s), modes: MODES, level: erxLevel(org), actsAlone: mayActAlone(org), kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, { label: v.label, money: !!v.money, noun: v.noun }])), wording: await wordingView(s),
     branches: (await warehouses.find({ orgId: oid(orgId) }, { projection: { name: 1 } }).sort({ name: 1 }).toArray()).map((w) => ({ id: sid(w._id), name: w.name })),
-    workflows: WORKFLOWS.filter((w) => availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); const nav = NAV.get(w.module); return { key: w.key, module: w.module, moduleLabel: nav?.label || w.module, area: GROUP_LABELS[nav?.group] || "Other", label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, delegable: !!kindOfWorkflow(w), ruleKind: kindOfWorkflow(w), mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null, held: cursors.get(w.key)?.held || 0 }; }) };
+    workflows: WORKFLOWS.filter((w) => !w.own && availableFor(w, org)).map((w) => { const x = workflowSettings(s, w.key); const nav = NAV.get(w.module); return { key: w.key, module: w.module, moduleLabel: nav?.label || w.module, area: GROUP_LABELS[nav?.group] || "Other", label: w.label, about: w.about, trigger: w.trigger, owner: w.owner, action: getAction(w.action)?.label || w.action, choices: choicesFor(w).map((k) => ({ key: k, label: CHOICES[k] })), then: x.then || null, delegable: !!kindOfWorkflow(w) && !needsPerson(w.key, x.then), ruleKind: kindOfWorkflow(w), mode: x.mode, paused: x.paused, approver: x.approver, locations: x.locations, config: x.config, configFields: (w.config || []).filter((f) => !f.sharedWith), lastCheckedAt: cursors.get(w.key)?.lastScanAt || null, held: cursors.get(w.key)?.held || 0 }; }) };
 }
 
 /** Every module of this company, and whether a rule works in it. */
@@ -92,17 +96,28 @@ export async function registerView({ orgId, membership }) {
 }
 
 /** Modes, pauses and scope. Owner or admin; letting a rule act by itself needs someone who may set rules. */
+const CHOICES = { task: "Open a task", fix: "Do it for me when I approve", email: "Write the email, I approve the words", notify: "Tell people in Inaya", whatif: "Run a What-If check and show me the result", automation: "Start one of my automations" };
+const REPEATS = ["webhooks.undelivered", "workflows.failed", "docauto.failed"]; // running something again isn't a decision, so a rule may do it
+const needsPerson = (key, then) => then?.type === "email" || (then?.type === "fix" && !REPEATS.includes(key));
+/** What a check can do besides opening a task. Checks that already do the work themselves, and personal ones, have no choice. */
+export const choicesFor = (wf) => (wf.own || wf.action !== "task.open" || wf.scope === "person" ? [] : ["task", ...(wf.can || []), "notify", ...(hasTwin(wf.recordType) ? ["whatif"] : []), ...(wf.module === "workflows" ? [] : ["automation"])]);
+async function thenFor({ orgId, membership, email, wf, input }) {
+  const type = String(input.type || "task"); if (!choicesFor(wf).includes(type)) return fail("This check can't do that."); if (type === "task") return { then: null }; if (["fix", "email"].includes(type)) return { then: { type } };
+  const { checkStep } = await import("./own.js"); const r = await checkStep({ orgId, membership, email, wf, input }); return r.error ? r : { then: r };
+}
 export async function saveSettings({ orgId, membership, email, input }) {
   if (!canManageOrg(membership)) return fail("Only an owner or admin can change this.", 403); const org = await orgOf(orgId); const { warehouses } = await getOrgCollections();
-  const keys = input.workflow === "*" ? WORKFLOWS.filter((w) => availableFor(w, org) && (!input.module || w.module === input.module)).map((w) => w.key) : [String(input.workflow || "")]; if (keys.some((k) => !getWorkflow(k))) return fail("Unknown workflow.", 404); if (keys.some((k) => !availableFor(getWorkflow(k), org))) return fail("Your package doesn't include this module.", 403, "PLAN_UPGRADE_REQUIRED");
+  const keys = input.workflow === "*" ? WORKFLOWS.filter((w) => !w.own && availableFor(w, org) && (!input.module || w.module === input.module)).map((w) => w.key) : [String(input.workflow || "")]; if (keys.some((k) => !getWorkflow(k) || getWorkflow(k).own)) return fail("Unknown workflow.", 404); if (keys.some((k) => !availableFor(getWorkflow(k), org))) return fail("Your package doesn't include this module.", 403, "PLAN_UPGRADE_REQUIRED");
   if (input.mode !== undefined && !MODES.includes(input.mode)) return fail("Choose how this workflow works."); if (input.approver !== undefined && !["module", "owner"].includes(input.approver)) return fail("Choose who approves.");
   let locations; if (input.locations !== undefined) { locations = [...new Set((input.locations || []).map(String))]; for (const id of locations) if (!oid(id) || !(await warehouses.findOne({ _id: oid(id), orgId: oid(orgId) }))) return fail("One of those branches doesn't exist.", 404); }
   const before = await getErxSettings(orgId); if (input.mode === "POLICY" && !canSetPolicies(membership, before)) return fail("Only the company owner, or an admin the owner named, can let a rule act by itself.", 403, "POLICY_OWNER");
   if (input.mode === "POLICY" && !mayActAlone(org)) return fail(PLUS_ONLY, 403, "PLAN_UPGRADE_REQUIRED");
   if (input.mode === "POLICY" && keys.some((k) => !kindOfWorkflow(getWorkflow(k)))) return fail("This action always needs a person's approval.", 400, "NOT_DELEGABLE");
   const config = {}; for (const k of keys) for (const f of getWorkflow(k).config || []) { if (f.sharedWith || input.config?.[f.key] === undefined) continue; const v = input.config[f.key]; if (v === null || v === "") { config[f.key] = null; continue; } const n = Number(v); if (f.type === "number" && (!Number.isFinite(n) || n < f.min || n > f.max)) return fail(`${f.label}: enter a number from ${f.min} to ${f.max}.`); config[f.key] = f.type === "number" ? n : clean(v, 200); }
-  const r = await mutateSettings(orgId, email, (s) => { s.workflows = { ...s.workflows }; for (const k of keys) { const cur = workflowSettings({ workflows: s.workflows }, k); s.workflows[k] = { ...cur, ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.paused !== undefined ? { paused: input.paused === true } : {}), ...(input.approver !== undefined ? { approver: input.approver } : {}), ...(locations ? { locations } : {}), config: { ...cur.config, ...config } }; } return s; }); if (r.error) return r;
-  await auditAction({ orgId, actorEmail: email, action: "ACTION_SETTINGS_CHANGED", metadata: { workflows: keys.length > 5 ? `${keys.length} workflows` : keys, ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.paused !== undefined ? { paused: input.paused === true } : {}), ...(Object.keys(config).length ? { config } : {}) } });
+  let then; if (input.then !== undefined) { if (keys.length !== 1) return fail("Choose this for one check at a time."); const r = await thenFor({ orgId, membership, email, wf: getWorkflow(keys[0]), input: input.then || { type: "task" } }); if (r.error) return r; then = r.then; }
+  if (keys.some((k) => (input.mode || workflowSettings(before, k).mode) === "POLICY" && needsPerson(k, then === undefined ? workflowSettings(before, k).then : then))) return fail("A person always approves this step, so the check can't act by itself. Let it ask you first.", 400, "NOT_DELEGABLE");
+  const r = await mutateSettings(orgId, email, (s) => { s.workflows = { ...s.workflows }; for (const k of keys) { const cur = workflowSettings({ workflows: s.workflows }, k); s.workflows[k] = { ...cur, ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.paused !== undefined ? { paused: input.paused === true } : {}), ...(input.approver !== undefined ? { approver: input.approver } : {}), ...(locations ? { locations } : {}), ...(then !== undefined ? { then } : {}), config: { ...cur.config, ...config } }; } return s; }); if (r.error) return r;
+  await auditAction({ orgId, actorEmail: email, action: "ACTION_SETTINGS_CHANGED", metadata: { workflows: keys.length > 5 ? `${keys.length} workflows` : keys, ...(input.mode !== undefined ? { mode: input.mode } : {}), ...(input.paused !== undefined ? { paused: input.paused === true } : {}), ...(Object.keys(config).length ? { config } : {}), ...(then !== undefined ? { then: then?.type || "task" } : {}) } });
   return settingsView({ orgId, membership });
 }
 

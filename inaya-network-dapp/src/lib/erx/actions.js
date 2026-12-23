@@ -17,6 +17,7 @@ import { allowedLocation } from "../workforce/scope.js";
 import { ccol, oid, sid, fail, nowIso, memberByEmail } from "./store.js";
 import { isId, str, optional, qty, shape, receipt } from "./action-kit.js";
 import { WORK } from "./actions-work.js";
+import { MORE, checkMore } from "./actions-more.js";
 import { companyZone } from "./policies.js";
 import { addDays } from "./shortage.js";
 import { zonedDateKey } from "../engagement/time.js";
@@ -52,6 +53,7 @@ export async function responsible({ orgId, email = null, can = null, departmentI
 
 export const ACTIONS = {
   ...WORK,
+  ...MORE,
   "transfer.request": {
     label: "Create a transfer request", record: "transfer request",
     validate: shape({ productId: isId, sku: optional((v) => str(v, 120)), productName: optional((v) => str(v, 300)), unit: (v) => str(v, 40), quantity: qty, fromWarehouseId: isId, fromName: optional((v) => str(v, 200)), toWarehouseId: isId, toName: optional((v) => str(v, 200)), neededBy: optional((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)) }),
@@ -185,7 +187,7 @@ export async function validateCommand({ orgId, command }) {
   for (const k of ["fromWarehouseId", "toWarehouseId", "warehouseId"]) if (x[k] && !(await warehouses.findOne({ _id: oid(x[k]), orgId: o }, { projection: { _id: 1 } }))) return "That branch doesn't exist in this company.";
   if (x.supplierId && !(await suppliers.findOne({ _id: oid(x.supplierId), orgId: o }, { projection: { _id: 1 } }))) return "That supplier doesn't exist in this company.";
   if (x.transactionId) { const { bkTransactions, invoices, expenses, bkDocuments } = await getBookkeeperCollections(); if (!(await bkTransactions.findOne({ _id: oid(x.transactionId), orgId: o }, { projection: { _id: 1 } }))) return "That bank line doesn't exist in this company."; for (const t of x.targets) if (!(await { INVOICE: invoices, EXPENSE: expenses, BK_DOCUMENT: bkDocuments }[t.kind].findOne({ _id: oid(t.id), orgId: o }, { projection: { _id: 1 } }))) return "That invoice or bill doesn't exist in this company."; }
-  const about = await (await import("./actions-work.js")).checkRecords({ orgId, type: command.type, args: x }); if (about) return about;
+  const about = await (await import("./actions-work.js")).checkRecords({ orgId, type: command.type, args: x }) || await checkMore({ orgId, type: command.type, args: x }); if (about) return about;
   if (x.assigneeEmail && !(await memberByEmail(orgId, x.assigneeEmail))) return "That person isn't an active member of this company.";
   return null;
 }

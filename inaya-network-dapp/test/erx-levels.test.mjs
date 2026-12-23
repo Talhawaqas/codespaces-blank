@@ -1,4 +1,4 @@
-// test/erx-levels.test.mjs -- ERX and ERX Plus (founder decision 22 Dec 2026): not on sale, and what each level allows.
+// test/erx-levels.test.mjs -- ERX and ERX Plus (founder decision 22 Dec 2026): open beta, not on sale, and what each level allows.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { suite, company, turnOn, proposals, onDay, uses } from "./_erx-fixtures.mjs";
@@ -19,9 +19,9 @@ suite([], { more() {
     assert.equal(ADD_ONS.actions.usd, 49); assert.equal(ADD_ONS.actionsPlus.usd, 99); assert.equal(addOnsPrice({ actions: true }), 49); assert.equal(addOnsPrice({ actionsPlus: true }, { interval: "year" }), 990);
     assert.ok(!addOnCatalogue().some((a) => /^actions/.test(a.id))); assert.equal(addOnCatalogue().length, Object.keys(ADD_ONS).length - 2, "every other add-on is still listed");
     for (const plan of ["starter", "professional", "business", "enterprise"]) for (const k of ["actions", "actionsPlus"]) assert.match(cleanAddOns({ [k]: true }, plan).error, /isn't on sale yet/);
-    assert.equal(maySwitchOn({ plan: "enterprise" }), false, "Enterprise can't start it either before it is released");
+    for (const plan of ["professional", "business", "enterprise"]) assert.equal(maySwitchOn({ plan }), true, `${plan}: open beta`); for (const plan of ["starter", "free", null]) assert.equal(maySwitchOn({ plan }), false, `${plan}: not in the beta`); assert.equal(resolveFeature("FEATURE_ERX", {}, {}, "enterprise", { plan: "enterprise" }), false, "off until the company turns it on");
     ADD_ONS.actions.forSale = ADD_ONS.actionsPlus.forSale = true; try {
-      assert.deepEqual(cleanAddOns({ actions: true }, "business").addOns, { actions: true }); assert.match(cleanAddOns({ actions: true, actionsPlus: true }, "business").error, /Choose one of the two/); assert.match(cleanAddOns({ actionsPlus: true }, "enterprise").error, /already includes/); assert.match(cleanAddOns({ actions: true }, "starter").error, /cannot add it/); assert.equal(maySwitchOn({ plan: "enterprise" }), true); assert.equal(maySwitchOn({ plan: "business" }), false);
+      assert.deepEqual(cleanAddOns({ actions: true }, "business").addOns, { actions: true }); assert.match(cleanAddOns({ actions: true, actionsPlus: true }, "business").error, /Choose one of the two/); assert.match(cleanAddOns({ actionsPlus: true }, "enterprise").error, /already includes/); assert.match(cleanAddOns({ actions: true }, "starter").error, /cannot add it/); assert.equal(maySwitchOn({ plan: "enterprise" }), true);
     } finally { ADD_ONS.actions.forSale = ADD_ONS.actionsPlus.forSale = false; }
     assert.equal(upgradeHint({ actionsPlus: true, connect: true, storageTB: 2 }), null, "Business doesn't include it, so it is no reason to move up");
   });

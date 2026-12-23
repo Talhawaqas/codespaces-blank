@@ -33,10 +33,10 @@ const col = ccol;
 // ------------------------------------------------------------------------------------------------ evaluating a case
 async function contextFor({ orgId, wf, settings, now = new Date(), caseKey = null, cursor = null, limit = 200 }) {
   const own = workflowSettings(settings, wf.key); const shared = wf.sharesConfigWith ? workflowSettings(settings, wf.sharesConfigWith).config : {};
-  return { orgId: sid(orgId), o: oid(orgId), now, config: { ...shared, ...own.config }, locations: own.locations, caseKey, cursor, limit, tz: await companyZone(orgId) };
+  return { orgId: sid(orgId), o: oid(orgId), now, config: { ...shared, ...own.config }, locations: own.locations, then: own.then || null, caseKey, cursor, limit, tz: await companyZone(orgId) };
 }
 /** Settings that change what may be done: a different value makes an older approval invalid. */
-const settingsStamp = (settings, wf) => { const w = workflowSettings(settings, wf.key); const s = wf.sharesConfigWith ? workflowSettings(settings, wf.sharesConfigWith).config : {}; return hashOf({ mode: w.mode, approver: w.approver, locations: w.locations, config: { ...s, ...w.config } }).slice(0, 12); };
+const settingsStamp = (settings, wf) => { const w = workflowSettings(settings, wf.key); const s = wf.sharesConfigWith ? workflowSettings(settings, wf.sharesConfigWith).config : {}; return hashOf({ mode: w.mode, approver: w.approver, locations: w.locations, config: { ...s, ...w.config }, ...(w.then ? { then: w.then } : {}) }).slice(0, 12); };
 
 async function stamp({ orgId, wf, settings, finding }) {
   const policy = finding.command ? await policyFor({ orgId, workflow: wf.key, command: finding.command }) : null;
@@ -343,6 +343,8 @@ async function trackOne({ orgId, p, now = new Date() }) {
     else if (seen.ok && ["person", "either"].includes(wf.confirmBy)) { outcome = { ...outcome, state: "CONFIRMED", label: "Confirmed by a person", detail: `${seen.by || "The assignee"} finished the review.`, achieved: true }; closed = true; quietUntil = new Date(now.getTime() + (wf.recheckHours || 168) * 3600000).toISOString(); }
     else if (seen.closed) { outcome = { ...outcome, state: seen.ok ? "NOT_FIXED" : seen.state, label: seen.ok ? (action.doneText ? "Done, but not solved" : "Task done, but not fixed") : seen.label, detail: seen.ok ? (action.doneText ? `${seen.label}. The record still shows the same problem.` : "The task was marked done, but the record still shows the same problem.") : seen.detail, achieved: false }; closed = true; quietUntil = new Date(now.getTime() + (seen.quietHours ?? (wf.recheckHours || 24)) * 3600000).toISOString(); }
   }
+  // told, written or started once: the same record isn't brought up again until the workflow's own period is over
+  if (action.once && closed) quietUntil = new Date(now.getTime() + (wf?.recheckHours || 168) * 3600000).toISOString();
   const changed = p.outcome?.state !== outcome.state;
   const upd = { $set: { outcome, updatedAt: changed || closed ? at : p.updatedAt, ...(closed ? { xStatus: "CLOSED", closedAt: at, ...(quietUntil ? { quietUntil } : {}) } : {}) }, ...(closed ? { $unset: { xKey: "" } } : {}), ...(changed ? { $push: { history: event(null, "OUTCOME", outcome.label) } } : {}) };
   const u = await c.findOneAndUpdate({ _id: p._id, xStatus: "TRACKING" }, upd, { returnDocument: "after" });
