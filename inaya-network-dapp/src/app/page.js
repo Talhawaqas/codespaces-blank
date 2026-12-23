@@ -12,6 +12,8 @@ import OsHomeSection from '../components/OsHomeSection';
 import SupportTicketLink from '../components/SupportTicketLink';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { splitSources } from '@/lib/rag/sourceLine';
+import ChatAvatar from '@/components/ChatAvatar';
 import ReferralSection from '../components/ReferralSection';
 import HackathonSection from '../components/HackathonSection';
 import S3CompatSection from '../components/S3CompatSection';
@@ -42,6 +44,21 @@ const chatMarkdownComponents = {
   h2: ({ node, ...props }) => <p className="font-bold text-white mb-1" {...props} />,
   h3: ({ node, ...props }) => <p className="font-bold text-white mb-1" {...props} />,
 };
+
+/** An assistant reply, with its source line shown small under the answer. */
+function ChatReply({ content }) {
+  const { answer, sources } = splitSources(content);
+  return (
+    <>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={chatMarkdownComponents}>{answer || ' '}</ReactMarkdown>
+      {sources && (
+        <div className="mt-2 pt-2 border-t border-white/10 text-[11px] text-[#8a96ab]">
+          <ReactMarkdown components={chatMarkdownComponents}>{sources}</ReactMarkdown>
+        </div>
+      )}
+    </>
+  );
+}
 
 // ========================================================
 // 📣 UPDATES & KNOWLEDGE BASE DRAWER — content source
@@ -5094,7 +5111,7 @@ export default function Home() {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages, walletContext })
+        body: JSON.stringify({ messages: nextMessages, walletContext, sourceLinks: true })
       });
 
       // Error responses (400/500/502) still come back as a normal JSON body,
@@ -5409,7 +5426,7 @@ export default function Home() {
                 title="Feedback"
                 className="flex items-center justify-center w-9 h-9 rounded-full border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-colors"
               >
-                💬
+                📝
               </button>
               {isFeedbackMenuOpen && (
                 <>
@@ -8098,10 +8115,11 @@ export default function Home() {
       {!isChatOpen && (
         <button
           onClick={() => setIsChatOpen(true)}
-          className="fixed bottom-5 right-5 z-[9998] w-14 h-14 rounded-full bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-[#060913] shadow-[0_0_25px_rgba(0,242,254,0.35)] flex items-center justify-center text-2xl active:scale-95 transition-transform hover:brightness-110"
+          className="fixed bottom-5 right-5 z-[9998] flex items-center gap-2 rounded-full bg-gradient-to-r from-[#00f2fe] to-[#4facfe] p-1 pr-4 text-[#060913] text-sm font-bold shadow-[0_0_25px_rgba(0,242,254,0.35)] active:scale-95 transition-transform hover:brightness-110"
           title="Ask the Inaya docs assistant"
         >
-          💬
+          <ChatAvatar className="w-12 h-12 shrink-0" />
+          Ask AI
         </button>
       )}
 
@@ -8114,7 +8132,7 @@ export default function Home() {
           {/* Widget Header */}
           <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10 bg-[#0b1426]/80 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <img src="/inaya-logo.png" alt="Inaya" className="w-7 h-7 rounded-lg shrink-0 border border-[#00f2fe]/30" />
+              <ChatAvatar className="w-8 h-8 shrink-0" />
               <div className="min-w-0">
                 <div className="text-white text-xs font-bold font-mono truncate">Inaya Docs Assistant</div>
                 <div className="text-[11px] text-[#8a96ab] font-mono">Gemini-powered · FAQ &amp; docs</div>
@@ -8135,9 +8153,7 @@ export default function Home() {
                   }`}
                 >
                   {msg.role === 'assistant' ? (
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={chatMarkdownComponents}>
-                      {msg.content || ' '}
-                    </ReactMarkdown>
+                    <ChatReply content={msg.content} />
                   ) : (
                     msg.content
                   )}

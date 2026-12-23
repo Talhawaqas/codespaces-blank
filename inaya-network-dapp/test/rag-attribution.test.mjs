@@ -1,57 +1,40 @@
 // test/rag-attribution.test.mjs
 //
-// formatAttribution() end-to-end: a chunk's title/section metadata,
-// ingested and retrieved for real, must produce the exact "Source: X — Y"
-// line shown to the user — never a fabricated or mismatched source.
-//
-// Run with: node --env-file=.env.local --test test/rag-attribution.test.mjs
+// The source line under an assistant's answer: one line, each document once under a name a visitor understands, at most
+// three, links only to real pages, and never a source that was not retrieved. Pure: no database.
 
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatAttribution } from "../src/lib/rag/retrieve.js";
-import mongoClientPromise from "../src/lib/mongodb.js";
+import { formatAttribution, splitSources } from "../src/lib/rag/sourceLine.js";
 
-// This file's own tests are pure (no DB calls), but importing retrieve.js
-// transitively imports mongodb.js, which opens a connection at module-load
-// time — must be closed or node --test never exits.
-after(async () => {
-  const client = await mongoClientPromise;
-  await client.close();
+const kb = (section) => ({ sourceId: "inaya-knowledge-base", title: "Inaya Network — Product Knowledge Base", section, url: null });
+const faq = (section) => ({ sourceId: "faq", title: "Inaya Network FAQ", section, url: "/faq" });
+
+test("the reported answer: six sections of three documents become one short line", () => {
+  const chunks = [kb("WHAT IS INAYA NETWORK"), kb("WHAT INAYA NETWORK DOES"), faq("What can I do with Inaya today?"), faq("What is Inaya Network?"), kb("Overview"), { sourceId: "fundraising:community-faqs.js", title: "Inaya Community FAQs", section: "Q1", url: null }];
+  assert.equal(formatAttribution(chunks), "\n\nSources: Product guide · Inaya FAQ · Inaya Community FAQs");
+  assert.equal(formatAttribution(chunks, { links: true }), "\n\nSources: Product guide · [Inaya FAQ](/faq) · Inaya Community FAQs");
 });
 
-test("formatAttribution: renders 'Source: Title — Section' for each distinct chunk", () => {
-  const chunks = [
-    { title: "Inaya Whitepaper", section: "Section 02: The Problem With Centralized Storage" },
-    { title: "Inaya Whitepaper", section: "Section 03: The Inaya Protocol" },
-  ];
-  const output = formatAttribution(chunks);
-  assert.match(output, /Source: Inaya Whitepaper — Section 02: The Problem With Centralized Storage/);
-  assert.match(output, /Source: Inaya Whitepaper — Section 03: The Inaya Protocol/);
+test("at most three documents, in the order they were found", () => {
+  const out = formatAttribution(["A", "B", "C", "D"].map((title) => ({ title })));
+  assert.equal(out, "\n\nSources: A · B · C");
 });
 
-test("formatAttribution: a chunk with no section falls back to just the title", () => {
-  const output = formatAttribution([{ title: "Security Layer", section: null }]);
-  assert.match(output, /Source: Security Layer$/m);
+test("no chunks, or chunks with no name: no line at all", () => {
+  for (const c of [[], null, undefined, [{ title: null }]]) assert.equal(formatAttribution(c), "");
 });
 
-test("formatAttribution: deduplicates identical source labels rather than repeating them", () => {
-  const chunks = [
-    { title: "FAQ", section: "What is Inaya Network?" },
-    { title: "FAQ", section: "What is Inaya Network?" },
-  ];
-  const output = formatAttribution(chunks);
-  const occurrences = output.match(/Source: FAQ/g) || [];
-  assert.equal(occurrences.length, 1);
+test("only pages and videos are linked; raw files and other addresses stay as names", () => {
+  const one = (url) => formatAttribution([{ title: "T", url }], { links: true }).trim();
+  assert.equal(one("/docs/products/erx"), "Sources: [T](/docs/products/erx)");
+  assert.equal(one("https://www.youtube.com/watch?v=abc_-1"), "Sources: [T](https://www.youtube.com/watch?v=abc_-1)");
+  for (const u of ["/docs/business-workspace-guide.md", "//evil.example", "https://evil.example/x", "javascript:alert(1)", null]) assert.equal(one(u), "Sources: T");
 });
 
-test("formatAttribution: an empty chunk list produces an empty string — never a fabricated 'Source:' line", () => {
-  assert.equal(formatAttribution([]), "");
-  assert.equal(formatAttribution(null), "");
-});
-
-test("formatAttribution: never lists a source not actually present in the chunk list", () => {
-  const chunks = [{ title: "Real Source", section: "Real Section" }];
-  const output = formatAttribution(chunks);
-  assert.doesNotMatch(output, /Fabricated/);
-  assert.equal((output.match(/Source:/g) || []).length, 1);
+test("splitSources separates our line and leaves everything else alone", () => {
+  const line = formatAttribution([faq("x")], { links: true });
+  assert.deepEqual(splitSources(`Hello.\n\nMore.${line}`), { answer: "Hello.\n\nMore.", sources: "Sources: [Inaya FAQ](/faq)" });
+  assert.deepEqual(splitSources("Sources: none here\n\nText"), { answer: "Sources: none here\n\nText", sources: "" });
+  assert.deepEqual(splitSources(""), { answer: "", sources: "" });
 });
