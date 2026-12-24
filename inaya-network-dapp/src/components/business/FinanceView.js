@@ -905,6 +905,8 @@ function LedgerTab({ orgId }) {
   const [accounts, setAccounts] = useState([]);
   const [entries, setEntries] = useState(null);
   const [sync, setSync] = useState(null);
+  const [total, setTotal] = useState(0);
+  const [range, setRange] = useState({ from: "", to: "", limit: 200 });
   const [error, setError] = useState("");
   const [showEntry, setShowEntry] = useState(false);
   useErpCreate("ledger", () => setShowEntry(true));
@@ -912,10 +914,10 @@ function LedgerTab({ orgId }) {
 
   const load = useCallback(async () => {
     try {
-      const [a, e] = await Promise.all([api(`/api/orgs/finance/ledger/accounts?orgId=${orgId}`), api(`/api/orgs/finance/ledger/entries?orgId=${orgId}`)]);
-      setAccounts(a.accounts); setEntries(e.entries); setSync(e.sync); setError("");
+      const [a, e] = await Promise.all([api(`/api/orgs/finance/ledger/accounts?orgId=${orgId}`), api(`/api/orgs/finance/ledger/entries?${new URLSearchParams({ orgId, limit: range.limit, ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}) })}`)]);
+      setAccounts(a.accounts); setEntries(e.entries); setTotal(e.total ?? e.entries.length); setSync(e.sync); setError("");
     } catch (err) { setError(err.message); }
-  }, [orgId]);
+  }, [orgId, range]);
   useEffect(() => { load(); }, [load]);
 
   const names = Object.fromEntries(accounts.map((a) => [a.code, a.name]));
@@ -940,7 +942,12 @@ function LedgerTab({ orgId }) {
 
       {view === "journal" && (
         <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-5">
-          {!entries ? <p className="text-[var(--inaya-text-muted)] font-mono text-sm">Loading…</p> : entries.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-2 mb-3 text-xs text-[var(--inaya-text-muted)]">
+            <label className="flex items-center gap-1.5">From <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value, limit: 200 })} className={inputCls} /></label>
+            <label className="flex items-center gap-1.5">To <input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value, limit: 200 })} className={inputCls} /></label>
+            {entries && total > entries.length && <span>Showing the newest {entries.length.toLocaleString("en-US")} of {total.toLocaleString("en-US")} entries.{range.limit < 1000 ? <button type="button" onClick={() => setRange({ ...range, limit: Math.min(1000, range.limit + 400) })} className="ml-2 font-semibold underline text-[var(--inaya-text-primary)]">Show more</button> : " Choose dates to see older ones."}</span>}
+          </div>
+          {!entries ? <p className="text-[var(--inaya-text-muted)] font-mono text-sm">Loading…</p> : entries.length === 0 && (range.from || range.to) ? <p className="text-[var(--inaya-text-muted)] text-sm">No entries between these dates.</p> : entries.length === 0 ? (
             <EmptyState compact icon="📒" description="No journal entries yet. They appear once an invoice is sent or an expense is approved." />
           ) : (
             <div className="overflow-x-auto">
