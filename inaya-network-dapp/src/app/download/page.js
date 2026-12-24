@@ -169,12 +169,11 @@ const APPS = [
   },
   {
     id: "inaya-code",
-    released: false, // shown once the founder releases Inaya Code
     name: "Inaya Code",
-    tagline: "Private code storage for your company",
-    description: "Save your company's code with full history. Everything is encrypted on your computer before it is sent, and only your team holds the key. Works with git, and has a command line for developers. Part of Inaya Business OS on the Business and Enterprise packages.",
+    tagline: "Private code storage for companies, teams and developers",
+    description: "Save your code with full history. Everything is encrypted on your computer before it is sent, and only your team holds the key. Works with git, and has a command line for developers. Companies: part of Inaya Business OS on the Business and Enterprise packages. Everyone else: open inayanetwork.com/code, with 1 GB free.",
     note: null,
-    webLink: { href: "/business", label: "inayanetwork.com/business" },
+    webLink: { href: "/code", label: "inayanetwork.com/code" },
     downloads: [
       { os: "Windows", icon: "🪟", file: "/download/inaya-code?os=windows", label: "Download for Windows", sub: ".exe installer · x64",
         instructions: "Install Git from git-scm.com first if you don't have it. Then run the installer. If Windows shows \"Windows protected your PC\", click More info → Run anyway (the app isn't code-signed yet)." },
