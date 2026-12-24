@@ -3,7 +3,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { gunzipSync } from "node:zlib"; import { ObjectId } from "mongodb";
 import { getOrgCollections, ensureOrgIndexes } from "../src/lib/orgs.js";
 import { syncLedger, syncSales, trialBalance, listEntries } from "../src/lib/ledger.js";
-import { verifyChainIntegrity, appendAuditEntry } from "../src/lib/auditChain.js";
+import { verifyChainIntegrity, appendAuditEntry, appendAuditEntries } from "../src/lib/auditChain.js";
 import { getAccessibleScope } from "../src/lib/document-permissions.js";
 import { bigJson } from "../src/lib/bigJson.js"; import { badInputMessage } from "../src/lib/badInput.js";
 if (!process.env.TEST_MONGODB_URI) throw new Error("needs the test database");
@@ -20,6 +20,18 @@ test("1,200 sales are posted in groups, once each, even when two people open the
   const tb = await trialBalance(org); assert.equal(tb.balanced, true); assert.equal(tb.totalDebit, 13200);
   assert.equal((await syncLedger(org)).posted, 0);
   const chain = await verifyChainIntegrity(org); assert.equal(chain.valid, true, chain.reason); assert.equal(chain.count, 1201);
+});
+test("a very long audit trail: the quick check still catches a change to what came after, and the full check catches everything", async () => {
+  const o = new ObjectId(); const add = (n) => appendAuditEntries({ orgId: o, events: Array.from({ length: n }, (_, i) => ({ recordType: "X", action: "A", metadata: { i } })) });
+  try {
+    for (let i = 0; i < 21; i++) await add(1000);
+    assert.deepEqual(await verifyChainIntegrity(o, { quick: true }), { valid: true, count: 21000 }); await add(10);
+    assert.deepEqual(await verifyChainIntegrity(o, { quick: true }), { valid: true, count: 21010 }); assert.deepEqual(await verifyChainIntegrity(o, { last: 5 }), { valid: true, count: 5 });
+    await add(3); await col.auditChainEntries.updateOne({ orgId: o, seq: 21012 }, { $set: { action: "CHANGED" } });
+    const q = await verifyChainIntegrity(o, { quick: true }); assert.equal(q.valid, false); assert.equal(q.brokenAtSeq, 21012);
+    await col.auditChainEntries.updateOne({ orgId: o, seq: 7 }, { $set: { action: "CHANGED" } });
+    assert.equal((await verifyChainIntegrity(o)).brokenAtSeq, 7); assert.equal((await verifyChainIntegrity(o, { quick: true })).brokenAtSeq, 7);
+  } finally { await col.auditChainEntries.deleteMany({ orgId: o }); await col.auditChainHeads.deleteMany({ orgId: o }); }
 });
 test("the till posts only its own sale, then its void and refund, and never twice", async () => {
   const s = sale("own"), other = sale("other"); await col.salesOrders.insertMany([s, other]);

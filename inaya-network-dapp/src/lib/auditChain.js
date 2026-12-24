@@ -119,31 +119,28 @@ export async function appendAuditEntries({ orgId, events }) {
  *  { valid: true, count } or { valid: false, count, brokenAtSeq, reason }
  *  — a direct DB edit to any entry's stored fields, or a deleted/
  *  reordered entry, changes the recomputed hash and is caught here. */
-export async function verifyChainIntegrity(orgId, { last = 0 } = {}) {
-  const { auditChainEntries } = await getOrgCollections();
+const LONG = 20000; const REMEMBER_MS = 5 * 60000; const checked = new Map(); // orgId -> { at, seq, hash }: how far this server has just proved a long chain
+export async function verifyChainIntegrity(orgId, { last = 0, quick = false } = {}) {
+  const { auditChainEntries } = await getOrgCollections(); const org = toObjectId(orgId); const key = String(orgId);
   // `last`: check only the newest entries (a frequent background check); the entry before them is trusted as the starting point.
-  const entries = last ? (await auditChainEntries.find({ orgId: toObjectId(orgId) }).sort({ seq: -1 }).limit(last + 1).toArray()).reverse() : await auditChainEntries.find({ orgId: toObjectId(orgId) }).sort({ seq: 1 }).toArray();
-  const start = last && entries.length > last ? entries.shift() : null;
-
-  let expectedPrevHash = start ? start.entryHash : GENESIS_HASH;
-  let expectedSeq = start ? start.seq + 1 : 1;
-  for (const entry of entries) {
-    if (entry.seq !== expectedSeq) {
-      return { valid: false, count: entries.length, brokenAtSeq: entry.seq, reason: `expected seq ${expectedSeq}, found ${entry.seq} (a gap or reorder)` };
-    }
-    if (entry.prevHash !== expectedPrevHash) {
-      return { valid: false, count: entries.length, brokenAtSeq: entry.seq, reason: "prevHash does not match the prior entry's hash" };
-    }
+  // `quick`: for screens opened many times a day. A long chain proved from its first entry within the last five minutes is
+  // continued from there, not started again. Everything that states a proof (exports, passports, the audit page) checks it all.
+  let start = null; const known = quick && !last ? checked.get(key) : null;
+  if (last) start = await auditChainEntries.findOne({ orgId: org }, { sort: { seq: -1 }, skip: last });
+  else if (known && Date.now() - known.at < REMEMBER_MS) { const e = await auditChainEntries.findOne({ orgId: org, seq: known.seq }); if (e && e.entryHash === known.hash) start = e; }
+  let expectedPrevHash = start ? start.entryHash : GENESIS_HASH; let expectedSeq = start ? start.seq + 1 : 1; const from = !last && start ? start.seq : 0; let count = 0;
+  const bad = async (entry, reason) => { checked.delete(key); const q = { orgId: org, ...(last && start ? { seq: { $gt: start.seq } } : {}) }; return { valid: false, count: await auditChainEntries.countDocuments(q), brokenAtSeq: entry.seq, reason }; };
+  for await (const entry of auditChainEntries.find({ orgId: org, ...(start ? { seq: { $gt: start.seq } } : {}) }).sort({ seq: 1 }).batchSize(5000)) {
+    count += 1;
+    if (entry.seq !== expectedSeq) return bad(entry, `expected seq ${expectedSeq}, found ${entry.seq} (a gap or reorder)`);
+    if (entry.prevHash !== expectedPrevHash) return bad(entry, "prevHash does not match the prior entry's hash");
     const { _id, eventId, orgId: _o, seq: _s, prevHash: _p, entryHash, ...eventFields } = entry;
-    const recomputed = computeEntryHash(expectedPrevHash, canonicalize(eventFields));
-    if (recomputed !== entryHash) {
-      return { valid: false, count: entries.length, brokenAtSeq: entry.seq, reason: "entry content does not match its recorded hash — this entry was altered after being written" };
-    }
+    if (computeEntryHash(expectedPrevHash, canonicalize(eventFields)) !== entryHash) return bad(entry, "entry content does not match its recorded hash — this entry was altered after being written");
     expectedPrevHash = entryHash;
     expectedSeq += 1;
   }
-
-  return { valid: true, count: entries.length };
+  if (!last && from + count > LONG) { if (checked.size > 500) checked.clear(); checked.set(key, { at: from ? known.at : Date.now(), seq: expectedSeq - 1, hash: expectedPrevHash }); }
+  return { valid: true, count: from + count };
 }
 
 export async function listAuditChain(orgId, { limit = 200 } = {}) {
