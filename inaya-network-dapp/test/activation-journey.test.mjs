@@ -143,3 +143,16 @@ test("reasons for not paying are recorded from a fixed list, audited, counted, a
   assert.match(csv, /price: =cmd/); assert.doesNotMatch(csv, /,=cmd/, "formula-safe");
   assert.equal(await (await db()).collection("org_activity").countDocuments({ orgId: new ObjectId(orgId), action: "TRANSITION_NON_CONVERSION_RECORDED" }), 1);
 });
+
+test("the same request pressed twice stays one request and emails once; a changed or later request emails again (USD and PKR)", async () => {
+  const { requestUsdPlan, requestPkPlan } = await import("../src/lib/billingRequests.js");
+  for (const [fn, extra] of [[requestUsdPlan, {}], [requestPkPlan, { billingRegion: "PK" }]]) {
+    const orgId = await mkOrg(extra); const args = { orgId, planId: "professional", actorEmail: `twice-${RUN}@journey.test`, membership: owner, contact: { name: "Owner", phone: "+1 555 0100" }, paymentMethod: "bank_transfer" };
+    mails.length = 0; assert.ok((await fn(args)).request); const once = mails.length; assert.ok(once >= 1);
+    assert.ok((await fn(args)).request); assert.equal(mails.length, once, "nothing sent twice");
+    const col = (await db()).collection("billing_requests"); assert.equal(await col.countDocuments({ orgId: new ObjectId(orgId), status: "pending" }), 1);
+    assert.ok((await fn({ ...args, interval: "year" })).request); assert.equal(mails.length, once * 2, "a changed request is news");
+    await col.updateOne({ orgId: new ObjectId(orgId), status: "pending" }, { $set: { requestedAt: new Date(Date.now() - 3600000).toISOString() } });
+    assert.ok((await fn({ ...args, interval: "year" })).request); assert.equal(mails.length, once * 3, "asking again later is a reminder we want to see");
+  }
+});

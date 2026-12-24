@@ -96,6 +96,13 @@ async function notifyActivationRequest({ org, orgId, plan, what, actorEmail, con
 
 /** Records a USD, EUR or GBP package request (paid by bank transfer, or NayaPay for USD). Same one-package rules as PKR.
  *  EUR / GBP use the fixed price lists in src/lib/regionalPricing.js and save the company's billing region. */
+/** The same request pressed again within 10 minutes (a double click, a retry): it stays one request, so its emails go out once. */
+export function isRepeatRequest(before, doc) {
+  if (!before?.requestedAt || Date.parse(doc.requestedAt) - Date.parse(before.requestedAt) > 10 * 60 * 1000) return false;
+  const key = (d) => JSON.stringify([d.planId, d.interval, !!d.pilot, d.extraUsers || 0, Object.entries(d.addOns || {}).sort(), d.currency || "PKR", d.amount ?? d.amountPkr, d.setupFee ?? d.setupFeePkr ?? null, d.paymentMethod, d.contact || null]);
+  return key(before) === key(doc);
+}
+
 export async function requestUsdPlan({ orgId, planId, interval = "month", extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer", currency = "USD" }) {
   if (!["USD", "EUR", "GBP"].includes(currency)) return { error: "Unsupported currency.", status: 400 };
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
@@ -144,7 +151,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
     status: "pending", requestedByEmail: actorEmail, requestedAt: now,
   };
   const col = await requests();
-  await col.updateOne({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true });
+  const before = await col.findOneAndUpdate({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true, returnDocument: "before" });
   // A EUR / GBP customer keeps that price list from now on (as PKR companies keep theirs), wherever the owner signs in from.
   if (currency !== "USD") await orgs.updateOne({ _id: doc.orgId }, { $set: { billingRegion: currency === "EUR" ? "EU" : "GB" } });
 
@@ -155,7 +162,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
   const extras = describeAddOns(ao.addOns);
   const what = `${plan.name} (${users})${extras ? ` with add-ons: ${extras}` : ""}, ${formatMoney(currency, doc.amount)} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of ${formatMoney(currency, setupFeeUsd)}` : ""}`;
-  await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: method, currency });
+  if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: method, currency });
   return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, currency, amount: doc.amount, setupFee: setupFeeUsd, ...(currency === "USD" ? { amountUsd: doc.amount, setupFeeUsd } : {}), paymentMethod: method, status: "pending" } };
 }
 
@@ -236,7 +243,7 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
     extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now,
     currency: "PKR", paymentMethod: PAYMENT_METHODS[paymentMethod] ? paymentMethod : "bank_transfer", contact,
   };
-  await col.updateOne({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true });
+  const before = await col.findOneAndUpdate({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true, returnDocument: "before" });
 
   // A PKR customer from now on. No access before payment: the plan-selection screen stays until activation.
   const setFields = { billingRegion: "PK" };
@@ -248,7 +255,7 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
   const extrasPk = describeAddOns(ao.addOns);
   const what = `${plan.name} (${users})${extrasPk ? ` with add-ons: ${extrasPk}` : ""}, ${formatPkr(amount)} per ${interval}${doc.pilot ? " (pilot price, 30% off)" : ""}${setupFeePkr ? `, plus a one-time setup fee of ${formatPkr(setupFeePkr)}` : ""}`;
-  await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: doc.paymentMethod, currency: "PKR" });
+  if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: doc.paymentMethod, currency: "PKR" });
 
   return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, pilot: doc.pilot, pilotFull: !!pilot && pilotFull, status: "pending" } };
 }
