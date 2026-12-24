@@ -110,5 +110,8 @@ export async function runIdentityWorker({ orgId = null, now = Date.now() } = {})
   if (!orgId) await step("inayaCode", out, async () => (await import("../code/service.js")).sweepCode());
   // Inaya Code private mode: remove encrypted uploads that were never used (no-op when not configured).
   if (!orgId) await step("inayaCodePrivate", out, async () => (await import("../code/private/server.js")).sweepPrivate());
+  // The dApp version (IPFS): the same clean-up, which also finishes deletions. Then reminders for paid storage that ends soon.
+  if (!orgId) await step("inayaCodeSpaces", out, async () => { const { spaceDeps, spacesOn } = await import("../code/private/spaces.js"); return spacesOn() ? (await import("../code/private/server.js")).sweepPrivate(await spaceDeps()) : { skipped: "off" }; });
+  if (!orgId) await step("inayaCodePlans", out, async () => (await import("../code/private/sales.js")).remindPlans());
   return out;
 }

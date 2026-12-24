@@ -76,7 +76,9 @@
         }
       ],
       "icon": "desktop/build/icon.icns",
-      "category": "public.app-category.developer-tools"
+      "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "linux": {
       "target": [

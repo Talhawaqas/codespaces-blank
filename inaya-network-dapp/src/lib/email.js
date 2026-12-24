@@ -93,7 +93,8 @@ export async function sendMagicLinkEmail({ to, url, purpose = "login", orgName, 
   const isDataroom = purpose === "dataroom_verify";
   const isReferral = purpose === "referral";
   const isApprovalNotify = purpose === "approval_notify";
-  const subject = isInvite
+  const isCode = purpose === "inaya_code"; // the dApp version of Inaya Code: opens that and nothing else
+  const subject = isCode ? "Your Inaya Code sign-in link" : isInvite
     ? `You've been invited to join ${orgName} on Inaya`
     : isDataroom
       ? "Verify your email to access the Inaya data room"
@@ -102,7 +103,7 @@ export async function sendMagicLinkEmail({ to, url, purpose = "login", orgName, 
         : isApprovalNotify
           ? `Pending your approval — ${orgName}`
           : "Your Inaya sign-in link";
-  const heading = isInvite
+  const heading = isCode ? "Sign in to Inaya Code" : isInvite
     ? `Join ${orgName} on Inaya`
     : isDataroom
       ? "Access the Inaya Data Room"
@@ -111,7 +112,7 @@ export async function sendMagicLinkEmail({ to, url, purpose = "login", orgName, 
         : isApprovalNotify
           ? "A document needs your approval"
           : "Sign in to Inaya";
-  const body = isInvite
+  const body = isCode ? "Click below to open Inaya Code. The link works once, for 20 minutes. If you didn't ask for it, ignore this email." : isInvite
     ? `You've been invited to join <b>${orgName}</b>. Click below to accept the invite and sign in.`
     : isDataroom
       ? "Click below to verify your email and continue to the data room."

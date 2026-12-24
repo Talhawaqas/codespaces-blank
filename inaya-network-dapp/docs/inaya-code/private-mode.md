@@ -29,6 +29,7 @@ Until 5 is done: do not advertise the claim widely, and do not write "zero-knowl
 | Join | The person's browser makes their own key, opens the company key with the code, and saves a checked backup file |
 | Save | Git packs the changes on the device; they are encrypted in 8 MB parts and sent to storage. The list of parts is encrypted too |
 | Open | The parts are fetched, checked and opened on the device. An older or changed version is refused |
+| Delete a project | The owner or an admin types its name. First the project's own key part is destroyed, then all its files. If the storage doesn't answer, a daily clean-up tries again until nothing is left, and it looks once more after two hours for a late upload |
 | Someone leaves | Access stops at once. An admin changes the company key; everyone who stays gets it automatically |
 | Lost key | A member asks for a new invite. An admin uses the company recovery file. **Without any backup or recovery file nobody can open the code, and that includes us** |
 
@@ -38,6 +39,37 @@ for backup files. Backup files use the same format as the dApp's `.inayakey` fil
 Where things are: `src/lib/code/private/` (core, client, server, store, gitread, device), `src/app/api/orgs/code/private/`,
 `src/components/business/InayaCodeView.js` and `InayaCodeProject.js`, and the app and command line in `inaya-code-app/`.
 
+**Each project has its own key part** (since 24 Dec 2026). The keys of a project are made from the company key and a random
+part that only our server keeps, in the database and never next to the files. Neither half opens anything alone: we still
+can't read code, and when a project is deleted its part is gone, so a copy of the files left anywhere can't be opened, not even
+with the company key.
+
+## Deletion: what we may say
+> Delete a project and it's removed from our storage straight away. Its key disappears from our backups within 14 days, and after that nobody can open any copy that was left behind.
+
+The 14 days are our own database backups. Copies people have on their own computers stay there. Someone who used the project
+and deliberately saved its key part could still open a copy they also saved.
+
+## The dApp version (`/code`)
+For one person or a small team (up to 10). Same encryption, same app and command line, same screens. Switched off
+(`NEXT_PUBLIC_INAYA_CODE_DAPP`). Technical details: the top of `src/lib/code/private/spaces.js`.
+
+| | Business OS | dApp |
+|---|---|---|
+| Sign in | Company account | Wallet signature, or an email link that opens Inaya Code only |
+| Encrypted files | Private bucket | IPFS (a Filebase IPFS bucket). Anyone with an address can fetch the encrypted copy, nobody can open it |
+| Free storage | Default 20 GB (`INAYA_CODE_DEFAULT_LIMIT_GB`) | 1 GB. At most 200 free spaces (`INAYA_CODE_FREE_SPACES`) |
+| People | Company members | Added by the owner, by email or wallet address |
+
+Say "encrypted and stored on IPFS". Don't say "fully decentralized": our copy depends on Filebase. Some IPFS nodes may keep
+the encrypted copy after we remove ours, which is why the key part is destroyed.
+
+## Paid storage (both versions)
+On with `INAYA_CODE_SALES=on`. Prices are in `src/lib/code/private/plans.js`. The buyer gets an invoice number and the permanent
+Payoneer link saved in Admin > Billing, and types the number there. The founder presses **Payment received** on that page,
+which opens the storage. The 100 GB plan by the month is paid three months at a time, because cards start at $20. Nothing is
+charged automatically. When a plan ends there are 7 days of grace, then new uploads stop above the free size. Nothing is deleted.
+
 ## Limits we say openly
 - The website itself comes from us. In theory a changed website could misuse a key while someone uses it. The desktop app and the command line are installed copies and don't change by themselves; that is safer for very sensitive code. Every "encrypted in the browser" product has this limit.
 - Sizes, times and the number of saves are visible to us.
@@ -45,11 +77,11 @@ Where things are: `src/lib/code/private/` (core, client, server, store, gitread,
 - We can't run pull requests, branch rules, code scanning or automatic builds on our side, because we can't read the code.
 - Projects over 250 MB open in the app, not in the browser.
 - Big files (Git LFS) stay stored when the branch that used them is deleted. File locking is not supported.
-- This is private cloud storage. Do not call it decentralized.
+- The Business version is private cloud storage. Do not call it decentralized.
 
 ## Before release
 1. A private Filebase bucket only for code (S3, never IPFS), its three settings, and CORS for GET and PUT from the site. Then run the tests against it.
-2. Connect the storage plan a company buys to its limit (`vault.limitBytes`; default 20 GB).
+2. For the dApp version: an IPFS bucket only for code (`INAYA_CODE_IPFS_BUCKET`) with the same CORS. Check on the real buckets that an upload link refuses a different size and that deleting leaves nothing behind. Then the switches above.
 3. The Mac installers built and opened once on a real Mac.
 4. Publish the installers and set `released: true` for `inaya-code` on the download page.
 5. The outside review, before wide advertising.

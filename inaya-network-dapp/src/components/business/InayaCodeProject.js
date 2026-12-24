@@ -7,13 +7,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getObject, readHead } from "../../lib/code/private/client.js";
 import { GitObjects, diffLines, hunks, isBinary, lfsPointer, textOf } from "../../lib/code/private/gitread.js";
 import { remember, seen } from "../../lib/code/private/device.js";
-import { btn, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
+import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 
 const BROWSER_MAX = 250 * 1024 * 1024;
 const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 function save(parts, name) { const url = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
 
-export default function InayaCodeProject({ call, ring, vaultId, project, onBack, onClone }) {
+export default function InayaCodeProject({ call, ring, vaultId, project, onBack, onClone, canDelete, onDelete }) {
   const [state, setState] = useState({ note: "Getting the encrypted project..." });
   const [ref, setRef] = useState("");
   const [tab, setTab] = useState("files");
@@ -44,7 +44,7 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
         <button type="button" className={ghost} onClick={onClone}>Work on this project</button>
       </div>
       {state.note && <p className={muted} role="status">{state.note}</p>}
-      {state.error && <p className="text-sm text-red-600" role="alert">{state.error}</p>}
+      {state.error && <p className={danger} role="alert">{state.error}</p>}
       {state.empty && <div className={panel}><p>Nothing here yet.</p><p className={muted}>Send your first version from the Inaya Code app: choose &quot;Get on this computer&quot;, add your files, then &quot;Save and send&quot;.</p></div>}
       {tip && (
         <>
@@ -60,7 +60,24 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
                     : <Search git={git} tip={tip} onOpen={setFile} />}
         </>
       )}
+      {canDelete && <Delete name={project.name} onDelete={onDelete} />}
     </div>
+  );
+}
+
+/** Deleting needs the project's name typed in full: there is no way back, not even through us. */
+function Delete({ name, onDelete }) {
+  const [typed, setTyped] = useState(""); const [busy, setBusy] = useState(false); const [bad, setBad] = useState("");
+  const go = async (e) => { e.preventDefault(); setBusy(true); setBad(""); try { await onDelete(typed); } catch (x) { setBad(x.message); setBusy(false); } };
+  return (
+    <details className={panel}><summary className="text-sm cursor-pointer">Delete this project</summary>
+      <form className="space-y-2 pt-2" onSubmit={go}>
+        <p className="text-sm">This removes every file of the project from our storage and destroys the project&apos;s key, so any copy left somewhere can&apos;t be opened again. <b>Nobody can bring it back, and that includes us.</b> Copies people already have on their own computers stay there. The key also disappears from our database backups within 14 days.</p>
+        <label className="block text-sm">Type <b className="break-all">{name}</b> to confirm<input className={`${field} w-full mt-1`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} /></label>
+        <button className="px-4 py-2 min-h-[40px] rounded-lg bg-red-700 text-white text-sm font-medium disabled:opacity-50" disabled={busy || typed.trim() !== name}>{busy ? "Deleting..." : "Delete for good"}</button>
+        {bad && <p className={danger} role="alert">{bad}</p>}
+      </form>
+    </details>
   );
 }
 

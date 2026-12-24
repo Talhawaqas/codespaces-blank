@@ -25,7 +25,7 @@ export function memory(rows = [], unique) {
   const cur = (list) => ({ sort: () => cur([...list].reverse()), limit: () => cur(list), toArray: async () => clone(list) });
   return { rows, findOne: async (q) => clone(rows.find((r) => matches(r, q))) ?? null, find: (q) => cur(rows.filter((r) => matches(r, q))), countDocuments: async (q) => rows.filter((r) => matches(r, q)).length,
     insertOne: async (r) => { const x = { _id: randomBytes(12).toString("hex"), ...clone(r) }; if (unique && rows.some((y) => (y[unique] ?? null) === (x[unique] ?? null))) throw new Error(`E11000 duplicate ${unique}`); /* the live database has this index */ rows.push(x); return { insertedId: x._id }; },
-    updateOne: async (q, u) => { const hit = {}; const r = rows.find((x) => matches(x, q, hit)); if (!r) return { matchedCount: 0 }; for (const [k, v] of Object.entries(u.$set || {})) set(r, k, () => clone(v), hit); for (const [k, v] of Object.entries(u.$inc || {})) set(r, k, (n) => (n || 0) + v, hit); for (const [k, v] of Object.entries(u.$push || {})) set(r, k, (a) => [...(a || []), clone(v)], hit); return { matchedCount: 1 }; } };
+    updateOne: async (q, u) => { const hit = {}; const r = rows.find((x) => matches(x, q, hit)); if (!r) return { matchedCount: 0 }; for (const [k, v] of Object.entries(u.$set || {})) set(r, k, () => clone(v), hit); for (const [k, v] of Object.entries(u.$inc || {})) set(r, k, (n) => (n || 0) + v, hit); for (const [k, v] of Object.entries(u.$pull || {})) set(r, k, (a) => (a || []).filter((x) => !matches(x, v)), hit); for (const [k, v] of Object.entries(u.$push || {})) set(r, k, (a) => [...(a || []), clone(v)], hit); return { matchedCount: 1 }; } };
 }
 
 export async function world({ db } = {}) {

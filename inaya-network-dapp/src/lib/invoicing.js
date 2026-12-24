@@ -82,7 +82,7 @@ function channelReady(channels, method) {
   return !!(channels.bank.bankName && channels.bank.accountTitle && (channels.bank.accountNumber || channels.bank.iban));
 }
 
-async function nextInvoiceNumber() {
+export async function nextInvoiceNumber() {
   const year = new Date().getUTCFullYear();
   const r = await (await meta()).findOneAndUpdate({ _id: COUNTER_ID }, { $inc: { [`y${year}`]: 1 } }, { upsert: true, returnDocument: "after" });
   const n = (r?.value ?? r)?.[`y${year}`] || 1;

@@ -4,6 +4,7 @@
 // Bodies are never logged. They hold encrypted text only; anything that looks like a key is refused by the service.
 import { codeGate, json } from "../_lib.js";
 import { handlePrivate, tokenAuth, Refused } from "../../../../../lib/code/private/server.js";
+import { spaceDeps, spacesOn } from "../../../../../lib/code/private/spaces.js";
 import { requireFeature } from "../../../../../lib/featureFlags.js";
 import { companyMayOperate } from "../../../../../lib/licensing/gate.js";
 import { getMfaStatus } from "../../../../../lib/mfa.js";
@@ -21,6 +22,7 @@ export async function POST(req) {
     const bearer = req.headers.get("authorization")?.match(/^Bearer (inc_\S+)$/)?.[1]; let auth;
     if (bearer) {
       auth = await tokenAuth(bearer);
+      if (!auth && spacesOn()) { const deps = await spaceDeps(); const a = await tokenAuth(bearer, deps); if (a) return json(await handlePrivate(a, body, deps)); } // an access code from the dApp version
       if (!auth) {
         const rl = await slidingWindowCheck({ action: "code-private-bad-token", key: getClientIp(req), max: 60, windowMs: 3600_000 });
         return rl.allowed ? json({ error: "This access code has expired or was removed. Create a new one in Inaya Code on the website.", code: "BAD_TOKEN" }, 401) : json({ error: "Too many attempts. Try again later." }, 429);
@@ -30,7 +32,7 @@ export async function POST(req) {
     } else {
       const g = await codeGate(req, body.orgId); if (g.response) return g.response;
       auth = { orgId: body.orgId, membership: g.membership, email: g.email };
-      if (["token.create", "setup", "rejoin", "invite", "rotate"].includes(action)) {
+      if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete"].includes(action)) {
         const rl = await slidingWindowCheck({ action: "code-private-sensitive", key: g.email, max: 60, windowMs: 3600_000 });
         if (!rl.allowed) return json({ error: "Too many changes in the last hour. Try again later." }, 429);
         const mfa = await getMfaStatus(g.email);

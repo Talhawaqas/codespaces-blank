@@ -1,6 +1,6 @@
 // src/lib/code/private/client.js -- Inaya Code private mode: what a customer's device does with the server.
 // Shared by the web page and the inaya-code command. `call(action, body)` posts to /api/orgs/code/private.
-import { PrivateError, PART_SIZE, newIdentity, newKeyring, nextKeyring, epochOf, sealRing, openRing, tagPub, checkTag, sealInvite, openInvite, sealJson, openJson, aliasFor, partCount, sealedSize, dataSealer, dataOpener, makeBackup, openBackup, random, toHex, sha256Hex } from "./core.js";
+import { PrivateError, PART_SIZE, newIdentity, newKeyring, nextKeyring, epochOf, sealRing, openRing, tagPub, checkTag, sealInvite, openInvite, sealJson, openJson, aliasFor, partCount, sealedSize, dataSealer, dataOpener, makeBackup, openBackup, random, toHex, sha256Hex, newShare, projectRing } from "./core.js";
 
 export const RECOVERY = "recovery";
 const entry = async (ring, who, pub) => ({ pub, tag: await tagPub(ring, who, pub), sealed: await sealRing(ring, pub) });
@@ -57,10 +57,11 @@ export async function rotate(call, ring) {
   return { ring: next, skipped };
 }
 
-/* ---------- projects ---------- */
+/* ---------- projects ----------
+   openProjects gives every project its own `ring`. Everything below that takes (ring, repoId) wants that one. */
 export async function openProjects(ring, repos) {
   return Promise.all((repos || []).map(async (r) => {
-    try { return { ...r, ...(await openJson(ring, r.id, "meta", 0, r.meta)) }; }
+    try { const own = await projectRing(ring, r.id, r.share); const { name, description } = await openJson(own, r.id, "meta", 0, r.meta); return { ...r, name: String(name), description: String(description || ""), ring: own }; }
     catch (e) { return { ...r, name: "Can't be opened with your key", damaged: true, description: e.message }; }
   }));
 }
@@ -68,11 +69,16 @@ export const PROJECT_NAME = /^[\p{L}\p{N}][\p{L}\p{N}._-]{0,62}$/u;
 export async function createProject(call, ring, existing, { name, description = "" }) {
   if (!PROJECT_NAME.test(name)) throw new PrivateError("Use 1 to 63 letters, numbers, dots, dashes or underscores, starting with a letter or number.", "BAD_NAME");
   if (existing.some((r) => r.name.toLowerCase() === name.toLowerCase())) throw new PrivateError("A project with that name already exists.", "NAME_TAKEN");
-  const id = toHex(random(16));
-  await call("repo.create", { repoId: id, meta: await sealJson(ring, id, "meta", 0, { name, description: String(description).slice(0, 300) }) });
+  const id = toHex(random(16)); const share = newShare();
+  await call("repo.create", { repoId: id, share, meta: await sealJson(await projectRing(ring, id, share), id, "meta", 0, { name, description: String(description).slice(0, 300) }) });
   return id;
 }
 
+/** Deletes a project for good. `typed` must be its name, so it can't happen by accident. Returns { deleted, cleaned }. */
+export async function deleteProject(call, project, typed) {
+  if (String(typed).trim() !== project.name) throw new PrivateError("Type the project's name exactly to delete it.", "NAME_MISMATCH");
+  return call("repo.delete", { repoId: project.id, confirm: project.id });
+}
 /** The project's current state: { gen, manifest }. The manifest lists branches, tags and packs. gen 0 = nothing pushed yet. */
 export async function readHead(call, ring, repoId, seen) {
   const h = await call("head", { repoId });
