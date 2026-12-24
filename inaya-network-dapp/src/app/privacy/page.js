@@ -27,6 +27,7 @@ const sections = [
       "Identity verification data submitted during KYC, processed by our third-party verification provider, Didit — used to activate referral rewards and prevent Sybil abuse of reward programs.",
       "Email address, for Business Workspace accounts (magic-link sign-in or Google Sign-In), referral program activation, and Investor Data Room access requests.",
       "Encrypted file metadata (filename, size, shard locations, timestamps) — never the decrypted file contents.",
+      "Inaya Code: your company or team name, the people in it, how many projects you have, the storage used, and when changes are saved, by whom and how big they are. Code, file names and project names are encrypted on your own device first. We don't have the key, so we can't read them.",
       "Payment information. Card payments are processed entirely by Stripe — Inaya Network never receives or stores your card details. For bank transfers (including Payoneer) we record the payer name, amount, date and payment reference so we can match the payment to your company.",
       "Basic usage and performance data via Vercel Analytics and Speed Insights — page views, load performance, and general usage patterns, not tied to file contents.",
     ],
@@ -37,7 +38,7 @@ const sections = [
   },
   {
     title: "4. Where data is stored",
-    body: "Application data (accounts, referral records, KYC verification status, document metadata) is stored in MongoDB. Encrypted file shards are stored on Pinata's IPFS pinning service — as ciphertext, not plaintext. On-chain data (wallet addresses, transaction history, staking positions) is public by the nature of a blockchain and not something Inaya Network controls or can delete.",
+    body: "Application data (accounts, referral records, KYC verification status, document metadata) is stored in MongoDB. Encrypted file shards are stored on Pinata's IPFS pinning service — as ciphertext, not plaintext. Inaya Code files are stored with Filebase, already encrypted on your device: in private storage for companies, and on IPFS for the dApp version. When you delete an Inaya Code project it is removed from our storage straight away, and its key disappears from our backups within 14 days. On-chain data (wallet addresses, transaction history, staking positions) is public by the nature of a blockchain and not something Inaya Network controls or can delete.",
   },
   {
     title: "5. Third-party processors",
@@ -46,7 +47,7 @@ const sections = [
       "Didit — identity verification (KYC) for referral program activation.",
       "Stripe — card payment processing for Business Workspace and Corporate Reserve purchases.",
       "Google — OAuth sign-in for Business Workspace accounts (optional; magic-link email sign-in is always available as an alternative).",
-      "Pinata and Filebase (IPFS) — encrypted file storage.",
+      "Pinata and Filebase — encrypted file storage.",
       "Google (Gemini API) — the AI assistant and support AI. When you ask the assistant a question, or choose to let the support AI read a screenshot or video you attach, that content is sent to Google to produce the answer.",
       "Resend — sending e-mail from Inaya (sign-in links, invitations, notifications) and receiving replies to our support address.",
       "Vercel — application hosting, analytics, and performance monitoring.",

@@ -1373,9 +1373,21 @@ export const ROADMAP_STAGES = [
     groups: [
       { title: "Built and tested", items: ["Branch shortages: a transfer from another branch first, then a draft purchase request in whole packs", "Bank lines matched to one invoice, with unclear lines left for a person", "Paid web orders and customer orders nobody has started, and shifts without enough people", "Buying: the supplier order, the email to the supplier, the delivery and the bill, shown as one case that stops when a price or a quantity differs", "Payment reminders in the company's own wording, customer orders reserved and started, and open shifts offered to staff who are free", "Rules for 93 of the 94 modules, each with its own automated test. For each check the owner chooses what happens: open a task, tell people, run a What-If check or start an automation, and where it fits do the work or write the email", "Your own rules: say when and what should happen, for 41 kinds of records in 29 modules, with your own Studio fields", "What-If and the Digital Twin: ask what would be hit before you decide, or let a rule run the check", "Email for urgent decisions and one daily summary for the rest, and approval through the AI assistant with a check before anything runs"] },
       { title: "Control", items: ["Four settings per workflow: observe only, recommend, approve, or act by itself within limits the owner sets", "By itself, only if the owner allows it: stock transfers, internal steps, reminders in approved wording, small orders to a known supplier, and a bank line that fits exactly one invoice", "Pause one workflow or stop everything at once", "Measures: accepted, dismissed and why, held back, and what was asked for against what arrived"] },
-      { title: "Still to do", items: ["Decisions on the phone: built, waiting for the next app update", "What the first companies in the beta tell us", "Inaya Code, which first needs its own server"] },
+      { title: "Still to do", items: ["Decisions on the phone: built, waiting for the next app update", "What the first companies in the beta tell us", "A rule for Inaya Code, the one module left"] },
     ],
     notes: "Open beta since 23 December 2026 for Professional, Business and Enterprise, free during the beta. Tested in our demo company with fictional data and by automated tests against a real database. It isn't on sale.",
+  },
+  {
+    number: 56,
+    title: "Inaya Code: A Private Home for Your Code, Encrypted Before It Reaches Us",
+    status: ROADMAP_STATUS.LIVE,
+    description: "Companies can keep their code in Inaya with full history, invite their team and work with normal git or with an app for Windows, Mac and Linux. The code is encrypted on the customer's own device before it is sent. We don't have the key, so we can't read it.",
+    securityStatement: "Keys are made and kept on the customer's devices. Each person saves a backup file and the company saves a recovery file, because we can't reset a lost key. Uploads that carry a private key are refused. Deleting a project removes it from storage straight away, and its key disappears from our backups within 14 days.",
+    groups: [
+      { title: "Built and tested", items: ["Projects, history, comparing versions and search in the browser", "Invite codes, joining from a phone, access codes for each computer and changing the company key", "Big files up to 5 GB each with Git LFS", "Apps for Windows, Mac and Linux, and a command line for developers", "A version for one person or a small team on the Inaya dApp, with the encrypted files on IPFS", "More storage by the month or by the year"] },
+      { title: "Still to do", items: ["A review by an outside security expert"] },
+    ],
+    notes: "Part of the Business and Enterprise packages with 20 GB free. The dApp version has 1 GB free.",
   },
 ];
 

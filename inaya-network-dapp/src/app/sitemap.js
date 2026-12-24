@@ -58,6 +58,7 @@ export default function sitemap() {
     { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
   ];
 
+  if (process.env.NEXT_PUBLIC_INAYA_CODE_DAPP === "on") routes.push({ path: "/code", priority: 0.7, changeFrequency: "monthly" });
   routes.push({ path: "/business/countries", priority: 0.7, changeFrequency: "monthly" });
   for (const c of COUNTRY_PAGES) routes.push({ path: countryPath(c.slug), priority: 0.8, changeFrequency: "monthly" });
 
