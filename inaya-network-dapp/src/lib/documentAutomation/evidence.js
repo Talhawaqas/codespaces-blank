@@ -28,7 +28,7 @@ import { createBusinessEvent, addBusinessEventRelationship } from "../businessEv
 import { canonicalHash, canonicalStringify } from "./manifest.js";
 
 export const GENESIS = "0".repeat(64);
-const MAX_ATTEMPTS = 8;
+const MAX_ATTEMPTS = 25;
 const MAX_NODES = 500;
 
 export const ACTOR_TYPES = ["human", "ai", "system", "external"];
@@ -55,6 +55,7 @@ export async function recordEvidence({
   const orgObjectId = toObjectId(orgId);
   try {
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, Math.random() * Math.min(200, 5 * 2 ** attempt))); // several people acting on the same document at once
       const cur = await generatedDocuments.findOne({ _id, orgId: orgObjectId }, { projection: { evidenceHead: 1, evidenceSeq: 1, documentVersion: 1, documentNumber: 1, correlationId: 1 } });
       if (!cur) return { ok: false, error: "Document not found." };
       const seq = (cur.evidenceSeq || 0) + 1;

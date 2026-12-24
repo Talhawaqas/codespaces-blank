@@ -21,6 +21,14 @@ test("1,200 sales are posted in groups, once each, even when two people open the
   assert.equal((await syncLedger(org)).posted, 0);
   const chain = await verifyChainIntegrity(org); assert.equal(chain.valid, true, chain.reason); assert.equal(chain.count, 1201);
 });
+test("a busy moment: 400 people on four servers at once, and no audit entry is lost", async () => {
+  const o = new ObjectId(); const { fileURLToPath } = await import("node:url"); const { spawn } = await import("node:child_process"); const lib = fileURLToPath(new URL("../src/lib/auditChain.js", import.meta.url)); const loader = fileURLToPath(new URL("./_next-loader.mjs", import.meta.url));
+  const code = `const { appendAuditEntry } = await import(${JSON.stringify(lib)}); const r = await Promise.allSettled(Array.from({ length: 100 }, (_, i) => appendAuditEntry({ orgId: "${o}", recordType: "X", action: "SAVED", metadata: { i } }))); const seq = r.map((x) => x.value?.seq); if (r.some((x) => x.status !== "fulfilled" || x.value.metadata.i !== r.indexOf(x)) || new Set(seq).size !== 100) { console.error(r.find((x) => x.reason)?.reason); process.exit(1); } process.exit(0);`;
+  try {
+    const exits = await Promise.all([1, 2, 3, 4].map(() => new Promise((ok) => spawn(process.execPath, ["--no-warnings", "--import", loader, "--input-type=module", "-e", code], { stdio: ["ignore", "ignore", "inherit"], env: process.env }).on("exit", ok))));
+    assert.deepEqual(exits, [0, 0, 0, 0]); assert.deepEqual(await verifyChainIntegrity(o), { valid: true, count: 400 });
+  } finally { await col.auditChainEntries.deleteMany({ orgId: o }); await col.auditChainHeads.deleteMany({ orgId: o }); }
+});
 test("a very long audit trail: the quick check still catches a change to what came after, and the full check catches everything", async () => {
   const o = new ObjectId(); const add = (n) => appendAuditEntries({ orgId: o, events: Array.from({ length: n }, (_, i) => ({ recordType: "X", action: "A", metadata: { i } })) });
   try {
