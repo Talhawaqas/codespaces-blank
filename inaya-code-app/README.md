@@ -3,7 +3,7 @@
 A desktop app (Windows, macOS, Linux) and a command line for Inaya Code. Your code is encrypted on your computer before
 it is sent. Inaya stores the encrypted parts and has no key to open them.
 
-Not released yet. It works once your company has Inaya Code switched on.
+Companies: open Inaya Code in your Business workspace (Business and Enterprise packages). Everyone else: https://www.inayanetwork.com/code
 
 - **App:** connect with an access code and your backup file, then use the buttons: Get on this computer, Get latest, Save and send.
 - **Command line:** `inaya-code connect --backup my-key.inayakey`, `inaya-code clone <project>`, then git as usual (`git pull`, `git push`). Needs Node.js 20+ and git.
