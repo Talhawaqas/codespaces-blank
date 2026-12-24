@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 93 of 93 modules (100%).** 0 blocked. 111 rules, 10 of them shown end to end in the demo company.
+**Covered: 93 of 94 modules (98.9%).** 1 blocked. 112 rules, 10 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -87,6 +87,7 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Integrations | Enterprise | Built and tested | 1 | API: data-quality, integrations |
 | API Keys | Enterprise | Built and tested | 1 | API: api-keys |
 | Microsoft Power BI | Enterprise | Built and tested | 1 | API: powerbi; switch: FEATURE_POWER_BI |
+| Inaya Code | Enterprise | Blocked | 1 | API: code; switch: FEATURE_INAYA_CODE |
 | AI Assistants (ChatGPT, Claude) | Enterprise | Built and tested | 1 | API: ai-gateway; switch: FEATURE_AI_GATEWAY |
 | Payroll & Tax Providers | Enterprise | Built and tested | 1 | API: payroll-tax; jobs: payroll-tax-sync; switch: FEATURE_PAYROLL_TAX_PROVIDERS |
 | Storage Control Plane | Enterprise | Built and tested | 1 | API: replication, storage; jobs: storage-backup-run; switch: FEATURE_CUSTOMER_MANAGED_KEYS |
