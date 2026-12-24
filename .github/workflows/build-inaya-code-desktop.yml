@@ -20,8 +20,9 @@ on:
         type: boolean
         default: false
 
+# Building and testing can only read. Only the release job may write, and only when it runs.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -40,9 +41,11 @@ jobs:
       run:
         working-directory: ./inaya-code-app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -52,12 +55,12 @@ jobs:
         run: npm ci
 
       - name: Tests with real git (encryption, two people, big files, a dishonest server)
-        run: node --test --test-timeout=600000 test/e2e.test.mjs test/ops.test.mjs
+        run: node --test --test-timeout=600000 test/e2e.test.mjs test/ops.test.mjs test/keystore.test.mjs test/trust.test.mjs test/updates.test.mjs
 
       - name: Desktop window test (Linux and Mac, test server)
         if: runner.os != 'Windows'
         run: |
-          npm install --no-save playwright@1
+          npm install --no-save playwright@1.66.1
           ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node desktop/ui-test.mjs
 
       - name: Build installers (unsigned)
@@ -72,7 +75,7 @@ jobs:
           "dist/mac/Inaya Code.app/Contents/MacOS/Inaya Code" > app.log 2>&1 & P=$!
           sleep 15; screencapture -x dist/mac-window.png || true; kill -0 $P || { cat app.log; exit 1; }; kill $P
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: inaya-code-${{ runner.os }}
           path: |
@@ -87,11 +90,30 @@ jobs:
     if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-code]'))
     needs: build
     runs-on: ubuntu-latest
+    environment: inaya-code-release # the update key lives here, not in the build jobs
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: out
           merge-multiple: true
+      - name: Fingerprints, list of parts, signed update list
+        env:
+          INAYA_CODE_UPDATE_KEY: ${{ secrets.INAYA_CODE_UPDATE_KEY }}
+        run: |
+          rm -f out/mac-window.png
+          node inaya-code-app/scripts/release-files.mjs out "$(node -p "require('./inaya-code-app/package.json').version")" "$GITHUB_RUN_NUMBER"
+          (cd inaya-code-app && npm sbom --package-lock-only --sbom-format cyclonedx > ../out/inaya-code-parts.cdx.json)
+      - name: Proof of where the installers were built (anyone can check it with "gh attestation verify")
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: "out/*"
       - name: Publish to the inaya-code-latest release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,5 +121,4 @@ jobs:
           ls -la out
           gh release view inaya-code-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create inaya-code-latest -R "$GITHUB_REPOSITORY" --title "Inaya Code" --notes "Desktop app for Inaya Code. Your code is encrypted on your computer before it is sent."
-          rm -f out/mac-window.png
           gh release upload inaya-code-latest out/* -R "$GITHUB_REPOSITORY" --clobber

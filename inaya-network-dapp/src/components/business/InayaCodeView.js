@@ -10,7 +10,7 @@ import ConfirmButton from "./ConfirmButton";
 import InayaCodeProject from "./InayaCodeProject";
 import InayaCodeStorage from "./InayaCodeStorage";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
-import { createProject, deleteProject, epochOf, invite, makeBackup, openBackup, openInvitation, openProjects, parseInvite, prepareVault, recover, rotate, switchOn, unlock } from "../../lib/code/private/client.js";
+import { createProject, deleteProject, epochOf, invite, makeBackup, openBackup, openInvitation, openProjects, parseInvite, prepareVault, recover, rehearse, rotate, switchOn, unlock } from "../../lib/code/private/client.js";
 import { forgetKeys, loadKeys, savePin, saveKeys, trustPin } from "../../lib/code/private/device.js";
 import { changeTrust, mySigner, recoverTrust, reviewTrust, startTrust, verifyTrust } from "../../lib/code/private/trust.js";
 
@@ -210,6 +210,21 @@ function RotateButton({ call, load, keys, run, busy, orgId }) {
   const w = useWord(); const [done, setDone] = useState("");
   return <div className="space-y-2"><ConfirmButton className={ghost} disabled={busy} onConfirm={() => run(async () => { const r = await rotate(call, keys.ring); const k = { identity: keys.identity, ring: r.ring }; await saveKeys(orgId, k); setDone(r.skipped.length ? `The key was changed. ${r.skipped.length} ${r.skipped.length === 1 ? "person needs" : "people need"} a new invite.` : `The ${w} key was changed. Everyone else carries on as before.`); await load(k); })}>Change the {w} key</ConfirmButton>{done && <p className="text-sm" role="status">{done}</p>}</div>;
 }
+/** Would the backup really work? People find out here, not on the day they need it. Nothing is changed or replaced. */
+function Rehearsal({ status, call, load }) {
+  const w = useWord(); const [on, setOn] = useState(false); const [pw, setPw] = useState(""); const [file, setFile] = useState(null); const [note, setNote] = useState(""); const [bad, setBad] = useState(""); const [busy, setBusy] = useState(false); const b = status.backups || {};
+  const day = (t) => new Date(t).toLocaleDateString(undefined, { dateStyle: "medium" }); const old = (t) => t && Date.now() - new Date(t) > 180 * 86400_000; const late = [old(b.mine) && "your own backup file", old(b.company) && `the ${w} recovery file`].filter(Boolean);
+  const go = async (e) => { e.preventDefault(); setBusy(true); setBad(""); setNote(""); try { const r = await rehearse(call, await openBackup(await file.text(), pw), status); setNote(`${r.role === "member" ? "Your own backup file" : `The ${w} recovery file`} works. It opened the keys and ${r.projects} ${r.projects === 1 ? "project" : "projects"}. Nothing was changed.`); setPw(""); await load(); } catch (x) { setBad(x.message); } setBusy(false); };
+  return (
+    <div className="space-y-2">
+      {late.length > 0 && <p className="text-sm rounded-lg border border-amber-400 p-3">You haven&apos;t tested {late.join(" or ")} for more than six months. It takes a minute, and it is the only way back if this device is lost.</p>}
+      {b.mine && <p className={muted}>Own backup file last tested {day(b.mine)}.{b.company && ` ${w === "company" ? "Company" : "Team"} recovery file last tested ${day(b.company)}.`}</p>}
+      <button type="button" className={ghost} onClick={() => { setOn(!on); setNote(""); setBad(""); }}>Test a backup file</button>
+      {on && <form className="space-y-2" onSubmit={go}><p className="text-sm">Choose {status.canManage ? `your own backup file or the ${w} recovery file` : "your backup file"} and type its password. This device tries it out. The file isn&apos;t sent anywhere.</p><label className="block text-sm">Password of the file<input type="password" className={`${field} w-full mt-1`} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" /></label><label className="block text-sm">File to test<input type="file" className="block mt-1" accept=".inayakey" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label><button className={btn} disabled={busy || !pw || !file}>{busy ? "Trying it out..." : "Test it"}</button></form>}
+      {note && <p className="text-sm" role="status">{note}</p>}{bad && <p className={danger} role="alert">{bad}</p>}
+    </div>
+  );
+}
 function Keys(kit) {
   const w = useWord(); const { status, keys, orgId, load, sign } = kit; const [show, setShow] = useState(false); const [ok, setOk] = useState("");
   return (
@@ -217,6 +232,7 @@ function Keys(kit) {
       <h2 className="font-semibold">Your key</h2><p className="text-sm">Your key is saved in this browser only. Your backup file brings it back anywhere else.</p>
       <div className="flex flex-wrap gap-2"><button type="button" className={ghost} onClick={() => { setShow(!show); setOk(""); }}>Make a new backup file</button><ConfirmButton className={ghost} onConfirm={async () => { await forgetKeys(orgId); await load(); }}>Remove my key from this browser</ConfirmButton></div>
       {show && <BackupStep title="New backup file" text="Your older backup files keep working too." name={fileName("inaya-code-my-key")} passwordLabel="A password for this file" make={(p) => makeBackup({ role: "member", identity: keys.identity, ring: keys.ring, root: sign?.root }, p)} onChecked={(b) => { if (b.identity.priv !== keys.identity.priv) throw new Error("That's a different file. Choose the one you just saved."); setShow(false); setOk("Your new backup file works."); }} />}{ok && <p className="text-sm" role="status">{ok}</p>}
+      <Rehearsal {...kit} />
       {status.canManage && <details><summary className="text-sm cursor-pointer">{w === "company" ? "Company" : "Team"} key (changed {epochOf(keys.ring)} time{epochOf(keys.ring) === 1 ? "" : "s"})</summary><div className="pt-2 space-y-2"><p className="text-sm">Change it when someone leaves or a device is lost. What was saved before stays readable to anyone who already had a copy and the old key.</p><RotateButton {...kit} /></div></details>}
     </section>
   );

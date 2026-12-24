@@ -5,6 +5,7 @@
 // about the content: it can't answer one.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getObject, goBack, openVersion, readHead } from "../../lib/code/private/client.js";
+import { lookForBigFiles } from "../../lib/code/private/bigfiles.js";
 import { GitObjects, diffLines, hunks, isBinary, lfsPointer, textOf } from "../../lib/code/private/gitread.js";
 import { checkCode } from "../../lib/code/private/trust.js";
 import { remember, seen } from "../../lib/code/private/device.js";
@@ -65,6 +66,7 @@ export default function InayaCodeProject({ sign, call, ring, vaultId, project, o
         </>
       )}
       {canDelete && !project.archived && !state.empty && <Versions me={sign?.me} call={call} ring={ring} repoId={project.id} onDone={() => { setState({ note: "Getting the encrypted project..." }); setFile(null); setCommit(null); setAgain((n) => n + 1); }} />}
+      {canDelete && !project.archived && !state.empty && <BigFiles call={call} ring={ring} vaultId={vaultId} project={project} trust={sign?.trust} />}
       {canDelete && <Delete name={project.name} onDelete={onDelete} />}
     </div>
   );
@@ -87,6 +89,29 @@ function Versions({ me, call, ring, repoId, onDone }) {
         {list?.length > 0 && <ul className="divide-y divide-[var(--inaya-overlay-10)] max-h-80 overflow-y-auto">{list.slice(0, n).map((v) => <li key={v.gen} className="py-2 flex flex-wrap gap-2 items-center justify-between"><span className="text-sm">In use until {exact(v.until)}<span className={`${muted} block`}>{!info[v.gen] ? "Checking..." : info[v.gen].broken ? "Damaged: this one can't be opened" : `Good, ${info[v.gen].branches} ${info[v.gen].branches === 1 ? "branch" : "branches"}`}{v.savedAt && `, saved ${exact(v.savedAt)}`}</span></span>{!info[v.gen] || info[v.gen].broken ? null : pick === v.gen ? <span className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy} onClick={go}>{busy ? "Going back..." : "Yes, go back"}</button><button type="button" className={ghost} disabled={busy} onClick={() => setPick(null)}>Cancel</button></span> : <button type="button" className={ghost} disabled={busy} onClick={() => { setPick(v.gen); setNote(""); }}>Go back to this version</button>}</li>)}</ul>}
         {list?.length > n && <button type="button" className={ghost} onClick={() => setN(n + 20)}>Show older versions</button>}
         {pick !== null && <p className="text-sm">All branches will be as they were then. Newer work stays in this list, so you can return to it. Tell your team first: they should get the project again before they continue.</p>}
+        {note && <p className="text-sm" role="status">{note}</p>}{bad && <p className={danger} role="alert">{bad}</p>}
+      </div>
+    </details>
+  );
+}
+
+/** Big files nobody uses any more. Two looks, 30 days apart, both on this device, and a person's yes before anything goes. */
+function BigFiles({ call, ring, vaultId, project, trust }) {
+  const [found, setFound] = useState(null); const [idle, setIdle] = useState(project.idle || null); const [note, setNote] = useState(""); const [bad, setBad] = useState(""); const [busy, setBusy] = useState(false);
+  const day = (t) => new Date(t).toLocaleDateString(undefined, { dateStyle: "medium" }); const readyOn = (t) => new Date(+new Date(t) + 30 * 86400_000); const count = (n) => `${n} big ${n === 1 ? "file" : "files"}`; const bytes = (l) => sizeText(l.reduce((n, f) => n + f.size, 0));
+  const run = async (fn) => { setBusy(true); setBad(""); try { await fn(); } catch (e) { setNote(""); setBad(e.message); } setBusy(false); };
+  const look = () => run(async () => { setFound(null); setNote("Looking through the project on this device..."); setFound(await lookForBigFiles(call, ring, project.id, { seen: await seen(vaultId, project.id), trust, onProgress: (x) => setNote(`Looking through the project on this device: ${Math.round(100 * x)}%`) })); setNote(""); });
+  const send = (action) => run(async () => { const r = await call(action, { repoId: project.id, gen: found.gen, unused: found.unused.map((f) => f.alias) }); setIdle(r.idle); setFound(null); setNote(action === "big.remove" ? `Removed ${count(r.files)} (${sizeText(r.bytes)}).` : "Noted. Nothing was removed yet."); });
+  const ready = found?.unused.filter((f) => f.idle && readyOn(f.idle) <= new Date()) || []; const fresh = found?.unused.filter((f) => !f.idle) || []; const waiting = (found?.unused.length || 0) - ready.length - fresh.length;
+  return (
+    <details className={panel}><summary className="text-sm cursor-pointer">Big files nobody uses{idle ? ` (${count(idle.n)} noted, ${sizeText(idle.bytes)})` : ""}</summary>
+      <div className="space-y-2 pt-2">
+        <p className="text-sm">Big files stay stored after they were deleted from the project, because older versions may need them. Here you can remove the ones that no branch and no earlier version uses. We can&apos;t see which ones those are, so this device looks. They are removed only after 30 days and a second look.</p>
+        {idle && <p className="text-sm">{count(idle.n)} noted as unused. {readyOn(idle.since) <= new Date() ? "Look again now to remove the ones that waited 30 days." : `Come back on ${day(readyOn(idle.since))} to remove them.`}</p>}
+        <button type="button" className={ghost} disabled={busy} onClick={look}>{busy && !found ? "Looking..." : "Look for unused big files"}</button>
+        {found && <p className="text-sm" role="status">{count(found.files.length)} stored ({bytes(found.files)}). {found.unused.length ? `${found.unused.length} not used any more (${bytes(found.unused)}).` : "All of them are in use."}{waiting > 0 && ` ${waiting} still waiting for the 30 days.`}{found.missing > 0 && ` ${count(found.missing)} that the project mentions ${found.missing === 1 ? "was" : "were"} never sent here. Ask the person who added ${found.missing === 1 ? "it" : "them"} to send again.`}</p>}
+        {fresh.length > 0 && <button type="button" className={btn} disabled={busy} onClick={() => send("big.mark")}>Note {count(fresh.length)} as unused</button>}
+        {ready.length > 0 && <div className="space-y-2"><p className="text-sm">{count(ready.length)} ({bytes(ready)}) waited 30 days and {ready.length === 1 ? "is" : "are"} still not used. Removed files can&apos;t be brought back.</p><button type="button" className="px-4 py-2 min-h-[40px] rounded-lg bg-red-700 text-white text-sm font-medium disabled:opacity-50" disabled={busy} onClick={() => send("big.remove")}>Remove {count(ready.length)} for good</button></div>}
         {note && <p className="text-sm" role="status">{note}</p>}{bad && <p className={danger} role="alert">{bad}</p>}
       </div>
     </details>
