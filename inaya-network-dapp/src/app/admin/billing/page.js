@@ -187,15 +187,16 @@ function PaymentDetails() {
   );
 }
 
-/** Sets up and tests the two storage spaces of Inaya Code with a throwaway file. */
+/** Sets up and tests the two storage spaces of Inaya Code with a throwaway file. The website also does this by itself every week. */
 function CodeStorage() {
   const [results, setResults] = useState(null); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  useEffect(() => { fetch("/api/admin/code-storage").then((r) => (r.ok ? r.json() : null)).then((d) => d?.results?.length && setResults(d.results)).catch(() => {}); }, []);
   async function run() { setBusy(true); setError(""); setResults(null); try { const r = await fetch("/api/admin/code-storage", { method: "POST" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Failed."); setResults(d.results); } catch (e) { setError(e.message); } finally { setBusy(false); } }
   return (
     <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 mb-6">
       <div className="flex flex-wrap items-center gap-3 justify-between"><p className="text-white text-sm font-bold">Inaya Code storage spaces</p><button disabled={busy} onClick={run} className="px-3 py-2 min-h-[40px] rounded border border-white/10 text-white text-[12px] disabled:opacity-50">{busy ? "Testing..." : "Set up and test"}</button></div>
       {error && <p className="text-rose-300 text-xs mt-2" role="alert">{error}</p>}
-      {results?.map((x) => <div key={x.kind} className="mt-3 text-[12px]" role="status"><p className="text-white font-bold">{x.kind === "dapp" ? "dApp (IPFS)" : "Business (private)"}: {x.ok ? "ready" : "not ready"}</p><ul className="text-[#94a3b8]">{x.steps.map((s) => <li key={s.name}>{s.ok ? "✓" : "✗"} {s.name}{s.note ? `. ${s.note}` : ""}</li>)}</ul></div>)}
+      {results?.map((x) => <div key={x.kind} className="mt-3 text-[12px]" role="status"><p className="text-white font-bold">{x.kind === "dapp" ? "dApp (IPFS)" : "Business (private)"}: {x.ok ? "ready" : "not ready"}{x.at ? `, tested ${new Date(x.at).toLocaleString()}` : ""}</p><ul className="text-[#94a3b8]">{x.steps.map((s) => <li key={s.name}>{s.ok ? "✓" : "✗"} {s.name}{s.note ? `. ${s.note}` : ""}</li>)}</ul></div>)}
     </div>
   );
 }
@@ -217,7 +218,7 @@ function CodeOrders() {
       {msg && <p className="text-[#94a3b8] text-xs mt-2" role="status">{msg}</p>}
       <ul className="divide-y divide-white/5 mt-2">{orders.map((o) => (
         <li key={o.number} className="py-3 flex flex-wrap items-center gap-3 justify-between text-[12px]">
-          <div className="min-w-0"><p className="text-white font-bold">{o.number}: {o.planName}, {o.interval === "year" ? "1 year" : `${o.months} month${o.months > 1 ? "s" : ""}`}, ${o.amount}</p><p className="text-[#94a3b8] break-all">{o.by} ({o.buyer}, {o.kind === "dapp" ? "dApp" : "Business OS"}), ordered {when(o.at)}{o.status === "paid" ? `, paid ${when(o.paidAt)}${o.reference ? ` (${o.reference})` : ""}` : o.status === "cancelled" ? ", cancelled" : ""}</p></div>
+          <div className="min-w-0"><p className="text-white font-bold">{o.number}: {o.planName}, {o.interval === "year" ? "1 year" : `${o.months} month${o.months > 1 ? "s" : ""}`}, ${o.amount}{o.fee ? ` (with $${o.fee} yearly maintenance)` : ""}</p><p className="text-[#94a3b8] break-all">{o.by} ({o.buyer}, {o.kind === "dapp" ? "dApp" : "Business OS"}), ordered {when(o.at)}{o.status === "paid" ? `, paid ${when(o.paidAt)}${o.reference ? ` (${o.reference})` : ""}` : o.status === "cancelled" ? ", cancelled" : ""}</p></div>
           {o.status === "waiting" && <div className="flex flex-wrap gap-2"><input aria-label={`Payoneer reference for ${o.number}`} placeholder="Payoneer reference (optional)" value={refs[o.number] || ""} onChange={(e) => setRefs({ ...refs, [o.number]: e.target.value })} className="bg-black/30 border border-white/10 rounded px-2 py-1.5 text-white" /><button disabled={!!busy} onClick={() => close(o, true)} className="font-bold uppercase text-[11px] bg-[#00f2fe] text-black px-3 py-1.5 rounded disabled:opacity-50">Payment received</button><button disabled={!!busy} onClick={() => close(o, false)} className="text-[11px] underline text-[#94a3b8]">Cancel</button></div>}
         </li>))}</ul>
     </div>
