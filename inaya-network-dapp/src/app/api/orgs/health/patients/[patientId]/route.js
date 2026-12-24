@@ -19,6 +19,7 @@ import { listClinicalRecordsForPatient } from "../../../../../../lib/health-clin
 import { listAppointmentsForPatient } from "../../../../../../lib/health-scheduling.js";
 import { listConsentsForPatient } from "../../../../../../lib/health-consent-workflow.js";
 import { listPatientAccessEvents, logPatientAccess } from "../../../../../../lib/health-audit.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -66,6 +67,7 @@ export async function GET(req, { params }) {
       recentAccess: accessEvents.slice(0, 10).map((e) => ({ actorEmail: e.actorEmail, action: e.action, timestamp: e.timestamp })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/patients/[patientId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch patient details." }, { status: 500 });
   }

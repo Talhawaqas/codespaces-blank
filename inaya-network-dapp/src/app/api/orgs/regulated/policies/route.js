@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createPolicyDraft, listPolicies } from "../../../../../lib/compliance-policies.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(p) {
   return {
@@ -38,6 +39,7 @@ export async function GET(req) {
     const policies = await listPolicies(orgId, { status, key: searchParams.get("key") || undefined });
     return NextResponse.json({ policies: policies.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/policies GET failed:", err);
     return NextResponse.json({ error: "Could not fetch policies." }, { status: 500 });
   }
@@ -60,6 +62,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ policy: serialize(result.policy) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/policies POST failed:", err);
     return NextResponse.json({ error: "Could not create policy." }, { status: 500 });
   }

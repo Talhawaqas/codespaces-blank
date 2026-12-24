@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { createExaminerMagicLink, revokeExaminerAccess } from "../../../../../../../lib/regulatory-examination-access.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -30,6 +31,7 @@ export async function POST(req, { params }) {
     // in this app.
     return NextResponse.json({ token: result.token });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations/[examId]/access POST failed:", err);
     return NextResponse.json({ error: "Could not issue examiner access." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function DELETE(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations/[examId]/access DELETE failed:", err);
     return NextResponse.json({ error: "Could not revoke examiner access." }, { status: 500 });
   }

@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { cloneSnapshot } from "../../../../../../../lib/storageSnapshots.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   try {
@@ -17,6 +18,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status || 400 });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/snapshots/[snapshotId]/clone POST failed:", err);
     return NextResponse.json({ error: "Could not clone the snapshot." }, { status: 500 });
   }

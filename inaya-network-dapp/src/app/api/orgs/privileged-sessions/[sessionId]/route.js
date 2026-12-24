@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { approveElevation, rejectElevation, revokeSession, reviewSession } from "../../../../../lib/privileged-access.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const ACTIONS = { approve: approveElevation, reject: rejectElevation, revoke: revokeSession, review: reviewSession };
 
@@ -29,6 +30,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ session: serialize(result.session) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/privileged-sessions/[sessionId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update privileged session." }, { status: 500 });
   }

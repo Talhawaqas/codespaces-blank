@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAttestations } from "../../../../lib/orgs.js";
 import { generateAttestation, listAttestations } from "../../../../lib/financial-attestation.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(a) {
   return {
@@ -42,6 +43,7 @@ export async function POST(req) {
       disclaimer: "This is a cryptographic hash-commitment and server-attested computation over real financial data — not a zero-knowledge proof, and not a government/tax/regulatory certification of any kind.",
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/attestations POST failed:", err);
     return NextResponse.json({ error: "Could not generate the attestation." }, { status: 500 });
   }
@@ -61,6 +63,7 @@ export async function GET(req) {
     const list = await listAttestations(orgId);
     return NextResponse.json({ attestations: list.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/attestations GET failed:", err);
     return NextResponse.json({ error: "Could not fetch attestations." }, { status: 500 });
   }

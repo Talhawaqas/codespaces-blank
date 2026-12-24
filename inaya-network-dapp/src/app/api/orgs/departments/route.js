@@ -10,6 +10,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../lib/orgs.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -27,6 +28,7 @@ export async function GET(req) {
       departments: list.map((d) => ({ id: d._id.toString(), name: d.name, createdAt: d.createdAt })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/departments GET failed:", err);
     return NextResponse.json({ error: "Could not fetch departments." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req) {
 
     return NextResponse.json({ id: result.insertedId.toString(), name, createdAt: now });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/departments POST failed:", err);
     return NextResponse.json({ error: "Could not create the department." }, { status: 500 });
   }

@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { publishBoardReport } from "../../../../../../lib/board-reporting.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -20,6 +21,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ report: { id: result.report._id.toString(), status: result.report.status, publishedAt: result.report.publishedAt } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/board-reports/[reportId]/publish POST failed:", err);
     return NextResponse.json({ error: "Could not publish the board report." }, { status: 500 });
   }

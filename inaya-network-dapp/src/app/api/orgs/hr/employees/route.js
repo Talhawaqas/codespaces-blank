@@ -12,6 +12,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { EMPLOYMENT_STATES } from "../../../../../lib/employee-workflow.js";
 import { ensureOnboardingChecklist } from "../../../../../lib/hr-structure.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeEmployee(e) {
   return {
@@ -60,6 +61,7 @@ export async function GET(req) {
 
     return NextResponse.json({ employees: list.map(serializeEmployee) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees GET failed:", err);
     return NextResponse.json({ error: "Could not fetch employees." }, { status: 500 });
   }
@@ -120,6 +122,7 @@ export async function POST(req) {
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees POST failed:", err);
     return NextResponse.json({ error: "Could not create the employee record." }, { status: 500 });
   }

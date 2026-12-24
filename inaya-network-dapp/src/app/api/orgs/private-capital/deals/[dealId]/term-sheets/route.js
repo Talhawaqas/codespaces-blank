@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { createTermSheet, updateTermSheetDraft, listTermSheets } from "../../../../../../../lib/term-sheet.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(t) {
   return {
@@ -38,6 +39,7 @@ export async function GET(req, { params }) {
     const termSheets = await listTermSheets(orgId, dealId);
     return NextResponse.json({ termSheets: termSheets.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals/[dealId]/term-sheets GET failed:", err);
     return NextResponse.json({ error: "Could not fetch term sheets." }, { status: 500 });
   }
@@ -62,6 +64,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ termSheet: serialize(result.termSheet) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals/[dealId]/term-sheets POST failed:", err);
     return NextResponse.json({ error: "Could not create term sheet." }, { status: 500 });
   }
@@ -83,6 +86,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ termSheet: serialize(result.termSheet) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals/[dealId]/term-sheets PATCH failed:", err);
     return NextResponse.json({ error: "Could not update term sheet." }, { status: 500 });
   }

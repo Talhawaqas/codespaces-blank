@@ -12,6 +12,7 @@ import { findOpenReorderRequest } from "../../../../../../lib/inventory-reorder.
 import { validateUnitFields, DEFAULT_UNIT } from "../../../../../../lib/inventory-units.js";
 import { validateCatalogueFields, catalogueView, PRICE_FIELDS } from "../../../../../../lib/commerce/catalogue.js";
 import { openingLotsForExistingStock } from "../../../../../../lib/inventory-lots.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 const STATUSES = ["ACTIVE", "DISCONTINUED"];
 
@@ -56,6 +57,7 @@ export async function GET(req, { params }) {
     }
     return NextResponse.json(serialized);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products/[productId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the product." }, { status: 500 });
   }
@@ -138,6 +140,7 @@ export async function PATCH(req, { params }) {
     const total = await totalStockForProduct(orgId, product._id);
     return NextResponse.json(serializeProduct(updated, total));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products/[productId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the product." }, { status: 500 });
   }
@@ -163,6 +166,7 @@ export async function DELETE(req, { params }) {
     await result.products.updateOne({ _id: result.product._id }, { $set: { deletedAt: now, deletedByEmail: result.auth.session?.email || null, updatedAt: now } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products/[productId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the product." }, { status: 500 });
   }

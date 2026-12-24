@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessEscrow } from "../../../../lib/orgs.js";
 import { createEscrow, listEscrows } from "../../../../lib/escrow-workflow.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(e) {
   return {
@@ -30,6 +31,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ escrowId: result.escrowId.toString() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/escrow POST failed:", err);
     return NextResponse.json({ error: "Could not create the escrow." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function GET(req) {
     const list = await listEscrows({ orgId, purchaseOrderId });
     return NextResponse.json({ escrows: list.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/escrow GET failed:", err);
     return NextResponse.json({ error: "Could not fetch escrows." }, { status: 500 });
   }

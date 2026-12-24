@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createPortfolio, listPortfolios } from "../../../../../lib/portfolio-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(p) {
   return { id: p._id.toString(), fundId: p.fundId.toString(), name: p.name, benchmark: p.benchmark };
@@ -28,6 +29,7 @@ export async function GET(req) {
     const portfolios = await listPortfolios(orgId, { fundId: searchParams.get("fundId") || undefined });
     return NextResponse.json({ portfolios: portfolios.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/portfolios GET failed:", err);
     return NextResponse.json({ error: "Could not fetch portfolios." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ portfolio: serialize(result.portfolio) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/portfolios POST failed:", err);
     return NextResponse.json({ error: "Could not create portfolio." }, { status: 500 });
   }

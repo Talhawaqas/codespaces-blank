@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { getModel, modelView, setModelStatus } from "../../../../../../lib/mlStudio/models.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function GET(req, ctx) {
     const m = await getModel({ orgId, modelId });
     if (!m) return NextResponse.json({ error: "Model version not found." }, { status: 404 });
     return NextResponse.json({ model: modelView(m) });
-  } catch (err) { console.error("ml-studio model read failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio model read failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
 export async function PATCH(req, ctx) {
@@ -29,5 +30,5 @@ export async function PATCH(req, ctx) {
     const r = await setModelStatus({ orgId, membership: auth.membership, actorEmail: auth.session.email, modelId, status });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("ml-studio model status change failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio model status change failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

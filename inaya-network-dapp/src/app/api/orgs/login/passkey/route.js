@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { createSession, SESSION_TTL_MS, SESSION_COOKIE } from "../../../../../lib/orgs.js";
 import { startLogin, finishLogin, PasskeyError } from "../../../../../lib/passkeys.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -20,6 +21,7 @@ export async function POST(req) {
     res.cookies.set(SESSION_COOKIE, sessionToken, { httpOnly: true, secure: process.env.NODE_ENV !== "development", sameSite: "lax", maxAge: SESSION_TTL_MS / 1000, path: "/" });
     return res;
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof PasskeyError) return json({ error: err.message }, err.status);
     console.error("orgs/login/passkey failed:", err?.name); return json({ error: "Could not sign in with the passkey." }, 500);
   }

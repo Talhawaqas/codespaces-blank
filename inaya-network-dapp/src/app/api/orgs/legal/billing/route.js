@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { generateHourlyInvoice, createFixedOrRetainerBilling, transitionLegalBilling, listBillingForMatter } from "../../../../../lib/legal-billing-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(b) {
   return { id: b._id.toString(), arrangement: b.arrangement, status: b.status, total: b.total, currency: b.currency, createdAt: b.createdAt };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const billing = await listBillingForMatter(orgId, matterId);
     return NextResponse.json({ billing: billing.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/billing GET failed:", err);
     return NextResponse.json({ error: "Could not fetch billing records." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ billing: serialize(result.billing) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/billing POST failed:", err);
     return NextResponse.json({ error: "Could not generate bill." }, { status: 500 });
   }
@@ -74,6 +77,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ billing: serialize(result.billing) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/billing PATCH failed:", err);
     return NextResponse.json({ error: "Could not update billing status." }, { status: 500 });
   }

@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { createContinuityPlan, listContinuityPlans } from "../../../../../../lib/business-continuity.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serialize(p) {
   return { id: p._id.toString(), functionId: p.functionId.toString(), planText: p.planText, testFrequencyMonths: p.testFrequencyMonths, testLog: p.testLog };
@@ -25,6 +26,7 @@ export async function GET(req, { params }) {
     const plans = await listContinuityPlans(orgId, { functionId });
     return NextResponse.json({ plans: plans.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/critical-functions/[functionId]/continuity-plan GET failed:", err);
     return NextResponse.json({ error: "Could not fetch continuity plans." }, { status: 500 });
   }
@@ -46,6 +48,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ plan: serialize(result.plan) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/critical-functions/[functionId]/continuity-plan POST failed:", err);
     return NextResponse.json({ error: "Could not create continuity plan." }, { status: 500 });
   }

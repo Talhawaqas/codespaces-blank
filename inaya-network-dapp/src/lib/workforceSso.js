@@ -12,6 +12,9 @@
 //   { enabled, protocol: "oidc"|"saml", issuer, clientId, clientSecretEncrypted, samlEntryPoint, samlIdpIssuer, samlIdpCert,
 //     domains: ["example.com"], enforce, requireVerifiedEmail, updatedAt, updatedBy }
 // * `domains`: the email domains this company signs in with. A domain can belong to only one company's SSO.
+// * `verifiedDomains` (24 Dec 2026): the ones the company has PROVED it owns, with a DNS TXT record. Only these sign anyone in
+//   or are enforced. Without the proof, any company could claim another firm's domain, answer from its own identity provider
+//   and receive a session as that firm's staff.
 // * `enforce`: when on, people with those email domains can no longer sign in with an email link or Google; they must use SSO
 //   (passkeys still work: they are registered only after a signed-in session).
 // * SSO proves who someone is. It never creates access by itself: the person must already be an active member of the
@@ -70,11 +73,19 @@ export function pemOf(input) {
   return `-----BEGIN CERTIFICATE-----\n${raw.match(/.{1,64}/g)?.join("\n") || ""}\n-----END CERTIFICATE-----\n`;
 }
 
+/** The DNS record that proves a company owns an email domain. Tied to the company, so another company's record is no use. */
+export const domainRecord = (orgId, domain) => ({ domain, type: "TXT", host: `_inaya-sso.${domain}`, value: `inaya-sso=${createHash("sha256").update(`workforce-sso:${orgId}:${domain}`).digest("hex").slice(0, 40)}` });
+async function provesOwnership(orgId, domain, resolveTxt) {
+  const r = domainRecord(orgId, domain); const resolver = resolveTxt || (await import("node:dns/promises")).resolveTxt;
+  try { return (await resolver(r.host)).some((parts) => parts.join("").trim() === r.value); } catch { return false; }
+}
+
 const view = (c, orgId) => ({
   enabled: !!c?.enabled, protocol: c?.protocol === "saml" ? "saml" : "oidc",
   issuer: c?.issuer || "", clientId: c?.clientId || "", clientSecretSet: !!c?.clientSecretEncrypted,
   samlEntryPoint: c?.samlEntryPoint || "", samlIdpIssuer: c?.samlIdpIssuer || "", samlCert: c?.samlIdpCert ? certSummary(c.samlIdpCert) : null,
   domains: c?.domains || [], enforce: !!c?.enforce, requireVerifiedEmail: c?.requireVerifiedEmail !== false, updatedAt: c?.updatedAt || null,
+  domainProof: (c?.domains || []).map((d) => ({ ...domainRecord(orgId, d), verified: (c.verifiedDomains || []).includes(d) })),
   redirectUris: OWN_ORIGINS.map((o) => workforceRedirectUri(o)), redirectUri: workforceRedirectUri(),
   saml: { spEntityId: samlSpEntityId(orgId), acsUrls: OWN_ORIGINS.map((o) => `${o}${SAML_ACS_PATH}`), metadataUrl: `${appUrl()}/api/orgs/login/saml/metadata?orgId=${orgId}` },
 });
@@ -118,16 +129,22 @@ export function validateSsoInput(input = {}, existing = {}) {
 }
 
 /** Saves settings. Switching OpenID Connect on first checks the provider answers, so a wrong issuer cannot lock people out. */
-export async function setWorkforceSso({ orgId, membership, actorEmail, input, probe = probeProvider }) {
+export async function setWorkforceSso({ orgId, membership, actorEmail, input, probe = probeProvider, resolveTxt = null }) {
   await gate(orgId, membership);
   const org = await loadOrg(orgId); const existing = org?.workforceSso || {};
   const { value, errors } = validateSsoInput(input, existing); if (errors.length) fail(400, errors.join(" "));
   const { orgs } = await getOrgCollections();
-  if (value.domains.length) {
-    const other = await orgs.findOne({ _id: { $ne: toObjectId(orgId) }, "workforceSso.enabled": true, "workforceSso.domains": { $in: value.domains } }, { projection: { _id: 1 } });
+  const proved = await Promise.all(value.domains.map(async (d) => (existing.verifiedDomains || []).includes(d) || provesOwnership(orgId, d, resolveTxt)));
+  const verifiedDomains = value.domains.filter((_, i) => proved[i]); const unproved = value.domains.filter((_, i) => !proved[i]);
+  if (value.enabled && unproved.length) {
+    const r = domainRecord(orgId, unproved[0]);
+    fail(409, `First prove that ${r.domain} is yours: at your domain provider add a TXT record named ${r.host} with the value ${r.value}, wait a few minutes, then save again.${unproved.length > 1 ? ` Do the same for ${unproved.slice(1).join(", ")}.` : ""}`);
+  }
+  if (verifiedDomains.length) {
+    const other = await orgs.findOne({ _id: { $ne: toObjectId(orgId) }, "workforceSso.enabled": true, "workforceSso.verifiedDomains": { $in: verifiedDomains } }, { projection: { _id: 1 } });
     if (other) fail(409, "One of these email domains is already used for SSO by another company.");
   }
-  const $set = { ...Object.fromEntries(Object.entries(value).map(([k, x]) => [`workforceSso.${k}`, x])), "workforceSso.updatedAt": nowIso(), "workforceSso.updatedBy": actorEmail };
+  const $set = { ...Object.fromEntries(Object.entries(value).map(([k, x]) => [`workforceSso.${k}`, x])), "workforceSso.verifiedDomains": verifiedDomains, "workforceSso.updatedAt": nowIso(), "workforceSso.updatedBy": actorEmail };
   if (typeof input.clientSecret === "string" && input.clientSecret.trim()) {
     if (!isIntegrationCryptoConfigured()) fail(503, "Secret storage is not configured on this server.");
     $set["workforceSso.clientSecretEncrypted"] = encryptIntegrationSecret(input.clientSecret.trim().slice(0, 500));
@@ -162,7 +179,7 @@ export async function ssoOrgForEmail(email) {
   const e = normalizeEmail(email); if (!isValidEmail(e)) return null;
   const domain = e.split("@")[1];
   const { orgs } = await getOrgCollections();
-  const org = await orgs.findOne({ "workforceSso.enabled": true, "workforceSso.domains": domain }, { projection: { name: 1, workforceSso: 1, ...PLAN_GATE_PROJECTION } });
+  const org = await orgs.findOne({ "workforceSso.enabled": true, "workforceSso.verifiedDomains": domain }, { projection: { name: 1, workforceSso: 1, ...PLAN_GATE_PROJECTION } });
   if (!org || !planAllows(org, "sso")) return null;
   return org;
 }
@@ -231,7 +248,7 @@ async function admit({ org, st, email: rawEmail, emailVerified }) {
   const email = normalizeEmail(rawEmail);
   if (!isValidEmail(email)) fail(403, "Your identity provider did not share an email address.");
   if (c.requireVerifiedEmail !== false && emailVerified !== undefined && emailVerified !== true && emailVerified !== "true") fail(403, "Your identity provider has not verified this email address.");
-  if (!c.domains.includes(email.split("@")[1])) fail(403, "This email domain is not covered by your company's single sign-on.");
+  if (!(c.verifiedDomains || []).includes(email.split("@")[1])) fail(403, "This email domain is not covered by your company's single sign-on.");
   const { orgMembers } = await getOrgCollections();
   const m = await orgMembers.findOne({ orgId: st.orgId, email, status: { $in: ["active", "invited", "pending"] } });
   if (!m) fail(403, `You are not a member of ${org.name} yet. Ask an administrator to invite you.`);

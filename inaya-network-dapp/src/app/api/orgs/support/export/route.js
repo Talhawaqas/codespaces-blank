@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { checkRateLimit } from "../../../../../lib/rateLimit.js";
 import { exportTickets } from "../../../../../lib/support/exporter.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -20,5 +21,5 @@ export async function GET(req) {
     const r = await exportTickets({ orgId, membership: auth.membership, email: auth.session.email, format: q.get("format") || "json", filter: { status: q.get("status") || undefined, since: q.get("since") || undefined, requesterEmail: q.get("requesterEmail") || undefined, includeNotes: q.get("includeNotes") === "1" } });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return new NextResponse(r.content, { status: 200, headers: { "Content-Type": r.contentType, "Content-Disposition": `attachment; filename="${r.filename}"`, "X-Content-SHA256": r.sha256, "X-Export-Count": String(r.count), "X-Export-Truncated": String(r.truncated), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
-  } catch (err) { console.error("support export failed:", err?.message); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("support export failed:", err?.message); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
 }

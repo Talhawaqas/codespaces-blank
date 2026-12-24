@@ -33,6 +33,7 @@ import { logDocumentActivity } from "../../../../lib/document-workflow.js";
 import { getBulkDocumentAccess, isProjectMember, ACCESS_LEVELS } from "../../../../lib/document-permissions.js";
 import { checkUploadAgainstPlan } from "../../../../lib/orgPlans.js";
 import { verifyChunkedRegistration, ChunkedError } from "../../../../lib/chunkedStorage.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const BYTES_PER_MB = 1048576;
 const BYTES_PER_GB = 1073741824;
@@ -179,6 +180,7 @@ export async function POST(req) {
 
     return NextResponse.json({ registered: true, txHash: registerTx.hash, documentId: insertResult.insertedId.toString() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents POST failed:", err);
     return NextResponse.json({ error: "Could not register the document." }, { status: 500 });
   }
@@ -238,6 +240,7 @@ export async function GET(req) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents GET failed:", err);
     return NextResponse.json({ error: "Could not fetch documents." }, { status: 500 });
   }

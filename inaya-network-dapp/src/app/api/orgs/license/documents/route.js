@@ -5,6 +5,7 @@
 // with the company passkey -- the server never sees the readable file.
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, getOrgCollections, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export async function GET(req) {
     const dn = new Map(depts.map((d) => [String(d._id), d.name])); const pn = new Map(projs.map((p) => [String(p._id), p.name]));
     return NextResponse.json({ documents: docs.map((d) => ({ id: String(d._id), filename: d.filename, sizeBytes: d.sizeBytes || null, department: dn.get(String(d.departmentId)) || null, project: pn.get(String(d.projectId)) || null, createdAt: d.createdAt || null })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/license/documents failed:", err?.message);
     return NextResponse.json({ error: "Could not list documents." }, { status: 500 });
   }

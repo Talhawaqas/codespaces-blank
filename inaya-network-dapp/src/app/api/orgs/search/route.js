@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { requireMembership } from "../../../../lib/orgs.js";
 import { unifiedSearch } from "../../../../lib/search/unified.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -25,6 +26,7 @@ export async function GET(req) {
     const { results, tiers } = await unifiedSearch({ orgId, membership: auth.membership, email: auth.session.email, query, filters });
     return NextResponse.json({ results, tiers });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/search failed:", err);
     return NextResponse.json({ error: "Search failed. Please try again." }, { status: 500 });
   }

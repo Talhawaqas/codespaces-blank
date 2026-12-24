@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAudit } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createExamination, listExaminations, transitionExamination } from "../../../../../lib/regulatory-examination.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(e) {
   return { id: e._id.toString(), examinerOrgName: e.examinerOrgName, scope: e.scope, dueDate: e.dueDate, status: e.status };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const examinations = await listExaminations(orgId, { status: searchParams.get("status") || undefined });
     return NextResponse.json({ examinations: examinations.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations GET failed:", err);
     return NextResponse.json({ error: "Could not fetch examinations." }, { status: 500 });
   }
@@ -51,6 +53,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ examination: serialize(result.examination) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations POST failed:", err);
     return NextResponse.json({ error: "Could not create examination." }, { status: 500 });
   }
@@ -72,6 +75,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ examination: serialize(result.examination) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations PATCH failed:", err);
     return NextResponse.json({ error: "Could not update examination." }, { status: 500 });
   }

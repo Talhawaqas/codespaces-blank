@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createCriticalFunction, updateCriticalFunction, listCriticalFunctions } from "../../../../lib/business-continuity.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(f) {
   return {
@@ -29,6 +30,7 @@ export async function GET(req) {
     const functions = await listCriticalFunctions(orgId);
     return NextResponse.json({ functions: functions.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/critical-functions GET failed:", err);
     return NextResponse.json({ error: "Could not fetch critical functions." }, { status: 500 });
   }
@@ -48,6 +50,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ criticalFunction: serialize(result.criticalFunction) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/critical-functions POST failed:", err);
     return NextResponse.json({ error: "Could not create critical function." }, { status: 500 });
   }
@@ -66,6 +69,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ criticalFunction: serialize(result.criticalFunction) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/critical-functions PATCH failed:", err);
     return NextResponse.json({ error: "Could not update critical function." }, { status: 500 });
   }

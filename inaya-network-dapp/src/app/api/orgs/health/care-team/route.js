@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { assignCareTeamMember } from "../../../../../lib/health-patients.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -22,6 +23,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ assigned: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/care-team POST failed:", err);
     return NextResponse.json({ error: "Could not assign care-team member." }, { status: 500 });
   }

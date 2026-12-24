@@ -6,6 +6,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 const STATUSES = ["ACTIVE", "INACTIVE"];
 
@@ -39,6 +40,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeSupplier(result.supplier));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/suppliers/[supplierId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the supplier." }, { status: 500 });
   }
@@ -72,6 +74,7 @@ export async function PATCH(req, { params }) {
     const updated = await suppliers.findOne({ _id: supplier._id });
     return NextResponse.json(serializeSupplier(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/suppliers/[supplierId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the supplier." }, { status: 500 });
   }
@@ -87,6 +90,7 @@ export async function DELETE(req, { params }) {
     await result.suppliers.updateOne({ _id: result.supplier._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/suppliers/[supplierId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the supplier." }, { status: 500 });
   }

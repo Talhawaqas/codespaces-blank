@@ -12,6 +12,7 @@ import { GRACE_DAYS, BILLING_TZ_LABEL } from "../../../../lib/licensing/config.j
 import { ACTIVATION_INBOX } from "../../../../lib/billingRequests.js";
 import { listExports } from "../../../../lib/licensing/exports.js";
 import { getPaymentChannels, payoneerAccount } from "../../../../lib/invoicing.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const v0Currency = (lic) => lic?.currency || "USD";
 
@@ -51,6 +52,7 @@ export async function GET(req) {
       paymentInstructions: { methods: ["NayaPay", po ? "Payoneer" : "Bank transfer"], contact: ACTIVATION_INBOX, bankTitle: po ? "Payoneer (bank transfer)" : "Bank transfer", payLink, bank: Object.keys(bank).length ? bank : null, nayapay: Object.keys(nayapay).length ? nayapay : null, text: `Pay by NayaPay or ${po ? "bank transfer to our Payoneer account" : "bank transfer"}${payLink ? ", or online by card" : ""}. If you do not have Inaya's payment details, write to ${ACTIVATION_INBOX} with your company name. Your payment is confirmed by the Inaya team, usually within one working day.` },
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/license failed:", err?.message);
     return NextResponse.json({ error: "Could not load billing." }, { status: 500 });
   }

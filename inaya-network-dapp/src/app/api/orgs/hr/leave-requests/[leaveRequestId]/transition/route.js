@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections } from "../../../../../../../lib/orgs.js";
 import { transitionLeaveRequest } from "../../../../../../../lib/leave-workflow.js";
 import { notifyDecision } from "../../../../../../../lib/business-notify.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -37,6 +38,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ status: result.leaveRequest.status, updatedAt: result.leaveRequest.updatedAt });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/leave-requests/[leaveRequestId]/transition failed:", err);
     return NextResponse.json({ error: "Could not update the leave request." }, { status: 500 });
   }

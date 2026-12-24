@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { recordDecision, amendDecision, getCaseDecisionHistory } from "../../../../../../../lib/investment-committee.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serializeDecision(d) {
   return {
@@ -40,6 +41,7 @@ export async function GET(req, { params }) {
     const history = await getCaseDecisionHistory(orgId, caseId);
     return NextResponse.json({ decisions: history.map(serializeDecision) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/ic-cases/[caseId]/decision GET failed:", err);
     return NextResponse.json({ error: "Could not fetch decision history." }, { status: 500 });
   }
@@ -64,6 +66,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ decision: serializeDecision(result.decision), caseStatus: result.case.status });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/ic-cases/[caseId]/decision POST failed:", err);
     return NextResponse.json({ error: "Could not record IC decision." }, { status: 500 });
   }
@@ -88,6 +91,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ decision: serializeDecision(result.decision) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/ic-cases/[caseId]/decision PATCH failed:", err);
     return NextResponse.json({ error: "Could not amend IC decision." }, { status: 500 });
   }

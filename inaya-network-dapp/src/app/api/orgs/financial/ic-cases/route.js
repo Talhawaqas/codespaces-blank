@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createCase, transitionCase, listCases } from "../../../../../lib/investment-committee.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(c) {
   return {
@@ -40,6 +41,7 @@ export async function GET(req) {
     const cases = await listCases(orgId, { status: searchParams.get("status") || undefined, fundId: searchParams.get("fundId") || undefined });
     return NextResponse.json({ cases: cases.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/ic-cases GET failed:", err);
     return NextResponse.json({ error: "Could not fetch IC cases." }, { status: 500 });
   }
@@ -62,6 +64,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ case: serialize(result.case) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/ic-cases POST failed:", err);
     return NextResponse.json({ error: "Could not create IC case." }, { status: 500 });
   }
@@ -83,6 +86,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ case: serialize(result.case) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/ic-cases PATCH failed:", err);
     return NextResponse.json({ error: "Could not update IC case." }, { status: 500 });
   }

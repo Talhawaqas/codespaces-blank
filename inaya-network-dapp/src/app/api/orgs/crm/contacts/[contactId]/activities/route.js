@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { listActivities, logActivity, scoreContact } from "../../../../../../../lib/crm-activity.js";
 import { loadContact, serializeActivity } from "../_contact.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -15,6 +16,7 @@ export async function GET(req, { params }) {
     const [activities, score] = await Promise.all([listActivities(orgId, contactId), scoreContact(orgId, loaded.contact)]);
     return NextResponse.json({ activities: activities.map(serializeActivity), score });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("crm/contacts/[contactId]/activities GET failed:", err);
     return NextResponse.json({ error: "Could not load activity." }, { status: 500 });
   }
@@ -35,6 +37,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeActivity(result.activity));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("crm/contacts/[contactId]/activities POST failed:", err);
     return NextResponse.json({ error: "Could not log the activity." }, { status: 500 });
   }

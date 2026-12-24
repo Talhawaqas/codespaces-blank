@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getExposureDashboard } from "../../../../../lib/portfolio-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
     const dashboard = await getExposureDashboard(orgId, portfolioId);
     return NextResponse.json(dashboard);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/exposure GET failed:", err);
     return NextResponse.json({ error: "Could not fetch exposure dashboard." }, { status: 500 });
   }

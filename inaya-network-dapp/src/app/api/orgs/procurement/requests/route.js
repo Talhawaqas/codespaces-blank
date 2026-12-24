@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { PURCHASE_REQUEST_STATES } from "../../../../../lib/purchase-request-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeRequest(r) {
   return {
@@ -47,6 +48,7 @@ export async function GET(req) {
 
     return NextResponse.json({ requests: list.map(serializeRequest) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/requests GET failed:", err);
     return NextResponse.json({ error: "Could not fetch purchase requests." }, { status: 500 });
   }
@@ -95,6 +97,7 @@ export async function POST(req) {
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/requests POST failed:", err);
     return NextResponse.json({ error: "Could not create the purchase request." }, { status: 500 });
   }

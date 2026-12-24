@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { reverseEntry } from "../../../../../../../../lib/ledger.js";
 import { ledgerAuth, serializeEntry } from "../../../_lib.js";
+import { badInput } from "../../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -15,6 +16,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ created: result.created, entry: serializeEntry(result.entry) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("ledger/entries/[entryId]/reverse failed:", err);
     return NextResponse.json({ error: "Could not reverse the entry." }, { status: 500 });
   }

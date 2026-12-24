@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { recordPerformancePeriod, listPerformance } from "../../../../../lib/performance-analytics.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -25,6 +26,7 @@ export async function GET(req) {
     const periods = await listPerformance(orgId, fundId);
     return NextResponse.json({ periods: periods.map((p) => ({ period: p.period, inputs: p.inputs, derived: p.derived })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/performance GET failed:", err);
     return NextResponse.json({ error: "Could not fetch performance." }, { status: 500 });
   }
@@ -47,6 +49,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ period: result.performance.period, inputs: result.performance.inputs, derived: result.performance.derived });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/performance POST failed:", err);
     return NextResponse.json({ error: "Could not record performance." }, { status: 500 });
   }

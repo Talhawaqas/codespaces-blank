@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { convertToInvestor } from "../../../../../../../lib/fundraising.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -29,6 +30,7 @@ export async function POST(req, { params }) {
       investor: { id: result.investor._id.toString(), legalName: result.investor.legalName },
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/fundraising/[prospectId]/convert POST failed:", err);
     return NextResponse.json({ error: "Could not convert prospect to investor." }, { status: 500 });
   }

@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { createSigningRequest, listSigningRequests } from "../../../../../lib/signing-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(r) {
   return {
@@ -32,6 +33,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ requestId: result.requestId.toString() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sign/requests POST failed:", err);
     return NextResponse.json({ error: "Could not create the signing request." }, { status: 500 });
   }
@@ -51,6 +53,7 @@ export async function GET(req) {
     const list = await listSigningRequests({ orgId, documentId });
     return NextResponse.json({ requests: list.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sign/requests GET failed:", err);
     return NextResponse.json({ error: "Could not fetch signing requests." }, { status: 500 });
   }

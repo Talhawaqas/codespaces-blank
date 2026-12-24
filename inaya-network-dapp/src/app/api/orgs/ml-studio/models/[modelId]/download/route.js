@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { getModel, downloadArtifact } from "../../../../../../../lib/mlStudio/models.js";
 import { DOWNLOAD_HEADERS } from "../../../../../../../lib/support/attachments.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -20,5 +21,5 @@ export async function GET(req, ctx) {
     const f = await downloadArtifact({ orgId, modelId });
     if (f.error) return NextResponse.json({ error: f.error }, { status: f.status || 404 });
     return new NextResponse(f.buffer, { status: 200, headers: DOWNLOAD_HEADERS(f.filename, f.contentType) });
-  } catch (err) { console.error("ml-studio artifact download failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio artifact download failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

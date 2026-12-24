@@ -14,6 +14,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessFinance, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const REPORT_TYPES = ["revenue", "expenses", "outstanding", "paid-unpaid"];
 
@@ -75,6 +76,7 @@ export async function GET(req) {
 
     return NextResponse.json({ type, count: rows.length, totalAmount, rows });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/reports failed:", err);
     return NextResponse.json({ error: "Could not generate the report." }, { status: 500 });
   }

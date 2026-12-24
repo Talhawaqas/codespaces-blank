@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { requireMembership, ensureOrgIndexes } from "../../../../lib/orgs.js";
 import { previewImport, commitImport, listImports, templateCsv, IMPORT_TYPES } from "../../../../lib/businessImport.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const out = (r) => NextResponse.json(r, { status: r?.error ? r.status || 400 : 200 });
@@ -38,6 +39,7 @@ export async function POST(req) {
     if (action === "commit") return out(await commitImport(args));
     return NextResponse.json({ error: 'action must be "preview" or "commit".' }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/imports POST failed:", err?.message || err);
     return NextResponse.json({ error: "The import could not be processed." }, { status: 500 });
   }

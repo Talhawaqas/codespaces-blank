@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { exchangeHandoff, HandoffError } from "../../../../../lib/appHandoff.js";
 import { SESSION_TTL_MS, SESSION_COOKIE } from "../../../../../lib/orgs.js";
 import { checkRateLimit, getClientIp } from "../../../../../lib/rateLimit.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -19,6 +20,7 @@ export async function POST(req) {
     if (body.setCookie === true) res.cookies.set(SESSION_COOKIE, sessionToken, { httpOnly: true, secure: process.env.NODE_ENV !== "development", sameSite: "lax", maxAge: SESSION_TTL_MS / 1000, path: "/" });
     return res;
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof HandoffError) return json({ error: err.message }, err.status);
     console.error("orgs/app-handoff/exchange failed:", err?.name); return json({ error: "Could not sign in." }, 500);
   }

@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { approveExit } from "../../../../../../../lib/exit-management.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -25,6 +26,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ exit: { id: result.exit._id.toString(), status: result.exit.status, icDecisionId: result.exit.icDecisionId.toString() } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/exits/[exitId]/approve PATCH failed:", err);
     return NextResponse.json({ error: "Could not approve exit." }, { status: 500 });
   }

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createResearch, listResearch } from "../../../../../lib/investment-research.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(r) {
   return {
@@ -33,6 +34,7 @@ export async function GET(req) {
     const research = await listResearch(orgId, { fundId: searchParams.get("fundId") || undefined, type: searchParams.get("type") || undefined, company: searchParams.get("company") || undefined });
     return NextResponse.json({ research: research.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/research GET failed:", err);
     return NextResponse.json({ error: "Could not fetch research." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ research: serialize(result.research) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/research POST failed:", err);
     return NextResponse.json({ error: "Could not create research record." }, { status: 500 });
   }

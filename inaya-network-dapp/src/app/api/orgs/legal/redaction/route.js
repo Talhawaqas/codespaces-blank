@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createRedactionRequest, completeRedaction, listRedactionRequestsForMatter } from "../../../../../lib/redaction.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(r) {
   return { id: r._id.toString(), status: r.status, originalDocumentId: r.originalDocumentId.toString(), redactedDocumentId: r.redactedDocumentId?.toString() || null };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const requests = await listRedactionRequestsForMatter(orgId, matterId);
     return NextResponse.json({ requests: requests.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/redaction GET failed:", err);
     return NextResponse.json({ error: "Could not fetch redaction requests." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.request) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/redaction POST failed:", err);
     return NextResponse.json({ error: "Could not create redaction request." }, { status: 500 });
   }
@@ -71,6 +74,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.request) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/redaction PATCH failed:", err);
     return NextResponse.json({ error: "Could not complete redaction." }, { status: 500 });
   }

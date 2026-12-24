@@ -15,6 +15,7 @@ import { planAllows, requirePlanFeature, planFeatureMap } from "../src/lib/planG
 import { resolveFeature, setOrgFeature } from "../src/lib/featureFlags.js";
 import * as PK from "../src/lib/passkeys.js";
 import * as W from "../src/lib/workforceSso.js";
+const owns = (orgId, domain) => async () => [[W.domainRecord(String(orgId), domain).value]]; // the DNS record that proves the domain
 import { attachDomainToHosting, setCustomDomain, verifyCustomDomain, workspaceForHost } from "../src/lib/branding/branding.js";
 import { tierForOrgs, packageTier } from "../src/lib/support/packageTier.js";
 import { computePriority } from "../src/lib/support/tickets.js";
@@ -176,10 +177,10 @@ test("SSO: Enterprise only; enforce blocks email links; sign-in needs membership
   await assert.rejects(W.setWorkforceSso({ orgId: biz, membership: owner, actorEmail: "o@x.test", input: {} }), /Enterprise/);
   const ent = await mkOrg("enterprise", { name: `SSO Co ${RUN}` });
   const probe = async () => ({ issuer: "https://idp.test" });
-  const cfg = await W.setWorkforceSso({ orgId: ent, membership: owner, actorEmail: "o@x.test", probe, input: { issuer: "https://idp.test", clientId: "cid", clientSecret: "s3cret", domains: [domain], enabled: true, enforce: true } });
+  const cfg = await W.setWorkforceSso({ orgId: ent, membership: owner, actorEmail: "o@x.test", probe, resolveTxt: owns(ent, domain), input: { issuer: "https://idp.test", clientId: "cid", clientSecret: "s3cret", domains: [domain], enabled: true, enforce: true } });
   assert.equal(cfg.enabled, true); assert.equal(cfg.clientSecretSet, true); assert.equal(cfg.clientSecret, undefined);
   const other = await mkOrg("enterprise");
-  await assert.rejects(W.setWorkforceSso({ orgId: other, membership: owner, actorEmail: "o@x.test", probe, input: { issuer: "https://idp.test", clientId: "c", clientSecret: "s", domains: [domain], enabled: true } }), /another company/);
+  await assert.rejects(W.setWorkforceSso({ orgId: other, membership: owner, actorEmail: "o@x.test", probe, resolveTxt: owns(other, domain), input: { issuer: "https://idp.test", clientId: "c", clientSecret: "s", domains: [domain], enabled: true } }), /another company/);
 
   const staff = `amna@${domain}`; const invited = `bilal@${domain}`; const stranger = `zara@${domain}`;
   await mkMember(ent, staff); await mkMember(ent, invited, "invited"); emails.push(stranger);
@@ -362,7 +363,7 @@ test("SSO comes back to the address it started from; SAML config is validated an
   assert.equal(pemOf(bare).trim(), pemOf(certPem).trim(), "a bare Base64 certificate is accepted");
 
   const domain = `saml-${RUN}.test`; const ent = await mkOrg("enterprise", { name: `SAML Co ${RUN}` });
-  const cfg = await setWorkforceSso({ orgId: ent, membership: owner, actorEmail: "o@x.test", input: { protocol: "saml", samlEntryPoint: "https://idp.test/saml2", samlIdpCert: bare, domains: [domain], enabled: true } });
+  const cfg = await setWorkforceSso({ orgId: ent, membership: owner, actorEmail: "o@x.test", resolveTxt: owns(ent, domain), input: { protocol: "saml", samlEntryPoint: "https://idp.test/saml2", samlIdpCert: bare, domains: [domain], enabled: true } });
   assert.equal(cfg.protocol, "saml"); assert.ok(cfg.samlCert?.fingerprint256); assert.ok(cfg.saml.acsUrls.some((u) => u.startsWith("https://inayanetwork.com")));
   const staff = `amna@${domain}`; await mkMember(ent, staff);
   const { url } = await startWorkforceSso({ email: staff, origin: "https://inayanetwork.com" });

@@ -44,6 +44,7 @@ import * as RC from "../../../../../lib/commerce/receipts.js";
 import * as SCAN from "../../../../../lib/commerce/scanPair.js";
 import * as OFF from "../../../../../lib/commerce/offline.js";
 import { branchGuard } from "../../../../../lib/workforce/branchGuard.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -96,7 +97,7 @@ export async function GET(req, { params }) {
     if (path === "parked") return out(await SALE.listParked({ orgId, membership: c.membership }));
     if (path === "stock-reconciliation") { const g = await S.commerceAccess({ orgId, membership: c.membership, need: "manage" }); if (g) return out(g); return json(await reconcileStockLevels({ orgId })); }
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error("orgs/commerce GET failed:", path, err?.message); return json({ error: "Could not load commerce data." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/commerce GET failed:", path, err?.message); return json({ error: "Could not load commerce data." }, 500); }
 }
 
 async function write(req, params, method) {
@@ -150,7 +151,7 @@ async function write(req, params, method) {
       return json({ ...r, lines: r.lines.map(({ _minor, ...l }) => l) });
     }
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error(`orgs/commerce ${method} failed:`, path, err?.message); return json({ error: "Could not save." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error(`orgs/commerce ${method} failed:`, path, err?.message); return json({ error: "Could not save." }, 500); }
 }
 export const POST = (req, ctxArg) => write(req, ctxArg.params, "POST");
 export const PUT = (req, ctxArg) => write(req, ctxArg.params, "PUT");

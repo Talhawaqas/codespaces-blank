@@ -10,6 +10,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { createMatter } from "../../../../../lib/legal-matter-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeMatter(m) {
   return {
@@ -42,6 +43,7 @@ export async function GET(req) {
 
     return NextResponse.json({ matters: list.map(serializeMatter) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/matters GET failed:", err);
     return NextResponse.json({ error: "Could not fetch matters." }, { status: 500 });
   }
@@ -66,6 +68,7 @@ export async function POST(req) {
 
     return NextResponse.json({ matter: serializeMatter(result.matter) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/matters POST failed:", err);
     return NextResponse.json({ error: "Could not create the matter." }, { status: 500 });
   }

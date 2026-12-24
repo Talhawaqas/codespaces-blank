@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { registerAppliance, listAppliances } from "../../../../../lib/nas/appliances.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/nas/appliances GET failed:", err);
     return NextResponse.json({ error: "Could not list NAS appliances." }, { status: 500 });
   }
@@ -38,6 +40,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result, { status: 201 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/nas/appliances POST failed:", err);
     return NextResponse.json({ error: "Could not register NAS appliance." }, { status: 500 });
   }

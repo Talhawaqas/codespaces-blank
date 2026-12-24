@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../lib/industry-config.js";
 import { setAgenda, holdMeeting, draftMinutes, approveMinutes } from "../../../../../../lib/board-management.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 const ACTIONS = {
   setAgenda: (args) => setAgenda(args),
@@ -38,6 +39,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ meeting: serialize(result.meeting) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/board-meetings/[meetingId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update board meeting." }, { status: 500 });
   }

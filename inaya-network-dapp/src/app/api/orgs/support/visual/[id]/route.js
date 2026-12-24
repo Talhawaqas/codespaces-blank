@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { readImageForStaff, IMAGE_HEADERS } from "../../../../../../lib/support/visual.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +18,5 @@ export async function GET(req, ctx) {
     const f = await readImageForStaff({ orgId, id, membership: auth.membership, email: auth.session.email });
     if (!f) return NextResponse.json({ error: "Image not found." }, { status: 404 });
     return new NextResponse(f.buffer, { status: 200, headers: IMAGE_HEADERS(f.contentType) });
-  } catch (err) { console.error("support visual preview failed:", err?.message); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("support visual preview failed:", err?.message); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
 }

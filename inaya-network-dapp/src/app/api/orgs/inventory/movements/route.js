@@ -18,6 +18,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { recordStockMovement } from "../../../../../lib/inventory.js";
 import { allowedLocation, denyLocation, scopeFilter } from "../../../../../lib/workforce/scope.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const MANUAL_TYPES = ["RECEIPT", "ISSUE", "ADJUSTMENT"];
 
@@ -55,6 +56,7 @@ export async function POST(req) {
 
     return NextResponse.json({ newQuantity: result.newQuantity, movement: { type, delta, lots: result.lots, createdAt: result.movement.createdAt } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/movements POST failed:", err);
     return NextResponse.json({ error: "Could not record the stock movement." }, { status: 500 });
   }
@@ -101,6 +103,7 @@ export async function GET(req) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/movements GET failed:", err);
     return NextResponse.json({ error: "Could not fetch stock movements." }, { status: 500 });
   }

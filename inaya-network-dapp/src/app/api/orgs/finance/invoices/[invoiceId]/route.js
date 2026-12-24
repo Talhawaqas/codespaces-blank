@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessFinance, toObjectId } from "../../../../../../lib/orgs.js";
 import { parseInvoiceExtras, validateInvoiceLines, computeInvoiceTotals } from "../../../../../../lib/documentAutomation/invoiceTerms.js";
 import { getDocumentSettings } from "../../../../../../lib/documentAutomation/settings.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function computeTotal(lineItems) {
   return lineItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unitPrice), 0);
@@ -46,6 +47,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeInvoice(result.invoice));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices/[invoiceId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the invoice." }, { status: 500 });
   }
@@ -93,6 +95,7 @@ export async function PATCH(req, { params }) {
     const updated = await invoices.findOne({ _id: invoice._id });
     return NextResponse.json(serializeInvoice(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices/[invoiceId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the invoice." }, { status: 500 });
   }
@@ -109,6 +112,7 @@ export async function DELETE(req, { params }) {
     await result.invoices.updateOne({ _id: result.invoice._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices/[invoiceId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the invoice." }, { status: 500 });
   }

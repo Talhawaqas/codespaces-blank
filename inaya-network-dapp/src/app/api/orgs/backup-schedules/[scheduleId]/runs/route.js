@@ -3,6 +3,7 @@
 
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, toObjectId, getOrgCollections } from "../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -29,6 +30,7 @@ export async function GET(req, { params }) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/backup-schedules/[scheduleId]/runs GET failed:", err);
     return NextResponse.json({ error: "Could not fetch run history." }, { status: 500 });
   }

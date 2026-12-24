@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { runEvaluation, listEvaluations } from "../../../../../lib/docIntelligence/evaluate.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId, { requireManage: true }); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const evaluations = await listEvaluations({ orgId, analyzerKey: url.searchParams.get("analyzerKey") || null });
     return NextResponse.json({ evaluations });
-  } catch (err) { console.error("doc-intelligence evaluations list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence evaluations list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
 export async function POST(req) {
@@ -26,5 +27,5 @@ export async function POST(req) {
     const r = await runEvaluation({ orgId, analyzerKey, fieldSchema, samples, actorEmail: auth.session.email });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("doc-intelligence evaluation run failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence evaluation run failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

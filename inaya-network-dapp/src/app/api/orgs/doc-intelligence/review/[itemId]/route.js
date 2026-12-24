@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { act } from "../../../../../../lib/docIntelligence/review.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -15,5 +16,5 @@ export async function POST(req, ctx) {
     const r = await act({ orgId, itemId, action, body, membership: auth.membership, actorEmail: auth.session.email });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("doc-intelligence review action failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence review action failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

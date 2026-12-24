@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createIctAsset, updateIctAsset, listIctAssets } from "../../../../lib/ict-asset-inventory.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(a) {
   return { id: a._id.toString(), name: a.name, type: a.type, criticality: a.criticality, environment: a.environment, location: a.location, dataClassification: a.dataClassification, ownerEmail: a.ownerEmail, dependencies: a.dependencies.map((id) => id.toString()) };
@@ -24,6 +25,7 @@ export async function GET(req) {
     const assets = await listIctAssets(orgId, { type: searchParams.get("type") || undefined, criticality: searchParams.get("criticality") || undefined, environment: searchParams.get("environment") || undefined });
     return NextResponse.json({ assets: assets.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ict-assets GET failed:", err);
     return NextResponse.json({ error: "Could not fetch ICT assets." }, { status: 500 });
   }
@@ -43,6 +45,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ asset: serialize(result.asset) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ict-assets POST failed:", err);
     return NextResponse.json({ error: "Could not register ICT asset." }, { status: 500 });
   }
@@ -61,6 +64,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ asset: serialize(result.asset) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ict-assets PATCH failed:", err);
     return NextResponse.json({ error: "Could not update ICT asset." }, { status: 500 });
   }

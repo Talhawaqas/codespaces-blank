@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { getSigningRequest } from "../../../../../../lib/signing-workflow.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -28,6 +29,7 @@ export async function GET(req, { params }) {
       completedAt: r.completedAt, anchorTxHash: r.anchorTxHash || null,
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sign/requests/[requestId] GET failed:", err);
     return NextResponse.json({ error: "Could not load the signing request." }, { status: 500 });
   }

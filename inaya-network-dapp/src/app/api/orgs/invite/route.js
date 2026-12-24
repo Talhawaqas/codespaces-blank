@@ -6,11 +6,11 @@
 // Owner/admin only. Creates an "invited" member row and an invite-purpose
 // magic link, and emails it to the invitee — consuming that link
 // (GET /api/orgs/login/consume) both logs them in AND flips their
-// membership to "active" in one step. The link is also always returned to
-// the caller here (unlike login/request) since the caller is an already-
-// authenticated admin choosing to invite someone, not an unverified
-// claimant of the invitee's email — there's no harm in giving the admin a
-// copy to forward manually if they want a backup to email delivery.
+// membership to "active" in one step.
+// SECURITY (24 Dec 2026): that link is NEVER returned to the caller. It signs its holder in as the invited person, in
+// every company that person belongs to, so an owner who invited someone else's email could have become them. The caller
+// gets `inviteUrl`, the plain sign-in page, to forward instead: the invited person signs in there with their own email
+// (login/request sends them a fresh invitation link).
 
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
@@ -28,6 +28,7 @@ import {
 } from "../../../../lib/orgs.js";
 import { sendMagicLinkEmail } from "../../../../lib/email.js";
 import { getOrgPlan, getOrgUsage } from "../../../../lib/orgPlans.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -88,11 +89,12 @@ export async function POST(req) {
     });
 
     const origin = new URL(req.url).origin;
-    const inviteUrl = `${origin}/api/orgs/login/consume?token=${token}`;
-    const emailResult = await sendMagicLinkEmail({ to: email, url: inviteUrl, purpose: "invite", orgName: org?.name || "your team" });
+    const signInUrl = `${origin}/api/orgs/login/consume?token=${token}`; // goes to the invited person's inbox only
+    const emailResult = await sendMagicLinkEmail({ to: email, url: signInUrl, purpose: "invite", orgName: org?.name || "your team" });
 
-    return NextResponse.json({ invited: true, inviteUrl, emailSent: emailResult.sent });
+    return NextResponse.json({ invited: true, inviteUrl: `${origin}/business?invited=1`, emailSent: emailResult.sent });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/invite failed:", err);
     return NextResponse.json({ error: "Could not send the invite." }, { status: 500 });
   }

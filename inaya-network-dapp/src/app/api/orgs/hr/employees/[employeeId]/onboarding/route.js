@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessHR, isDepartmentManager, isSelfEmployeeRecord, toObjectId } from "../../../../../../../lib/orgs.js";
 import { ensureOnboardingChecklist, listOnboardingItems, addOnboardingItem, setOnboardingItemDone } from "../../../../../../../lib/hr-structure.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 async function load(req, orgId, employeeId) {
   await ensureOrgIndexes();
@@ -44,6 +45,7 @@ export async function GET(req, { params }) {
     const items = await listOnboardingItems(orgId, params.employeeId);
     return NextResponse.json({ items, ...progress(items), canEdit: result.canEdit, employmentStatus: result.employee.employmentStatus });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId]/onboarding GET failed:", err);
     return NextResponse.json({ error: "Could not load the onboarding checklist." }, { status: 500 });
   }
@@ -62,6 +64,7 @@ export async function POST(req, { params }) {
     if (added.error) return NextResponse.json({ error: added.error }, { status: added.status });
     return NextResponse.json({ items: added.items, ...progress(added.items) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId]/onboarding POST failed:", err);
     return NextResponse.json({ error: "Could not add the checklist item." }, { status: 500 });
   }
@@ -80,6 +83,7 @@ export async function PATCH(req, { params }) {
     if (updated.error) return NextResponse.json({ error: updated.error }, { status: updated.status });
     return NextResponse.json({ items: updated.items, ...progress(updated.items) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId]/onboarding PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the checklist item." }, { status: 500 });
   }

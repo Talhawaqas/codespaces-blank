@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { runCodeSnippet, isSandboxConfigured } from "../../../../../lib/mlStudio/execution.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 150; // above execution.js's own 2-minute cap, so a real timeout is reported by the sandbox, not cut off by the platform first
@@ -15,7 +16,7 @@ export async function GET(req) {
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     return NextResponse.json({ configured: isSandboxConfigured() });
-  } catch (err) { console.error("ml-studio sandbox status failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio sandbox status failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
 export async function POST(req) {
@@ -27,5 +28,5 @@ export async function POST(req) {
     const r = await runCodeSnippet({ orgId, membership: auth.membership, actorEmail: auth.session.email, language, code, relatedModelId: relatedModelId || null, allowNetwork: !!allowNetwork, timeoutMs });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("ml-studio sandbox execute failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio sandbox execute failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

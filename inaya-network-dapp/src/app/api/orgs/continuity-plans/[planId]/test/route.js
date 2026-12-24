@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { recordContinuityTest } from "../../../../../../lib/business-continuity.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -21,6 +22,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ testLog: result.plan.testLog });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/continuity-plans/[planId]/test POST failed:", err);
     return NextResponse.json({ error: "Could not record continuity test." }, { status: 500 });
   }

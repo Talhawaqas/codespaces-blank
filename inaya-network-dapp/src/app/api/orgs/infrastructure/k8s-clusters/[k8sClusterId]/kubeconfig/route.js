@@ -3,6 +3,7 @@ import { ensureOrgIndexes, requireMembership, canAccessInfrastructure } from "..
 import { requireFeature } from "../../../../../../../lib/featureFlags.js";
 import { InfrastructureError } from "../../../../../../../lib/infrastructure/nodes.js";
 import { getKubeconfig } from "../../../../../../../lib/infrastructure/k8sClusters.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 // Real kubeconfig download -- the customer uses their own real `kubectl`
 // against it, matching the Terraform-provider precedent of handing over
@@ -27,6 +28,7 @@ export async function GET(req, ctx) {
       headers: { "Content-Type": "application/yaml", "Content-Disposition": `attachment; filename="inaya-${k8sClusterId}.kubeconfig.yaml"`, "Cache-Control": "no-store" },
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof InfrastructureError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("kubeconfig download failed:", err?.name, String(err?.message || "").slice(0, 200));
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });

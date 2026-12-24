@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { recordLiquidityProfile, getFundLiquidityProfile } from "../../../../../lib/liquidity-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -25,6 +26,7 @@ export async function GET(req) {
     const profile = await getFundLiquidityProfile(orgId, fundId);
     return NextResponse.json({ liquidityProfile: profile });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/liquidity GET failed:", err);
     return NextResponse.json({ error: "Could not fetch liquidity profile." }, { status: 500 });
   }
@@ -47,6 +49,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/liquidity POST failed:", err);
     return NextResponse.json({ error: "Could not update liquidity profile." }, { status: 500 });
   }

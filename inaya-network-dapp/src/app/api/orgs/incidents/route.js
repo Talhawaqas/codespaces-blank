@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createIncident, transitionIncident, listIncidents } from "../../../../lib/incidents.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(i) {
   return { id: i._id.toString(), category: i.category, severity: i.severity, status: i.status, description: i.description, createdAt: i.createdAt };
@@ -25,6 +26,7 @@ export async function GET(req) {
     const incidents = await listIncidents(orgId, { status });
     return NextResponse.json({ incidents: incidents.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/incidents GET failed:", err);
     return NextResponse.json({ error: "Could not fetch incidents." }, { status: 500 });
   }
@@ -43,6 +45,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ incident: serialize(result.incident) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/incidents POST failed:", err);
     return NextResponse.json({ error: "Could not report incident." }, { status: 500 });
   }
@@ -61,6 +64,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ incident: serialize(result.incident) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/incidents PATCH failed:", err);
     return NextResponse.json({ error: "Could not update incident." }, { status: 500 });
   }

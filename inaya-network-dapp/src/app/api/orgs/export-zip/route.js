@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { buildOrgDataExport } from "../../../../lib/orgDataExport.js";
 import { logOrgActivity } from "../../../../lib/org-activity-log.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -39,6 +40,7 @@ export async function GET(req) {
       },
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/export-zip failed:", err);
     return NextResponse.json({ error: "Could not prepare the export. Please try again." }, { status: 500 });
   }

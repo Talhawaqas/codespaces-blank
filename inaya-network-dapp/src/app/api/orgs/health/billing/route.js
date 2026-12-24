@@ -7,6 +7,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { createPatientInvoice, listInvoicesForPatient } from "../../../../../lib/health-billing.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(i) {
   return { id: i._id.toString(), invoiceNumber: i.invoiceNumber, status: i.status, subtotal: i.subtotal, total: i.total, currency: i.currency, dueDate: i.dueDate };
@@ -33,6 +34,7 @@ export async function GET(req) {
     const invoices = await listInvoicesForPatient(orgId, patientId);
     return NextResponse.json({ invoices: invoices.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/billing GET failed:", err);
     return NextResponse.json({ error: "Could not fetch invoices." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ invoice: serialize(result.invoice) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/billing POST failed:", err);
     return NextResponse.json({ error: "Could not create invoice." }, { status: 500 });
   }

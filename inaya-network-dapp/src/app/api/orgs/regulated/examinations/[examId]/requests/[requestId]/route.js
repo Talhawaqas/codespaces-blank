@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../../lib/industry-config.js";
 import { respondToRequest, approveResponse } from "../../../../../../../../lib/regulatory-examination.js";
+import { badInput } from "../../../../../../../../lib/badInput.js";
 
 function serialize(r) {
   return { id: r._id.toString(), status: r.status, response: r.response, reviewerComments: r.reviewerComments };
@@ -37,6 +38,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.request) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations/[examId]/requests/[requestId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update request." }, { status: 500 });
   }

@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { getRawSessionToken, getSession } from "../../../../lib/orgs.js";
 import { listPasskeys, removePasskey, PasskeyError } from "../../../../lib/passkeys.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -14,6 +15,7 @@ async function run(req, fn) {
     if (!session) return json({ error: "Not signed in." }, 401);
     return json(await fn(session.email));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof PasskeyError) return json({ error: err.message }, err.status);
     console.error("orgs/passkeys failed:", err?.name); return json({ error: "Something went wrong." }, 500);
   }

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { getPortfolioMonitoring } from "../../../../../../../lib/portfolio-kpis.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -26,6 +27,7 @@ export async function GET(req, { params }) {
     const monitoring = await getPortfolioMonitoring(orgId, portfolioCompanyId);
     return NextResponse.json(monitoring);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/monitoring GET failed:", err);
     return NextResponse.json({ error: "Could not fetch monitoring." }, { status: 500 });
   }

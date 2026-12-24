@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getRegulatedExportPackage, verifyRegulatedExportPackage } from "../../../../../lib/regulated-export-package.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -27,6 +28,7 @@ export async function GET(req, { params }) {
     if (!pkg) return NextResponse.json({ error: "Package not found." }, { status: 404 });
     return NextResponse.json({ package: { id: pkg._id.toString(), manifest: pkg.manifest, hash: pkg.hash, chainVerificationResult: pkg.chainVerificationResult, authorization: pkg.authorization, records: pkg.records, createdAt: pkg.createdAt } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated-export-packages/[packageId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the export package." }, { status: 500 });
   }

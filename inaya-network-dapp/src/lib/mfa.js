@@ -218,15 +218,17 @@ export async function verifyMfaPending({ token, code }) {
   const pending = await mfaPending.findOne({ tokenHash: hashToken(token || "") });
   if (!pending || pending.usedAt) return { ok: false, error: "This login attempt is no longer valid — please sign in again." };
   if (new Date(pending.expiresAt).getTime() < Date.now()) return { ok: false, error: "This login attempt expired — please sign in again." };
-  if (pending.attempts >= MAX_VERIFY_ATTEMPTS) return { ok: false, error: "Too many incorrect attempts — please sign in again." };
+  // The try is counted before the code is checked, so many guesses sent at the same moment can't get past the limit.
+  const claimed = await mfaPending.findOneAndUpdate({ _id: pending._id, usedAt: null, attempts: { $lt: MAX_VERIFY_ATTEMPTS } }, { $inc: { attempts: 1 } }, { returnDocument: "after" });
+  if (!claimed) return { ok: false, error: "Too many incorrect attempts — please sign in again." };
 
   const result = await checkFactor(pending.email, code);
   if (!result.ok) {
-    await mfaPending.updateOne({ _id: pending._id }, { $inc: { attempts: 1 } });
-    const remaining = MAX_VERIFY_ATTEMPTS - (pending.attempts + 1);
+    const remaining = MAX_VERIFY_ATTEMPTS - claimed.attempts;
     return { ok: false, error: remaining > 0 ? `Incorrect code — ${remaining} attempt${remaining === 1 ? "" : "s"} left.` : "Too many incorrect attempts — please sign in again." };
   }
 
-  await mfaPending.updateOne({ _id: pending._id }, { $set: { usedAt: new Date().toISOString() } });
+  const used = await mfaPending.updateOne({ _id: pending._id, usedAt: null }, { $set: { usedAt: new Date().toISOString() } });
+  if (!used.modifiedCount) return { ok: false, error: "This login attempt is no longer valid — please sign in again." };
   return { ok: true, email: pending.email };
 }

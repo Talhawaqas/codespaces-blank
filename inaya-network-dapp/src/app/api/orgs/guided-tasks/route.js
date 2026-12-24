@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { startGuidedTask, listActiveGuidedTasksForUser } from "../../../../lib/guided-tasks.js";
 import { getGuidedWorkflow } from "../../../../lib/guided-workflow-catalog.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -24,6 +25,7 @@ export async function POST(req) {
 
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/guided-tasks POST failed:", err);
     return NextResponse.json({ error: "Could not start the guided task." }, { status: 500 });
   }
@@ -41,6 +43,7 @@ export async function GET(req) {
     const result = await listActiveGuidedTasksForUser({ orgId, userEmail: auth.session.email });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/guided-tasks GET failed:", err);
     return NextResponse.json({ error: "Could not load guided tasks." }, { status: 500 });
   }

@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeSupplier(s) {
   return {
@@ -44,6 +45,7 @@ export async function GET(req) {
 
     return NextResponse.json({ suppliers: list.map(serializeSupplier) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/suppliers GET failed:", err);
     return NextResponse.json({ error: "Could not fetch suppliers." }, { status: 500 });
   }
@@ -83,6 +85,7 @@ export async function POST(req) {
       contactEmail, phone, notes, status: "ACTIVE", createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/suppliers POST failed:", err);
     return NextResponse.json({ error: "Could not create the supplier." }, { status: 500 });
   }

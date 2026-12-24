@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections } from "../../../../../../../lib/orgs.js";
 import { transitionPurchaseOrder } from "../../../../../../../lib/purchase-order-workflow.js";
 import { notifyApprovalNeeded, notifyDecision } from "../../../../../../../lib/business-notify.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 async function poLabel(po) {
   let supplierName = null;
@@ -42,6 +43,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ status: po.status, updatedAt: po.updatedAt });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders/[orderId]/transition failed:", err);
     return NextResponse.json({ error: "Could not update the purchase order's status." }, { status: 500 });
   }

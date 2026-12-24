@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { acceptTrustRelationship, rejectTrustRelationship, revokeTrustRelationship } from "../../../../../lib/org-trust.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -34,6 +35,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/trust-relationships/[relationshipId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the trust relationship." }, { status: 500 });
   }

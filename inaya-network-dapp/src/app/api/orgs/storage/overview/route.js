@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessStorage } from "../../../../../lib/orgs.js";
 import { getOrgStorageOverview } from "../../../../../lib/storage-manager.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -23,6 +24,7 @@ export async function GET(req) {
     const overview = await getOrgStorageOverview(orgId);
     return NextResponse.json(overview);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/overview GET failed:", err);
     return NextResponse.json({ error: "Could not load the storage overview." }, { status: 500 });
   }

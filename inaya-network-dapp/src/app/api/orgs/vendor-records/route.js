@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createVendor, updateVendorSecurityReview, listVendors } from "../../../../lib/vendor-management.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 // Financial Services & Regulated Enterprise SOW, Phase 5 (§64-66) --
 // extended to surface the onboarding state machine + criticality this
@@ -33,6 +34,7 @@ export async function GET(req) {
     const vendors = await listVendors(orgId);
     return NextResponse.json({ vendors: vendors.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/vendor-records GET failed:", err);
     return NextResponse.json({ error: "Could not fetch vendor records." }, { status: 500 });
   }
@@ -51,6 +53,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ vendor: serialize(result.vendor) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/vendor-records POST failed:", err);
     return NextResponse.json({ error: "Could not add vendor." }, { status: 500 });
   }
@@ -69,6 +72,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ vendor: serialize(result.vendor) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/vendor-records PATCH failed:", err);
     return NextResponse.json({ error: "Could not update vendor review status." }, { status: 500 });
   }

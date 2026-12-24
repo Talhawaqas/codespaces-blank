@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { createBoardMeeting, listBoardMeetings } from "../../../../../../../lib/board-management.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(m) {
   return { id: m._id.toString(), portfolioCompanyId: m.portfolioCompanyId.toString(), scheduledAt: m.scheduledAt, agenda: m.agenda, attendees: m.attendees, minutesText: m.minutesText, actionItems: m.actionItems, conflicts: m.conflicts, status: m.status };
@@ -30,6 +31,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ meetings: result.meetings.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/board-meetings GET failed:", err);
     return NextResponse.json({ error: "Could not fetch board meetings." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ meeting: serialize(result.meeting) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/board-meetings POST failed:", err);
     return NextResponse.json({ error: "Could not create board meeting." }, { status: 500 });
   }

@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { buildOrgChart } from "../../../../../lib/hr-structure.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -23,6 +24,7 @@ export async function GET(req) {
     const visible = scope.visibleEmployees.filter((e) => !e.deletedAt);
     return NextResponse.json({ roots: buildOrgChart(visible), employeeCount: visible.length });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/org-chart GET failed:", err);
     return NextResponse.json({ error: "Could not build the org chart." }, { status: 500 });
   }

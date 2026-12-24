@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../../lib/orgs.js";
 import { listStockLevelsForProduct } from "../../../../../../../lib/inventory.js";
 import { fefoSort, daysUntilExpiry } from "../../../../../../../lib/inventory-lots.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -50,6 +51,7 @@ export async function GET(req, { params }) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products/[productId]/stock failed:", err);
     return NextResponse.json({ error: "Could not fetch stock levels." }, { status: 500 });
   }

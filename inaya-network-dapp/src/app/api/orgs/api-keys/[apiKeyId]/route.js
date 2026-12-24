@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageOrg } from "../../../../../lib/orgs.js";
 import { revokeApiKey } from "../../../../../lib/api-keys.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function DELETE(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -22,6 +23,7 @@ export async function DELETE(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/api-keys/[apiKeyId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not revoke the API key." }, { status: 500 });
   }

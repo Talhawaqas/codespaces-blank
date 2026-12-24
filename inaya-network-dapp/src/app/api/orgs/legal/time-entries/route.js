@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createTimeEntry, submitTimeEntry, decideTimeEntry, listTimeEntriesForMatter } from "../../../../../lib/legal-time-tracking.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(t) {
   return { id: t._id.toString(), taskDescription: t.taskDescription, minutes: t.minutes, rate: t.rate, status: t.status, billed: t.billed, entryDate: t.entryDate };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const entries = await listTimeEntriesForMatter(orgId, matterId);
     return NextResponse.json({ timeEntries: entries.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/time-entries GET failed:", err);
     return NextResponse.json({ error: "Could not fetch time entries." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ timeEntry: serialize(result.timeEntry) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/time-entries POST failed:", err);
     return NextResponse.json({ error: "Could not log time entry." }, { status: 500 });
   }
@@ -78,6 +81,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ timeEntry: serialize(result.timeEntry) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/time-entries PATCH failed:", err);
     return NextResponse.json({ error: "Could not update time entry." }, { status: 500 });
   }

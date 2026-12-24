@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { listReplicas, createReplica, removeReplica, failoverReads, failbackReads, instanceMetrics } from "../../../../../../../lib/rds/instances.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const out = (r) => (r.error ? NextResponse.json({ error: r.error }, { status: r.status || 400 }) : NextResponse.json(r));
@@ -15,7 +16,7 @@ export async function GET(req, ctx) {
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     return out(url.searchParams.get("view") === "metrics" ? await instanceMetrics({ orgId, instanceId }) : await listReplicas({ orgId, instanceId }));
-  } catch (err) { console.error("rds replicas read failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("rds replicas read failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
 export async function POST(req, ctx) {
@@ -31,5 +32,5 @@ export async function POST(req, ctx) {
     if (action === "failover") return out(await failoverReads({ ...base, force: force === true, preferRegion }));
     if (action === "failback") return out(await failbackReads(base));
     return NextResponse.json({ error: "action must be create, remove, failover or failback." }, { status: 400 });
-  } catch (err) { console.error("rds replicas action failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("rds replicas action failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

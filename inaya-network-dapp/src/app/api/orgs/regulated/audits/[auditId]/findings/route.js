@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { recordAuditFinding } from "../../../../../../../lib/internal-audit.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(f) {
   return { id: f._id.toString(), controlId: f.controlId?.toString() || null, severity: f.severity, description: f.description, source: f.source, status: f.status };
@@ -29,6 +30,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ finding: serialize(result.finding) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/audits/[auditId]/findings POST failed:", err);
     return NextResponse.json({ error: "Could not record audit finding." }, { status: 500 });
   }

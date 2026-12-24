@@ -20,6 +20,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, normalizeEmail, isValidEmail, toObjectId } from "../../../../../../lib/orgs.js";
 import { requireDocumentAccess, PERMISSION_LEVELS } from "../../../../../../lib/document-permissions.js";
 import { logDocumentActivity } from "../../../../../../lib/document-workflow.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -45,6 +46,7 @@ export async function GET(req, { params }) {
       grants: grants.map((g) => ({ email: g.email, level: g.level, grantedByEmail: g.grantedByEmail, grantedAt: g.grantedAt })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/permissions GET failed:", err);
     return NextResponse.json({ error: "Could not fetch permissions." }, { status: 500 });
   }
@@ -98,6 +100,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ email, level });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/permissions POST failed:", err);
     return NextResponse.json({ error: "Could not update the permission." }, { status: 500 });
   }
@@ -140,6 +143,7 @@ export async function DELETE(req, { params }) {
 
     return NextResponse.json({ revoked: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/permissions DELETE failed:", err);
     return NextResponse.json({ error: "Could not revoke the permission." }, { status: 500 });
   }

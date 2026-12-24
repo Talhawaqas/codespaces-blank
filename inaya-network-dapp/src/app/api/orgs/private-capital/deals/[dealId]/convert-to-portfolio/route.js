@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { convertToPortfolio } from "../../../../../../../lib/deal-pipeline.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -27,6 +28,7 @@ export async function POST(req, { params }) {
       portfolioCompany: { id: result.portfolioCompany._id.toString(), name: result.portfolioCompany.name },
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals/[dealId]/convert-to-portfolio POST failed:", err);
     return NextResponse.json({ error: "Could not convert deal to portfolio." }, { status: 500 });
   }

@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { syncLedger, trialBalance, profitAndLoss, balanceSheet } from "../../../../../../lib/ledger.js";
 import { ledgerAuth, toCsv } from "../_lib.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -40,6 +41,7 @@ export async function GET(req) {
     }
     return NextResponse.json({ type, ...report });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("ledger/reports GET failed:", err);
     return NextResponse.json({ error: "Could not build the report." }, { status: 500 });
   }

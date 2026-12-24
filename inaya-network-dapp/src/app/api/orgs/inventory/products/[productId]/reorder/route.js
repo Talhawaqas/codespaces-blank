@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../../lib/orgs.js";
 import { draftReorderRequest } from "../../../../../../../lib/inventory-reorder.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -38,6 +39,7 @@ export async function POST(req, { params }) {
       },
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products/[productId]/reorder failed:", err);
     return NextResponse.json({ error: "Could not draft the reorder request." }, { status: 500 });
   }

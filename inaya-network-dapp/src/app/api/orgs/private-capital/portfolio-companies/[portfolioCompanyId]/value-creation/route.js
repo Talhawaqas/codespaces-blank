@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { createValueCreationPlan, updatePlanStatus, listValueCreationPlans } from "../../../../../../../lib/value-creation.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(p) {
   return { id: p._id.toString(), category: p.category, title: p.title, ownerEmail: p.ownerEmail, target: p.target, baseline: p.baseline, expectedResult: p.expectedResult, actualResult: p.actualResult, deadline: p.deadline, evidence: p.evidence, status: p.status };
@@ -31,6 +32,7 @@ export async function GET(req, { params }) {
     const plans = await listValueCreationPlans(orgId, portfolioCompanyId, { status: searchParams.get("status") || undefined });
     return NextResponse.json({ plans: plans.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/value-creation GET failed:", err);
     return NextResponse.json({ error: "Could not fetch value creation plans." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ plan: serialize(result.plan) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/value-creation POST failed:", err);
     return NextResponse.json({ error: "Could not create value creation plan." }, { status: 500 });
   }
@@ -76,6 +79,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ plan: serialize(result.plan) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/value-creation PATCH failed:", err);
     return NextResponse.json({ error: "Could not update value creation plan." }, { status: 500 });
   }

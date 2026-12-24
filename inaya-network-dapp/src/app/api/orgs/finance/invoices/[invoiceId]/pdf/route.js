@@ -15,6 +15,7 @@
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessFinance, toObjectId } from "../../../../../../../lib/orgs.js";
 import { isSupportedCurrency } from "../../../../../../../lib/currency.js";
 import { convertAt } from "../../../../../../../lib/fx-rates.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -127,6 +128,7 @@ export async function GET(req, { params }) {
 
     return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices/[invoiceId]/pdf GET failed:", err);
     return new Response("Could not generate the invoice.", { status: 500 });
   }

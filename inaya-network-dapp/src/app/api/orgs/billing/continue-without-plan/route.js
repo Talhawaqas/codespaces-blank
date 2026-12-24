@@ -14,6 +14,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   // Switched off (founder decision, 15 Nov 2026): no workspace access before a package is paid.
@@ -39,6 +40,7 @@ export async function POST(req) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/billing/continue-without-plan POST failed:", err);
     return NextResponse.json({ error: "Could not continue without a plan." }, { status: 500 });
   }

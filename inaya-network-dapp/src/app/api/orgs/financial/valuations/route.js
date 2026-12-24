@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { recordValuation, listValuations } from "../../../../../lib/valuation-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(v) {
   return {
@@ -33,6 +34,7 @@ export async function GET(req) {
     const valuations = await listValuations(orgId, { positionId: searchParams.get("positionId") || undefined });
     return NextResponse.json({ valuations: valuations.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/valuations GET failed:", err);
     return NextResponse.json({ error: "Could not fetch valuations." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ valuation: serialize(result.valuation) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/valuations POST failed:", err);
     return NextResponse.json({ error: "Could not record valuation." }, { status: 500 });
   }

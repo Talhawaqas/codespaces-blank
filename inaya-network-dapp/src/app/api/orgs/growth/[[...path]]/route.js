@@ -25,6 +25,7 @@ import * as PROMO from "../../../../../lib/growth/promotions.js";
 import * as TRG from "../../../../../lib/growth/triggers.js";
 import * as AS from "../../../../../lib/growth/assistant.js";
 import { exportSegment } from "../../../../../lib/growth/segments.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -66,7 +67,7 @@ export async function GET(req, { params }) {
     if (path === "assistant/campaign") return out(await AS.explainCampaign({ ...b, campaignId: qs.get("campaignId") }));
     if (seg[0] === "segments" && seg[1] && seg[2] === "export") { const r = await exportSegment({ ...b, actorEmail: c.actorEmail, segmentId: seg[1] }); if (r.error) return out(r); return new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } }); }
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error("orgs/growth GET failed:", path, err?.message); return json({ error: "Could not load." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/growth GET failed:", path, err?.message); return json({ error: "Could not load." }, 500); }
 }
 
 async function write(req, params, method) {
@@ -95,7 +96,7 @@ async function write(req, params, method) {
     if (method === "POST" && path === "triggers/run") { const { commerceAccess } = await import("../../../../../lib/commerce/store.js"); const d = await commerceAccess({ orgId, membership: c.membership, need: "manage" }); if (d) return out(d); return json(await TRG.runTriggers({ orgId, dryRun: body.dryRun !== false })); }
     if (method === "POST" && path === "assistant/draft") return out(await AS.draftCampaign({ ...b, goal: body.goal, segmentId: body.segmentId }));
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error(`orgs/growth ${method} failed:`, path, err?.message); return json({ error: "Could not save." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error(`orgs/growth ${method} failed:`, path, err?.message); return json({ error: "Could not save." }, 500); }
 }
 export const POST = (req, a) => write(req, a.params, "POST");
 export const PUT = (req, a) => write(req, a.params, "PUT");

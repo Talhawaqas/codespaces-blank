@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getGuidePrefs, setGuidePrefs } from "../../../../../lib/guide/prefs.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -21,6 +22,7 @@ async function run(req, fn) {
     if (auth.error) return json({ error: auth.error }, auth.status);
     return json(await fn({ orgId, email: auth.session.email, body }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("guide prefs failed:", err?.message);
     return json({ error: "Something went wrong." }, 500);
   }

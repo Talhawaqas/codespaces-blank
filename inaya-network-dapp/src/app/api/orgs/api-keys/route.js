@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageOrg } from "../../../../lib/orgs.js";
 import { createApiKey, listApiKeys } from "../../../../lib/api-keys.js";
 import { requirePlanFeature } from "../../../../lib/planGates.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -31,6 +32,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/api-keys POST failed:", err);
     return NextResponse.json({ error: "Could not create the API key." }, { status: 500 });
   }
@@ -49,6 +51,7 @@ export async function GET(req) {
     const result = await listApiKeys({ orgId });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/api-keys GET failed:", err);
     return NextResponse.json({ error: "Could not list API keys." }, { status: 500 });
   }

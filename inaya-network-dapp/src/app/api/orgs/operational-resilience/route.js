@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { getOperationalResilienceDashboard } from "../../../../lib/operational-resilience.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -18,6 +19,7 @@ export async function GET(req) {
     const dashboard = await getOperationalResilienceDashboard(orgId);
     return NextResponse.json(dashboard);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/operational-resilience GET failed:", err);
     return NextResponse.json({ error: "Could not fetch operational resilience dashboard." }, { status: 500 });
   }

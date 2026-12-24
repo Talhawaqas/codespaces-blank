@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageOrg } from "../../../../../lib/orgs.js";
 import { listResults } from "../../../../../lib/docIntelligence/analyze.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,5 @@ export async function GET(req) {
     const departmentIds = canManageOrg(auth.membership) ? null : (auth.membership.departmentIds || []).map((d) => String(d));
     const r = await listResults({ orgId, departmentIds, analyzerKey: url.searchParams.get("analyzerKey") || null, status: url.searchParams.get("status") || null, limit: Number(url.searchParams.get("limit") || 50), skip: Number(url.searchParams.get("skip") || 0) });
     return NextResponse.json(r);
-  } catch (err) { console.error("doc-intelligence results list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence results list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

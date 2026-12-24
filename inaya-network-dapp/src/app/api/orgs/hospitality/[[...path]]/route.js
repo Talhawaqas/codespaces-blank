@@ -35,6 +35,7 @@ import * as MENU from "../../../../../lib/hospitality/menu.js";
 import * as STOCK from "../../../../../lib/hospitality/stock.js";
 import * as OPS from "../../../../../lib/hospitality/operations.js";
 import * as REP from "../../../../../lib/hospitality/reports.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -175,6 +176,7 @@ async function handle(req, ctx) {
     }
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err?.name === "BSONError" || /input must be a 24 character hex string|Argument passed in must be/i.test(String(err?.message))) return json({ error: "Invalid id." }, 400);
     console.error("orgs/hospitality failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Please try again." }, 500);
   }

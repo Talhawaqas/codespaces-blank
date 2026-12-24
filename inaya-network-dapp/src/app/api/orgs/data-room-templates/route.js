@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createDataRoomTemplate, cloneBuiltinTemplate, listDataRoomTemplates, BUILTIN_TEMPLATES } from "../../../../lib/dataRoomTemplates.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(t) {
   return {
@@ -29,6 +30,7 @@ export async function GET(req) {
     const templates = await listDataRoomTemplates(orgId);
     return NextResponse.json({ templates: templates.map(serialize), builtin: BUILTIN_TEMPLATES });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-room-templates GET failed:", err);
     return NextResponse.json({ error: "Could not fetch data room templates." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ template: serialize(result.template) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-room-templates POST failed:", err);
     return NextResponse.json({ error: "Could not create the data room template." }, { status: 500 });
   }

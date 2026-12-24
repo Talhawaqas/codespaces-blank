@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { transitionPurchaseRequest } from "../../../../../../../lib/purchase-request-workflow.js";
 import { notifyApprovalNeeded, notifyDecision } from "../../../../../../../lib/business-notify.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -32,6 +33,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ status: request.status, updatedAt: request.updatedAt });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/requests/[requestId]/transition failed:", err);
     return NextResponse.json({ error: "Could not update the purchase request's status." }, { status: 500 });
   }

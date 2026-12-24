@@ -17,6 +17,7 @@ import {
   createNotificationConfig, listNotificationConfigs, setNotificationActive, deleteNotificationConfig,
   listNotificationDeliveries, redeliverNotification, sendTestNotification,
 } from "../../../../../lib/s3-compat/notifications.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 async function authorize(req, orgId) {
   if (!orgId) return { response: NextResponse.json({ error: "orgId is required." }, { status: 400 }) };
@@ -40,6 +41,7 @@ export async function GET(req) {
     }
     return NextResponse.json(await listNotificationConfigs({ orgId, bucket: url.searchParams.get("bucket") }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/notifications GET failed:", err);
     return NextResponse.json({ error: "Could not load notifications." }, { status: 500 });
   }
@@ -57,6 +59,7 @@ export async function POST(req) {
     if (body.action === "redeliver") return reply(await redeliverNotification({ orgId: body.orgId, deliveryId: body.deliveryId }));
     return NextResponse.json({ error: "Unrecognized action." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/notifications POST failed:", err);
     return NextResponse.json({ error: "Could not complete that request." }, { status: 500 });
   }
@@ -69,6 +72,7 @@ export async function PATCH(req) {
     if (response) return response;
     return reply(await setNotificationActive({ orgId, configId, active }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/notifications PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the notification." }, { status: 500 });
   }
@@ -82,6 +86,7 @@ export async function DELETE(req) {
     if (response) return response;
     return reply(await deleteNotificationConfig({ orgId, configId: url.searchParams.get("configId") }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/notifications DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the notification." }, { status: 500 });
   }

@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessFinance, toObjectId } from "../../../../../../../lib/orgs.js";
 import { createAttachment, attachmentStorage, listAttachmentsForRecord, serializeAttachment } from "../../../../../../../lib/attachments.js";
 import { ChunkedError } from "../../../../../../../lib/chunkedStorage.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 async function loadExpense(req, orgId, expenseId) {
   await ensureOrgIndexes();
@@ -38,6 +39,7 @@ export async function GET(req, { params }) {
     const list = await listAttachmentsForRecord({ orgId, relatedRecordType: "EXPENSE", relatedRecordId: params.expenseId });
     return NextResponse.json({ attachments: list.map(serializeAttachment) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/expenses/[expenseId]/attachments GET failed:", err);
     return NextResponse.json({ error: "Could not fetch attachments." }, { status: 500 });
   }
@@ -60,6 +62,7 @@ export async function POST(req, { params }) {
     });
     return NextResponse.json(serializeAttachment(attachment));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof ChunkedError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("orgs/finance/expenses/[expenseId]/attachments POST failed:", err);
     return NextResponse.json({ error: "Could not attach the receipt." }, { status: 500 });

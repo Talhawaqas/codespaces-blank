@@ -18,6 +18,7 @@ import { isLowStock } from "../../../../../lib/inventory.js";
 import { findOpenReorderRequest } from "../../../../../lib/inventory-reorder.js";
 import { validateUnitFields, DEFAULT_UNIT } from "../../../../../lib/inventory-units.js";
 import { validateCatalogueFields, catalogueView } from "../../../../../lib/commerce/catalogue.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeProduct(p, totalStock) {
   return {
@@ -88,6 +89,7 @@ export async function GET(req) {
 
     return NextResponse.json({ products: serialized });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products GET failed:", err);
     return NextResponse.json({ error: "Could not fetch products." }, { status: 500 });
   }
@@ -151,6 +153,7 @@ export async function POST(req) {
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }, 0));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products POST failed:", err);
     return NextResponse.json({ error: "Could not create the product." }, { status: 500 });
   }

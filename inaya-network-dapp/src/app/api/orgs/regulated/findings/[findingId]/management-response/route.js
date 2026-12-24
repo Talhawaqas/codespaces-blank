@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { addManagementResponse } from "../../../../../../../lib/internal-audit.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(f) {
   return { id: f._id.toString(), status: f.status, timeline: f.timeline };
@@ -28,6 +29,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ finding: serialize(result.finding) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/findings/[findingId]/management-response POST failed:", err);
     return NextResponse.json({ error: "Could not add management response." }, { status: 500 });
   }

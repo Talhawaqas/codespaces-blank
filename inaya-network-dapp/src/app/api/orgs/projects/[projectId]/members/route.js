@@ -12,6 +12,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, normalizeEmail, isValidEmail, toObjectId } from "../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -29,6 +30,7 @@ export async function GET(req, { params }) {
 
     return NextResponse.json({ members: members.map((m) => ({ email: m.email, addedAt: m.addedAt, addedByEmail: m.addedByEmail })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/projects/[projectId]/members GET failed:", err);
     return NextResponse.json({ error: "Could not fetch project members." }, { status: 500 });
   }
@@ -66,6 +68,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ added: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/projects/[projectId]/members POST failed:", err);
     return NextResponse.json({ error: "Could not add the project member." }, { status: 500 });
   }
@@ -89,6 +92,7 @@ export async function DELETE(req, { params }) {
 
     return NextResponse.json({ removed: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/projects/[projectId]/members DELETE failed:", err);
     return NextResponse.json({ error: "Could not remove the project member." }, { status: 500 });
   }

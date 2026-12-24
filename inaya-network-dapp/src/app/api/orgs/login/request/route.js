@@ -30,6 +30,7 @@ import { sendMagicLinkEmail } from "../../../../../lib/email.js";
 import { assessRisk } from "../../../../../lib/fraudRisk.js";
 import { checkRateLimit, getClientIp } from "../../../../../lib/rateLimit.js";
 import { ssoRequiredFor } from "../../../../../lib/workforceSso.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -109,6 +110,7 @@ export async function POST(req) {
     // so handing it back when email delivery fails would let them sign in as that member. Local development only.
     return NextResponse.json({ sent: true, ...(emailResult.sent || process.env.NODE_ENV === "production" ? {} : { loginUrl }) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/login/request failed:", err);
     return NextResponse.json({ error: "Could not generate a login link." }, { status: 500 });
   }

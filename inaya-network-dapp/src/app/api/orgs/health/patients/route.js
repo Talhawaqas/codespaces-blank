@@ -12,6 +12,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { createPatient } from "../../../../../lib/health-patients.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializePatient(p) {
   return {
@@ -44,6 +45,7 @@ export async function GET(req) {
 
     return NextResponse.json({ patients: list.map(serializePatient) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/patients GET failed:", err);
     return NextResponse.json({ error: "Could not fetch patients." }, { status: 500 });
   }
@@ -68,6 +70,7 @@ export async function POST(req) {
 
     return NextResponse.json({ patient: serializePatient(result.patient) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/patients POST failed:", err);
     return NextResponse.json({ error: "Could not create the patient record." }, { status: 500 });
   }

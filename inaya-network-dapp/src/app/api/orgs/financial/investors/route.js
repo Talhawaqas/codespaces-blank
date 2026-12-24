@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createInvestor, updateInvestorOnboarding, listInvestors } from "../../../../../lib/financial-investors.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(i) {
   return {
@@ -33,6 +34,7 @@ export async function GET(req) {
     const investors = await listInvestors(orgId, { fundId: searchParams.get("fundId") || undefined });
     return NextResponse.json({ investors: investors.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/investors GET failed:", err);
     return NextResponse.json({ error: "Could not fetch investors." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ investor: serialize(result.investor) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/investors POST failed:", err);
     return NextResponse.json({ error: "Could not add investor." }, { status: 500 });
   }
@@ -76,6 +79,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ investor: serialize(result.investor) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/investors PATCH failed:", err);
     return NextResponse.json({ error: "Could not update investor." }, { status: 500 });
   }

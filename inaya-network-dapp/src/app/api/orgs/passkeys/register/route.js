@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { getRawSessionToken, getSession } from "../../../../../lib/orgs.js";
 import { startRegistration, finishRegistration, PasskeyError } from "../../../../../lib/passkeys.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -17,6 +18,7 @@ export async function POST(req) {
     if (body.step === "finish") return json({ passkey: await finishRegistration({ email: session.email, requestToken: body.requestToken, response: body.response, name: body.name }) });
     return json({ error: "step must be start or finish." }, 400);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof PasskeyError) return json({ error: err.message }, err.status);
     console.error("orgs/passkeys/register failed:", err?.name); return json({ error: "Something went wrong." }, 500);
   }

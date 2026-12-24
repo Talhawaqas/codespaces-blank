@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { createSession, SESSION_TTL_MS, SESSION_COOKIE } from "../../../../../lib/orgs.js";
 import { verifyMfaPending } from "../../../../../lib/mfa.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -37,6 +38,7 @@ export async function POST(req) {
     });
     return response;
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/mfa/verify POST failed:", err);
     return NextResponse.json({ error: "Could not verify — please try again." }, { status: 500 });
   }

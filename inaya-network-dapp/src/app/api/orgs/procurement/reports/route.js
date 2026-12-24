@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { computePoTotals } from "../../../../../lib/purchase-order-totals.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const REPORT_TYPES = ["open-pos", "closed-pos", "po-by-vendor", "po-by-department", "ar-payment-history"];
 const OPEN_STATUSES = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "ORDERED", "PARTIALLY_RECEIVED"];
@@ -91,6 +92,7 @@ export async function GET(req) {
     }
     return NextResponse.json({ type, count: rows.length, rows });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/reports GET failed:", err);
     return NextResponse.json({ error: "Could not generate the report." }, { status: 500 });
   }

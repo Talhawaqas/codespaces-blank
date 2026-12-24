@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { explainBusinessEvent } from "../../../../../../lib/businessEventExplain.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -24,6 +25,7 @@ export async function GET(req, { params }) {
 
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/business-events/[eventId]/why GET failed:", err);
     return NextResponse.json({ error: "Could not explain this business event." }, { status: 500 });
   }

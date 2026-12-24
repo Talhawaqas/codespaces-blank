@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { listSyncRuns, recordSyncRun } from "../../../../../../lib/integrations.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serialize(r) {
   return {
@@ -32,6 +33,7 @@ export async function GET(req, { params }) {
     const runs = await listSyncRuns(orgId, { providerId, limit });
     return NextResponse.json({ runs: runs.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/integrations/[providerId]/sync-runs GET failed:", err);
     return NextResponse.json({ error: "Could not fetch sync history." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req, { params }) {
     if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     return NextResponse.json({ run: serialize(outcome.run), connection: outcome.connection });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/integrations/[providerId]/sync-runs POST failed:", err);
     return NextResponse.json({ error: "Could not record sync run." }, { status: 500 });
   }

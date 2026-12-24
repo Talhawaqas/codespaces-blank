@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { requireMembership, ensureOrgIndexes } from "../../../../lib/orgs.js";
 import { planSwitch, runSwitch, listSwitches, setAssistGrant, getAssistGrant, storeAsFile, EXPORT_HELP } from "../../../../lib/switchover.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -40,6 +41,7 @@ export async function POST(req) {
     if (b.action === "assist") return out(await setAssistGrant({ ...ctx, allow: b.allow === true }));
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/switchover failed:", String(err?.message || "").slice(0, 160));
     return NextResponse.json({ error: "Could not complete this. Nothing was half-saved: run the plan again." }, { status: 500 });
   }

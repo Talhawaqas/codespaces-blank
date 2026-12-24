@@ -23,6 +23,7 @@ import Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
 import { PLANS, planChangeError, EXTRA_USER_MONTHLY_USD } from "../../../../../lib/orgPlans.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const TRIAL_DAYS = 14; // matches "Start Free Trial" wording on the pricing cards
@@ -167,6 +168,7 @@ export async function POST(req) {
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/billing/checkout POST failed:", err);
     return NextResponse.json({ error: err.message || "Could not start checkout." }, { status: 500 });
   }

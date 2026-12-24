@@ -20,6 +20,7 @@ import * as G from "../../../../../lib/gateway/gateway.js";
 import * as A from "../../../../../lib/gateway/acl.js";
 import * as T from "../../../../../lib/gateway/transfers.js";
 import * as M from "../../../../../lib/gateway/modes.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -63,6 +64,7 @@ async function handle(req, ctx) {
     }
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof G.GatewayError) return json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status);
     console.error("orgs/gateway failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Please try again." }, 500);
   }

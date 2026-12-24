@@ -23,6 +23,7 @@ import { logDocumentActivity } from "../../../../../../lib/document-workflow.js"
 import { supersedeActiveSigningRequests } from "../../../../../../lib/signing-workflow.js";
 import { checkUploadAgainstPlan } from "../../../../../../lib/orgPlans.js";
 import { verifyChunkedRegistration, ChunkedError } from "../../../../../../lib/chunkedStorage.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 const BYTES_PER_MB = 1048576;
 const BYTES_PER_GB = 1073741824;
@@ -150,6 +151,7 @@ export async function POST(req, { params }) {
       version: (previousDoc.version || 1) + 1, documentGroupId: documentGroupId.toString(), supersededSigningRequests: supersededCount,
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/versions POST failed:", err);
     return NextResponse.json({ error: "Could not register the new document version." }, { status: 500 });
   }

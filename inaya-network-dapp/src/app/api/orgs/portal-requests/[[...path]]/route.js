@@ -9,6 +9,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { getSettings } from "../../../../../lib/support/settings.js";
 import { DOWNLOAD_HEADERS } from "../../../../../lib/support/attachments.js";
 import * as PR from "../../../../../lib/support/portalRequests.js";
+import { badInput } from "../../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -33,6 +34,6 @@ async function handle(req, ctx) {
     }
     if (a === "files" && b && method === "GET") { const f = await PR.getFileForDownload({ orgId, requestId: id, fileId: b, viewer: { kind: "staff", membership }, actorEmail: email }); if (!f) return json({ error: "File not found." }, 404); return new NextResponse(f.buffer, { status: 200, headers: DOWNLOAD_HEADERS(f.filename, f.contentType) }); }
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error("orgs/portal-requests failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Please try again." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/portal-requests failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Please try again." }, 500); }
 }
 export const GET = handle, POST = handle, PUT = handle;

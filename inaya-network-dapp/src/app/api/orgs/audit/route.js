@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { requireMembership, canManageOrg, ensureOrgIndexes } from "../../../../lib/orgs.js";
 import { listAuditChain, verifyChainIntegrity } from "../../../../lib/auditChain.js";
 import { requirePlanFeature } from "../../../../lib/planGates.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export async function GET(req) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/audit GET failed:", err);
     return NextResponse.json({ error: "Could not load the audit trail." }, { status: 500 });
   }

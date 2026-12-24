@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { createSalesOrder, serializeSalesOrder, SALES_ORDER_STATES } from "../../../../../lib/sales-orders.js";
 import { allowedLocation, denyLocation, scopeFilter } from "../../../../../lib/workforce/scope.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -36,6 +37,7 @@ export async function GET(req) {
     const warehouse = new Map(allWarehouses.map((w) => [w._id.toString(), w.name]));
     return NextResponse.json({ orders: orders.map((o) => serializeSalesOrder(o, { customer: customer.get(o.contactId.toString()), warehouse: warehouse.get(o.warehouseId.toString()) })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sales/orders GET failed:", err);
     return NextResponse.json({ error: "Could not fetch sales orders." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result.order);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sales/orders POST failed:", err);
     return NextResponse.json({ error: "Could not create the sales order." }, { status: 500 });
   }

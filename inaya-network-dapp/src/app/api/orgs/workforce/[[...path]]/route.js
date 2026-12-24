@@ -18,6 +18,7 @@ import * as T from "../../../../../lib/workforce/time.js";
 import * as O from "../../../../../lib/workforce/offers.js";
 import * as C from "../../../../../lib/workforce/commissions.js";
 import * as A from "../../../../../lib/workforce/analytics.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -54,7 +55,7 @@ export async function GET(req, { params }) {
     if (path === "reports") return out(await A.workforceReport({ ...b, from: q("from"), to: q("to"), locationId: q("locationId") || null }));
     if (path === "brief") return out(await A.operationsBrief({ ...b, locationId: q("locationId"), date: q("date") }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("workforce GET failed:", e); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("workforce GET failed:", e); return json({ error: "Something went wrong." }, 500); }
 }
 
 export async function POST(req, { params }) {
@@ -86,7 +87,7 @@ export async function POST(req, { params }) {
     if (path === "incidents") return out(await C.reportIncident({ ...b, input: body }));
     if (seg[0] === "incidents" && seg[1] && seg[2] === "resolve") return out(await C.resolveIncident({ ...b, id: seg[1], resolution: body.resolution }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("workforce POST failed:", e); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("workforce POST failed:", e); return json({ error: "Something went wrong." }, 500); }
 }
 
 export async function PUT(req, { params }) {
@@ -97,5 +98,5 @@ export async function PUT(req, { params }) {
     if (path === "users") return out(await S.updateUser({ ...b, email: body.email, input: body }));
     if (path === "time/settings") return out(await T.setTimeSettings({ ...b, input: body }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("workforce PUT failed:", e); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("workforce PUT failed:", e); return json({ error: "Something went wrong." }, 500); }
 }

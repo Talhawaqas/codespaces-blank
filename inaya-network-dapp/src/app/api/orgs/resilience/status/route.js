@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getResilienceStatus } from "../../../../../lib/resilience-status.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -20,6 +21,7 @@ export async function GET(req) {
     const result = await getResilienceStatus(orgId);
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/resilience/status GET failed:", err);
     return NextResponse.json({ error: "Could not load resilience status." }, { status: 500 });
   }

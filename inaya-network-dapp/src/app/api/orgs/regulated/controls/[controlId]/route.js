@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../lib/industry-config.js";
 import { updateControl, linkControlToRequirement } from "../../../../../../lib/compliance-controls.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serialize(c) {
   return {
@@ -42,6 +43,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ control: serialize(result.control) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/controls/[controlId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update control." }, { status: 500 });
   }

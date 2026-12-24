@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { checkRateLimit } from "../../../../../lib/rateLimit.js";
 import { agentUpload } from "../../../../../lib/support/agentApi.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const MAX = 4 * 1024 * 1024 + 4096;
@@ -25,5 +26,5 @@ export async function POST(req) {
     const r = await agentUpload({ orgId, membership: auth.membership, email: auth.session.email, ticketId, messageId: url.searchParams.get("messageId") || null, internal: url.searchParams.get("internal") === "1", file: { filename: f.name, buffer: Buffer.from(await f.arrayBuffer()) } });
     if (r.error) return NextResponse.json({ error: r.error, reasonCode: r.reasonCode }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("support upload failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("support upload failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

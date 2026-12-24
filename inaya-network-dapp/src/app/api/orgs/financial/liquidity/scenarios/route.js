@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../lib/industry-config.js";
 import { runLiquidityScenario, listLiquidityScenarios } from "../../../../../../lib/liquidity-management.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serialize(s) {
   return { id: s._id.toString(), scenarioType: s.scenarioType, totalValue: s.totalValue, liquidWithin7Days: s.liquidWithin7Days, liquidWithin30Days: s.liquidWithin30Days, assumptions: s.assumptions, dataTimestamp: s.dataTimestamp };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const scenarios = await listLiquidityScenarios(orgId, fundId);
     return NextResponse.json({ scenarios: scenarios.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/liquidity/scenarios GET failed:", err);
     return NextResponse.json({ error: "Could not fetch liquidity scenarios." }, { status: 500 });
   }
@@ -51,6 +53,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ scenario: serialize(result.scenario) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/liquidity/scenarios POST failed:", err);
     return NextResponse.json({ error: "Could not run liquidity scenario." }, { status: 500 });
   }

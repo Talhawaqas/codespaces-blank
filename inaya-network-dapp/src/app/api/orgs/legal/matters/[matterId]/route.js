@@ -14,6 +14,7 @@ import { getAccessibleScope } from "../../../../../../lib/document-permissions.j
 import { getMatterWorkspace } from "../../../../../../lib/legal-matter-workflow.js";
 import { listDeadlinesForMatter } from "../../../../../../lib/legal-calendar.js";
 import { listEvidenceForMatter } from "../../../../../../lib/legal-evidence.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -51,6 +52,7 @@ export async function GET(req, { params }) {
       evidence: evidence.map((e) => ({ id: e._id.toString(), source: e.source, custodian: e.custodian, description: e.description })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/matters/[matterId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch matter workspace." }, { status: 500 });
   }

@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createLegalHold, acknowledgeLegalHold, recordHoldException, releaseLegalHold, listLegalHolds } from "../../../../../lib/legal-hold-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(h) {
   return { id: h._id.toString(), scope: h.scope, matterId: h.matterId?.toString() || null, status: h.status, reason: h.reason, createdAt: h.createdAt };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const holds = await listLegalHolds(orgId, { status });
     return NextResponse.json({ holds: holds.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/holds GET failed:", err);
     return NextResponse.json({ error: "Could not fetch legal holds." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ hold: serialize(result.hold) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/holds POST failed:", err);
     return NextResponse.json({ error: "Could not create legal hold." }, { status: 500 });
   }
@@ -81,6 +84,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ hold: serialize(result.hold) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/holds PATCH failed:", err);
     return NextResponse.json({ error: "Could not update legal hold." }, { status: 500 });
   }

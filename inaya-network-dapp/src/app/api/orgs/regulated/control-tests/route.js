@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { recordControlTest, listControlTests } from "../../../../../lib/control-testing.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeTest(t) {
   return { id: t._id.toString(), controlId: t.controlId.toString(), method: t.method, result: t.result, testerEmail: t.testerEmail, testedAt: t.testedAt, findingId: t.findingId?.toString() || null };
@@ -31,6 +32,7 @@ export async function GET(req) {
     const tests = await listControlTests(orgId, { controlId: searchParams.get("controlId") || undefined });
     return NextResponse.json({ tests: tests.map(serializeTest) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/control-tests GET failed:", err);
     return NextResponse.json({ error: "Could not fetch control tests." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req) {
     if (outcome.error) return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     return NextResponse.json({ test: serializeTest(outcome.test), finding: outcome.finding ? serializeFinding(outcome.finding) : null });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/control-tests POST failed:", err);
     return NextResponse.json({ error: "Could not record control test." }, { status: 500 });
   }

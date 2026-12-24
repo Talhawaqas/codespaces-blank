@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createEntity, listEntities } from "../../../../../lib/corporate-entities.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(e) {
   return { id: e._id.toString(), name: e.name, jurisdiction: e.jurisdiction, entityType: e.entityType, filingCount: e.annualFilings?.length || 0 };
@@ -27,6 +28,7 @@ export async function GET(req) {
     const entities = await listEntities(orgId);
     return NextResponse.json({ entities: entities.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/entities GET failed:", err);
     return NextResponse.json({ error: "Could not fetch corporate entities." }, { status: 500 });
   }
@@ -48,6 +50,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ entity: serialize(result.entity) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/entities POST failed:", err);
     return NextResponse.json({ error: "Could not create corporate entity." }, { status: 500 });
   }

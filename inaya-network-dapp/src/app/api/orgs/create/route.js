@@ -32,6 +32,7 @@ import { sendMagicLinkEmail } from "../../../../lib/email.js";
 import { assessRisk } from "../../../../lib/fraudRisk.js";
 import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
 import { ORG_VERTICALS } from "../../../../lib/industry-config.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -138,15 +139,15 @@ export async function POST(req) {
     const loginUrl = `${origin}/api/orgs/login/consume?token=${token}`;
     const emailResult = await sendMagicLinkEmail({ to: ownerEmail, url: loginUrl, purpose: "login" });
 
-    // Only fall back to returning the link when we couldn't actually email it —
-    // otherwise someone creating an org under an email they don't own would get
-    // a working login link for it handed straight back to them.
+    // SECURITY (24 Dec 2026): the link is NEVER returned in production, as in login/request. Anyone can type any email
+    // here, so handing the link back when an email can't be sent would sign them in as that person. Local development only.
     return NextResponse.json({
       orgId: orgId.toString(),
       emailSent: emailResult.sent,
-      ...(emailResult.sent ? {} : { loginUrl }),
+      ...(emailResult.sent || process.env.NODE_ENV === "production" ? {} : { loginUrl }),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/create failed:", err);
     return NextResponse.json({ error: "Could not create the company." }, { status: 500 });
   }

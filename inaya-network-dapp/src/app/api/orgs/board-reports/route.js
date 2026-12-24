@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { draftBoardReport, listBoardReports } from "../../../../lib/board-reporting.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(r) {
   return { id: r._id.toString(), status: r.status, vertical: r.vertical, sections: r.sections, draftedByEmail: r.draftedByEmail, draftedAt: r.draftedAt, publishedByEmail: r.publishedByEmail, publishedAt: r.publishedAt };
@@ -23,6 +24,7 @@ export async function GET(req) {
     const reports = await listBoardReports(orgId, { status: searchParams.get("status") || undefined });
     return NextResponse.json({ reports: reports.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/board-reports GET failed:", err);
     return NextResponse.json({ error: "Could not fetch board reports." }, { status: 500 });
   }
@@ -42,6 +44,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ report: serialize(result.report) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/board-reports POST failed:", err);
     return NextResponse.json({ error: "Could not draft a board report." }, { status: 500 });
   }

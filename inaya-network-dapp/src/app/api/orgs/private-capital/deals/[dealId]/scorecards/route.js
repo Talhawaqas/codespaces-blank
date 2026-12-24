@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { submitScorecard, listScorecards } from "../../../../../../../lib/deal-pipeline.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(s) {
   return { id: s._id.toString(), version: s.version, scores: s.scores, rationale: s.rationale, weightedScore: s.weightedScore, evaluatorEmail: s.evaluatorEmail, evaluatedAt: s.evaluatedAt };
@@ -30,6 +31,7 @@ export async function GET(req, { params }) {
     const scorecards = await listScorecards(orgId, dealId);
     return NextResponse.json({ scorecards: scorecards.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals/[dealId]/scorecards GET failed:", err);
     return NextResponse.json({ error: "Could not fetch scorecards." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ scorecard: serialize(result.scorecard) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals/[dealId]/scorecards POST failed:", err);
     return NextResponse.json({ error: "Could not submit scorecard." }, { status: 500 });
   }

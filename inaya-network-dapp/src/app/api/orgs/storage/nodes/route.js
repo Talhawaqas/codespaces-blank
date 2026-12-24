@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageStorage, canAccessStorage } from "../../../../../lib/orgs.js";
 import { registerOrgStorageNode, listOrgStorageNodes } from "../../../../../lib/storage-manager.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(n) {
   return {
@@ -31,6 +32,7 @@ export async function GET(req) {
     const nodes = await listOrgStorageNodes(orgId);
     return NextResponse.json({ nodes: nodes.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/nodes GET failed:", err);
     return NextResponse.json({ error: "Could not fetch storage nodes." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ nodeId: result.nodeId.toString() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/nodes POST failed:", err);
     return NextResponse.json({ error: "Could not register the storage node." }, { status: 500 });
   }

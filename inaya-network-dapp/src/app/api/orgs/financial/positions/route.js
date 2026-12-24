@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { ingestPosition, updatePositionMarketValue, listPositions } from "../../../../../lib/portfolio-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(p) {
   return {
@@ -34,6 +35,7 @@ export async function GET(req) {
     const positions = await listPositions(orgId, { portfolioId: searchParams.get("portfolioId") || undefined });
     return NextResponse.json({ positions: positions.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/positions GET failed:", err);
     return NextResponse.json({ error: "Could not fetch positions." }, { status: 500 });
   }
@@ -56,6 +58,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ position: serialize(result.position) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/positions POST failed:", err);
     return NextResponse.json({ error: "Could not ingest position." }, { status: 500 });
   }
@@ -77,6 +80,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ position: serialize(result.position) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/positions PATCH failed:", err);
     return NextResponse.json({ error: "Could not update position." }, { status: 500 });
   }

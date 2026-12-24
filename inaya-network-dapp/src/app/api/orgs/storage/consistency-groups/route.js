@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { createConsistencyGroup, listConsistencyGroups } from "../../../../../lib/storageSnapshots.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -21,6 +22,7 @@ export async function GET(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/consistency-groups GET failed:", err);
     return NextResponse.json({ error: "Could not list consistency groups." }, { status: 500 });
   }
@@ -40,6 +42,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/consistency-groups POST failed:", err);
     return NextResponse.json({ error: "Could not create consistency group." }, { status: 500 });
   }

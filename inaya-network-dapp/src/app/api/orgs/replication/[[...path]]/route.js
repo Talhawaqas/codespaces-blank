@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import * as H from "../../../../../lib/ha/replication.js";
+import { badInput } from "../../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const json = (d, s = 200, h = {}) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store", ...h } });
@@ -22,6 +23,7 @@ async function handle(req, ctx) {
     if (a === "evidence" && method === "GET") { const pkg = await H.evidencePackage(base); return json(pkg, 200, { "Content-Disposition": `attachment; filename="replication-evidence-${pkg.generatedAt.slice(0, 10)}.json"` }); }
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof H.HaError) return json({ error: err.message }, err.status);
     console.error("orgs/replication failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Please try again." }, 500);
   }

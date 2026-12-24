@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createDeadline, confirmDeadline, listDeadlinesForMatter } from "../../../../../lib/legal-calendar.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(d) {
   return { id: d._id.toString(), description: d.description, dueAt: d.dueAt, jurisdiction: d.jurisdiction, court: d.court, confidence: d.confidence, manualConfirmation: d.manualConfirmation, source: d.source };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const deadlines = await listDeadlinesForMatter(orgId, matterId);
     return NextResponse.json({ deadlines: deadlines.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/deadlines GET failed:", err);
     return NextResponse.json({ error: "Could not fetch deadlines." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ deadline: serialize(result.deadline) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/deadlines POST failed:", err);
     return NextResponse.json({ error: "Could not create deadline." }, { status: 500 });
   }
@@ -71,6 +74,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ deadline: serialize(result.deadline) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/deadlines PATCH failed:", err);
     return NextResponse.json({ error: "Could not confirm deadline." }, { status: 500 });
   }

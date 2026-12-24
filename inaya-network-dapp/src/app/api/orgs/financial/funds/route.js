@@ -8,6 +8,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { createFund, updateFundStatus } from "../../../../../lib/fund-registry.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(f) {
   return {
@@ -34,6 +35,7 @@ export async function GET(req) {
     const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
     return NextResponse.json({ funds: scope.visibleFunds.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/funds GET failed:", err);
     return NextResponse.json({ error: "Could not fetch funds." }, { status: 500 });
   }
@@ -56,6 +58,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ fund: serialize(result.fund) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/funds POST failed:", err);
     return NextResponse.json({ error: "Could not register fund." }, { status: 500 });
   }
@@ -77,6 +80,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ fund: serialize(result.fund) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/funds PATCH failed:", err);
     return NextResponse.json({ error: "Could not update fund." }, { status: 500 });
   }

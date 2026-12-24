@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { requestElevation, grantBreakGlass, listSessions } from "../../../../lib/privileged-access.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(s) {
   return {
@@ -28,6 +29,7 @@ export async function GET(req) {
     const sessions = await listSessions(orgId, { status: searchParams.get("status") || undefined, grantType: searchParams.get("grantType") || undefined });
     return NextResponse.json({ sessions: sessions.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/privileged-sessions GET failed:", err);
     return NextResponse.json({ error: "Could not fetch privileged sessions." }, { status: 500 });
   }
@@ -49,6 +51,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ session: serialize(result.session) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/privileged-sessions POST failed:", err);
     return NextResponse.json({ error: "Could not create privileged session." }, { status: 500 });
   }

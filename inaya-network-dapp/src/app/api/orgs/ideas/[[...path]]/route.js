@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { submitIdea, listIdeas, voteIdea } from "../../../../../lib/workspaceIdeas.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -17,7 +18,7 @@ async function ctx(req, orgId) {
 }
 export async function GET(req) {
   try { const orgId = new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error; return out(await listIdeas({ orgId, email: c.email })); }
-  catch (e) { console.error("ideas GET failed:", e); return json({ error: "Could not load ideas." }, 500); }
+  catch (e) { const bad = badInput(e); if (bad) return bad; console.error("ideas GET failed:", e); return json({ error: "Could not load ideas." }, 500); }
 }
 export async function POST(req, { params }) {
   params = await params; const seg = params.path || [];
@@ -26,5 +27,5 @@ export async function POST(req, { params }) {
     if (!seg.length) return out(await submitIdea({ orgId: body.orgId, orgName: c.membership.orgName, email: c.email, input: body }));
     if (seg[1] === "vote") return out(await voteIdea({ orgId: body.orgId, email: c.email, id: seg[0], on: body.on !== false }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("ideas POST failed:", e); return json({ error: "Could not save." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("ideas POST failed:", e); return json({ error: "Could not save." }, 500); }
 }

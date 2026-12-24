@@ -11,6 +11,7 @@ import { getOrgPlan, getOrgUsage, PLANS, PLAN_ORDER } from "../../../../lib/orgP
 import { pricingRegion, toPkPlan } from "../../../../lib/pkPricing.js";
 import { currencyOfRegion, toIntlPlan } from "../../../../lib/regionalPricing.js";
 import { ADD_ON_PLANS, addOnForPlan } from "../../../../lib/addOns.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const BYTES_PER_GB = 1073741824;
 
@@ -92,6 +93,7 @@ export async function GET(req) {
       }).map((p) => (region === "PK" ? toPkPlan(p) : ["EU", "GB"].includes(region) ? toIntlPlan(p, currencyOfRegion(region)) : { ...p, currency: "USD", paymentMethod: "card" })).filter(Boolean),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/billing GET failed:", err);
     return NextResponse.json({ error: "Could not fetch billing info." }, { status: 500 });
   }

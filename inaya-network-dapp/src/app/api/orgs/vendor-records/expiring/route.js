@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { listExpiringVendorItems } from "../../../../../lib/vendor-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req) {
     const expiring = await listExpiringVendorItems(orgId, { withinDays });
     return NextResponse.json({ expiring });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/vendor-records/expiring GET failed:", err);
     return NextResponse.json({ error: "Could not fetch expiring vendor items." }, { status: 500 });
   }

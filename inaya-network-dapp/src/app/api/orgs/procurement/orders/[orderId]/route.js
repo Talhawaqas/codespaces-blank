@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../lib/orgs.js";
 import { logOrgActivity } from "../../../../../../lib/org-activity-log.js";
 import { computePoTotals, validatePoExtras } from "../../../../../../lib/purchase-order-totals.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 const DELIVERY_DATE_LOCKED = ["RECEIVED", "REJECTED", "CANCELLED"];
 
@@ -51,6 +52,7 @@ export async function GET(req, { params }) {
 
     return NextResponse.json(serializeOrder(po));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders/[orderId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the purchase order." }, { status: 500 });
   }
@@ -99,6 +101,7 @@ export async function PATCH(req, { params }) {
     });
     return NextResponse.json(serializeOrder(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders/[orderId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the purchase order." }, { status: 500 });
   }
@@ -125,6 +128,7 @@ export async function DELETE(req, { params }) {
     await purchaseOrders.updateOne({ _id: po._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders/[orderId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the purchase order." }, { status: 500 });
   }

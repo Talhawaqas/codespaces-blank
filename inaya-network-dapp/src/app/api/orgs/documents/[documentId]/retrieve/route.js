@@ -24,6 +24,7 @@ import { requireDocumentAccess } from "../../../../../../lib/document-permission
 import { getOrgProfile } from "../../../../../../lib/industry-config.js";
 import { logGovernmentDocumentRead } from "../../../../../../lib/government-audit.js";
 import { chunkedForReader } from "../../../../../../lib/chunkedStorage.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -65,6 +66,7 @@ export async function GET(req, { params }) {
       chunked: await chunkedForReader(access.doc),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/retrieve failed:", err);
     return NextResponse.json({ error: "Could not retrieve the document." }, { status: 500 });
   }

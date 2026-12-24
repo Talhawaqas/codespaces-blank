@@ -8,6 +8,7 @@ import {
   getDataRoom, getRoomAccessLog, closeDataRoom,
   addDocumentToRoom, removeDocumentFromRoom, inviteExternalUser, revokeRoomAccess,
 } from "../../../../../lib/external-data-room.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -33,6 +34,7 @@ export async function GET(req, { params }) {
       accessLog: accessLog.map((a) => ({ externalEmail: a.externalEmail, action: a.action, documentId: a.documentId ? a.documentId.toString() : null, accessedAt: a.accessedAt })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-rooms/[roomId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the data room." }, { status: 500 });
   }
@@ -63,6 +65,7 @@ export async function PATCH(req, { params }) {
     if (result.room) return NextResponse.json({ room: { id: result.room._id.toString(), documentIds: (result.room.documentIds || []).map((id) => id.toString()), closedAt: result.room.closedAt } });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-rooms/[roomId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the data room." }, { status: 500 });
   }

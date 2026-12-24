@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createFundraisingProspect, transitionProspect, listFundraisingProspects } from "../../../../../lib/fundraising.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(p) {
   return { id: p._id.toString(), fundId: p.fundId.toString(), legalName: p.legalName, targetCommitment: p.targetCommitment, source: p.source, communications: p.communications, convertedInvestorId: p.convertedInvestorId?.toString() || null, stage: p.stage };
@@ -30,6 +31,7 @@ export async function GET(req) {
     const prospects = await listFundraisingProspects(orgId, fundId, { stage: searchParams.get("stage") || undefined });
     return NextResponse.json({ prospects: prospects.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/fundraising GET failed:", err);
     return NextResponse.json({ error: "Could not fetch fundraising prospects." }, { status: 500 });
   }
@@ -52,6 +54,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ prospect: serialize(result.prospect) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/fundraising POST failed:", err);
     return NextResponse.json({ error: "Could not create fundraising prospect." }, { status: 500 });
   }
@@ -73,6 +76,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ prospect: serialize(result.prospect) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/fundraising PATCH failed:", err);
     return NextResponse.json({ error: "Could not update fundraising prospect." }, { status: 500 });
   }

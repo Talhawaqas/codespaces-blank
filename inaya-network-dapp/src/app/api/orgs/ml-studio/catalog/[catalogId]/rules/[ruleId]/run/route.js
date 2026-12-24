@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../../../lib/orgs.js";
 import { runRule } from "../../../../../../../../../lib/mlStudio/dataQuality.js";
+import { badInput } from "../../../../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -16,5 +17,5 @@ export async function POST(req, ctx) {
     const r = await runRule({ orgId, membership: auth.membership, actorEmail: auth.session.email, ruleId });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("ml-studio rule run failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio rule run failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
