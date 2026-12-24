@@ -58,3 +58,14 @@ test("a large answer is packed, complete, and a small one goes out as before", a
   const small = await bigJson(ask({ "accept-encoding": "gzip" }), { a: 1 }); assert.equal(small.headers.get("content-encoding"), null); assert.deepEqual(await small.json(), { a: 1 });
 });
 test("an unreadable upload gets a clear message", () => { assert.match(badInputMessage(new TypeError("Failed to parse body as FormData.")), /upload/); });
+test("the company download holds every record, past 50,000 of one kind, with secrets removed, and opens as a normal ZIP", async () => {
+  const { buildOrgDataExport } = await import("../src/lib/orgDataExport.js"); const { execFileSync } = await import("node:child_process"); const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import("node:fs"); const { tmpdir } = await import("node:os"); const { join } = await import("node:path");
+  const o = new ObjectId(); const dir = mkdtempSync(join(tmpdir(), "inaya-years-"));
+  try {
+    for (let i = 0; i < 53; i++) await col.stockMovements.insertMany(Array.from({ length: 1000 }, (_, k) => ({ orgId: o, type: "IN", quantity: i * 1000 + k, note: "چاول", apiToken: "hide-me", createdAt: now })));
+    const out = await buildOrgDataExport(String(o)); assert.equal(out.records, 53000); assert.equal(out.collections, 1);
+    writeFileSync(join(dir, "a.zip"), out.buffer); execFileSync("unzip", ["-q", join(dir, "a.zip"), "-d", dir]); // unzip checks every checksum
+    const rows = JSON.parse(readFileSync(join(dir, "records", "stock_movements.json"), "utf8")); assert.equal(rows.length, 53000);
+    assert.equal(new Set(rows.map((r) => r.quantity)).size, 53000); assert.equal(rows[0].note, "چاول"); assert.equal(rows[0].apiToken, "[removed]"); assert.ok(readFileSync(join(dir, "README.txt"), "utf8").includes("records/<name>.json"));
+  } finally { rmSync(dir, { recursive: true, force: true }); await col.stockMovements.deleteMany({ orgId: o }); }
+});

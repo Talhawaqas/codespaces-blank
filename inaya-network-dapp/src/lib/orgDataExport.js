@@ -11,6 +11,7 @@ import { BSON } from "mongodb";
 import { connectToDatabase } from "./mongodb.js";
 import { toObjectId } from "./orgs.js";
 import { zip } from "./bookkeeper/exportFormats.js";
+import { createDeflateRaw, crc32 } from "node:zlib";
 
 const { EJSON } = BSON;
 
@@ -43,48 +44,42 @@ function sanitizeCollection(name, docs) {
   return docs;
 }
 
-/** Every record the company owns, as ZIP entries: records/<collection>.json plus company.json. */
+// One kind of record as a ZIP entry, read and packed a piece at a time: a company with years of records is never cut
+// short and never has to fit in memory unpacked. One record per line, still one standard JSON array.
+const PIECE = 256 * 1024;
+async function packCollection(db, name, filter) {
+  const gz = createDeflateRaw({ level: 5 }); const parts = []; let crc = 0, size = 0, records = 0, text = "";
+  const done = new Promise((ok, no) => { gz.on("data", (d) => parts.push(d)); gz.on("end", ok); gz.on("error", no); });
+  done.catch(() => {}); // reported by the await below
+  const flush = async () => { if (!text) return; const b = Buffer.from(text, "utf8"); text = ""; crc = crc32(b, crc); size += b.length; if (!gz.write(b)) await new Promise((ok, no) => { gz.once("drain", ok); gz.once("error", no); }); };
+  try {
+    for await (const doc of db.collection(name).find(filter).batchSize(1000)) {
+      const [kept] = sanitizeCollection(name, [doc]); if (!kept) continue;
+      text += `${records ? "," : "["}\n${EJSON.stringify(redact(kept), { relaxed: true })}`; records++;
+      if (text.length > PIECE) await flush();
+    }
+    if (!records) { gz.destroy(); return null; }
+    text += "\n]\n"; await flush(); gz.end(); await done;
+  } catch (e) { gz.destroy(); throw e; }
+  return { name: `records/${name}.json`, packed: Buffer.concat(parts), crc, size, records };
+}
+
+/** Every record the company owns, as ZIP entries: records/<collection>.json plus company.json. A read that fails fails the export: a copy with something missing must never look complete. */
 export async function collectOrgRecordFiles(orgId) {
   const { db } = await connectToDatabase();
   const oid = toObjectId(orgId);
   const filter = { $or: [{ orgId: oid }, { orgId: String(orgId) }] };
-  const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !SKIP_COLLECTION.test(n)).sort();
+  const names = (await db.listCollections({ type: "collection" }, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !SKIP_COLLECTION.test(n)).sort();
   const org = await db.collection("orgs").findOne({ _id: oid });
-  const found = await pool(names, 16, async (name) => {
-    const docs = await db.collection(name).find(filter).limit(50000).toArray().catch(() => []);
-    const kept = sanitizeCollection(name, docs);
-    return kept.length ? { name, docs: kept } : null;
-  });
-  const files = [{ name: "company.json", data: EJSON.stringify(redact(org || { _id: oid }), null, 2, { relaxed: true }) }];
-  let records = 0;
-  for (const f of found.filter(Boolean)) {
-    records += f.docs.length;
-    files.push({ name: `records/${f.name}.json`, data: EJSON.stringify(f.docs.map((d) => redact(d)), null, 2, { relaxed: true }) });
-  }
-  return { org, files, records, collections: files.length - 1 };
+  const found = (await pool(names, 8, (name) => packCollection(db, name, filter))).filter(Boolean);
+  const company = { name: "company.json", data: EJSON.stringify(redact(org || { _id: oid }), null, 2, { relaxed: true }) };
+  return { org, files: [company, ...found], records: found.reduce((n, f) => n + f.records, 0), collections: found.length };
 }
 
 /** Builds the ZIP. Returns { buffer, filename, collections, records }. */
 export async function buildOrgDataExport(orgId) {
-  const { db } = await connectToDatabase();
-  const oid = toObjectId(orgId);
-  const filter = { $or: [{ orgId: oid }, { orgId: String(orgId) }] };
-  const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).filter((n) => !SKIP_COLLECTION.test(n)).sort();
-
-  const org = await db.collection("orgs").findOne({ _id: oid });
-  const found = await pool(names, 16, async (name) => {
-    const docs = sanitizeCollection(name, await db.collection(name).find(filter).limit(50000).toArray().catch(() => []));
-    return docs.length ? { name, docs } : null;
-  });
-
-  const files = [];
-  let records = 0;
-  for (const f of found.filter(Boolean)) {
-    records += f.docs.length;
-    files.push({ name: `records/${f.name}.json`, data: EJSON.stringify(f.docs.map((d) => redact(d)), null, 2, { relaxed: true }) });
-  }
+  const { org, files, records } = await collectOrgRecordFiles(orgId);
   const exportedAt = new Date().toISOString();
-  files.unshift({ name: "company.json", data: EJSON.stringify(redact(org || { _id: oid }), null, 2, { relaxed: true }) });
   files.unshift({
     name: "README.txt",
     data: [

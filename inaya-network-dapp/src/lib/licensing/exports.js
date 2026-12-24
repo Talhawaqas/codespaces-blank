@@ -61,6 +61,7 @@ export async function buildCompanyExportZip(orgId, { now = new Date(), fileBytes
   const included = []; const notIncluded = []; let bytes = 0;
   for (const o of objects) {
     const path = `files/${safePath(o.bucket)}/${safePath(o.key)}`;
+    if (files.length > 60000) { notIncluded.push({ path, sizeBytes: o.sizeBytes, reason: "one ZIP holds at most 60,000 files: download it with your S3 / Azure tools or ask Inaya support" }); continue; }
     if (bytes + o.sizeBytes > fileBytesCap) { notIncluded.push({ path, sizeBytes: o.sizeBytes, reason: "over the export size limit: download it with your S3 / Azure tools or ask Inaya support" }); continue; }
     try { const buf = await o.read(); files.push({ name: path, data: buf }); bytes += buf.length; included.push({ path, sizeBytes: buf.length, contentType: o.contentType }); }
     catch (e) { notIncluded.push({ path, sizeBytes: o.sizeBytes, reason: "could not be read from storage right now; try the export again" }); }
