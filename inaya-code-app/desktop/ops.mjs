@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProject, PrivateError } from "../src/client.js";
+import { doneText, importer, importText } from "../src/importer.js";
 import { companies, connect, disconnect, home, parseUrl, session } from "../src/store.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url)); const BIG = 20 * 1024 * 1024;
@@ -16,6 +17,7 @@ export function installLaunchers({ exe = process.env.APPIMAGE || process.execPat
   const app = path.join(home(), "app", version); mkdirSync(binDir(), { recursive: true, mode: 0o700 }); for (const d of ["src", "bin"]) { mkdirSync(path.join(app, d), { recursive: true }); for (const f of readdirSync(path.join(root, d))) writeFileSync(path.join(app, d, f), readFileSync(path.join(root, d, f))); }
   writeFileSync(path.join(app, "package.json"), '{"type":"module"}'); // plain copies: git can't read inside the packaged app
   for (const n of ["git-remote-inaya", "inaya-code-lfs", "inaya-code"]) { const f = path.join(binDir(), n); writeFileSync(f, `#!/bin/sh\n${asNode ? "ELECTRON_RUN_AS_NODE=1\nexport ELECTRON_RUN_AS_NODE\n" : ""}INAYA_CODE_BIN="${sh(binDir())}"\nexport INAYA_CODE_BIN\nexec "${sh(exe)}" "${sh(path.join(app, "bin", `${n}.mjs`))}" "$@"\n`); chmodSync(f, 0o755); }
+  writeFileSync(path.join(binDir(), "launch.json"), JSON.stringify({ exe, script: path.join(app, "bin", "inaya-code.mjs"), asNode })); // for the VS Code extension, which starts programs without a shell
   if (process.platform === "win32") writeFileSync(path.join(binDir(), "inaya-code.cmd"), `@echo off\r\n${asNode ? "set ELECTRON_RUN_AS_NODE=1\r\n" : ""}"${exe}" "${path.join(app, "bin", "inaya-code.mjs")}" %*\r\n`);
 }
 const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") || "PATH";
@@ -62,11 +64,17 @@ async function saveAll(cwd, slug, message) {
 }
 export async function send({ folder, slug, message }) {
   if ((await state(folder)).conflicts) throw new PrivateError("Some files have changes from two people in the same place. Open them, choose what to keep, then send again."); await saveAll(folder, slug, message);
-  const remote = await remoteOf(folder); await run(["push", "-u", remote, "HEAD"], { cwd: folder }); return state(folder);
+  const remote = await remoteOf(folder); try { await run(["push", "-u", remote, "HEAD"], { cwd: folder }); return state(folder); } catch (e) { if (!/this branch is protected/.test(e.message)) throw e; }
+  // The main branch only changes through a review: the work goes out on a branch of its own, and the main branch here goes back to what everybody has.
+  const { branch } = await state(folder); const day = new Date().toISOString().slice(0, 10); let mine; for (let n = 1; ; n++) { mine = `changes-${day}${n > 1 ? `-${n}` : ""}`; if (!(await run(["rev-parse", "--verify", "-q", mine], { cwd: folder, soft: true })).ok && !(await run(["rev-parse", "--verify", "-q", `${remote}/${mine}`], { cwd: folder, soft: true })).ok) break; }
+  await run(["switch", "-c", mine], { cwd: folder }); await run(["push", "-u", remote, "HEAD"], { cwd: folder }); await run(["branch", "-f", branch, `${remote}/${branch}`], { cwd: folder, soft: true }); return { ...(await state(folder)), review: { branch: mine, into: branch } };
 }
 const remoteOf = async (cwd) => (await run(["remote", "-v"], { cwd })).match(/^(\S+)\s+inaya:\/\//m)[1];
 export async function latest({ folder, slug }) {
-  const s = await state(folder); if (s.changed) await saveAll(folder, slug, `Saved on ${os.hostname()} before getting the latest`); const remote = await remoteOf(folder); await run(["fetch", remote], { cwd: folder }); const up = `${remote}/${s.branch}`;
+  const s = await state(folder); if (s.changed) await saveAll(folder, slug, `Saved on ${os.hostname()} before getting the latest`); const remote = await remoteOf(folder); await run(["fetch", remote], { cwd: folder });
+  const top = (await run(["ls-remote", "--symref", remote, "HEAD"], { cwd: folder, soft: true })).out.match(/^ref: refs\/heads\/(\S+)\s+HEAD/m)?.[1]; // work that was merged through a review: back to the main branch
+  if (top && top !== s.branch && !(await state(folder)).unsent && (await run(["merge-base", "--is-ancestor", "HEAD", `${remote}/${top}`], { cwd: folder, soft: true })).ok) { await run(["switch", top], { cwd: folder }); await run(["merge", "--ff-only", `${remote}/${top}`], { cwd: folder }); return state(folder); }
+  const up = `${remote}/${s.branch}`;
   if (!(await run(["rev-parse", "--verify", "-q", up], { cwd: folder, soft: true })).ok) return state(folder); const m = await run([...(await who(folder, slug)), "merge", "--no-edit", up], { cwd: folder, soft: true }); const now = await state(folder); if (!m.ok && !now.conflicts) throw plain({}, m.out); return now;
 }
 /** Puts a folder from this computer into a new encrypted project. A folder that already uses git keeps its whole history and its other address. */
@@ -75,6 +83,12 @@ export async function addFolder({ slug, folder, name }) {
   const remotes = (await run(["remote", "-v"], { cwd: folder })); if (/inaya:\/\//.test(remotes)) throw new PrivateError("This folder is already in Inaya Code."); await saveAll(folder, slug, "First version"); if (!(await run(["rev-parse", "HEAD"], { cwd: folder, soft: true })).ok) throw new PrivateError("This folder is empty. Add a file first.");
   await createProject(s.call, s.ring, s.projects, { name }); const remote = /^origin\s/m.test(remotes) ? "inaya" : "origin"; await run(["remote", "add", remote, `inaya://${slug}/${encodeURIComponent(name)}`], { cwd: folder }); await run(["push", "-u", remote, "HEAD"], { cwd: folder }); await run(["push", remote, "--all"], { cwd: folder }); await run(["push", remote, "--tags"], { cwd: folder }); saveFolders([...folders(), folder]); return { folder };
 }
+/** Bringing in a project from another Git service. One at a time; the window asks importState() how far it is. */
+let bringing = null, bringText = "";
+const launch = () => ({ [pathKey]: [binDir(), process.env[pathKey], ...extra].join(path.delimiter), INAYA_CODE_BIN: binDir() });
+export async function importCheck({ slug, from, user, token }) { bringText = "Looking at the project"; bringing = importer({ slug, from, user, token, env: launch(), tell: (t) => { bringText = t; } }); const p = await bringing.check(); return { ...p, text: importText(p) }; }
+export async function importRun({ name }) { if (!bringing) throw new PrivateError("Check the project first."); const r = await bringing.run({ name }); await bringing.clean().catch(() => {}); bringing = null; return { ...r, text: doneText(r) }; }
+export const importState = () => ({ text: bringText }); export const importStop = () => { bringing?.stop(); };
 export const removeFromList = (folder) => saveFolders(folders().filter((f) => f !== folder));
 
 /** Lets git in a terminal or code editor reach Inaya too. Only when the person presses the button. */

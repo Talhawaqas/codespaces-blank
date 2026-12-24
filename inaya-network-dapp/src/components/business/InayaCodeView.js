@@ -47,6 +47,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
   const [done, setDone] = useState("");
+  const wentTo = useRef(false); const link = useMemo(() => { const q = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search); return { project: q.get("project"), item: q.get("item"), kind: q.get("kind") }; }, []); // links from the code editor: only ids, no names
   const [stepUp, setStepUp] = useState(null); // { again } while an authenticator code is needed
 
   const call = useMemo(() => async (action, body = {}) => {
@@ -65,6 +66,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
     setStatus(s);
   }, [call, orgId]);
   useEffect(() => { setOpen(null); setKeys(undefined); load(); }, [load]);
+  useEffect(() => { const p = !wentTo.current && projects.find((x) => x.id === link.project && !x.damaged); if (p) { wentTo.current = true; setOpen(p); } }, [projects, link]);
 
   /** Runs an action; if the server asks for an authenticator code first, asks for it and runs the action again. */
   const act = useCallback(async (fn) => { setError(""); try { return await fn(); } catch (e) { if (e.code === "STEP_UP_REQUIRED") setStepUp({ again: fn }); else setError(e.message); return undefined; } }, []);
@@ -80,7 +82,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
       {stepUp && <StepUp orgId={orgId} onCancel={() => setStepUp(null)} onDone={() => { const { again } = stepUp; setStepUp(null); act(again); }} />}
       {!status.enabled ? (status.canManage ? <Setup {...shared} /> : <EmptyState title="Inaya Code" description="Private code storage for your company. Ask your company owner or an admin to switch it on." />)
         : !keys ? <Unlock {...shared} />
-          : open ? <InayaCodeProject sign={sign} call={call} ring={open.ring} vaultId={status.vaultId} project={open} canDelete={status.canManage} onDelete={async (typed) => { const r = await deleteProject(call, open, typed); setOpen(null); await load(); setDone(r.cleaned ? `"${open.name}" was deleted: its files are gone from our storage and its key was destroyed.` : `"${open.name}" was deleted and its key was destroyed. Some files are still being removed; we keep trying until none are left.`); }} onBack={() => setOpen(null)} onClone={() => { setOpen(null); setTimeout(() => document.getElementById("inaya-code-computer")?.scrollIntoView(), 50); }} />
+          : open ? <InayaCodeProject status={status} reloadStatus={load} sign={sign} call={call} ring={open.ring} vaultId={status.vaultId} project={open} start={open.id === link.project && link.item ? link : null} canDelete={status.canManage} onDelete={async (typed) => { const r = await deleteProject(call, open, typed); setOpen(null); await load(); setDone(r.cleaned ? `"${open.name}" was deleted: its files are gone from our storage and its key was destroyed.` : `"${open.name}" was deleted and its key was destroyed. Some files are still being removed; we keep trying until none are left.`); }} onBack={() => setOpen(null)} onClone={() => { setOpen(null); setTimeout(() => document.getElementById("inaya-code-computer")?.scrollIntoView(), 50); }} />
             : <Home {...shared} sign={sign} keys={keys} projects={projects} onOpen={(p) => { setDone(""); setOpen(p); }} team={team} />}
     </div></Word.Provider>
   );
@@ -169,7 +171,7 @@ function Home({ status, call, act, load, orgId, keys, sign, projects, onOpen, te
           <li key={p.id} className="py-3 flex flex-wrap items-center gap-2 justify-between"><div className="min-w-0"><button type="button" className="font-medium underline text-left break-all" disabled={p.damaged} onClick={() => onOpen(p)}>{p.name}</button>{p.archived && <span className={muted}> (archived, read only)</span>}{p.description && <p className="text-sm break-words">{p.description}</p>}<p className={muted}>{p.savedAt ? `Last saved ${new Date(p.savedAt).toLocaleString()}` : "Nothing saved yet"}</p></div>{status.canManage && <button type="button" className="text-sm underline" disabled={busy} onClick={() => run(async () => { await call("repo.archive", { repoId: p.id, archived: !p.archived }); await load(); })}>{p.archived ? "Restore" : "Archive"}</button>}</li>))}</ul>
         {status.canManage && <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await createProject(call, ring, projects, { name: name.trim(), description: about.trim() }); setName(""); setAbout(""); await load(); }); }}><input className={field} placeholder="Project name" aria-label="Project name" value={name} onChange={(e) => setName(e.target.value)} /><input className={field} placeholder="Description (optional)" aria-label="Description" value={about} onChange={(e) => setAbout(e.target.value)} /><button className={btn} disabled={busy || !name.trim()}>Create project</button></form>}
       </section>
-      <Computer {...kit} />
+      <Computer {...kit} projects={projects} />
       {status.canManage && <People {...kit} team={team} />}
       {status.prices && <InayaCodeStorage status={status} call={call} run={run} busy={busy} load={load} />}
       <Keys {...kit} />
@@ -178,7 +180,8 @@ function Home({ status, call, act, load, orgId, keys, sign, projects, onOpen, te
   );
 }
 
-function Computer({ status, call, run, busy }) {
+function Computer({ status, call, run, busy, projects }) {
+  const [only, setOnly] = useState("");
   const [codes, setCodes] = useState([]); const [made, setMade] = useState(null); const [label, setLabel] = useState(""); const [scope, setScope] = useState("write"); const [days, setDays] = useState(90);
   const refresh = useCallback(async () => { try { setCodes((await call("token.list")).tokens); } catch { /* shown when an action fails */ } }, [call]); useEffect(() => { refresh(); }, [refresh]); const now = new Date().toISOString(); const active = codes.filter((t) => !t.revokedAt && t.expiresAt > now);
   return (
@@ -186,8 +189,8 @@ function Computer({ status, call, run, busy }) {
       <h2 className="font-semibold">Use it on your computer</h2>
       <ol className="text-sm list-decimal pl-5 space-y-1"><li>Get the Inaya Code app for Windows, Mac or Linux from the <a className="underline" href="https://www.inayanetwork.com/download#inaya-code">download page</a>. If you prefer a terminal, there is a command line too.</li><li>Create an access code below and paste it into the app.</li><li>Choose your own backup file and type its password. The app opens it on your computer.</li></ol>
       {made && <div className="rounded-lg border border-amber-400 bg-amber-400/10 p-3 text-sm space-y-2"><p className="font-medium">Copy this access code now. It won&apos;t be shown again.</p><code className="block break-all">{made.token}</code><div className="flex gap-3"><Copy text={made.token} /><button type="button" className="underline" onClick={() => setMade(null)}>Done</button></div><p>It works until {day(made.expiresAt)}. On its own it opens nothing: your backup file is needed too.</p></div>}
-      <div className="flex flex-wrap gap-2"><input className={field} placeholder="Name, e.g. office laptop" aria-label="Name of this computer" value={label} onChange={(e) => setLabel(e.target.value)} /><select className={field} aria-label="Access" value={scope} onChange={(e) => setScope(e.target.value)}><option value="write">Read and write</option><option value="read">Read only</option></select><select className={field} aria-label="Works for" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select><button type="button" className={btn} disabled={busy} onClick={() => run(async () => { setMade(await call("token.create", { label, scope, days })); setLabel(""); await refresh(); })}>Create an access code</button></div>
-      <ul className="divide-y divide-[var(--inaya-overlay-10)]">{active.map((t) => <li key={t.tokenId} className="py-2 flex justify-between gap-2 text-sm"><span>{t.label}: {t.scope === "read" ? "read only" : "read and write"}, until {day(t.expiresAt)}</span><ConfirmButton onConfirm={() => run(async () => { await call("token.revoke", { tokenId: t.tokenId }); await refresh(); })}>Remove</ConfirmButton></li>)}</ul>
+      <div className="flex flex-wrap gap-2"><input className={field} placeholder="Name, e.g. office laptop" aria-label="Name of this computer" value={label} onChange={(e) => setLabel(e.target.value)} /><select className={field} aria-label="Access" value={scope} onChange={(e) => setScope(e.target.value)}><option value="write">Read and write</option><option value="read">Read only</option></select><select className={field} aria-label="Works for" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>{status.reviews && projects.length > 1 && <select className={field} aria-label="Projects" value={only} onChange={(e) => setOnly(e.target.value)}><option value="">All my projects</option>{projects.filter((p) => !p.damaged).map((p) => <option key={p.id} value={p.id}>Only {p.name}</option>)}</select>}<button type="button" className={btn} disabled={busy} onClick={() => run(async () => { setMade(await call("token.create", { label, scope, days, ...(only ? { repos: [only] } : {}) })); setLabel(""); await refresh(); })}>Create an access code</button></div>
+      <ul className="divide-y divide-[var(--inaya-overlay-10)]">{active.map((t) => <li key={t.tokenId} className="py-2 flex justify-between gap-2 text-sm"><span>{t.label}: {t.scope === "read" ? "read only" : "read and write"}{t.repos ? `, only ${t.repos.map((id) => projects.find((p) => p.id === id)?.name || "a project you can't open").join(", ")}` : ""}, until {day(t.expiresAt)}</span><ConfirmButton onConfirm={() => run(async () => { await call("token.revoke", { tokenId: t.tokenId }); await refresh(); })}>Remove</ConfirmButton></li>)}</ul>
     </section>
   );
 }

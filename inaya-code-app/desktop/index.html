@@ -14,6 +14,7 @@
 </header>
 <main>
   <div id="message" class="message" role="status" hidden></div>
+  <button id="importStop" class="secondary" hidden>Stop the import</button>
   <section id="noGit" class="card" hidden>
     <h2>One thing to install first</h2>
     <p>Inaya Code needs Git, a free program that keeps track of versions. Install it, then open Inaya Code again.</p>
@@ -43,6 +44,18 @@
       <b>Add code from this computer</b>
       <p class="muted small">Choose a folder. It becomes a new encrypted project. If the folder already uses Git, its whole history comes along.</p>
       <div class="buttons"><button id="chooseFolder" class="secondary">Choose folder</button><input id="newName" aria-label="Project name" placeholder="Project name" hidden /><button id="addFolder" hidden>Add project</button></div>
+    </div>
+    <div id="importBox" class="here" hidden>
+      <b>Bring a project from GitHub, GitLab or Bitbucket</b>
+      <p class="muted small">All branches, tags, versions, authors and big files come along. The old project is only read, never changed.</p>
+      <div class="grid">
+        <label class="wide"><span>Address of the project</span><input id="importFrom" autocomplete="off" spellcheck="false" placeholder="https://github.com/company/project.git" /></label>
+        <label><span>Access key (only for a private project)</span><input id="importToken" type="password" autocomplete="off" /></label>
+        <label><span>User name (only if they ask for one)</span><input id="importUser" autocomplete="off" spellcheck="false" /></label>
+      </div>
+      <p class="muted small">The key is used on this computer only. It is never saved and never sent to Inaya.</p>
+      <div class="buttons"><button id="importCheck" class="secondary">Check it</button><button id="importFolder" class="secondary">Choose a folder instead</button></div>
+      <div id="importReady" hidden><p id="importText" class="small preline"></p><div class="buttons"><input id="importName" aria-label="Project name" maxlength="63" /><button id="importRun">Import</button></div></div>
     </div>
   </section>
 

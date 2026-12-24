@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import readline from "node:readline";
 import { createProject, readHead } from "../src/client.js";
+import { listItems } from "../src/together.js";
 import { checkCode } from "../src/trust.js";
+import { doneText, importText, importer } from "../src/importer.js";
 import { companies, connect, disconnect, findProject, remember, seen, session, SERVER } from "../src/store.js";
 
 const [cmd, ...rest] = process.argv.slice(2); const flag = (n) => { const i = rest.indexOf(`--${n}`); return i < 0 ? undefined : rest.splice(i, 2)[1]; };
@@ -16,6 +18,10 @@ const HELP = `Inaya Code: your code is encrypted on this computer before it is s
   inaya-code create <name>                        create a project (owner or admin)
   inaya-code clone <project> [folder]             get a project
   inaya-code check <project>                      show who saved the newest version, and its check code
+  inaya-code import <address or folder>           bring a project from GitHub, GitLab, Bitbucket or a folder
+                                                  (private project: put an access key in INAYA_IMPORT_TOKEN,
+                                                  or sign in when git asks; --name <new name>, --user <name>)
+  inaya-code reviews <project>                    open reviews (or: inaya-code issues <project>)
   inaya-code disconnect <company>                 forget the keys on this computer
 
 After that use git as usual: git pull, git commit, git push.
@@ -39,6 +45,15 @@ try {
       console.log({ signed: `Saved by ${who}, signature checked, ${new Date(h.saved.at).toLocaleString()}`, unknown: "Saved with a signing key that your admin hasn't confirmed", unsigned: "The newest version is not signed (saved with an older app)" }[h.saved.state]);
       console.log(`Check code: ${await checkCode(p.id, h.gen, h.hash)}\nIf a colleague sees the same code, you both have the same version.`);
     }
+  }
+  else if (cmd === "reviews" || cmd === "issues") {
+    const json = rest.includes("--json"); const s = await session(which()); const p = findProject(s, rest.find((x) => !x.startsWith("--")) || ""); if (!s.status.reviews) throw new Error("Reviews and issues aren't switched on for your company yet."); const { items, more } = await listItems(s.call, p.ring, p.id, s.trust, { type: cmd === "reviews" ? "review" : "issue", open: true });
+    const list = items.map((x) => ({ id: x.id, n: x.n, title: x.said.title || "(no title)", state: x.state, mine: x.assignees.includes(s.status.memberId), into: String(x.said.into || "").slice(11) })); if (json) console.log(JSON.stringify({ project: p.id, items: list, more })); else if (!list.length) console.log("Nothing open."); else for (const x of list) console.log(`#${x.n}  ${x.title}${x.state === "draft" ? " (draft)" : ""}${x.mine ? " (for you)" : ""}`);
+  }
+  else if (cmd === "import") {
+    const slug = which(); const name = flag("name"); const user = flag("user"); const yes = rest.includes("--yes"); let was = ""; const i = importer({ slug, from: rest.find((x) => !x.startsWith("--")), user, token: process.env.INAYA_IMPORT_TOKEN, ask: true, tell: (t) => { if (t !== was) process.stderr.write(`${was = t}\n`); } }); process.on("SIGINT", () => { i.stop(); });
+    const p = await i.check(); console.log(importText(p)); if (!p.started && !p.canCreate) throw new Error("Only the owner or an admin can create a project."); if (!p.fits) throw new Error("There isn't enough room. Get more storage on the website, then start the import again.");
+    if (!yes && (await ask(`Bring it in as "${name || p.name}"? Type yes: `)).toLowerCase() !== "yes") console.log("Nothing was sent. Start it again whenever you like."); else { const r = await i.run({ name }); await i.clean(); console.log(`${doneText(r)}\nGet it with: inaya-code clone ${r.project}`); }
   }
   else if (cmd === "disconnect") { disconnect(rest[0] || which()); console.log("The keys on this computer were removed. Your backup file still works."); }
   else console.log(HELP);

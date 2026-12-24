@@ -63,17 +63,17 @@ export async function openSaid(ring, repoId, id, sealed, by, trust) {
   catch { return { damaged: true, title: "Can't be opened", text: "", signed: false }; }
 }
 const labels = (l) => [...new Set((l || []).map((x) => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
-const content = ({ title, text, labels: l, milestone, links, source, oid, files }) => ({ title: String(title || "").trim().slice(0, 200), text: String(text || "").slice(0, 40_000), ...(l ? { labels: labels(l) } : {}), ...(milestone ? { milestone: String(milestone).slice(0, 80) } : {}), ...(links?.length ? { links: links.slice(0, 50) } : {}), ...(source ? { source, oid } : {}), ...(files?.length ? { files } : {}) });
+const content = ({ title, text, labels: l, milestone, links, source, oid, base, into, files }) => ({ title: String(title || "").trim().slice(0, 200), text: String(text || "").slice(0, 40_000), ...(l ? { labels: labels(l) } : {}), ...(milestone ? { milestone: String(milestone).slice(0, 80) } : {}), ...(links?.length ? { links: links.slice(0, 50) } : {}), ...(source ? { source, oid, base, into } : {}), ...(files?.length ? { files } : {}) });
 const step = async (ring, repoId, b, oid) => ({ branchId: b.id, from: JSON.parse(b.raw.move.body).to, to: await commitAlias(ring, repoId, oid), v: b.v, prev: await hashOf(b.raw.move) });
 
 export async function createIssue(call, ring, repoId, o, me) { const id = newId(); return call("item.create", { repoId, id, type: "issue", assignees: o.assignees || [], objects: (o.files || []).map((f) => f.id), sealed: await sealSaid(ring, repoId, id, me, content(o)) }); }
 /** Asks for a review: `source` (a branch) should become the protected branch `b`. b's own newest commit must already be in it. */
 export async function createReview(call, ring, repoId, head, b, o, me) {
   const id = newId(); const oid = head.manifest.refs[o.source]; if (!oid) throw new PrivateError("Choose a branch that has saved code.", "NO_BRANCH");
-  return call("item.create", { repoId, id, type: "review", draft: !!o.draft, assignees: o.assignees || [], objects: (o.files || []).map((f) => f.id), review: await step(ring, repoId, b, oid), sealed: await sealSaid(ring, repoId, id, me, content({ ...o, oid })) });
+  return call("item.create", { repoId, id, type: "review", draft: !!o.draft, assignees: o.assignees || [], objects: (o.files || []).map((f) => f.id), review: await step(ring, repoId, b, oid), sealed: await sealSaid(ring, repoId, id, me, content({ ...o, oid, base: b.oid, into: b.ref })) });
 }
 /** The branch behind the review has new commits, or the protected branch moved: the review now asks for the newest version. */
-export async function updateReview(call, ring, repoId, head, b, it, me) { const oid = head.manifest.refs[it.said.source]; if (!oid) throw new PrivateError("The branch of this review no longer exists.", "NO_BRANCH"); return call("review.result", { repoId, id: it.id, rev: it.rev, review: await step(ring, repoId, b, oid), sealed: await sealSaid(ring, repoId, it.id, me, content({ ...it.said, oid })) }); }
+export async function updateReview(call, ring, repoId, head, b, it, me) { const oid = head.manifest.refs[it.said.source]; if (!oid) throw new PrivateError("The branch of this review no longer exists.", "NO_BRANCH"); return call("review.result", { repoId, id: it.id, rev: it.rev, review: await step(ring, repoId, b, oid), sealed: await sealSaid(ring, repoId, it.id, me, content({ ...it.said, oid, base: b.oid, into: b.ref })) }); }
 export async function editItem(call, ring, repoId, it, change, me) { const { state, assignees, ...text } = change; return call("item.edit", { repoId, id: it.id, rev: it.rev, ...(state ? { state } : {}), ...(assignees ? { assignees } : {}), ...(Object.keys(text).length ? { sealed: await sealSaid(ring, repoId, it.id, me, content({ ...it.said, ...text })) } : {}) }); }
 /** o = { text, files?, path?, line?, side?, oid?, replyTo?, resolves? } */
 export async function addNote(call, ring, repoId, it, o, me, mentions = []) { const id = newId(); const { files, ...rest } = o; return call("note.add", { repoId, item: it.id, id, mentions, objects: (files || []).map((f) => f.id), sealed: await sealSaid(ring, repoId, id, me, { ...rest, text: String(o.text || "").slice(0, 40_000), item: it.id, ...(files?.length ? { files } : {}) }) }); }
@@ -88,7 +88,7 @@ export async function openItem(call, ring, repoId, id, trust, branches = []) {
 }
 /** { matches, stale, approvals: [memberId], changes: [memberId], need, ready } for exactly the version this review names. */
 export async function checkReview(ring, repoId, it, trust, b, now = new Date().toISOString()) {
-  const matches = !!it.said.oid && (await commitAlias(ring, repoId, it.said.oid)) === it.review.to; if (!b) return { matches, stale: false, approvals: [], changes: [], need: 0, ready: false };
+  const matches = !!it.said.oid && !!it.said.base && (await commitAlias(ring, repoId, it.said.oid)) === it.review.to && (await commitAlias(ring, repoId, it.said.base)) === it.review.from; if (!b) return { matches, stale: false, approvals: [], changes: [], need: 0, ready: false };
   const s = { ...(await step(ring, repoId, b, it.said.oid || "")), to: it.review.to }; const stale = ["from", "v", "prev"].some((k) => s[k] !== it.review[k]); const approvals = []; const changes = []; const ids = { vaultId: ring.vaultId, repoId };
   for (const d of it.decisions || []) { const a = await readIt("approval", d, ids); if (!a || !fits(a, { ...s, review: it.id }, now) || trust?.people.get(a.by)?.pub !== d.by || trust.people.get(a.by).left || a.by === it.by) continue; if (!a.ok) changes.push(a.by); else if (b.who === "all" || [...trust.managers.values()].includes(d.by)) approvals.push(a.by); }
   return { matches, stale, approvals, changes, need: b.need, ready: matches && !stale && it.state === "open" && !changes.length && approvals.length >= b.need };

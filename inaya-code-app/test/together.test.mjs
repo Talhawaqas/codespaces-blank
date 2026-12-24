@@ -28,10 +28,10 @@ beforeEach(async () => {
 test("two people: change, comment, approval, merge", async () => {
   await protect(); await save(ben, { "refs/heads/fast": oid(2) }); const id = await ask(ben, "refs/heads/fast", { assignees: [cy.id], labels: ["speed", "speed"] });
   let it = await see(cy, id); assert.deepEqual([it.n, it.said.title, it.said.labels, it.said.signed, it.by, it.check.matches, it.check.ready], [1, "Faster start", ["speed"], true, ben.id, true, false]);
-  await assert.rejects(merge(ben, id), code("NEEDS_APPROVAL")); await assert.rejects(decide(ben, id), code("OWN_CHANGE")); await G.addNote(cy.call, cy.project.ring, repoId, it, { text: "Why this number?", path: "a.js", line: 4, side: "+", oid: oid(2) }, cy.me, [ben.id]);
+  await assert.rejects(merge(ben, id), code("NEEDS_APPROVAL")); await assert.rejects(decide(ben, id), code("OWN_CHANGE")); await G.addNote(cy.call, cy.project.ring, repoId, it, { text: "Why this number?", path: "src/quick-start.js", line: 4, side: "+", oid: oid(2) }, cy.me, [ben.id]);
   await decide(cy, id, false); await decide(ana, id); await assert.rejects(merge(ben, id), code("CHANGES_REQUESTED")); await decide(cy, id, true); it = await see(ben, id); assert.equal(it.check.ready, true); assert.equal(it.check.approvals.length, 2); assert.deepEqual([it.notes[0].said.text, it.notes[0].said.line, it.notes[0].said.signed], ["Why this number?", 4, true]);
   await merge(ben, id); const h = await look(cy); assert.equal(h.manifest.refs[MAIN], oid(2)); it = await see(cy, id); assert.deepEqual([it.state, it.merged.by], ["merged", ben.id]); await assert.rejects(merge(ben, id), code("CONFLICT"));
-  const all = await w.everything(); for (const s of ["Secret plan", "Faster start", "Why this number", "speed", "refs/heads", oid(2), "a.js"]) assert.ok(!all.includes(Buffer.from(s)), `the server saw ${s}`);
+  const all = await w.everything(); for (const s of ["Secret plan", "Faster start", "Why this number", "speed", "refs/heads", oid(2), "quick-start"]) assert.ok(!all.includes(Buffer.from(s)), `the server saw ${s}`);
 });
 test("nobody gets past the protection by saving, and the owner's devices show the truth", async () => {
   await protect(); const h = await save(ben, { [MAIN]: oid(6), "refs/heads/x": oid(6) }); assert.equal(h.manifest.refs[MAIN], oid(1), "the saved list is ignored for a protected branch"); assert.equal((await look(ana)).manifest.refs[MAIN], oid(1));

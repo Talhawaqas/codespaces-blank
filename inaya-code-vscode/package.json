@@ -1,0 +1,45 @@
+{
+  "name": "inaya-code",
+  "displayName": "Inaya Code",
+  "description": "See, get and send your encrypted Inaya Code projects, and open reviews. Needs the Inaya Code app on this computer.",
+  "version": "0.1.0",
+  "publisher": "inaya-network",
+  "license": "MIT",
+  "icon": "icon.png",
+  "homepage": "https://www.inayanetwork.com",
+  "repository": { "type": "git", "url": "https://github.com/talhawaqas/codespaces-blank.git", "directory": "inaya-code-vscode" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["SCM Providers"],
+  "extensionDependencies": ["vscode.git"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Inaya Code runs git in your project, so it only works in folders you trust." },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      { "command": "inayaCode.latest", "title": "Get latest", "category": "Inaya Code", "icon": "$(cloud-download)" },
+      { "command": "inayaCode.send", "title": "Send my saved changes", "category": "Inaya Code", "icon": "$(cloud-upload)" },
+      { "command": "inayaCode.refresh", "title": "Refresh", "category": "Inaya Code", "icon": "$(refresh)" },
+      { "command": "inayaCode.open", "title": "Open on the website", "category": "Inaya Code", "icon": "$(link-external)" }
+    ],
+    "views": { "scm": [{ "id": "inayaCode.items", "name": "Inaya Code reviews and issues", "when": "inayaCode.here" }] },
+    "viewsWelcome": [{ "view": "inayaCode.items", "contents": "Nothing open here." }],
+    "menus": {
+      "view/title": [
+        { "command": "inayaCode.latest", "when": "view == inayaCode.items", "group": "navigation@1" },
+        { "command": "inayaCode.send", "when": "view == inayaCode.items", "group": "navigation@2" },
+        { "command": "inayaCode.refresh", "when": "view == inayaCode.items", "group": "navigation@3" }
+      ]
+    },
+    "configuration": {
+      "title": "Inaya Code",
+      "properties": {
+        "inayaCode.folder": { "type": "string", "default": "", "scope": "machine", "description": "Where the Inaya Code app keeps its settings. Leave empty unless you moved it." },
+        "inayaCode.website": { "type": "string", "default": "https://www.inayanetwork.com", "scope": "machine", "description": "The website that opens for reviews and issues." }
+      }
+    }
+  },
+  "scripts": { "test": "node test/run.mjs", "package": "vsce package --no-dependencies" }
+}
