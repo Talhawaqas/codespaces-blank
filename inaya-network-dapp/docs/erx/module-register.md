@@ -147,6 +147,7 @@ For 41 kinds of records in 29 modules: up to four conditions on the record's fie
 
 | Module | What is missing | Next step |
 |---|---|---|
+| Inaya Code | Its own private storage for encrypted code (the module isn't open to customers without it). | Set up the storage, then run the access code rule against a real code project. |
 
 ## Outside services
 
@@ -164,6 +165,7 @@ Tracked apart from module coverage. The rules read results these services leave 
 | Cloud storage and databases (AWS, Azure, Google, NAS devices) | Cloud Backup, Storage Control Plane, Sovereign NAS, Databases, Data Sources, SQL Console, S3-Compatible Storage, Infrastructure | Backups, databases | Stored run results only. |
 | Power BI, ChatGPT and Claude | Microsoft Power BI, AI Assistants (ChatGPT, Claude) | Connections people approve | Stored connections only. |
 | Storage network nodes | DePIN Storage | Company storage nodes | Stored heartbeats only. |
+| Code storage | Inaya Code | Private code projects | Access codes and access rules only. Its own private storage isn't set up yet. |
 | AI model | AI Assistant, AI Action Requests, AI Security, ERX | Optional wording of an explanation | With a stand-in model, and with the model off: every decision works without it. |
 
 ## Shared parts
@@ -633,6 +635,19 @@ Outside services: Power BI, ChatGPT and Claude.
 - **Solved when:** The connection is removed, or used again. Checked again after 336 hours if it isn't.
 - **Needs:** FEATURE_POWER_BI.
 - **Tests:** erx-modules-enterprise.test.mjs, erx-more.test.mjs
+
+### Inaya Code
+
+Outside services: Code storage.
+
+**Your code access ends soon** (`code.token_ending`) - Blocked
+
+- Tells people a few days before their code token stops working.
+- **When:** End date close, no newer token. **Does:** Open a task (makes one task, private). No token is made for you.
+- **Owner:** The person who made the token. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
+- **Solved when:** A newer token exists. Checked again after 72 hours if it isn't.
+- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
+- **Tests:** erx-modules-enterprise.test.mjs
 
 ### AI Assistants (ChatGPT, Claude)
 

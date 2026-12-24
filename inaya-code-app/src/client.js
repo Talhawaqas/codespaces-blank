@@ -22,9 +22,9 @@ export async function unlock(status, { identity, ring }) {
 export async function invite(call, ring, memberId) {
   const { secret, sealed } = await sealInvite(ring, memberId);
   const { inviteId, expiresAt } = await call("invite", { memberId, sealed, epoch: epochOf(ring) });
-  return { fragment: `code-invite=${inviteId}.${secret}`, expiresAt };
+  return { code: `inaya-invite-${inviteId}.${secret}`, expiresAt }; // a code to paste, never part of a web address: addresses end up in logs and visitor statistics
 }
-export function parseInvite(hash) { const m = String(hash || "").match(/code-invite=([0-9a-f]{24})\.([\w-]{43})/); return m ? { inviteId: m[1], secret: m[2] } : null; }
+export function parseInvite(text) { const m = String(text || "").match(/inaya-invite-([0-9a-f]{24})\.([\w-]{43})/); return m ? { inviteId: m[1], secret: m[2] } : null; }
 /** Opens the invite and makes this member's own key. Call `finish` after the member's backup file was checked. */
 export async function openInvitation(call, { inviteId, secret }) {
   const { sealed, memberId } = await call("invite.open", { inviteId });

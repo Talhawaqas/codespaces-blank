@@ -83,7 +83,7 @@ export async function requireApiKey(req) {
   const { apiKeys } = await getOrgCollections();
   // Customer Service SOW: support-kind keys (scoped, possibly bound to a portal customer) must never open an
   // existing owner-level public route, so this legacy resolver refuses them.
-  const key = await apiKeys.findOne({ tokenHash: hashToken(rawKey), revokedAt: null, kind: { $nin: ["support", "code"] } }); // Inaya Code git tokens (kind "code") carry no tokenHash and are never API keys
+  const key = await apiKeys.findOne({ tokenHash: hashToken(rawKey), revokedAt: null, kind: { $nin: ["support", "code"] } }); // Inaya Code git tokens (kind "code") are never API keys
   if (!key) return { error: "Invalid or revoked API key.", status: 401 };
   if (key.expiresAt && new Date(key.expiresAt).getTime() <= Date.now()) return { error: "This API key has expired. Create a new one in Settings.", status: 401, code: "API_KEY_EXPIRED" };
   const method = String(req.method || "GET").toUpperCase();

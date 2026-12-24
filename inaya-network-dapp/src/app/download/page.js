@@ -167,7 +167,28 @@ const APPS = [
         instructions: "sudo dpkg -i Inaya-Migration-Agent-*.deb" },
     ],
   },
-];
+  {
+    id: "inaya-code",
+    released: false, // shown once the founder releases Inaya Code
+    name: "Inaya Code",
+    tagline: "Private code storage for your company",
+    description: "Save your company's code with full history. Everything is encrypted on your computer before it is sent, and only your team holds the key. Works with git, and has a command line for developers. Part of Inaya Business OS on the Business and Enterprise packages.",
+    note: null,
+    webLink: { href: "/business", label: "inayanetwork.com/business" },
+    downloads: [
+      { os: "Windows", icon: "🪟", file: "/download/inaya-code?os=windows", label: "Download for Windows", sub: ".exe installer · x64",
+        instructions: "Install Git from git-scm.com first if you don't have it. Then run the installer. If Windows shows \"Windows protected your PC\", click More info → Run anyway (the app isn't code-signed yet)." },
+      { os: "macOS (Apple Silicon)", icon: "🍎", file: "/download/inaya-code?os=mac", label: "Download for Mac", sub: ".dmg · M1 and newer",
+        instructions: "Open the .dmg and drag Inaya Code into Applications.\nFirst launch: right-click the app → Open, or System Settings → Privacy & Security → Open Anyway." },
+      { os: "macOS (Intel)", icon: "🍎", file: "/download/inaya-code?os=mac-intel", label: "Download for Intel Mac", sub: ".dmg · Intel",
+        instructions: "Open the .dmg and drag Inaya Code into Applications.\nFirst launch: right-click the app → Open, or System Settings → Privacy & Security → Open Anyway." },
+      { os: "Linux (AppImage)", icon: "🐧", file: "/download/inaya-code?os=linux", label: "Download AppImage", sub: "AppImage · x86_64",
+        instructions: "Make it executable and run it:\nchmod +x Inaya-Code-*.AppImage\n./Inaya-Code-*.AppImage" },
+      { os: "Linux (.deb)", icon: "🐧", file: "/download/inaya-code?os=deb", label: "Download .deb", sub: ".deb · amd64",
+        instructions: "sudo dpkg -i Inaya-Code-*.deb" },
+    ],
+  },
+].filter((a) => a.released !== false);
 
 /** Parses standard `sha256sum` output ("<hash>  <filename>" per line, filenames only —
  *  no path) into a { filename -> hash } lookup. Tolerant of a missing/empty file (the

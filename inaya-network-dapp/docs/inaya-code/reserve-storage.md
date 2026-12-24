@@ -1,5 +1,8 @@
 # Inaya Code: reserve storage and big files (24 Dec 2026)
 
+> **24 December 2026: parked.** Private mode (`private-mode.md`) replaced this design for customers: code is encrypted on their
+> devices, so no code server or working copy is needed. Kept for the case that a server is added later.
+
 Status: built and tested in the sandbox with a real Forgejo 15, real git and real git-lfs. **Not deployed.** Still to do on the
 real server: the real Filebase bucket (D7), HTTPS, PostgreSQL, load.
 
