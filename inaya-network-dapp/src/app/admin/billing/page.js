@@ -120,7 +120,8 @@ const CHANNEL_FIELDS = {
 };
 // Receiving accounts (e.g. Payoneer) printed on USD / EUR / GBP invoices. Empty USD = the bank above.
 const INTL_BANK_FIELDS = [["bankName", "Bank name"], ["accountTitle", "Account holder"], ["accountNumber", "Account number"], ["iban", "IBAN"], ["swift", "SWIFT / BIC"], ["routingNumber", "Routing number (USD, ABA)"], ["sortCode", "Sort code (GBP)"], ["bankAddress", "Bank address"]];
-CHANNEL_FIELDS.payoneer = [["link", "USD link (also used for PKR invoices)"], ["linkEur", "EUR link"], ["linkGbp", "GBP link"]];
+// The permanent open-amount link. Invoices don't use it (each has its own link); Inaya Code storage orders do.
+CHANNEL_FIELDS.payoneer = [["link", "Open-amount link in US dollars (https://…payoneer.com/…)"]];
 CHANNEL_FIELDS.bankUsd = INTL_BANK_FIELDS; CHANNEL_FIELDS.bankEur = INTL_BANK_FIELDS; CHANNEL_FIELDS.bankGbp = INTL_BANK_FIELDS;
 
 function PaymentDetails() {
@@ -145,7 +146,7 @@ function PaymentDetails() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Could not save.");
       setChannels(d.channels);
-      setMsg("Saved. New invoices use these details.");
+      setMsg("Saved. New invoices and storage orders use these details.");
     } catch (err) {
       setMsg(err.message);
     } finally {
@@ -162,7 +163,7 @@ function PaymentDetails() {
       </button>
       {open && (
         <form onSubmit={save} className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[["issuer", "On every invoice"], ["bankUsd", "Payoneer account (shown to every customer and on every invoice)"], ["nayapay", "NayaPay"], ["bank", "Local bank (only used while no Payoneer account is saved)"], ["bankEur", "Separate EUR account (optional)"], ["bankGbp", "Separate GBP account (optional)"]].map(([group, title]) => (
+          {[["payoneer", "Payoneer card link (Inaya Code storage orders)"], ["issuer", "On every invoice"], ["bankUsd", "Payoneer account (shown to every customer and on every invoice)"], ["nayapay", "NayaPay"], ["bank", "Local bank (only used while no Payoneer account is saved)"], ["bankEur", "Separate EUR account (optional)"], ["bankGbp", "Separate GBP account (optional)"]].map(([group, title]) => (
             <div key={group} className="space-y-2">
               <p className="text-[#00f2fe] text-[11px] font-bold uppercase tracking-wide">{title}</p>
               {CHANNEL_FIELDS[group].map(([key, label]) => (
