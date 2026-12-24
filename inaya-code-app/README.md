@@ -1,0 +1,19 @@
+# Inaya Code for your computer
+
+A desktop app (Windows, macOS, Linux) and a command line for Inaya Code. Your code is encrypted on your computer before
+it is sent. Inaya stores the encrypted parts and has no key to open them.
+
+Not released yet. It works once your company has Inaya Code switched on.
+
+- **App:** connect with an access code and your backup file, then use the buttons: Get on this computer, Get latest, Save and send.
+- **Command line:** `inaya-code connect --backup my-key.inayakey`, `inaya-code clone <project>`, then git as usual (`git pull`, `git push`). Needs Node.js 20+ and git.
+- **Big files:** Git LFS works with no extra set-up.
+
+## For reviewers
+
+`src/core.js` holds every cryptographic step and makes no network calls. It is the same file the website uses (a test
+fails if they differ). `src/client.js` is what a device says to the server; `src/git.js` connects git; `src/store.js` is
+what stays on this computer (`~/.inaya-code`, readable by the user only, like an SSH key).
+
+`npm test` runs real git and Git LFS against the real server code with several people and computers, checks that nothing
+readable reaches the server, and has the server try to cheat. `npm run test:desktop` drives the window.

@@ -1,0 +1,109 @@
+{
+  "name": "@inaya-network/code",
+  "version": "0.1.0",
+  "description": "Inaya Code for your computer: a desktop app and a command line. Code is encrypted on your device before it is sent.",
+  "type": "module",
+  "bin": {
+    "inaya-code": "bin/inaya-code.mjs",
+    "git-remote-inaya": "bin/git-remote-inaya.mjs",
+    "inaya-code-lfs": "bin/inaya-code-lfs.mjs"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-core.mjs",
+    "test": "node --test --test-timeout=300000 test/*.test.mjs",
+    "desktop": "electron .",
+    "test:desktop": "node desktop/ui-test.mjs",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": {},
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "main": "desktop/main.mjs",
+  "productName": "Inaya Code",
+  "author": {
+    "name": "Inaya Network",
+    "email": "contact@inayanetwork.com"
+  },
+  "homepage": "https://www.inayanetwork.com",
+  "build": {
+    "appId": "com.inayanetwork.code",
+    "productName": "Inaya Code",
+    "artifactName": "Inaya-Code-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "package.json",
+      "src/**",
+      "bin/**",
+      "desktop/**",
+      "!desktop/ui-test.mjs",
+      "!test/**",
+      "!scripts/**",
+      "!dist/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.icns",
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.png",
+      "category": "Development",
+      "maintainer": "Inaya Network <contact@inayanetwork.com>",
+      "executableName": "inaya-code",
+      "syncDesktopName": true
+    },
+    "executableName": "inaya-code"
+  },
+  "desktopName": "inaya-code.desktop",
+  "files": [
+    "bin",
+    "src"
+  ]
+}
