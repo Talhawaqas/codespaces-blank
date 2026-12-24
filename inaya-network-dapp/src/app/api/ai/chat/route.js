@@ -33,6 +33,7 @@ import {
   isGroqConfigured,
 } from '@/lib/groqFallback';
 import { slidingWindowCheck } from '@/lib/rateLimit';
+import { supportContactFacts } from '@/lib/supportPhone';
 
 // ============================================================
 // RAG grounding instructions
@@ -432,6 +433,7 @@ export async function POST(req) {
 
     const systemInstruction =
       DOCS_BASE_INSTRUCTION +
+      `\n\n${supportContactFacts()}` +
       wrapContextBlock(ragChunks) +
       formatWalletContext(walletContext);
 

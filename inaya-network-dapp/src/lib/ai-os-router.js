@@ -28,6 +28,7 @@
 // excluded from both v1 routers — it's wallet/video-scoped with no clear
 // OS-level use case yet.
 
+import { supportContactFacts } from "./supportPhone.js";
 import { Type } from "@google/genai";
 import { buildBusinessContext, runBusinessTool, BUSINESS_TOOL_DECLARATIONS, businessSystemInstruction } from "./ai-business-tools.js";
 import { buildSecurityContext, runSecurityTool, SECURITY_TOOL_DECLARATIONS } from "./ai-security-tools.js";
@@ -255,5 +256,5 @@ export async function runBusinessChatTool(name, args, ctx) {
 }
 export function businessChatSystemInstruction({ orgName, role, isManager, personalization = "" }) {
   return osSystemInstruction({ scope: "org", orgName, role, isManager }) + "\n\n" + MODULE_TOOL_INSTRUCTION +
-    "\n\nYou cover every module of Inaya Business OS. When asked about an area, use the matching tool; if no tool covers it, say so plainly." + (personalization || "");
+    "\n\nYou cover every module of Inaya Business OS. When asked about an area, use the matching tool; if no tool covers it, say so plainly." + `\n\n${supportContactFacts()}` + (personalization || "");
 }

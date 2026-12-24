@@ -10,6 +10,8 @@
 // Phone hours are separate from the support desk hours (Mon to Sat 10:00 to 19:00 PKT), which are not changed here.
 // Phone: Monday to Saturday, 8:00 AM to 8:00 PM New York time, closed Sunday. America/New_York handles daylight saving.
 
+import { DESK_HOURS_TEXT } from "./supportHours.js";
+
 export const PHONE_TIME_ZONE = "America/New_York";
 export const PHONE_DAYS = [1, 2, 3, 4, 5, 6]; // Monday..Saturday (0 = Sunday)
 export const PHONE_OPEN_MIN = 8 * 60;
@@ -36,6 +38,21 @@ export function phoneConfig(env = process.env) {
     hoursText: "Monday to Saturday, 8:00 AM to 8:00 PM New York time (ET). Closed Sunday.",
     afterHours: "Outside these hours, open a request in Help & Support or email support@inayanetwork.com. We reply within one working day.",
   };
+}
+
+/**
+ * How to reach Inaya, for the AI assistants' instructions: the same number and hours the pages show, so an assistant never denies
+ * the phone line or invents hours. With the phone switched off it says there is no phone line at the moment.
+ */
+export function supportContactFacts(env = process.env) {
+  const p = phoneConfig(env);
+  return [
+    "How to reach the Inaya team (use only these facts, never invent others):",
+    p.enabled ? `Phone, US customer support for Inaya Business OS: ${p.display}. ${p.hoursText}` : "There is no phone line at the moment.",
+    `WhatsApp and email desk: ${DESK_HOURS_TEXT} Email: support@inayanetwork.com.`,
+    "Any time: open a request in Help & Support; we reply by email within one working day.",
+    "You cannot make or transfer a call yourself.",
+  ].join(" ");
 }
 
 /** Wall-clock parts of `date` in a time zone. */
