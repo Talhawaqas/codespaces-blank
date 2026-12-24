@@ -1,9 +1,11 @@
-// src/store.js -- what this computer remembers, in ~/.inaya-code (readable only by this user, like an SSH key).
+// src/store.js -- what this computer remembers, in ~/.inaya-code. The keys and the access code are locked with a key that the
+// system keeps (keystore.js); where there is none, the file is readable only by this user, like an SSH key.
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { epochOf, openBackup, PrivateError, unlock, openProjects } from "./client.js";
+import { canLock, lock, unlock as unlockHere } from "./keystore.js";
 import { mySigner, verifyTrust } from "./trust.js";
 
 export const home = () => process.env.INAYA_CODE_HOME || path.join(os.homedir(), ".inaya-code");
@@ -13,9 +15,10 @@ function write(name, obj) {
   const f = path.join(home(), name); mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 }); if (process.platform !== "win32") chmodSync(home(), 0o700);
   const t = `${f}.${randomBytes(4).toString("hex")}.tmp`; writeFileSync(t, JSON.stringify(obj, null, 1), { mode: 0o600 }); renameSync(t, f);
 }
-export const companies = () => Object.entries(read("config.json")?.companies || {}).map(([slug, c]) => ({ slug, name: c.name, server: c.server }));
-export function company(slug) { const c = read("config.json")?.companies?.[slug]; if (!c) throw new PrivateError(`This computer isn't connected to "${slug}" yet. Open the Inaya Code app, or run: inaya-code connect`, "NOT_CONNECTED"); return { slug, ...c }; }
-function save(slug, c) { const all = read("config.json") || { v: 1, companies: {} }; if (c) { const { slug: _s, ...rest } = c; all.companies[slug] = rest; } else delete all.companies[slug]; write("config.json", all); }
+export const companies = () => Object.entries(read("config.json")?.companies || {}).map(([slug, c]) => ({ slug, name: c.name, server: c.server, kept: c.kept || "file" }));
+export function company(slug) { const c = read("config.json")?.companies?.[slug]; if (!c) throw new PrivateError(`This computer isn't connected to "${slug}" yet. Open the Inaya Code app, or run: inaya-code connect`, "NOT_CONNECTED"); if (!c.box) return { slug, kept: "file", ...c }; const { box, salt, ...open } = c; try { return { slug, ...open, ...unlockHere(home(), c.vaultId, c) }; } catch (e) { throw new PrivateError(e.message, "LOCKED"); } }
+const mayMake = (all, slug) => !Object.entries(all).some(([s, c]) => s !== slug && c.kept === "system");
+function save(slug, c) { const all = read("config.json") || { v: 1, companies: {} }; if (c) { const { slug: _s, kept: _k, token, identity, ring, root, ...open } = c; const secrets = { token, identity, ring, ...(root ? { root } : {}) }; const locked = lock(home(), c.vaultId, secrets, mayMake(all.companies, slug)); all.companies[slug] = { ...open, ...(locked || secrets) }; } else delete all.companies[slug]; write("config.json", all); }
 
 /** HTTPS only, except this same computer (for tests). Redirects are refused so the access code can't travel elsewhere. */
 export function checkServer(server) { const u = new URL(server); const local = ["localhost", "127.0.0.1"].includes(u.hostname); if (u.protocol !== "https:" && !local) throw new PrivateError("The server address must start with https://"); return u.origin; }
@@ -41,12 +44,13 @@ export async function connect({ server = SERVER, token, backupText, password }) 
   let slug = base; const all = read("config.json")?.companies || {}; for (let n = 2; all[slug] && all[slug].vaultId !== s.vaultId; n++) slug = `${base}-${n}`;
   save(slug, { ...c, ring, vaultId: s.vaultId, memberId: s.memberId, name: s.company || slug }); return { slug, name: s.company || slug };
 }
-export function disconnect(slug) { company(slug); save(slug, null); }
+export function disconnect(slug) { if (!companies().some((c) => c.slug === slug)) company(slug); save(slug, null); }
 
 /** Opens the company on this computer: { call, ring, projects, status }. Picks up a changed company key by itself. */
 export async function session(slug) {
   const c = company(slug); const call = caller(c); const status = await call("status"); const ring = await unlock(status, c);
-  if (epochOf(ring) !== epochOf(c.ring)) save(slug, { ...c, ring }); return { slug, call, ring, status, projects: await openProjects(ring, status.repos), ...(await signatures(c, call, ring, status)) };
+  if (epochOf(ring) !== epochOf(c.ring) || (c.kept === "file" && canLock(home(), mayMake(read("config.json").companies, slug)))) save(slug, { ...c, ring }); // the second: keys from before the key store was used, or a system that can keep them now
+  return { slug, call, ring, status, projects: await openProjects(ring, status.repos), ...(await signatures(c, call, ring, status)) };
 }
 /** Who signs with which key, checked on this computer, and this person's own signing key (made on the website). */
 async function signatures(c, call, ring, status) {

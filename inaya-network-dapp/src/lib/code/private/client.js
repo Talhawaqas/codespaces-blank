@@ -42,6 +42,14 @@ export async function recover(call, backup) {
   return { ring, identity, recovery: backup.identity, ...(backup.root ? { root: backup.root } : {}), finish: async () => call("rejoin", { me: await entry(ring, s.memberId, identity.pub), epoch: epochOf(ring) }) };
 }
 
+/** A rehearsal: would this backup file really bring everything back? Opens the keys and the newest record of every project with
+ *  it, on this device, and changes nothing. Returns { role, projects }. */
+export async function rehearse(call, backup, status) {
+  const company = backup.role === RECOVERY; const ring = company ? (await recover(call, backup)).ring : await unlock(status, backup); const list = await openProjects(ring, status.repos); let saved = 0;
+  for (const p of list) { if (p.damaged) throw new PrivateError("This file opens the keys, but not every project. Make a new backup file and tell us.", "INCOMPLETE"); const h = await call("head", { repoId: p.id }); if (h.gen) { await openJson(p.ring, p.id, "manifest", h.gen, h.manifest); saved++; } }
+  await call("backup.tested", { which: company ? "company" : "mine" }); return { role: backup.role, projects: list.length, saved };
+}
+
 /**
  * New company key after someone leaves. Seals it only to people whose public key was vouched for with the current key.
  * Returns the new ring and anyone skipped (they need a new invite).

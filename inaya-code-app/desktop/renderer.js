@@ -9,7 +9,7 @@ async function act(label, name, args, after) {
 const size = (n) => (n >= 1024 ** 4 ? `${Number((n / 1024 ** 4).toFixed(1))} TB` : n >= 1024 ** 3 ? `${Number((n / 1024 ** 3).toFixed(1))} GB` : `${Math.ceil(n / 1024 ** 2)} MB`); const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 async function show() {
   const i = (await window.inaya.do("info")).ok; companies = i.companies; $("version").textContent = `v${i.version}`; $("noGit").hidden = i.tools.git; if (!companies.some((c) => c.slug === slug)) slug = companies[0]?.slug || null;
-  $("connect").hidden = !!slug; $("projectsCard").hidden = $("more").hidden = !slug; $("cancelConnect").hidden = true; const s = $("companies"); s.hidden = companies.length < 2; s.replaceChildren(...companies.map((c) => el("option", { value: c.slug, textContent: c.name, selected: c.slug === slug }))); if (slug) { $("companyName").textContent = companies.find((c) => c.slug === slug).name; await refresh(); }
+  $("connect").hidden = !!slug; $("projectsCard").hidden = $("more").hidden = !slug; $("cancelConnect").hidden = true; const s = $("companies"); s.hidden = companies.length < 2; s.replaceChildren(...companies.map((c) => el("option", { value: c.slug, textContent: c.name, selected: c.slug === slug }))); if (slug) { const now = companies.find((c) => c.slug === slug); $("companyName").textContent = now.name; $("kept").textContent = now.kept === "system" ? "Your keys are locked with this computer's key store." : now.kept === "passphrase" ? "Your keys are locked with a passphrase." : "This computer has no key store Inaya Code can use, so your keys are in a file that only your user can read."; await refresh(); }
 }
 const refresh = () => act("Opening your projects...", "overview", { slug }, draw);
 function draw(o) {
@@ -35,3 +35,6 @@ $("terminal").onclick = () => act("Setting up...", "terminal", {}, () => tell("D
 let sure = 0; $("forget").onclick = () => { if (Date.now() - sure > 4000) { sure = Date.now(); $("forget").textContent = "Sure? Press again"; setTimeout(() => { $("forget").textContent = "Disconnect this computer"; }, 4000); return; } act("Removing your keys...", "forget", { slug }, async () => { slug = null; working = false; await show(); tell("Your keys were removed from this computer.", "good"); }); };
 window.inaya.onBusy(() => tell("Please wait until this finishes, then close the window.", "warn"));
 show();
+// A newer app: offered, never installed by itself. The file is checked before it is shown.
+window.inaya.do("update", {}).then(({ ok }) => { if (!ok) return; $("update").hidden = false; $("updateText").textContent = `Version ${ok.version} of this app is ready.`; }).catch(() => {});
+$("getUpdate").onclick = async () => { $("getUpdate").disabled = true; $("updateText").textContent = "Getting and checking the new version..."; const { ok, error } = await window.inaya.do("getUpdate", {}); $("updateText").textContent = ok ? `Version ${ok.version} is in your Downloads folder, checked. Close this app and open that file to install it.` : error; $("getUpdate").hidden = !!ok; $("getUpdate").disabled = false; };

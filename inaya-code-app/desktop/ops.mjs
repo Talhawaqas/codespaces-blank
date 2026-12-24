@@ -27,7 +27,7 @@ function run(args, { cwd, soft, input } = {}) {
 }
 function plain(e, text) {
   if (e.code === "ENOENT") return new PrivateError("Git isn't installed on this computer yet. Install it from git-scm.com, then open Inaya Code again.", "NO_GIT");
-  const ours = [...text.matchAll(/^inaya: (?!getting|encrypting|tidying)(.+)$/gm)].at(-1)?.[1]; const refused = text.match(/! \[remote rejected\][^(]*\((.+)\)/)?.[1];
+  const ours = [...text.matchAll(/^inaya: (?!getting|encrypting|tidying|continuing|careful)(.+)$/gm)].at(-1)?.[1]; const refused = text.match(/! \[remote rejected\][^(]*\((.+)\)/)?.[1];
   return new PrivateError(ours || (/fetch first|non-fast-forward/.test(text) ? "Someone else sent changes first. Press Get latest, then send again." : refused) || text.trim().split("\n").filter((l) => /^(fatal|error)/.test(l)).join("\n") || text.trim().slice(-500));
 }
 export async function tools() { const g = await run(["--version"], { soft: true }).catch(() => ({ ok: false })); const l = g.ok && (await run(["lfs", "version"], { soft: true })); return { git: !!g.ok, lfs: !!l?.ok }; }

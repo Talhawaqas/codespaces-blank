@@ -18,6 +18,7 @@
 //                pcode/<vaultId>/<repoId>/l/<alias>              which object holds that big file
 //                pcode/<vaultId>/<repoId>/m/<gen>-<rand>.json    { gen, manifest (encrypted), objects }
 import { createHash, randomBytes } from "node:crypto";
+import { bigActions, inUseAgain } from "./bigServer.js";
 import { planActions, planLimit, planView } from "./plans.js";
 import { newTags, signingOn, trustActions } from "./trustServer.js";
 
@@ -105,15 +106,15 @@ export async function handlePrivate(auth, body, deps) {
 const json = async (store, key) => { const t = await store.get(key); return t ? JSON.parse(t) : null; };
 
 const actions = {
-  ...planActions, ...trustActions,
+  ...planActions, ...trustActions, ...bigActions((...a) => dropObjects(...a), no),
   async status(c) {
     const { vault: v, d } = c;
     if (!v) return { configured: true, enabled: false, canManage: c.manager, memberId: c.me };
     const mine = v.members.find((x) => x.memberId === c.me);
     const out = {
       configured: true, enabled: true, canManage: c.manager, memberId: c.me, email: c.email, company: c.company, vaultId: v.vaultId, epoch: v.epoch, enabledAt: v.createdAt,
-      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, signing: signingOn(), maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
-      repos: v.repos.map(({ id, meta, share, gen, archived, savedAt, createdAt }) => ({ id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt })),
+      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, backups: { mine: mine ? v.tested?.[c.me] || mine.addedAt : null, ...(c.manager ? { company: v.tested?.company || v.createdAt } : {}) }, signing: signingOn(), maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
+      repos: v.repos.map(({ id, meta, share, gen, archived, savedAt, createdAt, idle }) => ({ id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt, ...(idle && c.manager && !c.scope ? { idle } : {}) })),
     };
     if (c.manager) {
       const live = await d.orgMembers.find({ orgId: c._id, status: "active" }, { projection: { email: 1, role: 1, identityFrozenAt: 1 } }).limit(500).toArray();
@@ -154,6 +155,11 @@ const actions = {
     await c.log("code.private.joined", { memberId: c.me }); return { joined: true };
   },
   async "recovery.get"(c) { c.needManager(); return { vaultId: c.vault.vaultId, memberId: c.me, recovery: { pub: c.vault.recovery.pub, sealed: c.vault.recovery.sealed } }; },
+  /** Someone tried a backup file on their own device and it worked. Only the date is kept, for the reminder. */
+  async "backup.tested"(c) {
+    const company = c.body.which === "company"; if (company) c.needManager(); else if (!c.vault.members.some((x) => x.memberId === c.me)) no(403, "Join first.");
+    await c.d.orgs.updateOne({ _id: c._id }, { $set: { [`code.vault.tested.${company ? "company" : c.me}`]: c.now } }); await c.log("code.private.backup_tested", { which: company ? "company" : "own" }); return { at: c.now };
+  },
   async rejoin(c) {
     c.needManager(); if (Number(c.body.epoch) !== c.vault.epoch) no(409, "The company key was changed meanwhile. Try again.", "CONFLICT");
     const e = entry(c.body.me, c.vault.epoch);
@@ -275,7 +281,7 @@ const actions = {
   async "obj.info"(c) {
     const r = c.repo();
     if (c.body.alias !== undefined) { if (!/^[0-9a-f]{64}$/.test(c.body.alias)) no(400, "Unknown file."); c.body.id = (await c.d.store.get(`${c.root}/${r.id}/l/${c.body.alias}`)) || no(404, "This big file is not stored here.", "NOT_FOUND"); }
-    const o = await object(c, r); if (!o.done) no(404, "This upload never finished.", "NOT_FOUND"); return { id: o.id, parts: o.parts, size: o.size };
+    const o = await object(c, r); if (!o.done) no(404, "This upload never finished.", "NOT_FOUND"); if (c.body.alias !== undefined && !(await inUseAgain(c, r, c.body.alias, o))) no(404, "This big file is not stored here.", "NOT_FOUND"); return { id: o.id, parts: o.parts, size: o.size };
   },
   async "obj.get"(c) { const o = await object(c, c.repo()); if (!o.done) no(404, "This upload never finished.", "NOT_FOUND"); return { links: await links(c, o, (k) => c.d.store.signGet(k)) }; },
 
