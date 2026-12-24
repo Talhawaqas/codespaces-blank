@@ -8,6 +8,7 @@
 //   company keyring (32 random bytes/epoch)   the keyring sealed to each member's public key
 //   invite secret (in the code an admin sends) the keyring sealed with a key derived from it
 //   project names, branches, commits, files   AES-256-GCM output only
+//   signing private key (P-256, one per person) the public key, and the private key sealed to that person's own identity
 //
 // Rules that keep a dishonest server from slipping in its own key:
 //   * a device only accepts a keyring that EXTENDS the one it already holds (a server doesn't know the old keys);
@@ -91,10 +92,35 @@ export async function checkTag(ring, who, pub, tag) {
   return bad === 0;
 }
 
+/* ---------- signatures: every person also has a signing key ----------
+   The company key proves "someone in the company"; a signature proves WHO. The signing key is made on the person's device and
+   sealed to their own identity, so backup files made before this existed bring it back as well. Every signature carries a label
+   (what kind of statement it is), so a signature for one purpose can't be used for another. Who has which key: trust.js. */
+const DSA = { name: "ECDSA", namedCurve: "P-256" }; const DSA_SHA = { name: "ECDSA", hash: "SHA-256" };
+const statement = (label, text) => te.encode(`${VERSION}/signed/${label}\n${text}`);
+export async function newSigner() {
+  const p = await subtle.generateKey(DSA, true, ["sign", "verify"]);
+  return { pub: b64(new Uint8Array(await subtle.exportKey("raw", p.publicKey))), priv: b64(new Uint8Array(await subtle.exportKey("pkcs8", p.privateKey))) };
+}
+export async function signText(signer, label, text) {
+  const k = await subtle.importKey("pkcs8", unb64(signer.priv), DSA, false, ["sign"]);
+  return b64(new Uint8Array(await subtle.sign(DSA_SHA, k, statement(label, text))));
+}
+export async function checkText(pub, label, text, sig) {
+  try { return /^[\w-]{86}$/.test(String(sig || "")) && (await subtle.verify(DSA_SHA, await subtle.importKey("raw", unb64(pub), DSA, false, ["verify"]), unb64(sig), statement(label, text))); }
+  catch { return false; }
+}
+const signerAad = (vaultId, pub) => `signer|${vaultId}|${pub}`;
+export const sealSigner = (identityPub, vaultId, signer) => sealTo(identityPub, signer, signerAad(vaultId, signer.pub));
+export async function openSigner(identity, vaultId, { pub, box }) {
+  const s = await openSealed(identity, box, signerAad(vaultId, pub)); const probe = toHex(random(16));
+  if (s.pub !== pub || !(await checkText(pub, "probe", probe, await signText(s, "probe", probe)))) throw new PrivateError("Your signing key is damaged.", "BAD_SIGNER"); return s;
+}
+
 /* ---------- invites: the admin copies a code and passes it on; its secret half never goes to the server ---------- */
-export async function sealInvite(ring, memberId) {
-  const secret = random(32);
-  return { secret: b64(secret), sealed: b64(await sealBytes(await hkdf(secret, "invite"), te.encode(JSON.stringify(ring)), `invite|${memberId}`)) };
+export async function sealInvite(ring, memberId, root) {
+  const secret = random(32); // `root`: the first signing key of this company, so a new person knows it from their admin and not from us
+  return { secret: b64(secret), sealed: b64(await sealBytes(await hkdf(secret, "invite"), te.encode(JSON.stringify(root ? { ...ring, root } : ring)), `invite|${memberId}`)) };
 }
 export async function openInvite(secret, sealed, memberId) {
   const raw = unb64(secret); if (raw.length !== 32) throw new PrivateError("This invite code is incomplete. Copy the whole code.", "BAD_LINK");
@@ -135,11 +161,13 @@ const partNonce = (i, last) => { const n = new Uint8Array(12); new DataView(n.bu
 export const partCount = (size) => Math.max(1, Math.ceil(size / PART_SIZE));
 export const sealedSize = (size) => size + partCount(size) * 16 + HEADER;
 
-export async function dataSealer(ring, repoId, objectId, size) {
-  const e = epochOf(ring); const salt = random(32); const count = partCount(size);
+/** `given` is the salt of an upload that was interrupted. It may only be used again for exactly the same bytes (putObject checks
+ *  their fingerprint): every part then encrypts to the same result as before, so nothing is ever encrypted twice differently. */
+export async function dataSealer(ring, repoId, objectId, size, given) {
+  const e = epochOf(ring); const salt = given ? unb64(given) : random(32); if (salt.length !== 32) throw new PrivateError("This upload can't be continued.", "CANNOT_RESUME"); const count = partCount(size);
   const key = await aes(await hkdf(keyAt(ring, e), `data/${ring.vaultId}/${repoId}`, salt), "encrypt");
   const head = new Uint8Array(HEADER); head[0] = 1; new DataView(head.buffer).setUint32(1, e); head.set(salt, 5);
-  return { count, part: async (i, plain) => {
+  return { count, salt: b64(salt), part: async (i, plain) => {
     const ct = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv: partNonce(i, i === count - 1), additionalData: te.encode(`data|${repoId}|${objectId}`) }, key, plain));
     return i === 0 ? join(head, ct) : ct;
   } };
@@ -161,10 +189,10 @@ async function passwordKey(password, salt, iterations) {
   const k = await subtle.importKey("raw", te.encode(password), "PBKDF2", false, ["deriveBits"]);
   return new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, k, 256));
 }
-export async function makeBackup({ role, identity, ring, label }, password) {
+export async function makeBackup({ role, identity, ring, label, root }, password) {
   if (String(password || "").length < 10) throw new PrivateError("Use at least 10 characters for the backup password.", "WEAK_PASSWORD");
   const salt = random(16);
-  const secret = JSON.stringify({ t: "inaya-code-key", v: 1, role, label, identity, ring });
+  const secret = JSON.stringify({ t: "inaya-code-key", v: 1, role, label, identity, ring, ...(root ? { root } : {}) });
   const box = await sealBytes2(await passwordKey(password, salt, ITERATIONS), te.encode(JSON.stringify({ magic: MAGIC, passkey: secret })));
   const env = { version: 1, createdAt: new Date().toISOString(), kdf: "PBKDF2-SHA256", iterations: ITERATIONS, salt: std64(salt), iv: std64(box.iv), cipher: "AES-256-GCM", ciphertext: std64(box.ct) };
   return FILE_PREFIX + std64(te.encode(JSON.stringify(env)));

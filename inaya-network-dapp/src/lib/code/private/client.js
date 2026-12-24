@@ -1,6 +1,7 @@
 // src/lib/code/private/client.js -- Inaya Code private mode: what a customer's device does with the server.
 // Shared by the web page and the inaya-code command. `call(action, body)` posts to /api/orgs/code/private.
 import { PrivateError, PART_SIZE, newIdentity, newKeyring, nextKeyring, epochOf, sealRing, openRing, tagPub, checkTag, sealInvite, openInvite, sealJson, openJson, aliasFor, partCount, sealedSize, dataSealer, dataOpener, makeBackup, openBackup, random, toHex, sha256Hex, newShare, projectRing } from "./core.js";
+import { checkSave, retag, signSave } from "./trust.js";
 
 export const RECOVERY = "recovery";
 const entry = async (ring, who, pub) => ({ pub, tag: await tagPub(ring, who, pub), sealed: await sealRing(ring, pub) });
@@ -19,8 +20,8 @@ export async function unlock(status, { identity, ring }) {
   return openRing(identity, status.vaultId, status.me.sealed, ring);
 }
 
-export async function invite(call, ring, memberId) {
-  const { secret, sealed } = await sealInvite(ring, memberId);
+export async function invite(call, ring, memberId, root) {
+  const { secret, sealed } = await sealInvite(ring, memberId, root);
   const { inviteId, expiresAt } = await call("invite", { memberId, sealed, epoch: epochOf(ring) });
   return { code: `inaya-invite-${inviteId}.${secret}`, expiresAt }; // a code to paste, never part of a web address: addresses end up in logs and visitor statistics
 }
@@ -28,8 +29,8 @@ export function parseInvite(text) { const m = String(text || "").match(/inaya-in
 /** Opens the invite and makes this member's own key. Call `finish` after the member's backup file was checked. */
 export async function openInvitation(call, { inviteId, secret }) {
   const { sealed, memberId } = await call("invite.open", { inviteId });
-  const ring = await openInvite(secret, sealed, memberId); const identity = await newIdentity();
-  return { ring, identity, finish: async () => call("invite.accept", { inviteId, me: await entry(ring, memberId, identity.pub) }) };
+  const { root, ...ring } = await openInvite(secret, sealed, memberId); const identity = await newIdentity();
+  return { ring, identity, ...(root ? { root } : {}), finish: async () => call("invite.accept", { inviteId, me: await entry(ring, memberId, identity.pub) }) };
 }
 
 /** Uses the company recovery file to give this member a fresh key. */
@@ -38,7 +39,7 @@ export async function recover(call, backup) {
   const s = await call("recovery.get", {});
   if (s.recovery.pub !== backup.identity.pub) throw new PrivateError("This recovery file belongs to an older setup or another company.", "WRONG_FILE");
   const ring = await openRing(backup.identity, s.vaultId, s.recovery.sealed, backup.ring); const identity = await newIdentity();
-  return { ring, identity, finish: async () => call("rejoin", { me: await entry(ring, s.memberId, identity.pub), epoch: epochOf(ring) }) };
+  return { ring, identity, recovery: backup.identity, ...(backup.root ? { root: backup.root } : {}), finish: async () => call("rejoin", { me: await entry(ring, s.memberId, identity.pub), epoch: epochOf(ring) }) };
 }
 
 /**
@@ -53,7 +54,7 @@ export async function rotate(call, ring) {
   for (const m of s.members) {
     if (await checkTag(ring, m.memberId, m.pub, m.tag)) members.push({ memberId: m.memberId, ...(await entry(next, m.memberId, m.pub)) }); else skipped.push(m.memberId);
   }
-  await call("rotate", { rev: s.rev, members, recovery: await entry(next, RECOVERY, s.recovery.pub) });
+  await call("rotate", { rev: s.rev, members, recovery: await entry(next, RECOVERY, s.recovery.pub), ...(await retag(ring, next, await call("trust.get", {}))) });
   return { ring: next, skipped };
 }
 
@@ -79,19 +80,20 @@ export async function deleteProject(call, project, typed) {
   if (String(typed).trim() !== project.name) throw new PrivateError("Type the project's name exactly to delete it.", "NAME_MISMATCH");
   return call("repo.delete", { repoId: project.id, confirm: project.id });
 }
-/** The project's current state: { gen, manifest }. The manifest lists branches, tags and packs. gen 0 = nothing pushed yet. */
-export async function readHead(call, ring, repoId, seen) {
+/** The project's current state: { gen, manifest, saved }. The manifest lists branches, tags and packs. gen 0 = nothing pushed yet.
+ *  `trust` (from verifyTrust) checks the signature of the person who saved it. */
+export async function readHead(call, ring, repoId, seen, trust) {
   const h = await call("head", { repoId });
   if (seen && h.gen < seen.gen) throw new PrivateError("The server returned an older version of this project than you have already seen. Nothing was changed. Contact your admin.", "ROLLED_BACK");
   if (!h.gen) return { gen: 0, hash: "", manifest: { v: 1, gen: 0, prev: "", head: "", refs: {}, packs: [] } };
   const manifest = await openJson(ring, repoId, "manifest", h.gen, h.manifest);
   const hash = await sha256Hex(h.manifest);
   if (manifest.gen !== h.gen || (seen && h.gen === seen.gen && seen.hash !== hash)) throw new PrivateError("The project's record doesn't match what you have already seen. Contact your admin.", "ROLLED_BACK");
-  return { gen: h.gen, hash, manifest };
+  return { gen: h.gen, hash, manifest, saved: await checkSave(ring, repoId, manifest, trust) };
 }
-/** Saves the next state. Throws code CONFLICT if someone else saved first. */
-export async function writeHead(call, ring, repoId, before, { head, refs, packs }) {
-  const gen = before.gen + 1; const manifest = { v: 1, gen, prev: before.hash, head, refs, packs };
+/** Saves the next state, signed when `me` = { id, signer } is given. Throws code CONFLICT if someone else saved first. */
+export async function writeHead(call, ring, repoId, before, { head, refs, packs }, me) {
+  const gen = before.gen + 1; let manifest = { v: 1, gen, prev: before.hash, head, refs, packs }; if (me?.signer) manifest = await signSave(ring, repoId, manifest, me);
   const sealed = await sealJson(ring, repoId, "manifest", gen, manifest);
   await call("commit", { repoId, expectGen: before.gen, manifest: sealed, objects: packs.map((p) => p.id) });
   return { gen, hash: await sha256Hex(sealed), manifest };
@@ -104,9 +106,9 @@ export async function openVersion(call, ring, repoId, gen) {
 }
 /** Goes back to an earlier version: its branches and files are saved again as the newest version, so this can be undone as well.
  *  It also works when the newest version can't be opened (damaged, or saved by someone without the key). */
-export async function goBack(call, ring, repoId, gen) {
+export async function goBack(call, ring, repoId, gen, me) {
   const m = await openVersion(call, ring, repoId, gen);
-  const now = await call("head", { repoId }); return writeHead(call, ring, repoId, { gen: now.gen, hash: await sha256Hex(now.manifest) }, { head: m.head, refs: m.refs, packs: m.packs });
+  const now = await call("head", { repoId }); return writeHead(call, ring, repoId, { gen: now.gen, hash: await sha256Hex(now.manifest) }, { head: m.head, refs: m.refs, packs: m.packs }, me);
 }
 
 /* ---------- objects (packs and big files) ---------- */
@@ -117,18 +119,26 @@ function linkBook(call, action, body, count) { // short-lived links, fetched 50 
   return async (i, fresh) => { const from = i - (i % 50); if (fresh || !books.has(from)) books.set(from, call(action, { ...body, from, count: Math.min(50, count - from) })); return (await books.get(from)).links[i - from]; };
 }
 
-/** Encrypts and uploads. source = { size, read(offset, length) -> Uint8Array }. Returns { id, size }. */
-export async function putObject(call, ring, repoId, source, { oid, fetchImpl = fetch, onProgress } = {}) {
+/** Encrypts and uploads. source = { size, read(offset, length) -> Uint8Array }. Returns { id, size }.
+ *  resume = { sum, load(), save(state), clear() } continues an upload that was interrupted. `sum` is the SHA-256 of the whole
+ *  source: only exactly the same bytes may continue. The state holds no secret. */
+export async function putObject(call, ring, repoId, source, { oid, fetchImpl = fetch, onProgress, resume, onResume } = {}) {
   const count = partCount(source.size); const alias = oid ? await aliasFor(ring, repoId, oid) : undefined;
-  const { id } = await call("obj.start", { repoId, size: sealedSize(source.size), parts: count });
-  const link = linkBook(call, "obj.put", { repoId, id }, count); const s = await dataSealer(ring, repoId, id, source.size); let done = 0;
+  let id, salt; const there = new Set(); const was = resume && (await resume.load());
+  if (was && was.sum === resume.sum && was.size === source.size && was.epoch === epochOf(ring) && was.repoId === repoId) {
+    try { const r = await call("obj.parts", { repoId, id: was.id }); if (r.done) { await resume.clear(); return { id: was.id, size: source.size }; } ({ id, salt } = was); for (const i of r.have) there.add(i); if (there.size) onResume?.(there.size, count); }
+    catch (e) { if (e.status !== 404 && e.status !== 409 && e.code !== "NOT_FOUND") throw e; } // removed meanwhile: start again
+  }
+  if (!id) ({ id } = await call("obj.start", { repoId, size: sealedSize(source.size), parts: count }));
+  const link = linkBook(call, "obj.put", { repoId, id }, count); const s = await dataSealer(ring, repoId, id, source.size, salt); let done = 0; if (!salt) await resume?.save({ id, repoId, salt: s.salt, sum: resume.sum, size: source.size, epoch: epochOf(ring) });
   await pool(count, 3, async (i) => {
+    if (there.has(i)) { const n = Math.min(PART_SIZE, source.size - i * PART_SIZE); done += n; onProgress?.(n, done); return; }
     const plain = await source.read(i * PART_SIZE, Math.min(PART_SIZE, source.size - i * PART_SIZE)); const body = await s.part(i, plain); let again = false;
     await retry(async () => { const url = await link(i, again); again = true; const r = await fetchImpl(url, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body }); if (!r.ok) throw new PrivateError(`Upload failed (${r.status}).`, "UPLOAD_FAILED"); });
     done += plain.length; onProgress?.(plain.length, done);
   });
   await call("obj.finish", { repoId, id, ...(alias ? { alias } : {}) });
-  return { id, size: source.size };
+  await resume?.clear(); return { id, size: source.size };
 }
 /** Downloads and opens. onChunk receives the plain bytes in order. `ref` is { id } for a pack or { oid } for a big file. */
 export async function getObject(call, ring, repoId, ref, onChunk, { fetchImpl = fetch } = {}) {

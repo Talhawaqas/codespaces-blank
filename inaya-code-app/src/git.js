@@ -2,8 +2,8 @@
 // git starts this as "git-remote-inaya". Everything is packed, encrypted and opened on this computer.
 import { execFile, spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
-import { randomBytes } from "node:crypto";
+import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import readline from "node:readline";
@@ -16,10 +16,12 @@ const has = (oid) => git(["cat-file", "-e", `${oid}^{object}`], { ok: true });
 const size = (n) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} KB`);
 const MANY = 40; const REPACK_MAX = 2 * 1024 ** 3;
 
+async function sha256File(file) { const h = createHash("sha256"); const f = await open(file, "r"); try { for await (const b of f.createReadStream({ highWaterMark: 1 << 20 })) h.update(b); } finally { await f.close().catch(() => {}); } return h.digest("hex"); }
+
 export async function remoteHelper(url) {
   const { slug, name } = parseUrl(url); const dir = path.join(process.env.GIT_DIR || (await git(["rev-parse", "--absolute-git-dir"])).trim(), "inaya"); let s, project, head;
   const ready = async () => { if (!s) { s = await session(slug); project = findProject(s, name); await mkdir(path.join(dir, "tmp"), { recursive: true }); await lfsSettings(); } };
-  const load = async () => { await ready(); head = await readHead(s.call, project.ring, project.id, seen(s.status.vaultId, project.id)); remember(s.status.vaultId, project.id, head); };
+  const load = async () => { await ready(); head = await readHead(s.call, project.ring, project.id, seen(s.status.vaultId, project.id), s.trust); if (s.trust && head.saved?.state === "unknown") say("careful: the newest version was saved with a signing key that your admin hasn't confirmed yet"); remember(s.status.vaultId, project.id, head); };
   const listFile = () => path.join(dir, `packs-${project.id}.json`); const have = async () => new Set(JSON.parse(await readFile(listFile(), "utf8").catch(() => "[]")));
 
   async function getPacks(all) {
@@ -35,18 +37,29 @@ export async function remoteHelper(url) {
   async function fetchAll(tips) { await getPacks(false); if (!(await complete(tips))) { await getPacks(true); if (!(await complete(tips))) throw new Error("Part of this project is missing on the server."); } }
 
   /** Packs everything reachable from `want` and not from `not`, encrypts and uploads it. Null when there is nothing to send. */
-  async function sendPack(want, not) {
-    const file = path.join(dir, "tmp", randomBytes(6).toString("hex"));
+  async function sendPack(want, not, basedOn) {
+    // If sending breaks off, the packed file and its state stay in .git/inaya, and the next push sends only what is missing.
+    const half = path.join(dir, `unsent-${project.id}`); const state = `${half}.json`; const key = createHash("sha256").update([...want].sort().join("\n")).digest("hex");
+    const send = async (file, sum) => {
+      const f = await open(file, "r");
+      try {
+        const total = (await f.stat()).size; const keep = basedOn && { sum, load: async () => JSON.parse(await readFile(state, "utf8").catch(() => "null"))?.up, save: async (up) => { await writeFile(`${state}.tmp`, JSON.stringify({ key, basedOn, at: Date.now(), up }), { mode: 0o600 }); await rename(`${state}.tmp`, state); }, clear: async () => { await rm(state, { force: true }); } };
+        return await putObject(s.call, project.ring, project.id, { size: total, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } }, { resume: keep, onResume: (n, all) => say(`continuing an upload that was interrupted: ${Math.floor((100 * n) / all)}% was already sent`) });
+      } finally { await f.close(); }
+    };
+    if (basedOn) {
+      const was = JSON.parse(await readFile(state, "utf8").catch(() => "null")); const now = new Set(basedOn);
+      if (was && was.key === key && Date.now() - was.at < 2 * 86400_000 && was.basedOn.every((id) => now.has(id))) { const sum = await sha256File(half).catch(() => null); if (sum && sum === was.up.sum) { basedOn = was.basedOn; const p = await send(half, sum); await rm(half, { force: true }); return p; } }
+      await rm(state, { force: true }); await rm(half, { force: true });
+    }
+    const file = basedOn ? half : path.join(dir, "tmp", randomBytes(6).toString("hex")); let sent = !basedOn;
     try {
       const child = spawn("git", ["pack-objects", "--revs", "--stdout", "--delta-base-offset", "-q"], { stdio: ["pipe", "pipe", "pipe"] }); let err = ""; child.stderr.on("data", (d) => { err += d; }); child.stdin.on("error", () => {});
       const out = createWriteStream(file, { mode: 0o600 }); const saved = new Promise((res, rej) => { out.on("close", res); out.on("error", rej); }); child.stdout.pipe(out); const end = new Promise((res) => child.on("close", res));
       child.stdin.end([...want, ...not.map((x) => `^${x}`)].join("\n") + "\n"); const code = await end; await saved; if (code) throw new Error(err.trim() || "git could not prepare your changes.");
-      const f = await open(file, "r");
-      try {
-        const total = (await f.stat()).size; const top = Buffer.alloc(12); await f.read(top, 0, 12, 0); if (top.readUInt32BE(8) === 0) return null; say(`encrypting and sending ${size(total)}`);
-        return await putObject(s.call, project.ring, project.id, { size: total, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } });
-      } finally { await f.close(); }
-    } finally { await rm(file, { force: true }); }
+      const f = await open(file, "r"); const top = Buffer.alloc(12); let total; try { total = (await f.stat()).size; await f.read(top, 0, 12, 0); } finally { await f.close(); } if (top.readUInt32BE(8) === 0) { sent = true; return null; } say(`encrypting and sending ${size(total)}`);
+      const p = await send(file, basedOn && (await sha256File(file))); sent = true; return p;
+    } finally { if (sent || !(await readFile(state, "utf8").catch(() => ""))) await rm(file, { force: true }); }
   }
 
   async function push(specs) {
@@ -62,13 +75,13 @@ export async function remoteHelper(url) {
       if (![...say1.values()].some((v) => v.startsWith("ok"))) return say1;
       let packs = [...head.manifest.packs]; const ids = new Set(packs.map((p) => p.id));
       if (want.length) {
-        if (!sent || !sent.basedOn.every((id) => ids.has(id))) { const known = []; for (const o of new Set(Object.values(head.manifest.refs))) if (await has(o)) known.push(o); sent = { pack: await sendPack(want, known), basedOn: [...ids] }; }
+        if (!sent || !sent.basedOn.every((id) => ids.has(id))) { const known = []; for (const o of new Set(Object.values(head.manifest.refs))) if (await has(o)) known.push(o); const pack = await sendPack(want, known, [...ids]); sent = { pack, basedOn: [...ids] }; }
         if (sent.pack && !ids.has(sent.pack.id)) packs.push(sent.pack); // already there if our save worked but its answer was lost
       }
       const tips = [...new Set(Object.values(refs))]; let whole = null;
       const many = packs; if (join && packs.length > MANY && packs.reduce((n, p) => n + p.size, 0) < REPACK_MAX && tips.length && (await complete2(tips))) { say("tidying up: joining many small parts into one"); whole = await sendPack(tips, []); if (whole) packs = [whole]; }
       const branches = Object.keys(refs).filter((r) => r.startsWith("refs/heads/")); let main = head.manifest.head; if (!refs[main]) main = branches.find((b) => b === "refs/heads/main") || branches.find((b) => b === "refs/heads/master") || branches[0] || "";
-      try { head = await writeHead(s.call, project.ring, project.id, head, { head: main, refs, packs }); remember(s.status.vaultId, project.id, head); const mine = await have(); for (const p of packs) if (p === sent?.pack || p === whole) mine.add(p.id); await writeFile(listFile(), JSON.stringify([...mine])); return say1; }
+      try { head = await writeHead(s.call, project.ring, project.id, head, { head: main, refs, packs }, s.me); remember(s.status.vaultId, project.id, head); const mine = await have(); for (const p of packs) if (p === sent?.pack || p === whole) mine.add(p.id); await writeFile(listFile(), JSON.stringify([...mine])); return say1; }
       catch (e) { if (e.code === "KEPT_FULL" && whole && many.length <= 400) { join = false; await writeFile(pause, String(Date.now() + 86400_000)); continue; } /* earlier versions are using the room: save without joining */ if (e.code !== "CONFLICT" || tries >= 8) throw e; await new Promise((r) => setTimeout(r, 200 + Math.random() * 600 * (tries + 1))); await load(); }
     }
   }
@@ -96,6 +109,11 @@ export async function remoteHelper(url) {
   }
 }
 
+/** Remembers which parts of a big file were sent, so a broken upload continues. A big file's name is its SHA-256. */
+async function halfFile(oid) {
+  const dir = path.join(process.env.GIT_DIR ? path.resolve(process.env.GIT_DIR) : (await git(["rev-parse", "--absolute-git-dir"])).trim(), "inaya"); await mkdir(dir, { recursive: true }); const f = path.join(dir, `unsent-big-${oid}.json`);
+  return { sum: oid, load: async () => { try { return JSON.parse(await readFile(f, "utf8")); } catch { return null; } }, save: async (x) => { await writeFile(`${f}.tmp`, JSON.stringify(x), { mode: 0o600 }); await rename(`${f}.tmp`, f); }, clear: async () => { await rm(f, { force: true }); } };
+}
 /** Git LFS "custom transfer agent": big files go straight to encrypted storage. */
 export async function lfsAgent(url) {
   const { slug, name } = parseUrl(url); let s, project; const send = (o) => process.stdout.write(`${JSON.stringify(o)}\n`); const { createHash } = await import("node:crypto"); const os = await import("node:os");
@@ -106,7 +124,7 @@ export async function lfsAgent(url) {
       if (!/^[0-9a-f]{64}$/.test(m.oid)) throw new Error("Unknown big file."); const step = (n, total) => send({ event: "progress", oid: m.oid, bytesSoFar: total, bytesSinceLast: n });
       if (m.event === "upload") {
         const there = await s.call("obj.info", { repoId: project.id, alias: await (await import("./core.js")).aliasFor(project.ring, project.id, m.oid) }).catch((e) => { if (e.status === 404) return null; throw e; });
-        if (!there) { const f = await open(m.path, "r"); try { await putObject(s.call, project.ring, project.id, { size: m.size, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } }, { oid: m.oid, onProgress: step }); } finally { await f.close(); } }
+        if (!there) { const f = await open(m.path, "r"); try { await putObject(s.call, project.ring, project.id, { size: m.size, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } }, { oid: m.oid, onProgress: step, resume: await halfFile(m.oid) }); } finally { await f.close(); } }
         send({ event: "complete", oid: m.oid });
       } else if (m.event === "download") {
         const file = path.join(os.tmpdir(), `inaya-lfs-${randomBytes(8).toString("hex")}`); const f = await open(file, "wx", 0o600); const h = createHash("sha256"); let n = 0;

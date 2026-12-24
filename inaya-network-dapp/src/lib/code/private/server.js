@@ -19,6 +19,7 @@
 //                pcode/<vaultId>/<repoId>/m/<gen>-<rand>.json    { gen, manifest (encrypted), objects }
 import { createHash, randomBytes } from "node:crypto";
 import { planActions, planLimit, planView } from "./plans.js";
+import { newTags, signingOn, trustActions } from "./trustServer.js";
 
 export const TOKEN_DAYS = [7, 30, 90];
 export const TOKENS_PER_MEMBER = 10;
@@ -68,8 +69,8 @@ export async function tokenAuth(raw, deps) {
   return { orgId: String(k.orgId), membership: m, email: m.email, scope: k.scope, tokenId: String(k._id) };
 }
 
-const TOKEN_ACTIONS = new Set(["status", "head", "commit", "repo.create", "obj.start", "obj.put", "obj.finish", "obj.info", "obj.get"]);
-const WRITE_ACTIONS = new Set(["commit", "repo.create", "obj.start", "obj.put", "obj.finish"]);
+const TOKEN_ACTIONS = new Set(["status", "trust.get", "head", "commit", "repo.create", "obj.start", "obj.put", "obj.parts", "obj.finish", "obj.info", "obj.get"]);
+const WRITE_ACTIONS = new Set(["commit", "repo.create", "obj.start", "obj.put", "obj.parts", "obj.finish"]);
 
 /** auth = { orgId, membership, email, scope? (tokens only) }. Returns the answer, or throws Refused. */
 export async function handlePrivate(auth, body, deps) {
@@ -104,14 +105,14 @@ export async function handlePrivate(auth, body, deps) {
 const json = async (store, key) => { const t = await store.get(key); return t ? JSON.parse(t) : null; };
 
 const actions = {
-  ...planActions,
+  ...planActions, ...trustActions,
   async status(c) {
     const { vault: v, d } = c;
     if (!v) return { configured: true, enabled: false, canManage: c.manager, memberId: c.me };
     const mine = v.members.find((x) => x.memberId === c.me);
     const out = {
       configured: true, enabled: true, canManage: c.manager, memberId: c.me, email: c.email, company: c.company, vaultId: v.vaultId, epoch: v.epoch, enabledAt: v.createdAt,
-      me: mine ? { pub: mine.pub, sealed: mine.sealed } : null, maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
+      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, signing: signingOn(), maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
       repos: v.repos.map(({ id, meta, share, gen, archived, savedAt, createdAt }) => ({ id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt })),
     };
     if (c.manager) {
@@ -169,8 +170,8 @@ const actions = {
     const epoch = c.vault.epoch + 1; const known = new Map(c.vault.members.map((x) => [x.memberId, x])); const list = Array.isArray(c.body.members) ? c.body.members : [];
     if (!list.some((x) => x.memberId === c.me)) no(400, "You would lose access yourself. Reload and try again.");
     const members = list.map((x) => { const was = known.get(x.memberId); if (!was || was.pub !== x.pub) no(400, "The key details are not valid."); return { memberId: x.memberId, addedAt: was.addedAt, ...entry(x, epoch) }; });
-    const recovery = entry(c.body.recovery, epoch); if (recovery.pub !== c.vault.recovery.pub) no(400, "The recovery key can't be replaced here.");
-    await c.change({ $set: { "code.vault.members": members, "code.vault.recovery": recovery, "code.vault.epoch": epoch, "code.vault.invites": [] } });
+    const tagged = newTags(c, members); const recovery = entry(c.body.recovery, epoch); if (recovery.pub !== c.vault.recovery.pub) no(400, "The recovery key can't be replaced here.");
+    await c.change({ $set: { "code.vault.members": tagged.members, ...(tagged.trust ? { "code.vault.trust": tagged.trust } : {}), "code.vault.recovery": recovery, "code.vault.epoch": epoch, "code.vault.invites": [] } });
     await c.log("code.private.key_changed", { epoch }); return { epoch };
   },
 
@@ -253,6 +254,11 @@ const actions = {
   async "obj.put"(c) {
     const o = await object(c, c.repo(true)); if (o.done || o.by !== c.me) no(409, "This upload is already finished.");
     return { links: await links(c, o, (k, i) => c.d.store.signPut(k, partBytes(o, i))) };
+  },
+  /** Which parts of an interrupted upload arrived whole, so only the rest is sent again. */
+  async "obj.parts"(c) {
+    const o = await object(c, c.repo(true)); if (o.by !== c.me) no(403, "This upload was started by someone else."); if (o.done) return { done: true, have: [] };
+    const files = await c.d.store.list(`${o.dir}/`); return { done: false, have: files.map((f) => ({ i: Number(f.key.split("/").at(-1)), size: f.size })).filter((x) => x.i < o.parts && x.size === partBytes(o, x.i)).map((x) => x.i) };
   },
   async "obj.finish"(c) {
     const r = c.repo(true); const o = await object(c, r); if (o.by !== c.me) no(403, "This upload was started by someone else."); if (o.done) return { id: o.id };

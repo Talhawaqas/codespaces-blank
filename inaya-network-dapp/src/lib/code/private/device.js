@@ -4,6 +4,9 @@
 import { openDB } from "idb";
 import { b64, unb64 } from "./core.js";
 const te = new TextEncoder(); const td = new TextDecoder();
+/** The signing lists this browser checked last (trust.js), so an older list is refused. */
+export async function trustPin(vaultId) { return (await (await db()).get("kv", `trust:${vaultId}`)) || undefined; }
+export async function savePin(vaultId, pin) { await (await db()).put("kv", pin, `trust:${vaultId}`); }
 const db = () => openDB("inaya-code", 1, { upgrade(d) { d.createObjectStore("kv"); } });
 export async function saveKeys(orgId, { identity, ring }) {
   const d = await db(); let k = await d.get("kv", "wrap"); if (!k) { k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); await d.put("kv", k, "wrap"); }

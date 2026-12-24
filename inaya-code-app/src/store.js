@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { epochOf, openBackup, PrivateError, unlock, openProjects } from "./client.js";
+import { mySigner, verifyTrust } from "./trust.js";
 
 export const home = () => process.env.INAYA_CODE_HOME || path.join(os.homedir(), ".inaya-code");
 export const SERVER = "https://www.inayanetwork.com";
@@ -34,7 +35,7 @@ export function caller({ server, token }) {
 export async function connect({ server = SERVER, token, backupText, password }) {
   if (!/^inc_[\w-]{43}$/.test(String(token || "").trim())) throw new PrivateError("That access code doesn't look right. Copy it again from Inaya Code on the website (it starts with inc_).");
   const b = await openBackup(backupText, password); if (b.role !== "member") throw new PrivateError("This is the company recovery file. Use your own backup file here.", "WRONG_FILE");
-  const c = { server: checkServer(server), token: token.trim(), identity: b.identity, ring: b.ring }; const s = await caller(c)("status");
+  const c = { server: checkServer(server), token: token.trim(), identity: b.identity, ring: b.ring, ...(b.root ? { root: b.root } : {}) }; const s = await caller(c)("status");
   if (!s.enabled) throw new PrivateError("Your company hasn't switched on Inaya Code yet.");
   const ring = await unlock(s, c); const base = (s.company || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "company";
   let slug = base; const all = read("config.json")?.companies || {}; for (let n = 2; all[slug] && all[slug].vaultId !== s.vaultId; n++) slug = `${base}-${n}`;
@@ -45,7 +46,12 @@ export function disconnect(slug) { company(slug); save(slug, null); }
 /** Opens the company on this computer: { call, ring, projects, status }. Picks up a changed company key by itself. */
 export async function session(slug) {
   const c = company(slug); const call = caller(c); const status = await call("status"); const ring = await unlock(status, c);
-  if (epochOf(ring) !== epochOf(c.ring)) save(slug, { ...c, ring }); return { slug, call, ring, status, projects: await openProjects(ring, status.repos) };
+  if (epochOf(ring) !== epochOf(c.ring)) save(slug, { ...c, ring }); return { slug, call, ring, status, projects: await openProjects(ring, status.repos), ...(await signatures(c, call, ring, status)) };
+}
+/** Who signs with which key, checked on this computer, and this person's own signing key (made on the website). */
+async function signatures(c, call, ring, status) {
+  if (!status.signing) return {}; const file = `trust/${ring.vaultId}.json`; const trust = await verifyTrust(ring, await call("trust.get"), read(file) || (c.root ? { root: c.root } : {})); if (trust) write(file, trust.pin);
+  const signer = await mySigner(call, ring, status, c.identity); return { trust, ...(signer ? { me: { id: status.memberId, signer } } : {}) };
 }
 export function findProject(s, name) { const n = name.toLowerCase(); return s.projects.find((p) => !p.damaged && p.name.toLowerCase() === n) || (() => { throw new PrivateError(`There is no project called "${name}" in ${s.slug}.`, "NO_PROJECT"); })(); }
 /** The newest version of a project this computer has seen, so an old copy can't be passed off as the current one. */
