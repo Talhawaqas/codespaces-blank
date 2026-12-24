@@ -1,0 +1,20 @@
+// src/machine/builds.js -- "inaya-code builds | build | cancel": looking at builds and starting them from the command line.
+import { getObject, readHead } from "../client.js";
+import { openJob, openPipe, PIPELINE_FILE, startJobs } from "../pipeline.js";
+import { findProject, seen, session } from "../store.js";
+export const STATE = { waiting: "waits for another task", approval: "waits for a yes", queued: "waits for a machine", assigned: "starting", running: "running", succeeded: "passed", failed: "failed", cancelled: "cancelled", expired: "too late" };
+const utf8 = async (call, p, id) => { const l = []; await getObject(call, p.ring, p.id, { id }, async (b) => { l.push(Buffer.from(b)); }); return Buffer.concat(l).toString("utf8"); };
+/** Control characters in a log could change what a terminal shows. */
+export const plain = (t) => t.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|$)/g, "").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+export async function builds(cmd, rest, { flag, which }) {
+  const branch = flag("branch"); const s = await session(which()); const json = rest.includes("--json"); const [name, arg] = rest.filter((x) => !x.startsWith("--")); if (!name) throw new Error("Which project?"); const p = findProject(s, name); if (!s.status.runners) throw new Error("Builds aren't switched on for your company yet."); const pipe = await openPipe(p.ring, p.id, await s.call("pipe.get", { repoId: p.id }), s.trust);
+  if (cmd === "build") {
+    if (!s.me) throw new Error("Your signing key isn't ready yet. Open Inaya Code on the website first."); const h = await readHead(s.call, p.ring, p.id, seen(s.status.vaultId, p.id), s.trust); const ref = branch ? `refs/heads/${branch}` : h.manifest.head; const oid = h.manifest.refs[ref]; if (!oid) throw new Error("There is no such branch."); const { git } = await import("../git.js"); const text = await git(["cat-file", "blob", `${oid}:${PIPELINE_FILE}`]).catch(() => { throw new Error(`Run this inside the project's folder, after git pull. The version needs a file ${PIPELINE_FILE}.`); });
+    const r = await startJobs(s.call, p.ring, p.id, { text, oid, ref, trigger: "manual", task: arg }, pipe.rules, s.me); console.log(r.jobs?.length ? `Started ${r.jobs.length} task${r.jobs.length === 1 ? "" : "s"}. See: inaya-code builds ${p.name}` : { not_approved: "This pipeline file isn't approved yet. An admin can approve it on the website.", nothing_to_do: 'No task has "manual" in its "on" list. Name a task to start it anyway.' }[r.skipped] || "Nothing was started."); return;
+  }
+  const { jobs } = await s.call("job.list", { repoId: p.id }); const list = await Promise.all(jobs.map((x) => openJob(p.ring, p.id, x, s.trust, pipe.machines))); const find = () => { const l = list.filter((x) => x.id.startsWith(String(arg))); if (l.length !== 1 || String(arg).length < 4) throw new Error("Give the number from the list: inaya-code builds " + p.name); return l[0]; };
+  if (cmd === "cancel") { const r = await s.call("job.cancel", { repoId: p.id, id: find().id }); console.log(r.state === "stopping" ? "It is being stopped." : `It is ${STATE[r.state] || r.state}.`); return; }
+  if (arg) { const x = find(); if (!x.out?.log) throw new Error("There is no log yet."); if (!x.proven) console.error("Careful: it couldn't be proven that one of your machines wrote this."); process.stdout.write(plain(await utf8(s.call, p, x.out.log.id))); return; }
+  if (json) { console.log(JSON.stringify(list.map((x) => ({ id: x.id, run: x.run, type: x.type, task: x.said.task, state: x.state, version: x.said.oid, branch: String(x.said.ref || "").slice(11), proven: x.proven, createdAt: x.createdAt, seconds: x.out?.seconds })))); return; } if (!list.length) console.log("Nothing yet.");
+  for (const x of list.slice(0, 30)) console.log(`${x.id.slice(0, 8)}  ${(x.type === "deploy" ? `deploy ${x.said.task}` : x.said.task).padEnd(20)}  ${STATE[x.state].padEnd(20)}  ${String(x.said.oid || "").slice(0, 8)}  ${String(x.said.ref || "").slice(11)}${["succeeded", "failed"].includes(x.state) && x.result && !x.proven ? "  (not proven)" : ""}`);
+}

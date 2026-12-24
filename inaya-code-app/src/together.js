@@ -2,6 +2,7 @@
 // Everything a person writes is encrypted and signed here. Everything the server returns is checked here: a protected branch
 // counts only if the signed rules, the signed move and the needed approvals are all in order.
 import { PrivateError, aliasFor, checkText, openJson, random, sealJson, signText, toHex } from "./core.js";
+import { passedChecks } from "./pipeline.js";
 import { APPROVAL_DAYS, fits, hashOf, readIt, sayIt } from "./statements.js";
 
 const commitAlias = (ring, repoId, oid) => aliasFor(ring, repoId, `commit:${oid}`); const nameAlias = (ring, repoId, ref) => aliasFor(ring, repoId, `branch:${ref}`);
@@ -88,10 +89,11 @@ export async function openItem(call, ring, repoId, id, trust, branches = []) {
 }
 /** { matches, stale, approvals: [memberId], changes: [memberId], need, ready } for exactly the version this review names. */
 export async function checkReview(ring, repoId, it, trust, b, now = new Date().toISOString()) {
-  const matches = !!it.said.oid && !!it.said.base && (await commitAlias(ring, repoId, it.said.oid)) === it.review.to && (await commitAlias(ring, repoId, it.said.base)) === it.review.from; if (!b) return { matches, stale: false, approvals: [], changes: [], need: 0, ready: false };
+  const matches = !!it.said.oid && !!it.said.base && (await commitAlias(ring, repoId, it.said.oid)) === it.review.to && (await commitAlias(ring, repoId, it.said.base)) === it.review.from; if (!b) return { matches, stale: false, approvals: [], changes: [], need: 0, missing: [], ready: false };
   const s = { ...(await step(ring, repoId, b, it.said.oid || "")), to: it.review.to }; const stale = ["from", "v", "prev"].some((k) => s[k] !== it.review[k]); const approvals = []; const changes = []; const ids = { vaultId: ring.vaultId, repoId };
   for (const d of it.decisions || []) { const a = await readIt("approval", d, ids); if (!a || !fits(a, { ...s, review: it.id }, now) || trust?.people.get(a.by)?.pub !== d.by || trust.people.get(a.by).left || a.by === it.by) continue; if (!a.ok) changes.push(a.by); else if (b.who === "all" || [...trust.managers.values()].includes(d.by)) approvals.push(a.by); }
-  return { matches, stale, approvals, changes, need: b.need, ready: matches && !stale && it.state === "open" && !changes.length && approvals.length >= b.need };
+  const passed = b.checks.length ? await passedChecks(ring, repoId, it.checks, it.review.to, trust) : new Set(); const missing = b.checks.filter((x) => !passed.has(x));
+  return { matches, stale, approvals, changes, need: b.need, missing, ready: matches && !stale && it.state === "open" && !changes.length && approvals.length >= b.need && !missing.length };
 }
 const same = (it) => { if (!it.check?.matches) throw new PrivateError("This review names another version than its text does. Don't approve it. Contact your admin.", "BRANCH_BROKEN"); if (it.check.stale) throw new PrivateError("The protected branch moved, or its rules changed. The review needs an update first.", "CONFLICT"); };
 /** Approve (ok) or ask for changes. Signed for exactly this version, for 14 days. */
@@ -99,6 +101,7 @@ export async function decide(call, ring, repoId, it, ok, me) { same(it); const {
 /** Moves the protected branch. `isAncestor(old, new)` is answered by this device's git: nothing may disappear from the branch. */
 export async function merge(call, ring, repoId, it, b, me, isAncestor, { emergency = false, reason = "" } = {}) {
   same(it); if (!(await isAncestor(b.oid, it.said.oid))) throw new PrivateError("The protected branch has changes that aren't in this review yet. Bring them in first, then update the review.", "BEHIND"); if (emergency && !reason.trim()) throw new PrivateError("Write down why this can't wait for a review.", "NO_REASON");
+  if (!emergency && it.check.missing?.length) throw new PrivateError("A required check hasn't passed for this version.", "NEEDS_CHECK");
   const gen = b.gen + 1; const move = await sayIt("move", needKey(me), { ...base(ring, repoId, me), branchId: b.id, gen, v: b.v, from: it.review.from, to: it.review.to, review: it.id, prev: it.review.prev, emergency });
   return call("branch.move", { repoId, move, sealed: await sealJson(ring, repoId, `branch/${b.id}`, gen, { oid: it.said.oid }), ...(emergency ? { reason: await sealJson(ring, repoId, `reason/${b.id}`, gen, { reason: reason.slice(0, 2000) }) } : {}) });
 }

@@ -61,6 +61,10 @@ async function openSealed(identity, sealed, aad) {
   return JSON.parse(td.decode(await openBytes(await boxKey(priv, eph, eph, identity.pub), unb64(box), aad)));
 }
 
+/** Something only one device may open, for one purpose (`label`): used for build machines and their secrets. */
+export const sealFor = (pub, obj, label) => sealTo(pub, obj, `for|${label}`);
+export const openFor = (identity, sealed, label) => openSealed(identity, sealed, `for|${label}`);
+
 /* ---------- company keyring: { vaultId, keys: [base64url, ...] }; the last key encrypts new data ---------- */
 export const newKeyring = () => ({ vaultId: toHex(random(16)), keys: [b64(random(32))] });
 export const nextKeyring = (ring) => ({ vaultId: ring.vaultId, keys: [...ring.keys, b64(random(32))] });
@@ -128,6 +132,12 @@ export async function openInvite(secret, sealed, memberId) {
   if (!ring.vaultId || !Array.isArray(ring.keys)) throw new PrivateError("This invite code can't be used.", "BAD_LINK");
   return ring;
 }
+
+/** The join code of a build machine: 32 random bytes. One part (`proof`) shows our server that the code is known, the other opens
+ *  the box with the project's key. Our server gets a hash of the first and nothing of the second. */
+export const joinProof = async (secret) => b64(await hkdf(unb64(secret), "join-proof"));
+export const sealJoin = async (secret, runnerId, obj) => b64(await sealBytes(await hkdf(unb64(secret), "join-box"), te.encode(JSON.stringify(obj)), `join|${runnerId}`));
+export const openJoin = async (secret, runnerId, sealed) => JSON.parse(td.decode(await openBytes(await hkdf(unb64(secret), "join-box"), unb64(sealed), `join|${runnerId}`)));
 
 /* ---------- small encrypted records: project details and the list of branches and packs ---------- */
 export async function sealJson(ring, repoId, kind, seq, obj) {

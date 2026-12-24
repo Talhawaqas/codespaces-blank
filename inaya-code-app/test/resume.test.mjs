@@ -2,7 +2,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import os from "node:os"; import path from "node:path"; import { fileURLToPath } from "node:url";
 import { world } from "./world.mjs"; import * as C from "../src/client.js";
@@ -30,7 +30,7 @@ test("somebody else can't look at or continue my upload", async () => {
   const ben = await w.person("ben@acme.test"); const { id } = await web("obj.start", { repoId: p.id, size: 1000, parts: 1 }); await assert.rejects(w.web(ben)("obj.parts", { repoId: p.id, id }), /someone else/);
 });
 test("with real git and Git LFS: the connection breaks during a push, the next push continues", { timeout: 120000 }, async () => {
-  const bin = fileURLToPath(new URL("../bin", import.meta.url)); const tmp = mkdtempSync(path.join(os.tmpdir(), "inaya-resume-")); for (const n of ["git-remote-inaya"]) { const f = path.join(tmp, n); writeFileSync(f, `#!/bin/sh\nexec "${process.execPath}" "${bin}/${n}.mjs" "$@"\n`); chmodSync(f, 0o755); }
+  const bin = fileURLToPath(new URL("../bin", import.meta.url)); const tmp = mkdtempSync(path.join(os.tmpdir(), "inaya-resume-")); after(() => rmSync(tmp, { recursive: true, force: true })); for (const n of ["git-remote-inaya"]) { const f = path.join(tmp, n); writeFileSync(f, `#!/bin/sh\nexec "${process.execPath}" "${bin}/${n}.mjs" "$@"\n`); chmodSync(f, 0o755); }
   const cfg = path.join(tmp, "gc"); writeFileSync(cfg, "[user]\n name = T\n email = t@example.com\n[init]\n defaultBranch = main\n[protocol \"inaya\"]\n allow = always\n[filter \"lfs\"]\n clean = git-lfs clean -- %f\n smudge = git-lfs smudge -- %f\n process = git-lfs filter-process\n required = true\n"); const home = path.join(tmp, "home"); mkdirSync(home); const env = { ...process.env, INAYA_CODE_HOME: home, GIT_CONFIG_GLOBAL: cfg, GIT_CONFIG_NOSYSTEM: "1", PATH: `${tmp}${path.delimiter}${process.env.PATH}` };
   const run = (cmd, args, { cwd = tmp, input, fail } = {}) => new Promise((res, rej) => { const c = execFile(cmd, args, { cwd, env, maxBuffer: 1e9 }, (e, o, er) => (!!e === !!fail ? res(o + er) : rej(new Error(`${args.join(" ")}\n${o}${er}`)))); if (input) c.stdin.end(input); });
   const { token } = await web("token.create", { scope: "write", days: 30, label: "pc" }); const key = path.join(tmp, "k.inayakey"); writeFileSync(key, await C.makeBackup({ role: "member", identity: v.identity, ring: v.ring }, "a long password 1")); await run(process.execPath, [`${bin}/inaya-code.mjs`, "connect", "--backup", key, "--server", w.url], { input: `${token}\na long password 1\n` });

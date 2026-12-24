@@ -22,6 +22,10 @@ const HELP = `Inaya Code: your code is encrypted on this computer before it is s
                                                   (private project: put an access key in INAYA_IMPORT_TOKEN,
                                                   or sign in when git asks; --name <new name>, --user <name>)
   inaya-code reviews <project>                    open reviews (or: inaya-code issues <project>)
+  inaya-code builds <project>                     what was built and deployed (add a number to see its log)
+  inaya-code build <project> [task] [--branch b]  start the tasks of a version now
+  inaya-code cancel <project> <number>            stop one
+  inaya-code machine join|start|status|...        make this computer a build machine (inaya-code machine help)
   inaya-code disconnect <company>                 forget the keys on this computer
 
 After that use git as usual: git pull, git commit, git push.
@@ -55,6 +59,8 @@ try {
     const p = await i.check(); console.log(importText(p)); if (!p.started && !p.canCreate) throw new Error("Only the owner or an admin can create a project."); if (!p.fits) throw new Error("There isn't enough room. Get more storage on the website, then start the import again.");
     if (!yes && (await ask(`Bring it in as "${name || p.name}"? Type yes: `)).toLowerCase() !== "yes") console.log("Nothing was sent. Start it again whenever you like."); else { const r = await i.run({ name }); await i.clean(); console.log(`${doneText(r)}\nGet it with: inaya-code clone ${r.project}`); }
   }
+  else if (["builds", "build", "cancel"].includes(cmd)) await (await import("../src/machine/builds.js")).builds(cmd, rest, { flag, which });
+  else if (cmd === "machine") await (await import("../src/machine/cli.js")).machineCli(rest, { flag, ask });
   else if (cmd === "disconnect") { disconnect(rest[0] || which()); console.log("The keys on this computer were removed. Your backup file still works."); }
   else console.log(HELP);
 } catch (e) { console.error(e.message); process.exitCode = 1; }
