@@ -40,7 +40,7 @@ export default function CodeClient() {
       <div className="max-w-4xl mx-auto space-y-5">
         <header className="flex flex-wrap items-start gap-3 justify-between">
           <div><a href="/" className="text-sm underline">Inaya Network</a><h1 className="text-2xl font-bold mt-1">Inaya Code</h1><p className="text-sm">Private storage for your code. Encrypted on your own device, then stored on IPFS.</p></div>
-          {me?.signedIn && <div className="text-sm text-right"><p className="break-all">{short(me.who)}</p><button type="button" className="underline" onClick={() => act(async () => { await post("logout"); setMe({ signedIn: false }); })}>Sign out</button></div>}
+          {me?.signedIn && <div className="text-sm sm:text-right"><p className="break-all">{short(me.who)}</p><button type="button" className="underline" onClick={() => act(async () => { await post("logout"); setMe({ signedIn: false }); })}>Sign out</button></div>}
         </header>
         {error && <p className={danger} role="alert">{error}</p>}
         {!me ? <p className={muted}>Loading...</p>

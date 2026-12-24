@@ -620,7 +620,8 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
   // Staff SSO comes back here with ?ssoError=... when the identity provider or the checks refused the sign-in.
   useEffect(() => { const e = new URLSearchParams(window.location.search).get("ssoError"); if (e) setError(e.slice(0, 200)); }, []);
   const [passkeyBusy, setPasskeyBusy] = useState(false); const [ssoBusy, setSsoBusy] = useState(false);
-  const passkeySupported = typeof window !== "undefined" && !!window.PublicKeyCredential;
+  const [passkeySupported, setPasskeySupported] = useState(false); // after the first draw, so it matches the page the server sent
+  useEffect(() => setPasskeySupported(!!window.PublicKeyCredential), []);
   async function signInWithPasskey() {
     setPasskeyBusy(true); setError(""); setMessage("");
     try {
