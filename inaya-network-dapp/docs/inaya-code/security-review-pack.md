@@ -20,8 +20,9 @@ Not covered: a hacked customer device; a member who shares code on purpose; a we
 1. `src/lib/code/private/core.js`: all encryption
 2. `src/lib/code/private/client.js`: what a device sends and what it accepts
 3. `src/lib/code/private/server.js` and `store.js`: what the server stores and refuses
-4. `src/lib/code/private/device.js`: the key in the browser (IndexedDB, wrapped by a non-extractable key)
-5. `inaya-code-app/src/store.js`, `src/git.js`, `desktop/main.mjs`, `preload.cjs`: the key on a computer (file mode 0600), git, and the window
+4. `src/lib/code/private/spaces.js`, `src/app/api/code/`: the dApp version (sign-in, spaces, the wall between it and Business OS)
+5. `src/lib/code/private/device.js`: the key in the browser (IndexedDB, wrapped by a non-extractable key)
+6. `inaya-code-app/src/store.js`, `src/git.js`, `desktop/main.mjs`, `preload.cjs`: the key on a computer (file mode 0600), git, and the window
 
 ## Questions we would like answered
 - Are the sealed boxes (ephemeral P-256, HKDF, AES-GCM) and their labels sound? Can a box made for one purpose be used for another?
@@ -30,6 +31,7 @@ Not covered: a hacked customer device; a member who shares code on purpose; a we
 - A new member trusts the invite code. Is what the code protects enough against a dishonest server?
 - Rollback: each device remembers the newest version it has seen. A brand new device can't know that it got an older one. Is telling customers this enough?
 - Is keeping the key file readable only by the user (0600) enough on desktop, or should it use the system keychain?
+- Project keys come from the company key plus a part our server keeps and destroys on deletion (`projectRing` in core.js). Does that give what we say about deleted projects, with files on IPFS?
 - Could sizes and times reveal more than we say?
 
 ## Run our tests

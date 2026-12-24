@@ -113,6 +113,14 @@ export async function openJson(ring, repoId, kind, seq, text) {
   if (!/^\d{1,6}$/.test(e || "") || !box) throw new PrivateError("A project record is damaged.", "CANNOT_OPEN");
   return JSON.parse(td.decode(await openBytes(await hkdf(keyAt(ring, epoch), `${kind}/${ring.vaultId}/${repoId}`), unb64(box), `${kind}|${repoId}|${seq}`)));
 }
+/** The keys of one project: the company key mixed with that project's own random part, which only the server keeps (never next
+ *  to the files). Neither half opens anything alone. When a project is deleted its part is destroyed, so a stored copy that
+ *  survives somewhere can't be opened again, not even with the company key. */
+export const newShare = () => b64(random(32));
+export async function projectRing(ring, repoId, share) {
+  if (!/^[\w-]{43}$/.test(String(share || ""))) throw new PrivateError("This project's key part is missing.", "CANNOT_OPEN");
+  return { vaultId: ring.vaultId, keys: await Promise.all(ring.keys.map(async (k) => b64(await hkdf(unb64(k), `project/${ring.vaultId}/${repoId}`, unb64(share))))) };
+}
 /** A big file's real fingerprint could reveal a well-known file, so the server only sees this keyed version. */
 export async function aliasFor(ring, repoId, oid) {
   const k = await subtle.importKey("raw", await hkdf(keyAt(ring, 0), `alias/${ring.vaultId}/${repoId}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);

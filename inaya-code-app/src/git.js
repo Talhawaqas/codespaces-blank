@@ -19,7 +19,7 @@ const MANY = 40; const REPACK_MAX = 2 * 1024 ** 3;
 export async function remoteHelper(url) {
   const { slug, name } = parseUrl(url); const dir = path.join(process.env.GIT_DIR || (await git(["rev-parse", "--absolute-git-dir"])).trim(), "inaya"); let s, project, head;
   const ready = async () => { if (!s) { s = await session(slug); project = findProject(s, name); await mkdir(path.join(dir, "tmp"), { recursive: true }); await lfsSettings(); } };
-  const load = async () => { await ready(); head = await readHead(s.call, s.ring, project.id, seen(s.status.vaultId, project.id)); remember(s.status.vaultId, project.id, head); };
+  const load = async () => { await ready(); head = await readHead(s.call, project.ring, project.id, seen(s.status.vaultId, project.id)); remember(s.status.vaultId, project.id, head); };
   const listFile = () => path.join(dir, `packs-${project.id}.json`); const have = async () => new Set(JSON.parse(await readFile(listFile(), "utf8").catch(() => "[]")));
 
   async function getPacks(all) {
@@ -27,7 +27,7 @@ export async function remoteHelper(url) {
     say(`getting ${todo.length} encrypted part${todo.length === 1 ? "" : "s"} (${size(todo.reduce((n, p) => n + p.size, 0))}) and opening on this computer`);
     for (const p of todo) {
       const child = spawn("git", ["index-pack", "--stdin", "--fix-thin"], { stdio: ["pipe", "ignore", "pipe"] }); let err = ""; child.stderr.on("data", (d) => { err += d; }); const end = new Promise((res) => child.on("close", res)); child.stdin.on("error", () => {});
-      try { await getObject(s.call, s.ring, project.id, { id: p.id }, async (b) => { if (!child.stdin.write(b)) await Promise.race([new Promise((r) => child.stdin.once("drain", r)), end]); }); } catch (e) { child.kill(); throw e; }
+      try { await getObject(s.call, project.ring, project.id, { id: p.id }, async (b) => { if (!child.stdin.write(b)) await Promise.race([new Promise((r) => child.stdin.once("drain", r)), end]); }); } catch (e) { child.kill(); throw e; }
       child.stdin.end(); if (await end) throw new Error(`git could not read a part: ${err.trim()}`); done.add(p.id); await writeFile(listFile(), JSON.stringify([...done]));
     }
   }
@@ -44,7 +44,7 @@ export async function remoteHelper(url) {
       const f = await open(file, "r");
       try {
         const total = (await f.stat()).size; const top = Buffer.alloc(12); await f.read(top, 0, 12, 0); if (top.readUInt32BE(8) === 0) return null; say(`encrypting and sending ${size(total)}`);
-        return await putObject(s.call, s.ring, project.id, { size: total, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } });
+        return await putObject(s.call, project.ring, project.id, { size: total, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } });
       } finally { await f.close(); }
     } finally { await rm(file, { force: true }); }
   }
@@ -68,7 +68,7 @@ export async function remoteHelper(url) {
       const tips = [...new Set(Object.values(refs))]; let whole = null;
       if (packs.length > MANY && packs.reduce((n, p) => n + p.size, 0) < REPACK_MAX && tips.length && (await complete2(tips))) { say("tidying up: joining many small parts into one"); whole = await sendPack(tips, []); if (whole) packs = [whole]; }
       const branches = Object.keys(refs).filter((r) => r.startsWith("refs/heads/")); let main = head.manifest.head; if (!refs[main]) main = branches.find((b) => b === "refs/heads/main") || branches.find((b) => b === "refs/heads/master") || branches[0] || "";
-      try { head = await writeHead(s.call, s.ring, project.id, head, { head: main, refs, packs }); remember(s.status.vaultId, project.id, head); const mine = await have(); for (const p of packs) if (p === sent?.pack || p === whole) mine.add(p.id); await writeFile(listFile(), JSON.stringify([...mine])); return say1; }
+      try { head = await writeHead(s.call, project.ring, project.id, head, { head: main, refs, packs }); remember(s.status.vaultId, project.id, head); const mine = await have(); for (const p of packs) if (p === sent?.pack || p === whole) mine.add(p.id); await writeFile(listFile(), JSON.stringify([...mine])); return say1; }
       catch (e) { if (e.code !== "CONFLICT" || tries >= 8) throw e; await new Promise((r) => setTimeout(r, 200 + Math.random() * 600 * (tries + 1))); await load(); }
     }
   }
@@ -105,12 +105,12 @@ export async function lfsAgent(url) {
       if (m.event === "init") { s = await session(slug); project = findProject(s, name); send({}); continue; }
       if (!/^[0-9a-f]{64}$/.test(m.oid)) throw new Error("Unknown big file."); const step = (n, total) => send({ event: "progress", oid: m.oid, bytesSoFar: total, bytesSinceLast: n });
       if (m.event === "upload") {
-        const there = await s.call("obj.info", { repoId: project.id, alias: await (await import("./core.js")).aliasFor(s.ring, project.id, m.oid) }).catch((e) => { if (e.status === 404) return null; throw e; });
-        if (!there) { const f = await open(m.path, "r"); try { await putObject(s.call, s.ring, project.id, { size: m.size, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } }, { oid: m.oid, onProgress: step }); } finally { await f.close(); } }
+        const there = await s.call("obj.info", { repoId: project.id, alias: await (await import("./core.js")).aliasFor(project.ring, project.id, m.oid) }).catch((e) => { if (e.status === 404) return null; throw e; });
+        if (!there) { const f = await open(m.path, "r"); try { await putObject(s.call, project.ring, project.id, { size: m.size, read: async (at, len) => { const b = Buffer.alloc(len); await f.read(b, 0, len, at); return new Uint8Array(b.buffer, b.byteOffset, len); } }, { oid: m.oid, onProgress: step }); } finally { await f.close(); } }
         send({ event: "complete", oid: m.oid });
       } else if (m.event === "download") {
         const file = path.join(os.tmpdir(), `inaya-lfs-${randomBytes(8).toString("hex")}`); const f = await open(file, "wx", 0o600); const h = createHash("sha256"); let n = 0;
-        try { await getObject(s.call, s.ring, project.id, { oid: m.oid }, async (b) => { h.update(b); await f.write(b); n += b.length; step(b.length, n); }); } catch (e) { await f.close(); await rm(file, { force: true }); throw e; }
+        try { await getObject(s.call, project.ring, project.id, { oid: m.oid }, async (b) => { h.update(b); await f.write(b); n += b.length; step(b.length, n); }); } catch (e) { await f.close(); await rm(file, { force: true }); throw e; }
         await f.close(); if (h.digest("hex") !== m.oid) { await rm(file, { force: true }); throw new Error("The big file doesn't match its fingerprint."); } send({ event: "complete", oid: m.oid, path: file });
       }
     } catch (e) { send(m.event === "init" ? { error: { code: 1, message: e.message } } : { event: "complete", oid: m.oid, error: { code: 1, message: e.message } }); }

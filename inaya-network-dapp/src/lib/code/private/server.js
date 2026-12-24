@@ -5,7 +5,11 @@
 // private key, a keyring or an invite secret are refused (refuseSecrets), and errors never echo a request body.
 //
 // No new MongoDB collections:
-//   orgs.code.vault = { v, vaultId, epoch, rev, createdAt, createdBy, recovery, members[], invites[], repos[], usedBytes, limitBytes? }
+//   orgs.code.vault = { v, vaultId, epoch, rev, createdAt, createdBy, recovery, members[], invites[], repos[], trash[], usedBytes }
+//   orgs.code.plan / orgs.code.orders   paid storage (plans.js)
+//   repos[].share = the project's own key part. It opens nothing without the company key, which we never have. Deleting a
+//   project destroys it, so copies of the files left anywhere can't be opened. trash[] = files still to be removed.
+//   The dApp version (spaces.js) runs this same file over its own records
 //   api_keys rows of kind "code" with private: true hold access tokens (tokenHash = "code:" + SHA-256, a form no
 //   Business OS API key lookup can match, and present on every row because that field has a unique index). Expiry, revocation, package and membership are checked on every request.
 //
@@ -14,6 +18,7 @@
 //                pcode/<vaultId>/<repoId>/l/<alias>              which object holds that big file
 //                pcode/<vaultId>/<repoId>/m/<gen>-<rand>.json    { gen, manifest (encrypted), objects }
 import { createHash, randomBytes } from "node:crypto";
+import { planActions, planLimit, planView } from "./plans.js";
 
 export const TOKEN_DAYS = [7, 30, 90];
 export const TOKENS_PER_MEMBER = 10;
@@ -43,9 +48,9 @@ export function refuseSecrets(body) {
 }
 
 async function defaultDeps() {
-  const [{ getOrgCollections, toObjectId }, { openStore }, { logOrgActivity }] = await Promise.all([import("../../orgs.js"), import("./store.js"), import("../../org-activity-log.js")]);
+  const [{ getOrgCollections, toObjectId }, { openStore }, { logOrgActivity }] = await Promise.all([import("../../orgs.js"), import("./store.js"), import("../../org-activity-log.js")]); const { sales } = await import("./sales.js");
   const { orgs, orgMembers, apiKeys } = await getOrgCollections();
-  return { orgs, orgMembers, apiKeys, toObjectId, store: await openStore(), now: () => new Date(), log: (e) => logOrgActivity(e).catch((err) => console.error("inaya-code audit failed:", err.message)) };
+  return { orgs, orgMembers, apiKeys, toObjectId, store: await openStore(), sales: sales("business"), now: () => new Date(), log: (e) => logOrgActivity(e).catch((err) => console.error("inaya-code audit failed:", err.message)) };
 }
 
 /**
@@ -73,11 +78,11 @@ export async function handlePrivate(auth, body, deps) {
   if (auth.scope === "read" && WRITE_ACTIONS.has(body.action)) no(403, "This access code can only read.", "READ_ONLY");
   refuseSecrets(body);
   const { membership: m, email, orgId } = auth; const _id = d.toObjectId(orgId); const me = String(m._id);
-  let vault = await d.orgs.findOne({ _id }, { projection: { "code.vault": 1, name: 1 } }); const company = String(vault?.name || "").slice(0, 80); vault = vault?.code?.vault || null;
+  let vault = await d.orgs.findOne({ _id }, { projection: { "code.vault": 1, "code.plan": 1, "code.orders": 1, name: 1 } }); const company = String(vault?.name || "").slice(0, 80); const paid = { plan: vault?.code?.plan || null, orders: vault?.code?.orders || [] }; vault = vault?.code?.vault || null;
   if (!vault && !["status", "setup"].includes(body.action)) no(409, "Switch on Inaya Code first.", "CODE_NOT_ENABLED");
   const c = {
     d, body, me, email, orgId, _id, vault, member: m, manager: isManager(m), now: d.now().toISOString(),
-    company, root: vault && `pcode/${vault.vaultId}`,
+    company, paid, no, limit: planLimit(paid.plan, d.now()) || d.freeLimit || DEFAULT_LIMIT(), root: vault && `pcode/${vault.vaultId}`,
     needManager: () => c.manager || no(403, "Only the owner or an admin can do this."),
     /** Changes the vault only if nobody else changed it since it was read. */
     async change(update, extra = {}) {
@@ -95,17 +100,17 @@ export async function handlePrivate(auth, body, deps) {
 }
 
 const json = async (store, key) => { const t = await store.get(key); return t ? JSON.parse(t) : null; };
-const limitOf = (v) => v.limitBytes || DEFAULT_LIMIT();
 
 const actions = {
+  ...planActions,
   async status(c) {
     const { vault: v, d } = c;
     if (!v) return { configured: true, enabled: false, canManage: c.manager, memberId: c.me };
     const mine = v.members.find((x) => x.memberId === c.me);
     const out = {
       configured: true, enabled: true, canManage: c.manager, memberId: c.me, email: c.email, company: c.company, vaultId: v.vaultId, epoch: v.epoch, enabledAt: v.createdAt,
-      me: mine ? { pub: mine.pub, sealed: mine.sealed } : null, maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: limitOf(v) },
-      repos: v.repos.map(({ id, meta, gen, archived, savedAt, createdAt }) => ({ id, meta, gen, archived: !!archived, savedAt: savedAt || null, createdAt })),
+      me: mine ? { pub: mine.pub, sealed: mine.sealed } : null, maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
+      repos: v.repos.map(({ id, meta, share, gen, archived, savedAt, createdAt }) => ({ id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt })),
     };
     if (c.manager) {
       const live = await d.orgMembers.find({ orgId: c._id, status: "active" }, { projection: { email: 1, role: 1, identityFrozenAt: 1 } }).limit(500).toArray();
@@ -119,7 +124,7 @@ const actions = {
   async setup(c) {
     c.needManager(); if (c.vault) no(409, "Inaya Code is already switched on.", "ALREADY_ON");
     const vaultId = id32(c.body.vaultId, "key");
-    const vault = { v: 1, vaultId, epoch: 0, rev: 1, createdAt: c.now, createdBy: c.email, recovery: entry(c.body.recovery, 0), members: [{ memberId: c.me, addedAt: c.now, ...entry(c.body.me, 0) }], invites: [], repos: [], usedBytes: 0 };
+    const vault = { v: 1, vaultId, epoch: 0, rev: 1, createdAt: c.now, createdBy: c.email, recovery: entry(c.body.recovery, 0), members: [{ memberId: c.me, addedAt: c.now, ...entry(c.body.me, 0) }], invites: [], repos: [], trash: [], usedBytes: 0 };
     const r = await c.d.orgs.updateOne({ _id: c._id, "code.vault": { $exists: false } }, { $set: { "code.vault": vault } });
     if (!r.matchedCount) no(409, "Inaya Code is already switched on.", "ALREADY_ON");
     await c.log("code.private.enabled"); return { enabled: true };
@@ -169,16 +174,25 @@ const actions = {
 
   /* ---- projects (names arrive encrypted) ---- */
   async "repo.create"(c) {
-    c.needManager(); const id = id32(c.body.repoId); const meta = text(c.body.meta, 6000, "The project record"); if (!BOX.test(meta)) no(400, "The project record is not encrypted.");
+    c.needManager(); const id = id32(c.body.repoId); const meta = text(c.body.meta, 6000, "The project record"); if (!BOX.test(meta)) no(400, "The project record is not encrypted."); const share = /^[\w-]{43}$/.test(c.body.share || "") ? c.body.share : no(400, "The key details are not valid.");
     if (c.vault.repos.length >= MAX_REPOS) no(409, `Your company has reached the limit of ${MAX_REPOS} projects.`, "CODE_REPO_LIMIT");
-    if (c.vault.repos.some((r) => r.id === id)) no(409, "Try again.");
-    await c.change({ $push: { "code.vault.repos": { id, meta, gen: 0, head: null, archived: false, createdAt: c.now } } });
+    if (c.vault.repos.some((r) => r.id === id) || (c.vault.trash || []).some((r) => r.id === id)) no(409, "Try again.");
+    await c.change({ $push: { "code.vault.repos": { id, meta, share, gen: 0, head: null, archived: false, createdAt: c.now } } });
     await c.log("code.private.project_created", { project: id }); return { id };
   },
   async "repo.archive"(c) {
     c.needManager(); const r = c.repo(); const archived = c.body.archived !== false;
     await c.d.orgs.updateOne({ _id: c._id, "code.vault.repos.id": r.id }, { $set: { "code.vault.repos.$.archived": archived } });
     await c.log(archived ? "code.private.project_archived" : "code.private.project_restored", { project: r.id }); return { archived };
+  },
+  /** Deleting for good. First the project's key part goes (from this moment no copy can be opened), then the files. If the files
+   *  can't all be removed now, the project stays in trash[] and the daily clean-up tries again until nothing is left. */
+  async "repo.delete"(c) {
+    c.needManager(); const r = c.repo(); if (c.body.confirm !== r.id) no(400, "Confirm which project to delete.");
+    await c.change({ $pull: { "code.vault.repos": { id: r.id } }, $push: { "code.vault.trash": { id: r.id, at: c.now } } });
+    await c.log("code.private.project_deleted", { project: r.id });
+    const cleaned = await emptyTrash(c, { id: r.id, at: c.now }).catch((e) => { console.error("inaya-code delete will be retried:", e.message); return false; });
+    return { deleted: true, cleaned };
   },
   async head(c) {
     const r = c.repo(); if (!r.gen) return { gen: 0 };
@@ -204,12 +218,13 @@ const actions = {
     const r = c.repo(true); const size = Number(c.body.size); const parts = Number(c.body.parts);
     if (!Number.isSafeInteger(size) || size <= 0 || size > MAX_OBJECT_BYTES + 1e6) no(413, `One upload can be at most ${Math.round(MAX_OBJECT_BYTES / 1024 ** 3)} GB.`, "TOO_BIG");
     if (!Number.isSafeInteger(parts) || parts < 1 || parts > Math.ceil(size / PART) + 1) no(400, "The upload details are not valid.");
-    if ((c.vault.usedBytes || 0) + size > limitOf(c.vault)) no(507, "Your company's code storage is full. You can still read your code.", "STORAGE_FULL");
+    if ((c.vault.usedBytes || 0) + size > c.limit) no(507, "Your company's code storage is full. You can still read your code.", "STORAGE_FULL");
+    await c.d.meter?.({ orgId: c.orgId, bytes: size, limit: c.limit }); // public sign-up: caps what can be started in a day
     const id = randomBytes(16).toString("hex"); await c.d.store.put(`${c.root}/${r.id}/o/${id}.json`, JSON.stringify({ size, parts, done: false, by: c.me })); return { id };
   },
   async "obj.put"(c) {
     const o = await object(c, c.repo(true)); if (o.done || o.by !== c.me) no(409, "This upload is already finished.");
-    return { links: await links(c, o, (k) => c.d.store.signPut(k)) };
+    return { links: await links(c, o, (k, i) => c.d.store.signPut(k, partBytes(o, i))) };
   },
   async "obj.finish"(c) {
     const r = c.repo(true); const o = await object(c, r); if (o.by !== c.me) no(403, "This upload was started by someone else."); if (o.done) return { id: o.id };
@@ -217,7 +232,7 @@ const actions = {
     if (files.length !== o.parts || bytes !== o.size || files.some((f) => f.size > PART_MAX)) no(422, "The upload did not finish. Try again.", "UPLOAD_MISSING");
     const alias = c.body.alias === undefined ? null : /^[0-9a-f]{64}$/.test(c.body.alias) ? c.body.alias : no(400, "The upload details are not valid.");
     if (alias) { const at = `${c.root}/${r.id}/l/${alias}`; const had = await c.d.store.get(at); if (had) { await c.d.store.remove([...files.map((f) => f.key), `${o.dir}.json`]); return { id: had }; } }
-    const u = await c.d.orgs.updateOne({ _id: c._id, $expr: { $lte: [{ $add: [{ $ifNull: ["$code.vault.usedBytes", 0] }, bytes] }, limitOf(c.vault)] } }, { $inc: { "code.vault.usedBytes": bytes } });
+    const u = await c.d.orgs.updateOne({ _id: c._id, $expr: { $lte: [{ $add: [{ $ifNull: ["$code.vault.usedBytes", 0] }, bytes] }, c.limit] } }, { $inc: { "code.vault.usedBytes": bytes } });
     if (!u.matchedCount) { await c.d.store.remove([...files.map((f) => f.key), `${o.dir}.json`]); no(507, "Your company's code storage is full. You can still read your code.", "STORAGE_FULL"); }
     await c.d.store.put(`${o.dir}.json`, JSON.stringify({ size: o.size, parts: o.parts, done: true, by: o.by, ...(alias ? { alias } : {}) }));
     if (alias) await c.d.store.put(`${c.root}/${r.id}/l/${alias}`, o.id);
@@ -260,7 +275,22 @@ async function object(c, r) {
 async function links(c, o, sign) {
   const from = Number(c.body.from); const count = Number(c.body.count);
   if (!Number.isSafeInteger(from) || !Number.isSafeInteger(count) || from < 0 || count < 1 || count > 50 || from + count > o.parts) no(400, "No parts in that range.");
-  return Promise.all(Array.from({ length: count }, (_, k) => sign(`${o.dir}/${from + k}`)));
+  return Promise.all(Array.from({ length: count }, (_, k) => sign(`${o.dir}/${from + k}`, from + k)));
+}
+/** The exact size of one encrypted part (part 0 carries a 37-byte header), so a link can't be used to upload more. */
+function partBytes(o, i) { return i < o.parts - 1 ? PART + 16 + (i ? 0 : 37) : o.size - (o.parts - 1) * (PART + 16) - (i ? 37 : 0); }
+/** Removes every file of a deleted project, checks that none is left, and only then forgets it. Safe to repeat. */
+async function emptyTrash({ d, root, _id }, { id: repoId, at: since }) {
+  const at = `${root}/${repoId}/`; const files = await d.store.list(at); const counted = new Set();
+  for (const f of files.filter((x) => /\/o\/[0-9a-f]{32}\.json$/.test(x.key))) { const o = await json(d.store, f.key).catch(() => null); if (o?.done) counted.add(f.key.slice(0, -5)); }
+  // Parts go before records: if this stops half way, the record of what was counted is still there for the next try.
+  const parts = files.filter((f) => /\/o\/[0-9a-f]{32}\/\d+$/.test(f.key)); const freed = parts.filter((f) => counted.has(f.key.replace(/\/\d+$/, ""))).reduce((n, f) => n + f.size, 0);
+  if (parts.length) { await d.store.remove(parts.map((f) => f.key)); if (freed) await d.orgs.updateOne({ _id }, { $inc: { "code.vault.usedBytes": -freed } }); }
+  const rest = files.filter((f) => !parts.includes(f)).map((f) => f.key); if (rest.length) await d.store.remove(rest);
+  if ((await d.store.list(at)).length) return false;
+  // An upload link handed out just before the deletion works for one more hour, so the project is looked at again after that.
+  if (+d.now() - +new Date(since) > 2 * 3600_000) await d.orgs.updateOne({ _id }, { $pull: { "code.vault.trash": { id: repoId } } });
+  return true;
 }
 async function dropObjects({ d, root, _id }, repoId, ids) {
   let freed = 0; const keys = [];
@@ -273,6 +303,7 @@ export async function sweepPrivate(deps) {
   const d = deps || (await defaultDeps()); if (!d.store) return { skipped: "not configured" }; let removed = 0;
   for (const org of await d.orgs.find({ "code.vault.vaultId": { $exists: true } }, { projection: { "code.vault": 1 } }).limit(500).toArray()) {
     const v = org.code.vault; const root = `pcode/${v.vaultId}`;
+    for (const t of v.trash || []) if (await emptyTrash({ d, root, _id: org._id }, t).catch((e) => { console.error("inaya-code delete still waiting:", e.message); return false; })) removed++;
     for (const r of v.repos) {
       const files = await d.store.list(`${root}/${r.id}/`); const old = Date.now() - ORPHAN_MS; const used = new Set();
       for (const k of [r.head, r.prev]) if (k) for (const o of (await json(d.store, k))?.objects || []) used.add(o);

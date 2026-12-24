@@ -2095,6 +2095,7 @@ const NAV_GROUPS = [
     items: [
       { label: 'Encrypted Vault', value: 'Sovereign Vault', icon: '🔐' },
       { label: 'S3 Storage', icon: '☁️' },
+      ...(process.env.NEXT_PUBLIC_INAYA_CODE_DAPP === 'on' ? [{ label: 'Inaya Code', icon: '💻', href: '/code' }] : []), // dApp version of Inaya Code, off until released
       { label: 'NFT Vault', icon: '💎', href: '/nfts' },
       { label: 'Test tokens', value: 'Faucet', icon: '🚰' },
     ],

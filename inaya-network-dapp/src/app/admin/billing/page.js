@@ -187,6 +187,30 @@ function PaymentDetails() {
   );
 }
 
+/** Inaya Code storage, ordered by companies and on the dApp. Hidden until there is an order. */
+function CodeOrders() {
+  const [orders, setOrders] = useState([]); const [refs, setRefs] = useState({}); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState("");
+  const load = useCallback(async () => { try { const r = await fetch("/api/admin/code-orders"); if (r.ok) setOrders((await r.json()).orders); } catch { /* the next refresh shows them */ } }, []);
+  useEffect(() => { load(); }, [load]);
+  async function close(o, paid) {
+    if (!window.confirm(paid ? `Is $${o.amount} for ${o.number} in Payoneer? This opens the storage.` : `Cancel order ${o.number}?`)) return;
+    setBusy(o.number); setMsg("");
+    try { const r = await fetch("/api/admin/code-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number: o.number, paid, reference: refs[o.number] || "" }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Failed."); setMsg(paid ? `${o.number}: storage is open until ${d.paidUntil.slice(0, 10)}.` : `${o.number} was cancelled.`); await load(); } catch (e) { setMsg(e.message); } finally { setBusy(""); }
+  }
+  if (!orders.length) return null;
+  return (
+    <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 mb-6">
+      <p className="text-white text-sm font-bold">Inaya Code storage: {orders.filter((o) => o.status === "waiting").length} waiting for payment</p>
+      {msg && <p className="text-[#94a3b8] text-xs mt-2" role="status">{msg}</p>}
+      <ul className="divide-y divide-white/5 mt-2">{orders.map((o) => (
+        <li key={o.number} className="py-3 flex flex-wrap items-center gap-3 justify-between text-[12px]">
+          <div className="min-w-0"><p className="text-white font-bold">{o.number}: {o.planName}, {o.interval === "year" ? "1 year" : `${o.months} month${o.months > 1 ? "s" : ""}`}, ${o.amount}</p><p className="text-[#94a3b8] break-all">{o.by} ({o.buyer}, {o.kind === "dapp" ? "dApp" : "Business OS"}), ordered {when(o.at)}{o.status === "paid" ? `, paid ${when(o.paidAt)}${o.reference ? ` (${o.reference})` : ""}` : o.status === "cancelled" ? ", cancelled" : ""}</p></div>
+          {o.status === "waiting" && <div className="flex flex-wrap gap-2"><input aria-label={`Payoneer reference for ${o.number}`} placeholder="Payoneer reference (optional)" value={refs[o.number] || ""} onChange={(e) => setRefs({ ...refs, [o.number]: e.target.value })} className="bg-black/30 border border-white/10 rounded px-2 py-1.5 text-white" /><button disabled={!!busy} onClick={() => close(o, true)} className="font-bold uppercase text-[11px] bg-[#00f2fe] text-black px-3 py-1.5 rounded disabled:opacity-50">Payment received</button><button disabled={!!busy} onClick={() => close(o, false)} className="text-[11px] underline text-[#94a3b8]">Cancel</button></div>}
+        </li>))}</ul>
+    </div>
+  );
+}
+
 export default function BillingRequestsAdminPage() {
   const [passphrase, setPassphrase] = useState("");
   // The admin layout (app/admin/layout.js) only renders this page once the session is valid.
@@ -255,6 +279,7 @@ export default function BillingRequestsAdminPage() {
           Companies (USD and PKR) pay by NayaPay or bank transfer. Save your payment details once, then press Email invoice: the invoice is numbered, generated as a PDF with the details for the customer&apos;s payment method, and emailed to them. When the payment arrives, enter the months paid and activate; the company is emailed when its package is active.
         </p>
         <PaymentDetails />
+        <CodeOrders />
         {loadError && <p className="text-red-400 text-sm mb-4">{loadError}</p>}
         <p className="text-white text-sm font-bold mb-2">{pending.length} waiting for payment</p>
         <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 overflow-x-auto">
