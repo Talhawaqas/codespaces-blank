@@ -51,11 +51,13 @@ export async function getCodeStatus({ orgId, membership }, deps) {
   const tenant = await loadTenant(d, orgId);
   if (!tenant) return { configured: true, enabled: false, canManage: isManager(membership) };
   const me = (tenant.users || []).find((u) => String(u.memberId) === String(membership._id));
-  const repos = await d.engine.listRepos(tenant.slug);
+  const [repos, stored] = await Promise.all([d.engine.listRepos(tenant.slug), d.engine.storage?.(tenant.slug) ?? null]);
+  const kept = new Map((stored?.repos || []).map((r) => [r.name, r]));
   return {
     configured: true, enabled: true, canManage: isManager(membership), enabledAt: tenant.enabledAt,
     gitUsername: me?.username || null, maxRepos: CODE_MAX_REPOS,
-    repos: repos.map((r) => ({ ...r, cloneUrl: d.engine.cloneUrl(tenant.slug, r.name) })),
+    storage: stored ? { usedBytes: stored.usedBytes, limitBytes: stored.limitBytes, bigFileBytes: stored.bigFileBytes } : null,
+    repos: repos.map((r) => ({ ...r, cloneUrl: d.engine.cloneUrl(tenant.slug, r.name), resting: !!kept.get(r.name.toLowerCase())?.resting, savedAt: kept.get(r.name.toLowerCase())?.savedAt || null })),
   };
 }
 
