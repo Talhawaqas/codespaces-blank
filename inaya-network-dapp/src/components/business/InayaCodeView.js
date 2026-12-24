@@ -6,6 +6,8 @@
 // code are opened here. The server gets encrypted data only (lib/code/private/core.js lists what it can and can't see).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import EmptyState from "../EmptyState";
+import OpenInayaCode from "./OpenInayaCode";
+import { CODE_HOST } from "../../lib/code/private/host.js";
 import ConfirmButton from "./ConfirmButton";
 import InayaCodeProject from "./InayaCodeProject";
 import InayaCodeStorage from "./InayaCodeStorage";
@@ -32,7 +34,12 @@ async function openTrust(call, ring, s, mine) {
 const Word = createContext("company"); const useWord = () => useContext(Word);
 const forWord = (t, w) => (w === "company" ? t : String(t).replace(/\bcompany/g, w).replace(/\bCompany/g, w[0].toUpperCase() + w.slice(1)).replace(/\b(your|an) admin\b/g, "the owner"));
 
-export default function InayaCodeView({ orgId, endpoint = "/api/orgs/code/private", idField = "orgId", word = "company", onSignedOut }) {
+export default function InayaCodeView(props) {
+  const [away, setAway] = useState(CODE_HOST ? null : false); useEffect(() => { if (CODE_HOST) setAway(window.location.host !== CODE_HOST); }, []); const { orgId, endpoint = "/api/orgs/code/private", idField = "orgId" } = props;
+  const enter = async () => { const r = await fetch(endpoint === "/api/code" ? endpoint : "/api/orgs/code/enter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [idField]: orgId, action: "enter" }) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "That didn't work. Try again."); return d.url; };
+  return away === null ? null : away ? <OpenInayaCode orgId={orgId} enter={enter} saveText={saveText} /> : <CodeScreens {...props} />;
+}
+function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "orgId", word = "company", onSignedOut }) {
   const [status, setStatus] = useState(null);
   const [keys, setKeys] = useState(undefined); // undefined = looking, null = none on this device
   const [projects, setProjects] = useState([]);
@@ -177,7 +184,7 @@ function Computer({ status, call, run, busy }) {
   return (
     <section className={panel} id="inaya-code-computer">
       <h2 className="font-semibold">Use it on your computer</h2>
-      <ol className="text-sm list-decimal pl-5 space-y-1"><li>Get the Inaya Code app for Windows, Mac or Linux from the <a className="underline" href="/download#inaya-code">download page</a>. If you prefer a terminal, there is a command line too.</li><li>Create an access code below and paste it into the app.</li><li>Choose your own backup file and type its password. The app opens it on your computer.</li></ol>
+      <ol className="text-sm list-decimal pl-5 space-y-1"><li>Get the Inaya Code app for Windows, Mac or Linux from the <a className="underline" href="https://www.inayanetwork.com/download#inaya-code">download page</a>. If you prefer a terminal, there is a command line too.</li><li>Create an access code below and paste it into the app.</li><li>Choose your own backup file and type its password. The app opens it on your computer.</li></ol>
       {made && <div className="rounded-lg border border-amber-400 bg-amber-400/10 p-3 text-sm space-y-2"><p className="font-medium">Copy this access code now. It won&apos;t be shown again.</p><code className="block break-all">{made.token}</code><div className="flex gap-3"><Copy text={made.token} /><button type="button" className="underline" onClick={() => setMade(null)}>Done</button></div><p>It works until {day(made.expiresAt)}. On its own it opens nothing: your backup file is needed too.</p></div>}
       <div className="flex flex-wrap gap-2"><input className={field} placeholder="Name, e.g. office laptop" aria-label="Name of this computer" value={label} onChange={(e) => setLabel(e.target.value)} /><select className={field} aria-label="Access" value={scope} onChange={(e) => setScope(e.target.value)}><option value="write">Read and write</option><option value="read">Read only</option></select><select className={field} aria-label="Works for" value={days} onChange={(e) => setDays(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select><button type="button" className={btn} disabled={busy} onClick={() => run(async () => { setMade(await call("token.create", { label, scope, days })); setLabel(""); await refresh(); })}>Create an access code</button></div>
       <ul className="divide-y divide-[var(--inaya-overlay-10)]">{active.map((t) => <li key={t.tokenId} className="py-2 flex justify-between gap-2 text-sm"><span>{t.label}: {t.scope === "read" ? "read only" : "read and write"}, until {day(t.expiresAt)}</span><ConfirmButton onConfirm={() => run(async () => { await call("token.revoke", { tokenId: t.tokenId }); await refresh(); })}>Remove</ConfirmButton></li>)}</ul>

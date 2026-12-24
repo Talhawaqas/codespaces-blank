@@ -61,6 +61,8 @@ export async function walletLogin({ address, issuedAt, signature }, site, c) {
   let by = ""; try { by = ethers.verifyMessage(walletMessage(address, at, site), signature); } catch { /* handled below */ }
   if (by.toLowerCase() !== String(address).toLowerCase()) no(401, "The signature doesn't belong to this wallet."); return newSession(cleanWho(address), c);
 }
+/** The whole row, for a ticket to Inaya Code's own address (enter.js). */
+export async function sessionRow(token, c) { if (!/^[\w-]{43}$/.test(String(token || ""))) return null; c ||= await cols(); return c.sessions.findOne({ tokenHash: hash(token), purpose: "inaya_code", expiresAt: { $gt: new Date() } }); }
 export async function sessionOf(token, c) { if (!/^[\w-]{43}$/.test(String(token || ""))) return null; c ||= await cols(); return (await c.sessions.findOne({ tokenHash: hash(token), purpose: "inaya_code", expiresAt: { $gt: new Date() } }))?.who || null; }
 export async function signOut(token, c) { c ||= await cols(); await c.sessions.deleteOne({ tokenHash: hash(token), purpose: "inaya_code" }); }
 

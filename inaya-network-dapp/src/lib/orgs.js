@@ -29,6 +29,7 @@
 // sessions — there's no reason to store them recoverable, hashing costs
 // nothing extra here.
 
+import { isCodeHost } from "./code/private/host.js";
 import { randomBytes, createHash } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { connectToDatabase } from "./mongodb.js";
@@ -1137,9 +1138,10 @@ export function toObjectId(id) {
  *  Pass requireManage:true for owner/admin-only actions (inviting members, creating
  *  departments/projects); omit it for anything any active member can do. */
 export async function requireMembership(req, orgId, { requireManage = false } = {}) {
-  const rawToken = getRawSessionToken(req);
-  const session = await getSession(rawToken);
-  if (!session) return { error: "Not signed in.", status: 401 };
+  const rawToken = getRawSessionToken(req); const codeHost = isCodeHost(req);
+  // Inaya Code's own address has its own sessions, good for nothing else (lib/code/private/enter.js).
+  const session = codeHost ? await import("./code/private/enter.js").then((m) => m.webSession(req.cookies.get(m.WEB_COOKIE)?.value, "org")) : await getSession(rawToken);
+  if (!session) return { error: codeHost ? "Go back to Business OS and press Open Inaya Code again." : "Not signed in.", status: 401, ...(codeHost && { code: "SIGN_IN" }) };
 
   let membership;
   try {

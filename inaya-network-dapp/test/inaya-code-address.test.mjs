@@ -1,0 +1,30 @@
+// test/inaya-code-address.test.mjs -- Inaya Code's own web address (host.js, enter.js) and the health counts (health.js).
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { MongoClient } from "mongodb";
+process.env.NEXT_PUBLIC_INAYA_CODE_HOST = "code.inayanetwork.com";
+const H = await import("../src/lib/code/private/host.js"); const E = await import("../src/lib/code/private/enter.js"); const N = await import("../src/lib/code/private/health.js"); const { Refused } = await import("../src/lib/code/private/server.js"); const { hashToken } = await import("../src/lib/orgs.js");
+const uri = process.env.TEST_MONGODB_URI; const go = (n, f) => test(n, { skip: !uri && "TEST_MONGODB_URI is not set" }, f); const run = randomBytes(4).toString("hex"); let mongo, c, meta;
+before(async () => { if (!uri) return; mongo = await MongoClient.connect(uri); const db = mongo.db(new URL(uri).pathname.slice(1) || "inaya_test"); c = { sessions: db.collection("sessions"), magicLinks: db.collection("magic_links") }; meta = db.collection("_meta"); });
+after(async () => { if (!uri) return; await c.sessions.deleteMany({ $or: [{ email: new RegExp(run) }, { who: new RegExp(run) }] }); await c.magicLinks.deleteMany({ $or: [{ email: new RegExp(run) }, { who: new RegExp(run) }] }); await meta.deleteMany({ kind: "codeHealth", _id: /1999|2031/ }); await mongo.close(); });
+const main = async (o = {}) => { const t = randomBytes(32).toString("base64url"); const row = { tokenHash: hashToken(t), email: `a-${run}@example.test`, expiresAt: new Date(Date.now() + 1e8).toISOString(), ...o }; const { insertedId } = await c.sessions.insertOne(row); return { ...row, _id: insertedId }; };
+
+test("the address answers only for Inaya Code, with a strict policy", () => {
+  const at = (host) => ({ headers: new Headers({ host }) }); assert.ok(H.isCodeHost(at("CODE.inayanetwork.com"))); for (const h of ["www.inayanetwork.com", "code.inayanetwork.com.evil.example", "code.inayanetwork.com:81", ""]) assert.ok(!H.isCodeHost(at(h)), h);
+  for (const p of ["/", "/_next/static/x.js", "/api/orgs/code/private"]) assert.ok(H.allowedThere(p), p); for (const p of ["/business", "/admin", "/api/orgs", "/api/orgs/code/private/../../logout", "/api/admin/billing", "/api/orgs/code", "/code-private", "/sw.js"]) assert.ok(!H.allowedThere(p), p);
+  const d = Object.fromEntries(H.strictPolicy("abc", { NODE_ENV: "production", VERCEL: "1", INAYA_CODE_S3_ENDPOINT: "https://store.example/x" }).split("; ").map((x) => [x.split(" ")[0], x])); assert.equal(d["default-src"], "default-src 'none'"); assert.equal(d["script-src"], "script-src 'self' 'nonce-abc'"); assert.equal(d["connect-src"], "connect-src 'self' https://store.example https://s3.filebase.io"); assert.equal(d["frame-ancestors"], "frame-ancestors 'none'"); assert.ok("upgrade-insecure-requests" in d);
+});
+go("a ticket works once, for a minute, for its own kind, and only while the main session lives", async () => {
+  const s = await main({ deviceId: "dev1" }); const t = await E.makeTicket({ kind: "org", session: s, place: "org1" }, { c }); await assert.rejects(E.useTicket(t, "space", { c }), /has expired/); const both = await Promise.allSettled([E.useTicket(t, "org", { c }), E.useTicket(t, "org", { c })]); const ok = both.filter((x) => x.status === "fulfilled"); assert.equal(ok.length, 1); const w = ok[0].value; assert.deepEqual([w.who, w.place], [s.email, "org1"]);
+  const row = await E.webSession(w.token, "org", { c }); assert.deepEqual([row.email, row.deviceId], [s.email, "dev1"]); assert.equal(await E.webSession(w.token, "space", { c }), null); assert.equal(await c.sessions.findOne({ tokenHash: hashToken(w.token) }), null, "nothing the rest of the site would accept"); assert.equal(await E.webSession(w.token, "org", { c, now: new Date(Date.now() + 13 * 3600_000) }), null);
+  const late = await E.makeTicket({ kind: "org", session: s }, { c }); await assert.rejects(E.useTicket(late, "org", { c, now: new Date(Date.now() + 61_000) }), /has expired/); for (const bad of [null, "", { $ne: 1 }, "x".repeat(43)]) await assert.rejects(E.useTicket(bad, "org", { c }), /has expired/);
+  const open = await E.makeTicket({ kind: "org", session: s }, { c }); await c.sessions.deleteOne({ _id: s._id }); assert.equal(await E.webSession(w.token, "org", { c }), null, "signing out ends it"); await assert.rejects(E.useTicket(open, "org", { c }), /has expired/);
+  const p = await main({ email: undefined, who: `wallet:0x${run}` }); const x = await E.useTicket(await E.makeTicket({ kind: "space", session: p, place: "s1" }, { c }), "space", { c }); assert.equal((await E.webSession(x.token, "space", { c })).who, p.who); await E.endWebSession(x.token, { c }); assert.equal(await E.webSession(x.token, "space", { c }), null);
+});
+go("health counts say how it went and nothing about anyone", async () => {
+  const now = new Date("2031-05-05T10:00:00Z"); await N.flush(meta, { now, force: true }); const m = async () => ({ updateOne: async () => { throw new Error("database down"); } });
+  assert.equal(await N.counted("commit", async () => 7, m, Refused), 7); await assert.rejects(N.counted("commit", async () => { throw new Refused(409, "Someone saved first: secret-name", "CONFLICT"); }, m, Refused), /Someone saved/); await assert.rejects(N.counted("obj.get", async () => { throw new Error("mongo://user:pw@host"); }, m, Refused), /mongo/); await N.counted(`x${run}`, async () => 1, m, Refused);
+  await N.flush(meta, { now, force: true }); const raw = JSON.stringify(await meta.findOne({ _id: "codeHealth:2031-05-05" })); for (const s of ["secret-name", "mongo:", run]) assert.ok(!raw.includes(s), s); const [d] = await N.health(meta, { now }); assert.deepEqual([d.day, d.ok, d.no, d.bad, d.failing, d.codes], ["2031-05-05", 2, 1, 1, ["obj.get"], [["CONFLICT", 1]]]);
+  await N.forgetOld(meta, new Date("2031-08-05")); assert.equal(await meta.countDocuments({ _id: "codeHealth:2031-05-05" }), 0);
+});
