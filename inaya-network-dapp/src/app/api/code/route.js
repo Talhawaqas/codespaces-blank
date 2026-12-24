@@ -48,7 +48,7 @@ export async function POST(req) {
     if (action === "enter") { if (there || !codeSite()) return json({ error: "Not found." }, 404); return json({ url: `${codeSite()}/#space.${await makeTicket({ kind: "space", session: await sessionRow(token), place: body.spaceId })}` }); }
     if (action === "person.add") { await limit("people", who, 60); return json(await addPerson(auth, body.who)); }
     if (action === "person.remove") return json(await removePerson(auth, body.memberId));
-    if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "plan.order", "big.remove"].includes(action)) await limit("sensitive", who, 60);
+    if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "plan.order", "big.remove", "branch.protect", "branch.policy", "repo.people"].includes(action)) await limit("sensitive", who, 60);
     const deps = await spaceDeps(); return json(await counted(action, () => handlePrivate(auth, body, deps), async () => (await import("../../../lib/orgs.js")).getOrgCollections().then((c) => c.db.collection("_meta")), Refused));
   } catch (e) {
     const bad = badInput(e); if (bad) return bad;

@@ -19,6 +19,7 @@
 //                pcode/<vaultId>/<repoId>/m/<gen>-<rand>.json    { gen, manifest (encrypted), objects }
 import { createHash, randomBytes } from "node:crypto";
 import { bigActions, inUseAgain } from "./bigServer.js";
+import { accessOf, attached, branchesOf, collabActions, forgetRepo, guardsKnown, reviewsOn } from "./collab.js";
 import { planActions, planLimit, planView } from "./plans.js";
 import { newTags, signingOn, trustActions } from "./trustServer.js";
 
@@ -53,8 +54,8 @@ export function refuseSecrets(body) {
 
 async function defaultDeps() {
   const [{ getOrgCollections, toObjectId }, { openStore }, { logOrgActivity }] = await Promise.all([import("../../orgs.js"), import("./store.js"), import("../../org-activity-log.js")]); const { sales } = await import("./sales.js");
-  const { orgs, orgMembers, apiKeys } = await getOrgCollections();
-  return { orgs, orgMembers, apiKeys, toObjectId, store: await openStore(), sales: sales("business"), now: () => new Date(), log: (e) => logOrgActivity(e).catch((err) => console.error("inaya-code audit failed:", err.message)) };
+  const { orgs, orgMembers, apiKeys, db } = await getOrgCollections();
+  return { orgs, orgMembers, apiKeys, items: db.collection("_meta"), toObjectId, tell: (x) => import("./tell.js").then((m) => m.tell(x)), store: await openStore(), sales: sales("business"), now: () => new Date(), log: (e) => logOrgActivity(e).catch((err) => console.error("inaya-code audit failed:", err.message)) };
 }
 
 /**
@@ -67,10 +68,10 @@ export async function tokenAuth(raw, deps) {
   if (!k) return null;
   const m = await d.orgMembers.findOne({ _id: d.toObjectId(k.memberId), orgId: k.orgId, status: "active" });
   if (!m || m.identityFrozenAt) return null;
-  return { orgId: String(k.orgId), membership: m, email: m.email, scope: k.scope, tokenId: String(k._id) };
+  return { orgId: String(k.orgId), membership: m, email: m.email, scope: k.scope, tokenId: String(k._id), ...(k.repos ? { repos: k.repos } : {}) };
 }
 
-const TOKEN_ACTIONS = new Set(["status", "trust.get", "head", "commit", "repo.create", "obj.start", "obj.put", "obj.parts", "obj.finish", "obj.info", "obj.get"]);
+const TOKEN_ACTIONS = new Set(["status", "trust.get", "head", "commit", "repo.create", "obj.start", "obj.put", "obj.parts", "obj.finish", "obj.info", "obj.get", "item.list", "item.get", "branch.get"]);
 const WRITE_ACTIONS = new Set(["commit", "repo.create", "obj.start", "obj.put", "obj.parts", "obj.finish"]);
 
 /** auth = { orgId, membership, email, scope? (tokens only) }. Returns the answer, or throws Refused. */
@@ -86,7 +87,7 @@ export async function handlePrivate(auth, body, deps) {
   if (!vault && !["status", "setup"].includes(body.action)) no(409, "Switch on Inaya Code first.", "CODE_NOT_ENABLED");
   const c = {
     d, body, me, email, orgId, _id, vault, member: m, manager: isManager(m), scope: auth.scope || null, from: auth.tokenId || `web:${me}`, now: d.now().toISOString(),
-    company, paid, no, limit: planLimit(paid.plan, d.now()) || d.freeLimit || DEFAULT_LIMIT(), root: vault && `pcode/${vault.vaultId}`,
+    company, paid, no, repos: auth.repos || null, limit: planLimit(paid.plan, d.now()) || d.freeLimit || DEFAULT_LIMIT(), root: vault && `pcode/${vault.vaultId}`,
     needManager: () => c.manager || no(403, "Only the owner or an admin can do this."),
     /** Changes the vault only if nobody else changed it since it was read. */
     async change(update, extra = {}) {
@@ -95,7 +96,8 @@ export async function handlePrivate(auth, body, deps) {
     },
     log: (action, metadata = {}, recordType = "inaya_code") => d.log({ orgId, recordType, recordId: orgId, actorEmail: email, action, newState: "done", metadata }),
     repo(write) {
-      const r = vault.repos.find((x) => x.id === id32(body.repoId)) || no(404, "Project not found.");
+      const r = vault.repos.find((x) => x.id === id32(body.repoId)); const a = r && (!auth.repos || auth.repos.includes(r.id)) && accessOf(r, m); if (!a) no(404, "Project not found.");
+      if (write && a !== "write") no(403, "You can only read this project. Ask the owner or an admin.", "READ_ONLY");
       if (write && r.archived) no(403, "This project is archived, so it can only be read.", "ARCHIVED");
       return r;
     },
@@ -106,15 +108,15 @@ export async function handlePrivate(auth, body, deps) {
 const json = async (store, key) => { const t = await store.get(key); return t ? JSON.parse(t) : null; };
 
 const actions = {
-  ...planActions, ...trustActions, ...bigActions((...a) => dropObjects(...a), no),
+  ...planActions, ...trustActions, ...collabActions, ...bigActions((...a) => dropObjects(...a), no),
   async status(c) {
     const { vault: v, d } = c;
     if (!v) return { configured: true, enabled: false, canManage: c.manager, memberId: c.me };
     const mine = v.members.find((x) => x.memberId === c.me);
     const out = {
       configured: true, enabled: true, canManage: c.manager, memberId: c.me, email: c.email, company: c.company, vaultId: v.vaultId, epoch: v.epoch, enabledAt: v.createdAt,
-      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, backups: { mine: mine ? v.tested?.[c.me] || mine.addedAt : null, ...(c.manager ? { company: v.tested?.company || v.createdAt } : {}) }, signing: signingOn(), maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
-      repos: v.repos.map(({ id, meta, share, gen, archived, savedAt, createdAt, idle }) => ({ id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt, ...(idle && c.manager && !c.scope ? { idle } : {}) })),
+      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, backups: { mine: mine ? v.tested?.[c.me] || mine.addedAt : null, ...(c.manager ? { company: v.tested?.company || v.createdAt } : {}) }, signing: signingOn() || v.repos.some((r) => r.guards?.length), reviews: reviewsOn() && !!d.items, maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
+      repos: v.repos.filter((r) => accessOf(r, c.member) && (!c.repos || c.repos.includes(r.id))).map(({ id, meta, share, gen, archived, savedAt, createdAt, idle, people, guards }) => ({ access: accessOf({ people }, c.member), ...(guards?.length ? { guards } : {}), ...(c.manager && !c.scope ? { people: people || null } : {}), id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt, ...(idle && c.manager && !c.scope ? { idle } : {}) })),
     };
     if (c.manager) {
       const live = await d.orgMembers.find({ orgId: c._id, status: "active" }, { projection: { email: 1, role: 1, identityFrozenAt: 1 } }).limit(500).toArray();
@@ -199,13 +201,13 @@ const actions = {
   async "repo.delete"(c) {
     c.needManager(); const r = c.repo(); if (c.body.confirm !== r.id) no(400, "Confirm which project to delete.");
     await c.change({ $pull: { "code.vault.repos": { id: r.id } }, $push: { "code.vault.trash": { id: r.id, at: c.now } } });
-    await c.log("code.private.project_deleted", { project: r.id });
+    await c.log("code.private.project_deleted", { project: r.id }); await forgetRepo(c.d, c.orgId, r.id).catch((e) => console.error("inaya-code notes clean-up failed:", e.message));
     const cleaned = await emptyTrash(c, { id: r.id, at: c.now }).catch((e) => { console.error("inaya-code delete will be retried:", e.message); return false; });
     return { deleted: true, cleaned };
   },
   async head(c) {
-    const r = c.repo(); if (!r.gen) return { gen: 0 };
-    const h = (await json(c.d.store, r.head)) || no(502, "The project's record can't be read right now. Try again shortly."); return { gen: r.gen, manifest: h.manifest };
+    const r = c.repo(); if (!r.gen) return { gen: 0 }; const branches = await branchesOf(c, r);
+    const h = (await json(c.d.store, r.head)) || no(502, "The project's record can't be read right now. Try again shortly."); return { gen: r.gen, manifest: h.manifest, ...(branches ? { branches } : {}) };
   },
   /**
    * Saves the next version. The server can't tell a good save from a harmful one, so nothing a save replaces is lost at once:
@@ -218,7 +220,7 @@ const actions = {
   async commit(c) {
     const r = c.repo(true); const { store } = c.d; const manifest = text(c.body.manifest, MANIFEST_MAX, "The project record"); if (!BOX.test(manifest)) no(400, "The project record is not encrypted.");
     const objects = Array.isArray(c.body.objects) && c.body.objects.length <= PACKS_MAX ? c.body.objects.map((o) => id32(o, "upload")) : no(400, "Too many pieces.");
-    if (Number(c.body.expectGen) !== r.gen) no(409, "Someone else saved first.", "CONFLICT");
+    if (Number(c.body.expectGen) !== r.gen) no(409, "Someone else saved first.", "CONFLICT"); guardsKnown(c, r);
     const cur = r.gen ? await objectsOf(store, r.head) : []; const before = r.prev ? await objectsOf(store, r.prev) : []; const had = new Set([...cur, ...before]);
     const back = []; // pieces that only an earlier version still had, and that are in use again from now on
     await Promise.all([...new Set(objects)].filter((x) => !had.has(x)).map(async (o) => { const x = await json(store, `${c.root}/${r.id}/o/${o}.json`); if (!x?.done) no(409, "An upload is missing. Send your changes again.", "UPLOAD_MISSING"); if (x.out) back.push({ id: o, size: x.size }); }));
@@ -289,17 +291,18 @@ const actions = {
   async "token.create"(c) {
     if (!c.vault.members.some((x) => x.memberId === c.me)) no(409, "Join your company's Inaya Code first.");
     const scope = ["read", "write"].includes(c.body.scope) ? c.body.scope : no(400, "Choose read, or read and write."); const days = Number(c.body.days); if (!TOKEN_DAYS.includes(days)) no(400, "Choose 7, 30 or 90 days.");
+    let repos; if (c.body.repos !== undefined) { if (!Array.isArray(c.body.repos) || !c.body.repos.length || c.body.repos.length > 50) no(400, "Choose at least one project."); repos = c.body.repos.map((id) => { const r = c.vault.repos.find((x) => x.id === id); return r && accessOf(r, c.member) ? id : no(400, "Unknown project."); }); }
     const active = await c.d.apiKeys.countDocuments({ orgId: c._id, kind: "code", private: true, memberId: c.me, revokedAt: null, expiresAt: { $gt: c.now } });
     if (active >= TOKENS_PER_MEMBER) no(409, `You already have ${TOKENS_PER_MEMBER} active access codes. Remove one first.`, "CODE_TOKEN_LIMIT");
     const token = `inc_${randomBytes(32).toString("base64url")}`; const expiresAt = new Date(+c.d.now() + days * 86400_000).toISOString();
     const label = String(c.body.label || "My computer").replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, 60) || "My computer";
     // engineRevokedAt is set so the engine sweep (service.js) never picks these rows up.
-    const { insertedId } = await c.d.apiKeys.insertOne({ orgId: c._id, kind: "code", private: true, tokenHash: `code:${hash(token)}`, label, scope, createdByEmail: c.email, memberId: c.me, createdAt: c.now, expiresAt, revokedAt: null, engineRevokedAt: "private" });
+    const { insertedId } = await c.d.apiKeys.insertOne({ orgId: c._id, kind: "code", private: true, tokenHash: `code:${hash(token)}`, label, scope, ...(repos ? { repos } : {}), createdByEmail: c.email, memberId: c.me, createdAt: c.now, expiresAt, revokedAt: null, engineRevokedAt: "private" });
     await c.log("code.token.created", { scope, days }, "inaya_code_token"); return { token, tokenId: String(insertedId), expiresAt };
   },
   async "token.list"(c) {
     const rows = await c.d.apiKeys.find({ orgId: c._id, kind: "code", private: true, memberId: c.me }).sort({ createdAt: -1 }).limit(50).toArray();
-    return { tokens: rows.map((k) => ({ tokenId: String(k._id), label: k.label, scope: k.scope, createdAt: k.createdAt, expiresAt: k.expiresAt, revokedAt: k.revokedAt })) };
+    return { tokens: rows.map((k) => ({ tokenId: String(k._id), label: k.label, scope: k.scope, ...(k.repos ? { repos: k.repos } : {}), createdAt: k.createdAt, expiresAt: k.expiresAt, revokedAt: k.revokedAt })) };
   },
   async "token.revoke"(c) {
     let _id; try { _id = c.d.toObjectId(c.body.tokenId); } catch { no(400, "Unknown access code."); }
@@ -395,13 +398,13 @@ export async function sweepPrivate(deps) {
 }
 async function inUse(d, root, r, files) {
   const live = new Set((await Promise.all([r.head, r.prev].filter(Boolean).map((k) => objectsOf(d.store, k)))).flat());
-  for (const f of files.filter((x) => /\/l\/[0-9a-f]{64}$/.test(x.key))) live.add(await d.store.get(f.key)); return live;
+  for (const f of files.filter((x) => /\/l\/[0-9a-f]{64}$/.test(x.key))) live.add(await d.store.get(f.key)); for (const o of await attached(d, r.id)) live.add(o); return live;
 }
 async function sweepRepo(c, r) {
   const { d, root } = c; const drop = (r.kept || []).filter((k) => +d.now() - +new Date(k.at) > KEEP_DAYS * DAY); const kept = (r.kept || []).filter((k) => !drop.includes(k));
   const files = await d.store.list(`${root}/${r.id}/`); const live = await inUse(d, root, r, files);
   if (drop.length) await forget(c, r.id, { drop, prev: null, live: [...live], kept, spare: [r.head, r.prev] });
-  const old = Date.now() - ORPHAN_MS; const used = new Set([...live, ...(await Promise.all(kept.filter((k) => k.loses).map((k) => objectsOf(d.store, k.key)))).flat()]);
+  const old = Date.now() - ORPHAN_MS; const used = new Set([...live, ...(await Promise.all(kept.filter((k) => k.loses).map((k) => objectsOf(d.store, k.key)))).flat(), ...(await attached(d, r.id))]);
   const records = files.map((f) => ({ f, m: f.key.match(/\/o\/([0-9a-f]{32})\.json$/) })).filter((x) => x.m && x.f.at < old && !used.has(x.m[1])).map((x) => x.m[1]);
   if (records.length) await dropObjects(c, r.id, records); return records.length;
 }

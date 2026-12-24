@@ -31,17 +31,17 @@ export async function verifyTrust(ring, t, known = {}) {
   if (!t?.chain?.length) { if (known.root) throw bad("The list of signing keys is missing. Nothing was changed. Contact your admin."); return null; }
   const first = JSON.parse(t.chain[0].body); const root = t.chain[0].by;
   if (known.root ? known.root !== root : !(await checkTag(ring, "root", root, t.rootTag))) throw bad(STOP);
-  let allowed = [root]; let prev = ""; let managers; if (first.list?.every((x) => x[1] !== root)) throw bad(STOP);
+  let allowed = [root]; let prev = ""; let managers; const bosses = new Set(); if (first.list?.every((x) => x[1] !== root)) throw bad(STOP);
   for (const [n, r] of t.chain.entries()) {
     const o = await open("managers", r, allowed); if (o.vaultId !== ring.vaultId || o.n !== n || o.prev !== prev || !o.list.some((x) => x[0] === RECOVERY)) throw bad(STOP);
-    prev = await sha256Hex(r.body); if (n === known.n && prev !== known.hash) throw bad(STOP); managers = new Map(o.list); allowed = [...managers.values()];
+    prev = await sha256Hex(r.body); if (n === known.n && prev !== known.hash) throw bad(STOP); managers = new Map(o.list); allowed = [...managers.values()]; for (const k of allowed) bosses.add(k);
   }
   const n = t.chain.length - 1; if (n < (known.n ?? 0)) throw bad(STOP);
   const p = await open("people", t.people, allowed); const phash = await sha256Hex(t.people.body);
   if (p.vaultId !== ring.vaultId || p.m !== n || p.n < (known.pn ?? 0) || (p.n === known.pn && phash !== known.phash)) throw bad(STOP);
   const people = new Map(p.list.map(([id, pub, left, old]) => [id, { pub, left: left || null, old: old || [] }]));
   for (const [id, pub] of managers) if (id !== RECOVERY && people.get(id)?.pub !== pub) throw bad(STOP);
-  return { root, managers, people, n, pn: p.n, last: prev, pin: { root, n, hash: prev, pn: p.n, phash } };
+  return { root, managers, bosses, people, n, pn: p.n, last: prev, pin: { root, n, hash: prev, pn: p.n, phash } };
 }
 
 /** This person's signing key: opened with their own identity. Made once, on the website, the first time it is needed. */
