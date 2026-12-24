@@ -21,8 +21,13 @@ Not covered: a hacked customer device; a member who shares code on purpose; a we
 2. `src/lib/code/private/client.js`: what a device sends and what it accepts
 3. `src/lib/code/private/server.js` and `store.js`: what the server stores and refuses
 4. `src/lib/code/private/spaces.js`, `src/app/api/code/`: the dApp version (sign-in, spaces, the wall between it and Business OS)
-5. `src/lib/code/private/device.js`: the key in the browser (IndexedDB, wrapped by a non-extractable key)
-6. `inaya-code-app/src/store.js`, `src/git.js`, `desktop/main.mjs`, `preload.cjs`: the key on a computer (file mode 0600), git, and the window
+5. `src/lib/code/private/trust.js`, `trustServer.js`: signing keys, the managers' signed list, signed saves
+6. `src/lib/code/private/device.js`: the key in the browser (IndexedDB, wrapped by a non-extractable key)
+7. `src/lib/code/private/host.js`, `enter.js`, `src/middleware.js`: the separate web address, its policy and its sessions
+8. `inaya-code-app/src/store.js`, `keystore.js`, `git.js`, `desktop/main.mjs`, `preload.cjs`: the key on a computer, git, and the window
+9. `inaya-code-app/src/updates.js`, `scripts/release-files.mjs`, `.github/workflows/build-inaya-code-desktop.yml`: releases and updates
+
+`devops-phase-1.md` explains 5 and 7 to 9 in words.
 
 ## Questions we would like answered
 - Are the sealed boxes (ephemeral P-256, HKDF, AES-GCM) and their labels sound? Can a box made for one purpose be used for another?
@@ -30,7 +35,9 @@ Not covered: a hacked customer device; a member who shares code on purpose; a we
 - Can the server add its own member key? (Members' public keys carry an HMAC with the company key.)
 - A new member trusts the invite code. Is what the code protects enough against a dishonest server?
 - Rollback: each device remembers the newest version it has seen. A brand new device can't know that it got an older one. Is telling customers this enough?
-- Is keeping the key file readable only by the user (0600) enough on desktop, or should it use the system keychain?
+- The key store: one random key in Keychain, DPAPI or the secret service locks the secrets in the settings file. Is passing it on standard input to the system tools sound on all three?
+- Signing: does the list of managers' keys hold if the server drops, repeats or forks it? Is "unknown key" shown clearly enough?
+- Recovery by several people is only designed (`devops-phase-1.md`). Please read it before we build it.
 - Project keys come from the company key plus a part our server keeps and destroys on deletion (`projectRing` in core.js). Does that give what we say about deleted projects, with files on IPFS?
 - Could sizes and times reveal more than we say?
 

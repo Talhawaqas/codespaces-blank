@@ -13,7 +13,7 @@ Companies: open Inaya Code in your Business workspace (Business and Enterprise p
 
 `src/core.js` holds every cryptographic step and makes no network calls. It is the same file the website uses (a test
 fails if they differ). `src/client.js` is what a device says to the server; `src/git.js` connects git; `src/store.js` is
-what stays on this computer (`~/.inaya-code`, readable by the user only, like an SSH key).
+what stays on this computer (`~/.inaya-code`, locked with a key from the system key store).
 
 `npm test` runs real git and Git LFS against the real server code with several people and computers, checks that nothing
 readable reaches the server, and has the server try to cheat. `npm run test:desktop` drives the window.
