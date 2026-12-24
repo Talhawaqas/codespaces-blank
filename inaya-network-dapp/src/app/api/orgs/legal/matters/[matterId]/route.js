@@ -31,7 +31,7 @@ export async function GET(req, { params }) {
     const verticalCheck = await requireVertical(orgId, "legal");
     if (verticalCheck.error) return NextResponse.json({ error: verticalCheck.error }, { status: verticalCheck.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleMatters"] });
     const matter = scope.visibleMatters.find((m) => m._id.toString() === matterId);
     if (!matter) return NextResponse.json({ error: "Matter not found." }, { status: 404 });
 

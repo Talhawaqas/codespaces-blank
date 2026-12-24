@@ -61,11 +61,11 @@ export async function getRatesOn(date = today()) {
 }
 
 /** Like currency.convert(), but uses the stored daily rate for `date` when there is one. */
-export async function convertAt(amount, from, to, date = today()) {
+export async function convertAt(amount, from, to, date = today(), known = null) { // known: the rates of that day, when already read
   if (!Number.isFinite(amount)) return { error: "amount must be a finite number." };
   if (!SUPPORTED_CURRENCIES.includes(from) || !SUPPORTED_CURRENCIES.includes(to)) return { error: `Exchange rate unavailable for ${from} -> ${to}.` };
   let snap = null;
-  try { snap = await getRatesOn(date); } catch { snap = null; }
+  try { snap = await (known || getRatesOn(date)); } catch { snap = null; }
   if (snap?.rates?.[from] && snap?.rates?.[to]) {
     if (from === to) return { convertedAmount: amount, rate: 1, ratesAsOf: snap.date, source: `live:${snap.date}` };
     const rate = snap.rates[to] / snap.rates[from];

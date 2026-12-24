@@ -50,7 +50,7 @@ export async function POST(req, ctx) {
     }
     if (provider.status !== "ACTIVE") return json({ error: "This provider is disabled.", reasonCode: "PROVIDER_DISABLED" }, 403);
 
-    let body; try { body = JSON.parse(raw); } catch { return json({ error: "The body must be valid JSON.", reasonCode: "SCHEMA" }, 400); }
+    let body; try { body = JSON.parse(raw) ?? {}; } catch { return json({ error: "The body must be valid JSON.", reasonCode: "SCHEMA" }, 400); }
     const n = normalizeEvent(provider.kind, body);
     if (n.error) { await audit({ orgId: provider.orgId, action: "IDENTITY_EVENT_REJECTED", actorEmail: `identity:${provider.kind}`, metadata: { reasonCode: "SCHEMA", reason: n.error } }); return json({ error: n.error, reasonCode: "SCHEMA" }, 400); }
 

@@ -29,7 +29,7 @@ export async function POST(req, ctx) {
     if (await limited("table-order:table", String(token).slice(0, 60), 30, 3600000)) return json({ error: "This table has sent a lot of orders. Please ask a member of staff." }, 429);
     const raw = await req.text();
     if (raw.length > 20000) return json({ error: "Order too large." }, 413);
-    let body = {}; try { body = JSON.parse(raw); } catch { return json({ error: "Body must be JSON." }, 400); }
+    let body = {}; try { body = JSON.parse(raw) ?? {}; } catch { return json({ error: "Body must be JSON." }, 400); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Body must be JSON." }, 400);
     await ensureHospitalityIndexes();
     return out(await K.publicTableOrder(token, body), 201);

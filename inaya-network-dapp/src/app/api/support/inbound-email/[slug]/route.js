@@ -27,7 +27,7 @@ export async function POST(req, ctx) {
     if (raw.length > (org.settings.email.maxBytes || 5242880) * 2) return NextResponse.json({ error: "Message too large." }, { status: 413 });
     const ok = await verifyInboundSignature({ orgId, rawBody: raw, timestamp: req.headers.get("x-inaya-timestamp"), signature: req.headers.get("x-inaya-signature") || "" });
     if (!ok) return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
-    let message; try { message = JSON.parse(raw); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
+    let message; try { message = JSON.parse(raw) ?? {}; } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
     org.settings.portalSlug = org.portalSlug;
     const r = await processInbound({ orgId, settings: org.settings, message });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });

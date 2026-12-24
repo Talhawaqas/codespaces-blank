@@ -70,7 +70,7 @@ export async function GET(req) {
     // name maps every branch below needs for display (names are safe to
     // attach even on the department/project-filtered paths since they're
     // already drawn from the caller's own visible scope).
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleDepartments", "visibleProjects", "visibleTasks"] });
     const deptNameById = new Map(scope.visibleDepartments.map((d) => [d._id.toString(), d.name]));
     const projNameById = new Map(scope.visibleProjects.map((p) => [p._id.toString(), p.name]));
 

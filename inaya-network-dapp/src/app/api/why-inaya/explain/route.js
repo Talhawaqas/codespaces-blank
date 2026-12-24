@@ -14,7 +14,7 @@ const visitorKey = (req) => createHash("sha256").update(`why-inaya:${(req.header
 export async function POST(req) {
   const raw = await req.text().catch(() => "");
   if (raw.length > MAX_BODY) return NextResponse.json({ error: "Too much data." }, { status: 413 });
-  let body; try { body = JSON.parse(raw || "{}"); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
+  let body; try { body = JSON.parse(raw || "{}") ?? {}; } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   if (body?.consent !== true) return NextResponse.json({ error: "Please agree to the AI explanation first.", code: "CONSENT_REQUIRED" }, { status: 400 });
   try { await checkRateLimit({ action: "why-inaya-explain", key: visitorKey(req), max: 8, windowMs: 60 * 60 * 1000 }); }
   catch { import("../../../../lib/metrics/metrics.js").then((m) => m.metric?.("why_inaya.rate_limited", { label: "explain" })).catch(() => {}); return NextResponse.json({ error: "You've made several explanations in the last hour. Please try again a little later.", code: "RATE_LIMITED" }, { status: 429 }); }

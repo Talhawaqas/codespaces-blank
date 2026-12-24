@@ -102,7 +102,7 @@ export async function computeBusinessInsights({ orgId, membership, email, period
     prevPeriodEnd = periodStart;
   }
 
-  const scope = await getAccessibleScope({ orgId, membership, email });
+  const scope = await getAccessibleScope({ orgId, membership, email, only: ["visibleContacts", "visibleDeals", "visibleDocuments", "visibleEmployees", "visibleExpenses", "visibleInvoices", "visibleProducts", "visiblePurchaseOrders", "visiblePurchaseRequests", "visibleSuppliers", "visibleTasks"] });
   const {
     visibleTasks, visibleContacts, visibleDeals, visibleSuppliers,
     visiblePurchaseRequests, visiblePurchaseOrders, visibleProducts,

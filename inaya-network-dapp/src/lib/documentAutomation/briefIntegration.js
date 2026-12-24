@@ -13,7 +13,7 @@ import { getAccessibleScope } from "../document-permissions.js";
 import { documentVisibilityFilter } from "./visibility.js";
 
 export async function documentAutomationBullets({ orgId, membership, email, sinceIso }) {
-  const scope = await getAccessibleScope({ orgId, membership, email });
+  const scope = await getAccessibleScope({ orgId, membership, email, only: ["visibleDepartments"] });
   const { generatedDocuments } = await getOrgCollections();
   const visible = { orgId: toObjectId(orgId), deletedAt: null, ...documentVisibilityFilter({ membership, email, visibleDepartmentIds: scope.visibleDepartments.map((d) => d._id) }) };
   const count = (extra) => generatedDocuments.countDocuments({ $and: [visible, extra] });

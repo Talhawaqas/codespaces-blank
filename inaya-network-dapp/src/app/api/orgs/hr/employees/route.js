@@ -13,6 +13,7 @@ import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { EMPLOYMENT_STATES } from "../../../../../lib/employee-workflow.js";
 import { ensureOnboardingChecklist } from "../../../../../lib/hr-structure.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 function serializeEmployee(e) {
   return {
@@ -49,17 +50,17 @@ export async function GET(req) {
       // below for the real permission decision when they lack HR access;
       // a plain canAccessDepartment pass alone isn't sufficient for HR data.
       if (!canAccessHR(auth.membership)) {
-        const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+        const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleEmployees"] });
         const visibleIds = new Set(scope.visibleEmployees.map((e) => e._id.toString()));
         list = list.filter((e) => visibleIds.has(e._id.toString()));
       }
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleEmployees"] });
       list = scope.visibleEmployees;
     }
     if (status && EMPLOYMENT_STATES.includes(status)) list = list.filter((e) => e.employmentStatus === status);
 
-    return NextResponse.json({ employees: list.map(serializeEmployee) });
+    return await bigJson(req, { employees: list.map(serializeEmployee) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees GET failed:", err);

@@ -25,6 +25,7 @@ import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavConte
 import SalesOrdersTab from "./SalesOrdersTab";
 import { useTerms } from "../../lib/customization/client";
 import { CustomFieldsSection } from "./CustomFields";
+import Shown from "./Shown";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -143,7 +144,7 @@ function ContactsTab({ orgId, departments, focusContactId, onFocusHandled }) {
           <EmptyState compact icon="🧑‍💼" description="No contacts match these filters." ctaLabel="Create one" onCta={() => setShowCreate(true)} />
         ) : (
           <RecordRows>
-            {contacts.map((c) => (
+            <Shown rows={contacts}>{(c) => (
               <RecordRow
                 key={c.id}
                 onClick={() => setSelected(c)}
@@ -155,7 +156,7 @@ function ContactsTab({ orgId, departments, focusContactId, onFocusHandled }) {
                 }
                 right={<StatusBadge status={c.type} tone={c.type === "CUSTOMER" ? "success" : "warning"} />}
               />
-            ))}
+            )}</Shown>
           </RecordRows>
         )}
       </RecordList>
@@ -384,7 +385,7 @@ function DealsTab({ orgId, departments, email, onViewContact }) {
                 <span className="text-[11px] text-[var(--inaya-text-muted)] font-mono">({byStage[stage].length})</span>
               </div>
               <div className="space-y-1.5">
-                {byStage[stage].map((d) => (
+                <Shown rows={byStage[stage]}>{(d) => (
                   <div key={d.id} className="bg-black/20 border border-white/5 rounded-lg p-2">
                     <button onClick={() => setSelectedId(d.id)} className="w-full text-left">
                       <p className="text-[var(--inaya-text-primary)] text-xs truncate">{d.title}</p>
@@ -396,7 +397,7 @@ function DealsTab({ orgId, departments, email, onViewContact }) {
                       </button>
                     )}
                   </div>
-                ))}
+                )}</Shown>
               </div>
             </div>
           ))}

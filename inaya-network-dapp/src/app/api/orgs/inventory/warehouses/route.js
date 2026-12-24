@@ -38,7 +38,7 @@ export async function GET(req) {
       const { warehouses } = await getOrgCollections();
       list = await warehouses.find({ orgId: toObjectId(orgId), departmentId: toObjectId(departmentId) }).sort({ name: 1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleWarehouses"] });
       list = scope.visibleWarehouses;
     }
 

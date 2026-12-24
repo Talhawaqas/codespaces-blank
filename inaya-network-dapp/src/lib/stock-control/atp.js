@@ -80,6 +80,7 @@ export async function promise({ orgId, membership = null, warehouseId, lines = [
   const { products, warehouses, purchaseOrders } = await getOrgCollections();
   const o = toObjectId(orgId);
   if (!Array.isArray(lines) || !lines.length || lines.length > 200) return { error: "Send 1 to 200 lines.", status: 400 };
+  if (lines.some((l) => !l || typeof l !== "object")) return { error: "Each line needs a product and a quantity.", status: 400 };
   const allowed = memberLocations(membership);
   if (allowed && !allowed.includes(String(warehouseId))) return { error: "You aren't assigned to that branch.", status: 403, code: "BRANCH_SCOPE" };
   const prods = new Map((await products.find({ orgId: o, _id: { $in: lines.map((l) => toObjectId(l.productId)) }, deletedAt: null }).toArray()).map((p) => [String(p._id), p]));

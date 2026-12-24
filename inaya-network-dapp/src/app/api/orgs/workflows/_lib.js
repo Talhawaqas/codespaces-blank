@@ -31,7 +31,7 @@ async function readBody(req) {
   try {
     const text = await req.text();
     if (text.length > MAX_JSON_BYTES) return { error: "Request body is too large.", status: 413 };
-    return { body: text ? JSON.parse(text) : {} };
+    return { body: (text ? JSON.parse(text) : null) ?? {} };
   } catch {
     return { error: "Request body must be valid JSON.", status: 400 };
   }

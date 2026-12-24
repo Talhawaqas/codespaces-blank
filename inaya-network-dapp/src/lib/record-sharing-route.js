@@ -41,7 +41,7 @@ export function makeSharingHandlers({ recordType, idParam }) {
       return NextResponse.json({ visibility: r.record.visibility || "DEPARTMENT", grants: await listGrants({ orgId, recordType, recordId: r.record._id }), canManage: r.canManage });
     }),
     PATCH: wrap(async (req, { params }) => {
-      const body = await req.json().catch(() => ({}));
+      const body = ((await req.json().catch(() => ({}))) ?? {});
       const r = await load(req, body.orgId, params);
       if (r.error) return fail(r);
       if (!r.canManage) return NextResponse.json({ error: "Only the creator or an owner/admin can change who sees this." }, { status: 403 });
@@ -49,7 +49,7 @@ export function makeSharingHandlers({ recordType, idParam }) {
       return out.error ? fail(out) : NextResponse.json(out);
     }),
     POST: wrap(async (req, { params }) => {
-      const body = await req.json().catch(() => ({}));
+      const body = ((await req.json().catch(() => ({}))) ?? {});
       const r = await load(req, body.orgId, params);
       if (r.error) return fail(r);
       if (!r.canManage) return NextResponse.json({ error: "Only the creator or an owner/admin can share this." }, { status: 403 });

@@ -278,7 +278,7 @@ async function loadStatement({ orgId, sourceId, membership, email, settings, org
   const contact = await crmContacts.findOne({ _id: toObjectId(sourceId), orgId: toObjectId(orgId), deletedAt: null });
   if (!contact || !canAccessDepartment(membership, contact.departmentId)) return NOT_FOUND("Customer");
 
-  const scope = await getAccessibleScope({ orgId, membership, email });
+  const scope = await getAccessibleScope({ orgId, membership, email, only: ["visibleContacts", "visibleDeals", "visibleDepartments", "visibleInvoices", "visiblePurchaseOrders"] });
   const invoices = scope.visibleInvoices.filter((i) => String(i.contactId) === String(contact._id) && ["SENT", "PAID", "OVERDUE"].includes(i.status));
   if (invoices.length > MAX_STATEMENT_INVOICES) return { error: `This customer has more than ${MAX_STATEMENT_INVOICES} invoices; narrow the period.`, status: 400 };
   const currencies = [...new Set(invoices.map((i) => i.currency || "USD"))];
@@ -482,7 +482,7 @@ export const ADAPTERS = {
 // Source pickers (Create Document -> Select Type -> Select Record)
 // ---------------------------------------------------------------------
 export async function listSourceRecords({ orgId, membership, email, documentType, limit = 100 }) {
-  const scope = await getAccessibleScope({ orgId, membership, email });
+  const scope = await getAccessibleScope({ orgId, membership, email, only: ["visibleContacts", "visibleDeals", "visibleDepartments", "visibleInvoices", "visiblePurchaseOrders"] });
   const { payments } = await getOrgCollections();
   const contactName = new Map(scope.visibleContacts.map((c) => [String(c._id), c.name]));
   const canFin = canAccessFinance(membership);

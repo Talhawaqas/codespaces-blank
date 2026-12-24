@@ -20,7 +20,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleEmployees"] });
     const visible = scope.visibleEmployees.filter((e) => !e.deletedAt);
     return NextResponse.json({ roots: buildOrgChart(visible), employeeCount: visible.length });
   } catch (err) {

@@ -49,7 +49,7 @@ export async function ingestSigned({ source, headers, rawBody }) {
   try { await checkRateLimit({ action: "bk-ingest", key: String(source._id), max: 120, windowMs: 60000 }); } catch { return { status: 429, body: { error: "Too many requests.", reasonCode: "RATE_LIMITED" } }; }
   const v = verifyIngestSignature({ secret: secretOf(source.ingestSecretEncrypted), timestamp: headers["x-inaya-timestamp"], signature: headers["x-inaya-signature"], rawBody });
   if (!v.ok) { await audit({ orgId: source.orgId, recordId: source._id, action: "BOOKKEEPER_INGEST_REJECTED", actorEmail: `source:${source.name}`, metadata: { sourceId: String(source._id), reason: v.reason } }); return v.status === 413 ? { status: 413, body: { error: "The payload is too large." } } : { status: 401, body: { error: "The request could not be authenticated." } }; }
-  let b; try { b = JSON.parse(rawBody); } catch { return { status: 400, body: { error: "The body must be valid JSON." } }; }
+  let b; try { b = JSON.parse(rawBody) ?? {}; } catch { return { status: 400, body: { error: "The body must be valid JSON." } }; }
   if (!b || typeof b !== "object" || !b.eventId || typeof b.eventId !== "string" || b.eventId.length < 6 || b.eventId.length > 200) return { status: 400, body: { error: "eventId (6-200 characters) is required." } };
   if (source.type === "EMAIL_INBOX" && source.allowedSenders?.length) {
     const from = String(b.from || "").toLowerCase().match(/[^\s<>]+@[^\s<>]+/)?.[0] || "";
@@ -104,7 +104,7 @@ export async function whatsappReceive({ source, headers, rawBody }) {
   const appSecret = secretOf(source.appSecretEncrypted);
   const sig = String(headers["x-hub-signature-256"] || "").replace(/^sha256=/, "");
   if (!appSecret || !safeEqualHex(sig, hmacHex(appSecret, rawBody))) { await audit({ orgId: source.orgId, recordId: source._id, action: "BOOKKEEPER_INGEST_REJECTED", actorEmail: `source:${source.name}`, metadata: { sourceId: String(source._id), reason: "bad_signature" } }); return { status: 401, body: { error: "The request could not be authenticated." } }; }
-  let b; try { b = JSON.parse(rawBody); } catch { return { status: 400, body: { error: "The body must be valid JSON." } }; }
+  let b; try { b = JSON.parse(rawBody) ?? {}; } catch { return { status: 400, body: { error: "The body must be valid JSON." } }; }
   const token = secretOf(source.accessTokenEncrypted); const out = { processed: 0, duplicates: 0, rejected: 0, failed: 0 };
   for (const entry of Array.isArray(b?.entry) ? b.entry.slice(0, 20) : []) for (const ch of Array.isArray(entry?.changes) ? entry.changes.slice(0, 20) : []) {
     const val = ch?.value; if (!val || val.metadata?.phone_number_id !== source.phoneNumberId) { if (val) out.rejected++; continue; } // another business number: never route it here

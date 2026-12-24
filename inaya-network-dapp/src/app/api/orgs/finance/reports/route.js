@@ -45,7 +45,7 @@ export async function GET(req) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     if (!canAccessFinance(auth.membership)) return NextResponse.json({ error: "You don't have finance access." }, { status: 403 });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleExpenses", "visibleInvoices"] });
     const { visibleInvoices, visibleExpenses } = scope;
 
     let rows, columns, filenamePart;

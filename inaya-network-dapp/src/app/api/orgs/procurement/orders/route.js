@@ -16,6 +16,7 @@ import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { PURCHASE_ORDER_STATES, createPurchaseOrder } from "../../../../../lib/purchase-order-workflow.js";
 import { computePoTotals } from "../../../../../lib/purchase-order-totals.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 function serializeOrder(po) {
   return {
@@ -58,14 +59,14 @@ export async function GET(req) {
       const { purchaseOrders } = await getOrgCollections();
       list = await purchaseOrders.find({ orgId: toObjectId(orgId), departmentId: toObjectId(departmentId), deletedAt: null }).sort({ createdAt: -1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visiblePurchaseOrders"] });
       list = scope.visiblePurchaseOrders;
     }
 
     if (status && PURCHASE_ORDER_STATES.includes(status)) list = list.filter((po) => po.status === status);
     if (supplierId) list = list.filter((po) => po.supplierId.toString() === supplierId);
 
-    return NextResponse.json({ orders: list.map(serializeOrder) });
+    return await bigJson(req, { orders: list.map(serializeOrder) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders GET failed:", err);

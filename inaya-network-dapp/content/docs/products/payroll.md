@@ -40,7 +40,7 @@ Each set of rules names its source and the date it was checked. **Before the fir
 1. **Payroll › Settings**: choose the country and currency, and adjust overtime, monthly hours, EOBI/provident fund (Pakistan), establishment ID and routing code (UAE WPS), and so on. Then confirm the rules.
 2. **Payroll › Employees' pay**: for each employee, enter the basic salary, allowances (taxable or not), fixed deductions, bank details and the country's tax fields (for example, the W-4 in the US).
    Starting mid-year, or staff joined from another job? Enter **taxable pay earlier this tax year** and **tax already deducted** so this year's tax is worked out on the full year. These figures count for the current tax year only.
-3. **Payroll › Loans & advances**: record any advance with its monthly instalment.
+3. **Payroll › Loans & advances**: record any advance with its monthly instalment. The payout is posted to your books (Employee loans and Cash). Tick **Paid out before we started using Inaya** if the money left earlier.
 
 Salary, bank and tax details are stored encrypted.
 
@@ -50,7 +50,7 @@ Salary, bank and tax details are stored encrypted.
 2. Check the totals and each person's lines; **Recalculate** after changes.
 3. **Submit for approval**. An owner/admin or finance manager **who did not prepare it** approves it.
 4. Download the **bank file** (CSV, or the WPS SIF file in the UAE) and pay.
-5. **Mark as paid**. Payslips are published to employees, loan balances go down, and the ledger entry is posted (Salaries & Wages, Employer Payroll Contributions, Payroll Taxes & Deductions Payable, Cash).
+5. **Mark as paid**. Payslips are published to employees, loan balances go down, and the ledger entry is posted (Salaries & Wages, Employer Payroll Contributions, Payroll Taxes & Deductions Payable, Cash). The books are kept in US dollars; payroll in another currency is converted and the original amounts stay on the entry.
 6. Optionally **Email payslips** and **Send on WhatsApp**.
 
 ## Payslips for employees

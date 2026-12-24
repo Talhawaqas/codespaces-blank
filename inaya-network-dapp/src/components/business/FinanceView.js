@@ -24,6 +24,7 @@ import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavConte
 import SectionTabs from "./ui/SectionTabs";
 import { useTerms } from "../../lib/customization/client";
 import { showDay } from "../../lib/calendar-day.js";
+import Shown from "./Shown";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -116,7 +117,7 @@ function InvoicesTab({ orgId, email, departments }) {
           <p className="text-[var(--inaya-text-muted)] text-xs">No invoices match "{search}".</p>
         ) : (
           <div className="space-y-2">
-            {filtered.map((inv) => (
+            <Shown rows={filtered}>{(inv) => (
               <button key={inv.id} data-record={inv.id} onClick={() => setSelected(inv)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{inv.invoiceNumber}</span>
@@ -127,7 +128,7 @@ function InvoicesTab({ orgId, email, departments }) {
                   <StatusBadge status={inv.status} />
                 </div>
               </button>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>
@@ -451,7 +452,7 @@ function ExpensesTab({ orgId, email, departments }) {
           <p className="text-[var(--inaya-text-muted)] text-xs">No expenses match "{search}".</p>
         ) : (
           <div className="space-y-2">
-            {filtered.map((e) => (
+            <Shown rows={filtered}>{(e) => (
               <button key={e.id} data-record={e.id} onClick={() => setSelected(e)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{e.vendor}</span>
@@ -462,7 +463,7 @@ function ExpensesTab({ orgId, email, departments }) {
                   <StatusBadge status={e.status} />
                 </div>
               </button>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>
@@ -729,27 +730,27 @@ function PaymentsTab({ orgId, departments }) {
           <p className="text-[var(--inaya-text-muted)] text-xs">No payments match these filters.</p>
         ) : groups ? (
           <div className="space-y-4">
-            {groups.map((g) => (
+            <Shown rows={groups}>{(g) => (
               <div key={g.name}>
                 <div className="flex items-center justify-between mb-1.5">
                   <p className="text-[var(--inaya-text-primary)] text-sm font-bold">{g.name}</p>
                   <p className="text-[var(--inaya-text-muted)] text-xs font-mono tabular-nums">{Object.entries(g.totals).map(([cur, t]) => `${cur} ${t.toFixed(2)}`).join(" · ")}</p>
                 </div>
                 <div className="space-y-1.5">
-                  {g.payments.map((p) => (
+                  <Shown rows={g.payments}>{(p) => (
                     <div key={p.id} data-record={p.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-2.5">
                       <span className={p.direction === "INCOMING" ? "text-emerald-400 text-xs" : "text-red-400 text-xs"}>{p.direction === "INCOMING" ? "+" : "−"}{p.currency || "USD"} {p.amount.toFixed(2)}</span>
                       <span className="text-[var(--inaya-text-muted)] text-[11px] font-mono">{p.method || "—"} · {showDay(p.paymentDate)}</span>
                       <StatusBadge status={p.status} />
                     </div>
-                  ))}
+                  )}</Shown>
                 </div>
               </div>
-            ))}
+            )}</Shown>
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map((p) => (
+            <Shown rows={filtered}>{(p) => (
               <div key={p.id} data-record={p.id} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3">
                 <div className="min-w-0">
                   <span className={p.direction === "INCOMING" ? "text-emerald-400 text-sm" : "text-red-400 text-sm"}>{p.direction === "INCOMING" ? "+" : "−"}{p.currency || "USD"} {p.amount.toFixed(2)}</span>
@@ -764,7 +765,7 @@ function PaymentsTab({ orgId, departments }) {
                   )}
                 </div>
               </div>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>

@@ -13,6 +13,7 @@ import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { logOrgActivity } from "../../../../../lib/org-activity-log.js";
 import { isSupportedCurrency } from "../../../../../lib/currency.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 const DIRECTIONS = ["INCOMING", "OUTGOING"];
 
@@ -51,14 +52,14 @@ export async function GET(req) {
       // Payments have no dedicated getAccessibleScope() entry (a flat,
       // low-cardinality record type); resolve visible departments the
       // same way the scope resolver does, then query directly.
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleDepartments"] });
       const deptIds = scope.visibleDepartments.map((d) => d._id);
       const { payments } = await getOrgCollections();
       list = deptIds.length ? await payments.find({ orgId: toObjectId(orgId), departmentId: { $in: deptIds }, deletedAt: null }).sort({ createdAt: -1 }).toArray() : [];
     }
     if (direction && DIRECTIONS.includes(direction)) list = list.filter((p) => p.direction === direction);
 
-    return NextResponse.json({ payments: list.map(serializePayment) });
+    return await bigJson(req, { payments: list.map(serializePayment) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/payments GET failed:", err);

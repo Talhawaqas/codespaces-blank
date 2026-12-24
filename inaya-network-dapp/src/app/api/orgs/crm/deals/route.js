@@ -16,6 +16,7 @@ import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { DEAL_STAGES } from "../../../../../lib/deal-workflow.js";
 import { filterVisibleRecords } from "../../../../../lib/record-grants.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 function serializeDeal(d) {
   return {
@@ -53,18 +54,18 @@ export async function GET(req) {
       list = await crmDeals.find(query).sort({ createdAt: -1 }).toArray();
       list = await filterVisibleRecords({ orgId, recordType: "DEAL", records: list, membership: auth.membership, email: auth.session.email });
       if (contactId && !departmentId) {
-        const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+        const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleDeals"] });
         const visibleIds = new Set(scope.visibleDeals.map((d) => d._id.toString()));
         list = list.filter((d) => visibleIds.has(d._id.toString()));
       }
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleDeals"] });
       list = scope.visibleDeals;
     }
 
     if (stage && DEAL_STAGES.includes(stage)) list = list.filter((d) => d.status === stage);
 
-    return NextResponse.json({ deals: list.map(serializeDeal) });
+    return await bigJson(req, { deals: list.map(serializeDeal) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/deals GET failed:", err);

@@ -34,7 +34,7 @@ export async function GET(req) {
     const verticalCheck = await requireVertical(orgId, "legal");
     if (verticalCheck.error) return NextResponse.json({ error: verticalCheck.error }, { status: verticalCheck.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleMatters"] });
     let list = scope.visibleMatters;
     if (search) {
       const needle = search.toLowerCase();

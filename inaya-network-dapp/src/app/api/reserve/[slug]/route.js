@@ -32,7 +32,7 @@ export async function POST(req, ctx) {
     if (await limited("reserve:book:ip", ip, 8, 3600000)) return json({ error: "Too many booking attempts. Please try again later or call the restaurant." }, 429);
     const raw = await req.text();
     if (raw.length > 8000) return json({ error: "Request too large." }, 413);
-    let body = {}; try { body = JSON.parse(raw); } catch { return json({ error: "Body must be JSON." }, 400); }
+    let body = {}; try { body = JSON.parse(raw) ?? {}; } catch { return json({ error: "Body must be JSON." }, 400); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Body must be JSON." }, 400);
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase().slice(0, 200) : "";
     if (email && (await limited("reserve:book:email", email, 4, 3600000))) return json({ error: "Too many booking attempts for this email address. Please try again later." }, 429);

@@ -16,7 +16,7 @@ const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache
 async function run(req, fn) {
   try {
     let body = {};
-    if (req.method !== "GET") { const raw = await req.text(); if (raw.length > 200_000) return json({ error: "Too large." }, 413); try { body = JSON.parse(raw || "{}"); } catch { return json({ error: "Body must be JSON." }, 400); } }
+    if (req.method !== "GET") { const raw = await req.text(); if (raw.length > 200_000) return json({ error: "Too large." }, 413); try { body = JSON.parse(raw || "{}") ?? {}; } catch { return json({ error: "Body must be JSON." }, 400); } }
     const url = new URL(req.url);
     const orgId = url.searchParams.get("orgId") || body.orgId;
     if (!/^[a-f0-9]{24}$/i.test(String(orgId || ""))) return json({ error: "orgId is required." }, 400);

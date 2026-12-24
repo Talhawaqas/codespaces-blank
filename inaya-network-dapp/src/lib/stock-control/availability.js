@@ -30,7 +30,7 @@ export async function availability({ orgId, productIds = null, warehouseId = nul
   const { stockLevels, products, purchaseOrders, salesOrders, warehouses } = await getOrgCollections();
   const o = toObjectId(orgId);
   const pq = { orgId: o, deletedAt: null, ...(productIds ? { _id: { $in: productIds.map(toObjectId) } } : {}) };
-  const prods = await products.find(pq, { projection: { name: 1, sku: 1, productType: 1, kitComponents: 1, reorderThreshold: 1, minStock: 1, maxStock: 1, safetyStock: 1, locationRules: 1, unit: 1 } }).limit(5000).toArray();
+  const prods = await products.find(pq, { projection: { name: 1, sku: 1, productType: 1, kitComponents: 1, reorderThreshold: 1, minStock: 1, maxStock: 1, safetyStock: 1, locationRules: 1, unit: 1 } }).limit(50000).toArray();
   const whs = (await warehouses.find({ orgId: o, ...(warehouseId ? { _id: toObjectId(warehouseId) } : {}) }, { projection: { name: 1 } }).toArray()).filter((w) => !allowedWh || allowedWh.includes(String(w._id)));
   const { getSettings } = await import("../commerce/store.js");
   const quarantineId = (await getSettings(orgId).catch(() => ({}))).quarantineWarehouseId || null;

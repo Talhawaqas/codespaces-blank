@@ -260,7 +260,7 @@ export async function processReturn({ orgId, membership, actorEmail, input }) {
     throw err;
   }
   const after = await salesOrders.findOne({ _id: s.sale._id, orgId: o });
-  try { const { syncLedger } = await import("../ledger.js"); await syncLedger(orgId, { actorEmail: "system:pos" }); } catch (e) { console.error("pos: ledger sync after refund failed (nightly sync will retry):", e?.message); }
+  try { const { syncSales } = await import("../ledger.js"); await syncSales(orgId, [s.sale._id]); } catch (e) { console.error("pos: ledger sync after refund failed (nightly sync will retry):", e?.message); }
   const r = result.refund;
   await audit({ orgId, actorEmail, recordType: "POS_REFUND", recordId: s.sale._id, action: "REFUND_COMPLETED", newState: { saleNumber: s.sale.saleNumber, refundNumber: r.refundNumber, total: fromMinor(r.totalMinor), currency: s.sale.currency, lines: r.lines.map((l) => ({ sku: l.sku, quantity: l.quantity, disposition: l.disposition })), reason: r.reason, tenders: r.tenders.map((t) => ({ method: t.method, amount: fromMinor(t.amountMinor) })) }, metadata: { correlationId: cid, approval: r.approval ? { by: r.approval.decidedBy, items: r.approval.items } : null, exchangeSaleId: sid(r.exchangeSaleId) } });
   await emitCommerceEvent({ orgId, name: "refund.completed", entityId: s.sale._id, actorEmail, correlationId: cid, idempotencyKey: idem, payload: { saleNumber: s.sale.saleNumber, refundNumber: r.refundNumber, total: fromMinor(r.totalMinor), currency: s.sale.currency, lines: r.lines.map((l) => ({ sku: l.sku, quantity: l.quantity, disposition: l.disposition })), exchange: !!r.exchangeSaleId } });
@@ -312,7 +312,7 @@ export async function voidSale({ orgId, membership, actorEmail, saleId, reason, 
     if (err instanceof StockError || err.status) return { error: err.message, status: err.status || 409, code: err.code };
     throw err;
   }
-  try { const { syncLedger } = await import("../ledger.js"); await syncLedger(orgId, { actorEmail: "system:pos" }); } catch (e) { console.error("pos: ledger sync after void failed (nightly sync will retry):", e?.message); }
+  try { const { syncSales } = await import("../ledger.js"); await syncSales(orgId, [doc._id]); } catch (e) { console.error("pos: ledger sync after void failed (nightly sync will retry):", e?.message); }
   await audit({ orgId, actorEmail, recordType: "POS_SALE", recordId: doc._id, action: "SALE_VOIDED", previousState: { status: "COMPLETED" }, newState: { status: "VOIDED", saleNumber: doc.saleNumber, total: fromMinor(doc.totals.totalMinor), reason: why }, metadata: { correlationId: cid, approval: doc.voidApproval ? { by: doc.voidApproval.decidedBy } : null } });
   await emitCommerceEvent({ orgId, name: "sale.voided", entityId: doc._id, actorEmail, correlationId: cid, idempotencyKey: `void:${sid(doc._id)}`, payload: { saleNumber: doc.saleNumber, total: fromMinor(doc.totals.totalMinor), currency: doc.currency } });
   return { sale: saleView(doc) };

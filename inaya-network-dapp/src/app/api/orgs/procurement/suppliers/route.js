@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 function serializeSupplier(s) {
   return {
@@ -39,11 +40,11 @@ export async function GET(req) {
       const { suppliers } = await getOrgCollections();
       list = await suppliers.find({ orgId: toObjectId(orgId), departmentId: toObjectId(departmentId), deletedAt: null }).sort({ name: 1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleSuppliers"] });
       list = scope.visibleSuppliers;
     }
 
-    return NextResponse.json({ suppliers: list.map(serializeSupplier) });
+    return await bigJson(req, { suppliers: list.map(serializeSupplier) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/suppliers GET failed:", err);

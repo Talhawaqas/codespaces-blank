@@ -19,6 +19,7 @@ import { findOpenReorderRequest } from "../../../../../lib/inventory-reorder.js"
 import { validateUnitFields, DEFAULT_UNIT } from "../../../../../lib/inventory-units.js";
 import { validateCatalogueFields, catalogueView } from "../../../../../lib/commerce/catalogue.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 function serializeProduct(p, totalStock) {
   return {
@@ -77,7 +78,7 @@ export async function GET(req) {
       const { products } = await getOrgCollections();
       list = await products.find({ orgId: toObjectId(orgId), departmentId: toObjectId(departmentId), deletedAt: null }).sort({ name: 1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleProducts"] });
       list = scope.visibleProducts;
     }
 
@@ -87,7 +88,7 @@ export async function GET(req) {
     if (barcode) serialized = serialized.filter((p) => p.barcode === String(barcode).trim());
     serialized = await attachOpenReorders(orgId, serialized);
 
-    return NextResponse.json({ products: serialized });
+    return await bigJson(req, { products: serialized });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products GET failed:", err);

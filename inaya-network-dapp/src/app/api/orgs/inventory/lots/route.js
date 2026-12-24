@@ -28,7 +28,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleProducts"] });
     const productIds = scope.visibleProducts.map((p) => p._id);
     if (productIds.length === 0) return NextResponse.json({ lots: [], movements: [] });
     const productById = new Map(scope.visibleProducts.map((p) => [p._id.toString(), p]));

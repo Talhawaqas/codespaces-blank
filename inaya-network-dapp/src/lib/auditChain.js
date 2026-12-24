@@ -94,6 +94,27 @@ export async function appendAuditEntry({ orgId, recordType, recordId, actorEmail
   throw new Error(`auditChain: failed to append after ${MAX_APPEND_ATTEMPTS} attempts (org ${orgId} under heavy concurrent write load)`);
 }
 
+/** Appends many events in one go: they take consecutive places in the chain with a single claim, each linked to the one before. */
+export async function appendAuditEntries({ orgId, events }) {
+  if (!events.length) return [];
+  const { auditChainEntries, auditChainHeads } = await getOrgCollections(); const orgObjectId = toObjectId(orgId);
+  const fields = events.map((e) => ({ recordType: e.recordType, recordId: e.recordId ? e.recordId.toString() : null, actorEmail: e.actorEmail || null, action: e.action, previousState: e.previousState ?? null, newState: e.newState ?? null, timestamp: new Date().toISOString(), metadata: e.metadata || {} }));
+  const canonical = fields.map(canonicalize);
+  for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt++) {
+    const head = await auditChainHeads.findOne({ orgId: orgObjectId });
+    let seq = head?.lastSeq || 0, prevHash = head?.lastHash || GENESIS_HASH;
+    const entries = fields.map((f, i) => { const entryHash = computeEntryHash(prevHash, canonical[i]); const entry = { eventId: randomUUID(), orgId: orgObjectId, seq: ++seq, prevHash, entryHash, ...f }; prevHash = entryHash; return entry; });
+    const filter = head ? { orgId: orgObjectId, lastSeq: head.lastSeq } : { orgId: orgObjectId, lastSeq: { $exists: false } };
+    let claimed;
+    try { claimed = await auditChainHeads.findOneAndUpdate(filter, { $set: { orgId: orgObjectId, lastSeq: seq, lastHash: prevHash } }, { upsert: !head, returnDocument: "after" }); }
+    catch (err) { if (err?.code === 11000) continue; throw err; }
+    if (!claimed || claimed.lastSeq !== seq || claimed.lastHash !== prevHash) continue;
+    await auditChainEntries.insertMany(entries);
+    return entries;
+  }
+  throw new Error(`auditChain: failed to append ${events.length} events after ${MAX_APPEND_ATTEMPTS} attempts (org ${orgId})`);
+}
+
 /** Walks orgId's whole chain and recomputes every hash. Returns
  *  { valid: true, count } or { valid: false, count, brokenAtSeq, reason }
  *  — a direct DB edit to any entry's stored fields, or a deleted/

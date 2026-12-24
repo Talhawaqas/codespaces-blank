@@ -49,7 +49,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleDepartments", "visiblePurchaseOrders", "visibleSuppliers"] });
     const supplierNameById = new Map(scope.visibleSuppliers.map((s) => [s._id.toString(), s.name]));
     const deptNameById = new Map(scope.visibleDepartments.map((d) => [d._id.toString(), d.name]));
 

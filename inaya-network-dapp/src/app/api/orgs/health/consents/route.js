@@ -28,7 +28,7 @@ export async function GET(req) {
     const verticalCheck = await requireVertical(orgId, "healthcare");
     if (verticalCheck.error) return NextResponse.json({ error: verticalCheck.error }, { status: verticalCheck.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visiblePatients"] });
     if (!scope.visiblePatients.some((p) => p._id.toString() === patientId)) {
       return NextResponse.json({ error: "Patient not found." }, { status: 404 });
     }

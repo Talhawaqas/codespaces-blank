@@ -35,7 +35,7 @@ async function handle(req, ctx) {
   try {
     const { path = [] } = await ctx.params; const method = req.method; const url = new URL(req.url);
     const rawBody = method === "GET" ? "" : await req.text(); if (rawBody.length > MAX_BODY) return json({ error: "Request body is too large." }, 413);
-    let body = {}; if (rawBody) { try { body = JSON.parse(rawBody); } catch { return json({ error: "Request body must be valid JSON." }, 400); } }
+    let body = {}; if (rawBody) { try { body = JSON.parse(rawBody) ?? {}; } catch { return json({ error: "Request body must be valid JSON." }, 400); } }
     await ensureOrgIndexes();
     const [a, b, c, d] = path;
 

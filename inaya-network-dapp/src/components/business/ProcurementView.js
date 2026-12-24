@@ -19,6 +19,7 @@ import SectionTabs from "./ui/SectionTabs";
 import { PoControls } from "./StockControlViews";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
+import Shown from "./Shown";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -112,7 +113,7 @@ function SuppliersTab({ orgId, departments }) {
           <p className="text-[var(--inaya-text-muted)] text-xs">No suppliers match "{search}".</p>
         ) : (
           <div className="space-y-2">
-            {filtered.map((s) => (
+            <Shown rows={filtered}>{(s) => (
               <button key={s.id} type="button" onClick={() => setSelectedSupplier(s)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{s.name}</span>
@@ -120,7 +121,7 @@ function SuppliersTab({ orgId, departments }) {
                 </div>
                 <span className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded-full border shrink-0 ${s.status === "ACTIVE" ? "bg-emerald-400/10 text-emerald-400 border-emerald-400/30" : "bg-white/5 text-[var(--inaya-text-muted)] border-white/10"}`}>{s.status}</span>
               </button>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>
@@ -261,7 +262,7 @@ function RequestsTab({ orgId, departments }) {
           <p className="text-[var(--inaya-text-muted)] text-xs">No requests match "{search}".</p>
         ) : (
           <div className="space-y-2">
-            {filtered.map((r) => (
+            <Shown rows={filtered}>{(r) => (
               <div key={r.id} data-record={r.id} aria-current={r.id === linked || undefined} className={`flex items-center justify-between gap-3 bg-black/20 border rounded-lg p-3 ${r.id === linked ? "border-[#00f2fe]/50" : "border-white/5"}`}>
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{r.title}</span>
@@ -282,7 +283,7 @@ function RequestsTab({ orgId, departments }) {
                   )}
                 </div>
               </div>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>
@@ -399,7 +400,7 @@ function OrdersTab({ orgId, departments }) {
           <p className="text-[var(--inaya-text-muted)] text-xs">No purchase orders match these filters.</p>
         ) : (
           <div className="space-y-2">
-            {filtered.map((po) => (
+            <Shown rows={filtered}>{(po) => (
               <button key={po.id} data-record={po.id} onClick={() => setSelectedId(po.id)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{supplierNameById.get(po.supplierId) || "Unknown supplier"} · {po.items.length} item{po.items.length === 1 ? "" : "s"}</span>
@@ -407,7 +408,7 @@ function OrdersTab({ orgId, departments }) {
                 </div>
                 <span className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded-full border shrink-0 ${PO_STATUS_STYLES[po.status]}`}>{po.status.replace("_", " ")}</span>
               </button>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>

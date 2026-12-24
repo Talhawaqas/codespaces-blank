@@ -10,6 +10,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { createSalesOrder, serializeSalesOrder, SALES_ORDER_STATES } from "../../../../../lib/sales-orders.js";
 import { allowedLocation, denyLocation, scopeFilter } from "../../../../../lib/workforce/scope.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 export async function GET(req) {
   try {
@@ -35,7 +36,7 @@ export async function GET(req) {
     ]);
     const customer = new Map(contacts.map((c) => [c._id.toString(), c.company || c.name]));
     const warehouse = new Map(allWarehouses.map((w) => [w._id.toString(), w.name]));
-    return NextResponse.json({ orders: orders.map((o) => serializeSalesOrder(o, { customer: customer.get(o.contactId.toString()), warehouse: warehouse.get(o.warehouseId.toString()) })) });
+    return await bigJson(req, { orders: orders.map((o) => serializeSalesOrder(o, { customer: customer.get(o.contactId.toString()), warehouse: warehouse.get(o.warehouseId.toString()) })) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sales/orders GET failed:", err);

@@ -47,8 +47,8 @@
 // fund or the client, not to the organization's own books.
 
 import { getOrgCollections, toObjectId } from "./orgs.js";
-import { logOrgActivity } from "./org-activity-log.js";
-import { convertAt } from "./fx-rates.js";
+import { logOrgActivity, logOrgActivities } from "./org-activity-log.js";
+import { convertAt, getRatesOn } from "./fx-rates.js";
 import { calculateDocument } from "./documentAutomation/calculations.js";
 
 export const ACCOUNT_TYPES = ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"];
@@ -83,7 +83,8 @@ export async function ensureChartOfAccounts(orgId) {
   const { ledgerAccounts } = await getOrgCollections();
   const orgObjectId = toObjectId(orgId);
   const now = new Date().toISOString();
-  await Promise.all(DEFAULT_ACCOUNTS.map((a) => ledgerAccounts.updateOne(
+  const have = new Set(await ledgerAccounts.distinct("code", { orgId: orgObjectId, code: { $in: DEFAULT_ACCOUNTS.map((a) => a.code) } }));
+  await Promise.all(DEFAULT_ACCOUNTS.filter((a) => !have.has(a.code)).map((a) => ledgerAccounts.updateOne(
     { orgId: orgObjectId, code: a.code },
     { $setOnInsert: { orgId: orgObjectId, ...a, system: true, createdAt: now } },
     { upsert: true }
@@ -189,21 +190,21 @@ export async function reverseEntry({ orgId, entryId, date, actorEmail }) {
 /** Invoice paid where part (or all) of the money was already taken as sales-order deposits: Dr Deposits (applied),
  *  Dr Cash (the rest), Cr Accounts Receivable (the whole invoice). */
 function depositAppliedLines(total, applied, currency, memo) {
-  return async (date) => {
-    const a = await usdLines(applied, currency, ACCOUNTS.DEPOSITS, ACCOUNTS.AR, memo)(date); if (a.error) return a;
+  return async (date, conv = convertAt) => {
+    const a = await usdLines(applied, currency, ACCOUNTS.DEPOSITS, ACCOUNTS.AR, memo)(date, conv); if (a.error) return a;
     const rest = Math.round((total - applied) * 100) / 100;
     if (rest <= 0) return a;
-    const b = await usdLines(rest, currency, ACCOUNTS.CASH, ACCOUNTS.AR, memo)(date); if (b.error) return b;
+    const b = await usdLines(rest, currency, ACCOUNTS.CASH, ACCOUNTS.AR, memo)(date, conv); if (b.error) return b;
     return { lines: [a.lines[0], b.lines[0], { ...a.lines[1], credit: Math.round((a.lines[1].credit + b.lines[1].credit) * 100) / 100 }] };
   };
 }
 function usdLines(amount, currency, debitCode, creditCode, memo) {
-  return async (date) => {
+  return async (date, conv = convertAt) => {
     const cur = String(currency || "USD").toUpperCase();
     let usd = amount;
     const extra = {};
     if (cur !== "USD") {
-      const c = await convertAt(Number(amount), cur, "USD", date ? String(date).slice(0, 10) : undefined);
+      const c = await conv(Number(amount), cur, "USD", date ? String(date).slice(0, 10) : undefined);
       if (c.error) return { error: c.error };
       usd = c.convertedAmount;
       Object.assign(extra, { originalAmount: amount, originalCurrency: cur, fxRate: c.rate, ratesAsOf: c.ratesAsOf, fxSource: c.source });
@@ -217,9 +218,9 @@ function usdLines(amount, currency, debitCode, creditCode, memo) {
 
 /** An issued invoice: the customer owes the total; the tax in it is owed on to the tax office and is never income. */
 function invoiceLines(total, tax, currency, memo) {
-  return async (date) => {
-    const whole = await usdLines(total, currency, ACCOUNTS.AR, ACCOUNTS.SALES, memo)(date); if (whole.error || !(tax > 0) || tax > total) return whole;
-    const net = Math.round((total - tax) * 100) / 100; const part = net > 0 ? await usdLines(net, currency, ACCOUNTS.AR, ACCOUNTS.SALES, memo)(date) : { lines: [null, { credit: 0 }] }; if (part.error) return part;
+  return async (date, conv = convertAt) => {
+    const whole = await usdLines(total, currency, ACCOUNTS.AR, ACCOUNTS.SALES, memo)(date, conv); if (whole.error || !(tax > 0) || tax > total) return whole;
+    const net = Math.round((total - tax) * 100) / 100; const part = net > 0 ? await usdLines(net, currency, ACCOUNTS.AR, ACCOUNTS.SALES, memo)(date, conv) : { lines: [null, { credit: 0 }] }; if (part.error) return part;
     const [ar, sales] = whole.lines; const taxUsd = Math.round((sales.credit - part.lines[1].credit) * 100) / 100;
     const line = (code, amt, original) => (amt > 0 ? [{ ...sales, accountCode: code, credit: amt, ...(sales.originalCurrency ? { originalAmount: original } : {}) }] : []);
     return { lines: [ar, ...line(ACCOUNTS.SALES, part.lines[1].credit, net), ...line(ACCOUNTS.TAX_PAYABLE, taxUsd, tax)] };
@@ -244,9 +245,9 @@ function invoiceTax(inv, defaultTaxPercent) {
 // liabMinor: the part paid by gift card / store credit (or, on a refund, given back that way) -- it moves the Gift Card &
 // Store Credit Liability instead of cash. giftNetMinor: the part of the sale that SOLD gift cards -- a liability, not sales.
 function posLines({ totalMinor, netMinor, currency, memo, refund = false, liabMinor = 0, giftNetMinor = 0 }) {
-  return async (date) => {
+  return async (date, fx = convertAt) => {
     const cur = String(currency || "USD").toUpperCase(); const d = date ? String(date).slice(0, 10) : undefined;
-    const conv = async (minor) => { if (cur === "USD") return { v: minor / 100 }; const c = await convertAt(minor / 100, cur, "USD", d); if (c.error) return { error: c.error }; return { v: c.convertedAmount, c }; };
+    const conv = async (minor) => { if (cur === "USD") return { v: minor / 100 }; const c = await fx(minor / 100, cur, "USD", d); if (c.error) return { error: c.error }; return { v: c.convertedAmount, c }; };
     const T = await conv(totalMinor); if (T.error) return { error: T.error }; const N = await conv(netMinor); if (N.error) return { error: N.error };
     const L = liabMinor ? await conv(liabMinor) : { v: 0 }; if (L.error) return { error: L.error }; const GN = giftNetMinor ? await conv(giftNetMinor) : { v: 0 }; if (GN.error) return { error: GN.error };
     const extra = T.c ? { originalAmount: totalMinor / 100, originalCurrency: cur, fxRate: T.c.rate, ratesAsOf: T.c.ratesAsOf, fxSource: T.c.source } : {};
@@ -260,6 +261,58 @@ function posLines({ totalMinor, netMinor, currency, memo, refund = false, liabMi
 const LIAB_TENDERS = ["GIFT_CARD", "STORE_CREDIT"];
 const liabOf = (tenders) => (tenders || []).filter((t) => LIAB_TENDERS.includes(t.method)).reduce((s, t) => s + t.amountMinor, 0);
 const giftNetOf = (sale) => (sale.lines || []).filter((l) => l.productType === "GIFT_CARD").reduce((s, l) => s + (l.netMinor || 0), 0);
+
+const POS_STATUS = ["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED", "VOIDED"];
+const POS_FIELDS = { saleNumber: 1, totals: 1, currency: 1, completedAt: 1, refunds: 1, status: 1, voidedAt: 1, tenders: 1, "lines.productType": 1, "lines.netMinor": 1 };
+function planSale(sale, add) {
+  add("POS_SALE", sale, "COMPLETED", sale.completedAt, `POS sale ${sale.saleNumber}`, posLines({ totalMinor: sale.totals.totalMinor, netMinor: sale.totals.netMinor, currency: sale.currency, memo: `POS sale ${sale.saleNumber}`, liabMinor: liabOf(sale.tenders), giftNetMinor: giftNetOf(sale) }));
+  if (sale.status === "VOIDED") add("POS_SALE", sale, "VOIDED", sale.voidedAt, `POS sale ${sale.saleNumber} voided`, posLines({ totalMinor: sale.totals.totalMinor, netMinor: sale.totals.netMinor, currency: sale.currency, memo: `POS void ${sale.saleNumber}`, refund: true, liabMinor: liabOf(sale.tenders), giftNetMinor: giftNetOf(sale) }));
+  for (const r of sale.refunds || []) {
+    const doc = { _id: `${sale._id}:${r.refundNumber}` };
+    add("POS_REFUND", doc, "COMPLETED", r.createdAt, `POS refund ${r.refundNumber} (${sale.saleNumber})`, posLines({ totalMinor: r.totalMinor, netMinor: r.netMinor, currency: sale.currency, memo: `POS refund ${r.refundNumber}`, refund: true, liabMinor: liabOf(r.tenders) }));
+  }
+}
+const sourceKey = (s) => `${s.type}:${s.id}:${s.event}`;
+
+/** Posts planned entries together, in groups. An entry someone else posted meanwhile is left alone (the unique source index
+ *  decides), so running this twice, or twice at once, can't post anything twice. */
+async function postPlan(orgId, plan, actorEmail) {
+  const errors = []; let count = 0; if (!plan.length) return { posted: 0, skipped: 0, errors };
+  const { journalEntries } = await getOrgCollections(); const orgObjectId = toObjectId(orgId);
+  const codes = new Set((await listAccounts(orgId)).map((a) => a.code));
+  const days = new Map(); const conv = (amount, from, to, date) => { const day = date || dateOnly(new Date().toISOString()); if (!days.has(day)) days.set(day, getRatesOn(day).catch(() => null)); return convertAt(amount, from, to, day, days.get(day)); };
+  for (let i = 0; i < plan.length; i += 500) {
+    const docs = [];
+    for (const p of plan.slice(i, i + 500)) {
+      const source = { type: p.type, id: p.doc._id.toString(), event: p.event };
+      const built = await p.built(p.date, conv); const checked = built.error ? built : validateLines(built.lines, codes);
+      const date = dateOnly(p.date) || dateOnly(new Date().toISOString());
+      const error = checked.error || (Number.isNaN(new Date(date).getTime()) ? "Invalid entry date." : null);
+      if (error) { errors.push({ source: sourceKey(source), error }); continue; }
+      docs.push({ orgId: orgObjectId, date, memo: String(p.memo || "").trim() || null, lines: checked.lines, total: checked.total, source, postedByEmail: actorEmail, createdAt: new Date().toISOString() });
+    }
+    if (!docs.length) continue;
+    let done = docs;
+    try { await journalEntries.insertMany(docs, { ordered: false }); }
+    catch (err) {
+      const failed = [err?.writeErrors || []].flat(); if (!failed.length || failed.some((w) => w.code !== 11000)) throw err;
+      const already = new Set(failed.map((w) => w.index)); done = docs.filter((_, n) => !already.has(n));
+    }
+    count += done.length;
+    await logOrgActivities({ orgId: orgObjectId, events: done.map((d) => ({ recordType: "JOURNAL_ENTRY", recordId: d._id, actorEmail, action: "JOURNAL_ENTRY_POSTED", metadata: { total: d.total, source: d.source } })) });
+  }
+  return { posted: count, skipped: plan.length - count - errors.length, errors };
+}
+
+/** Posts what these till sales still miss (the sale, its void, its refunds): what the till does after each sale, without
+ *  reading the rest of the company's books. */
+export async function syncSales(orgId, saleIds, { actorEmail = "system:pos" } = {}) {
+  const { salesOrders, journalEntries } = await getOrgCollections(); const orgObjectId = toObjectId(orgId);
+  const sales = await salesOrders.find({ _id: { $in: saleIds.map(toObjectId) }, orgId: orgObjectId, channel: "POS", status: { $in: POS_STATUS } }, { projection: POS_FIELDS }).toArray();
+  const all = []; for (const sale of sales) planSale(sale, (type, doc, event, date, memo, built) => all.push({ type, doc, event, date, memo, built }));
+  const posted = new Set((await journalEntries.find({ orgId: orgObjectId, "source.type": { $in: ["POS_SALE", "POS_REFUND"] }, "source.id": { $in: [...new Set(all.map((p) => String(p.doc._id)))] } }, { projection: { source: 1 } }).toArray()).map((e) => sourceKey(e.source)));
+  return postPlan(orgId, all.filter((p) => !posted.has(sourceKey({ type: p.type, id: String(p.doc._id), event: p.event }))), actorEmail);
+}
 
 /** Posts every missing automatic entry for an org. Safe to call any time,
  *  as often as wanted. Returns { posted, skipped, errors }. */
@@ -285,12 +338,12 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
   }
   const posted = new Set((await journalEntries.find(
     { orgId: orgObjectId, "source.type": { $in: ["INVOICE", "EXPENSE", "PAYMENT", "LEGAL_BILL", "EDU_FEE_INVOICE", "EDU_FEE_PAYMENT", "POS_SALE", "POS_REFUND", "ORDER_PAYMENT", "GIFT_BREAKAGE"] } },
-    { projection: { source: 1 } }
-  ).toArray()).map((e) => `${e.source.type}:${e.source.id}:${e.source.event}`));
+    { projection: { _id: 0, "source.type": 1, "source.id": 1, "source.event": 1 }, batchSize: 20000 } // read from the index alone
+  ).toArray()).map((e) => sourceKey(e.source)));
 
-  const ids = [...invList, ...expList, ...payList, ...legalList].map((d) => d._id);
   const eventTimes = new Map();
-  if (ids.length) {
+  const readEventTimes = async (ids) => {
+    if (!ids.length) return;
     const events = await orgActivity.find(
       { orgId: orgObjectId, recordId: { $in: ids }, action: { $in: ["INVOICE_SENT", "INVOICE_PAID", "INVOICE_CANCELLED", "EXPENSE_APPROVED", "PAYMENT_APPROVED", "SENT", "PAID", "CANCELLED"] } },
       { projection: { recordId: 1, action: 1, timestamp: 1 } }
@@ -299,8 +352,9 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
       const key = `${e.recordId}:${e.action}`;
       if (!eventTimes.has(key) || e.timestamp < eventTimes.get(key)) eventTimes.set(key, e.timestamp);
     }
-  }
-  const when = (doc, action, fallback) => eventTimes.get(`${doc._id}:${action}`) || fallback || doc.updatedAt || doc.createdAt;
+  };
+  // looked up only for what is really missing, once the plan is made
+  const when = (doc, action, fallback) => () => eventTimes.get(`${doc._id}:${action}`) || fallback || doc.updatedAt || doc.createdAt;
 
   // Sales orders (Master SOW 6.9): money taken against an order is a customer deposit until its invoice is paid.
   const orderList = await salesOrders.find({ orgId: orgObjectId, channel: { $ne: "POS" }, "payments.0": { $exists: true } }, { projection: { orderNumber: 1, currency: 1, payments: 1, invoiceId: 1 } }).toArray();
@@ -409,29 +463,14 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
     for (const b of brk) { const cur = (await db.collection("calendar_records").findOne({ _id: b.cardId }, { projection: { currency: 1 } }))?.currency || "USD"; add("GIFT_BREAKAGE", b, "APPROVED", b.at, "Gift card balance written off", usdLines(-b.amountMinor / 100, cur, ACCOUNTS.GIFT_LIABILITY, ACCOUNTS.OTHER_INCOME, "Gift card breakage")); } }
 
   // Inaya Commerce: POS sales and their refunds (refunds are stored on the sale as refunds[]; each posts once).
-  const posSales = await salesOrders.find({ orgId: orgObjectId, channel: "POS", status: { $in: ["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED", "VOIDED"] } }, { projection: { saleNumber: 1, totals: 1, currency: 1, completedAt: 1, refunds: 1, status: 1, voidedAt: 1, tenders: 1, "lines.productType": 1, "lines.netMinor": 1 } }).toArray();
-  for (const sale of posSales) {
-    add("POS_SALE", sale, "COMPLETED", sale.completedAt, `POS sale ${sale.saleNumber}`, posLines({ totalMinor: sale.totals.totalMinor, netMinor: sale.totals.netMinor, currency: sale.currency, memo: `POS sale ${sale.saleNumber}`, liabMinor: liabOf(sale.tenders), giftNetMinor: giftNetOf(sale) }));
-    if (sale.status === "VOIDED") add("POS_SALE", sale, "VOIDED", sale.voidedAt, `POS sale ${sale.saleNumber} voided`, posLines({ totalMinor: sale.totals.totalMinor, netMinor: sale.totals.netMinor, currency: sale.currency, memo: `POS void ${sale.saleNumber}`, refund: true, liabMinor: liabOf(sale.tenders), giftNetMinor: giftNetOf(sale) }));
-    for (const r of sale.refunds || []) {
-      const doc = { _id: `${sale._id}:${r.refundNumber}` };
-      add("POS_REFUND", doc, "COMPLETED", r.createdAt, `POS refund ${r.refundNumber} (${sale.saleNumber})`, posLines({ totalMinor: r.totalMinor, netMinor: r.netMinor, currency: sale.currency, memo: `POS refund ${r.refundNumber}`, refund: true, liabMinor: liabOf(r.tenders) }));
-    }
-  }
+  // First only which sales exist and what happened to them; the full sale is read just for those with something missing.
+  const seen = await salesOrders.find({ orgId: orgObjectId, channel: "POS", status: { $in: POS_STATUS } }, { projection: { status: 1, "refunds.refundNumber": 1 }, batchSize: 20000 }).toArray();
+  const missing = seen.filter((s) => !posted.has(`POS_SALE:${s._id}:COMPLETED`) || (s.status === "VOIDED" && !posted.has(`POS_SALE:${s._id}:VOIDED`)) || (s.refunds || []).some((r) => !posted.has(`POS_REFUND:${s._id}:${r.refundNumber}:COMPLETED`))).map((s) => s._id);
+  for (let i = 0; i < missing.length; i += 1000) for (const sale of await salesOrders.find({ _id: { $in: missing.slice(i, i + 1000) }, orgId: orgObjectId }, { projection: POS_FIELDS }).toArray()) planSale(sale, add);
 
-  let count = 0;
-  const errors = [];
-  for (const p of plan) {
-    const built = await p.built(p.date);
-    if (built.error) { errors.push({ source: `${p.type}:${p.doc._id}:${p.event}`, error: built.error }); continue; }
-    const result = await postEntry({
-      orgId, date: p.date, memo: p.memo, lines: built.lines, actorEmail,
-      source: { type: p.type, id: p.doc._id.toString(), event: p.event },
-    });
-    if (result.error) errors.push({ source: `${p.type}:${p.doc._id}:${p.event}`, error: result.error });
-    else if (result.created) count++;
-  }
-  return { posted: count, skipped: plan.length - count - errors.length, errors };
+  await readEventTimes([...new Map(plan.filter((p) => typeof p.date === "function").map((p) => [String(p.doc._id), p.doc._id])).values()]);
+  for (const p of plan) if (typeof p.date === "function") p.date = p.date();
+  return postPlan(orgId, plan, actorEmail);
 }
 
 /** Daily cron: sync every org that has finance records. One org failing
