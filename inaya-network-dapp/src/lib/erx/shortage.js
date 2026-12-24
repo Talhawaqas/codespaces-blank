@@ -6,7 +6,7 @@
 //
 // Free stock is the company's own available-to-promise figure (on hand, minus quality holds, expired and reserved), minus
 // quantities other branches have already asked this branch for. A branch may only give away what is above its own safety
-// stock. Everything here is arithmetic on business records: no AI is involved, and anything that is missing, late, undated
+// stock and what it will sell itself before a supplier could refill it, so two short branches never empty each other. Everything here is arithmetic on business records: no AI is involved, and anything that is missing, late, undated
 // or in another unit is stated and sent to a person instead of being guessed.
 import { getOrgCollections } from "../orgs.js";
 import { availability, TRANSFER_KIND } from "../stock-control/availability.js";
@@ -107,8 +107,10 @@ export async function evaluate({ orgId, now = new Date(), transitDays = null, on
 
       // who could spare some
       const sources = []; for (const x of whs) { if (sid(x._id) === sid(w._id)) continue; const b = at.get(k(p._id, x._id)); if (!b || b.quarantine) continue;
-        const out = promised.get(k(p._id, x._id)) || 0; const floor = b.safetyStock; const spare = floor === null || floor === undefined ? null : Math.max(0, roundDown(b.available - out - floor, unit)); const bs = net.get(k(p._id, x._id)); const bd = Math.max(0, r6(((bs?.sold || 0) - (bs?.returned || 0)) / WINDOW_DAYS));
-        sources.push({ warehouseId: sid(x._id), name: x.name, onHand: b.onHand, reserved: b.reserved, promised: out, floor, spare, daily: bd, why: spare === null ? "no safety stock is set there, so it isn't known what it can spare" : spare <= 0 ? "nothing to spare above its own safety stock" : null }); }
+        const out = promised.get(k(p._id, x._id)) || 0; const floor = b.safetyStock; const bs = net.get(k(p._id, x._id)); const bd = Math.max(0, r6(((bs?.sold || 0) - (bs?.returned || 0)) / WINDOW_DAYS));
+        const own = r6(bd * (leadDays || 0)); // what it sells itself before a supplier could refill it
+        const spare = floor === null || floor === undefined ? null : Math.max(0, roundDown(b.available - out - floor - own, unit));
+        sources.push({ warehouseId: sid(x._id), name: x.name, onHand: b.onHand, reserved: b.reserved, promised: out, floor, own, spare, daily: bd, why: spare === null ? "no safety stock is set there, so it isn't known what it can spare" : spare <= 0 ? (own > 0 && b.available - out - floor > 0 ? "it needs its stock for its own sales until a supplier can deliver" : "nothing to spare above its own safety stock") : null }); }
       sources.sort((x, y) => (y.spare || 0) - (x.spare || 0));
       const arrival = transitDays === null ? null : addDays(today, transitDays); const need = calc ? calc.openGap : 0; const best = sources.find((x) => x.spare > 0) || null;
       if (transitDays === null) missing.push({ code: "TRANSIT", text: "How many days a delivery between branches takes isn't set.", link: { view: "actionInbox", section: "settings" } });
@@ -120,7 +122,7 @@ export async function evaluate({ orgId, now = new Date(), transitDays = null, on
         line("Supplier lead time", leadDays === null ? "Not recorded" : `${leadDays} day${leadDays === 1 ? "" : "s"}`, { detail: sup ? supName.get(sid(sup.supplierId)) || null : null, link: inv("suppliers"), source: sup ? { type: "SUPPLIER_ITEM", id: sid(sup._id), at: sup.updatedAt || null } : null }),
         line("Safety stock", `${amount(a.safetyStock, unit)}`, { link: inv("products"), warehouseId: sid(w._id) }),
         line("Already on its way", inbound.length ? `${amount(onTime + other, unit)}` : "Nothing", { detail: inbound.map((i) => `${i.ref}: ${show(i.quantity)} (${i.status.toLowerCase().replace(/_/g, " ")}, ${i.eta ? day(i.eta, now) : "no date"}, ${i.timing})`).join("; ") || "No open transfer or purchase order", link: inbound[0]?.link || inv("transfers"), warehouseId: sid(w._id) }));
-      for (const x of sources) evidence.push(line(`${x.name} can spare`, x.spare === null ? "Not known" : `${amount(x.spare, unit)}`, { detail: x.why || `${show(x.onHand)} on hand, ${show(x.reserved)} reserved${x.promised ? `, ${show(x.promised)} already asked for` : ""}, ${show(x.floor)} kept as its own safety stock`, link: inv("availability"), warehouseId: x.warehouseId, source: { type: "STOCK_BALANCE", id: k(p._id, x.warehouseId), at: hist.get(k(p._id, x.warehouseId))?.last || null } }));
+      for (const x of sources) evidence.push(line(`${x.name} can spare`, x.spare === null ? "Not known" : `${amount(x.spare, unit)}`, { detail: x.why || `${show(x.onHand)} on hand, ${show(x.reserved)} reserved${x.promised ? `, ${show(x.promised)} already asked for` : ""}, ${show(x.floor)} kept as its own safety stock${x.own ? `, ${show(x.own)} for its own sales until a supplier can deliver` : ""}`, link: inv("availability"), warehouseId: x.warehouseId, source: { type: "STOCK_BALANCE", id: k(p._id, x.warehouseId), at: hist.get(k(p._id, x.warehouseId))?.last || null } }));
       cases.push({ currency: own.currency || "USD", product: { id: sid(p._id), name, sku: p.sku, unit, purchaseUnit: p.unitsPerPurchaseUnit > 1 ? p.purchaseUnit || null : null, departmentId: p.departmentId || null }, branch: { id: sid(w._id), name: w.name, departmentId: w.departmentId || null }, today, lasts, arrival, calc, free, sold, leadDays, safety: a.safetyStock, onTime, other, inbound, sources, best, move, residual, need, missing, cautions, evidence, late: !!late,
         supplier: sup ? { id: sid(sup.supplierId), name: supName.get(sid(sup.supplierId)) || null, price: sup.price ?? null, currency: sup.currency || null, moq: sup.moq || 0, pack: sup.orderMultiple || p.unitsPerPurchaseUnit || 1, itemId: sid(sup._id) } : null,
         requests: requests.filter((r) => sid(r.reorderForProductId) === sid(p._id)).map((r) => ({ id: sid(r._id), status: r.status, quantity: r.reorderQuantity || null, warehouseId: sid(r.reorderWarehouseId) }))

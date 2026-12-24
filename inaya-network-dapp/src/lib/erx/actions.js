@@ -56,6 +56,7 @@ export const ACTIONS = {
   ...MORE,
   "transfer.request": {
     label: "Create a transfer request", record: "transfer request",
+    lockKey: (a) => `stock:${a.productId}:${a.fromWarehouseId}`, // two branches can't both be promised the same spare stock
     validate: shape({ productId: isId, sku: optional((v) => str(v, 120)), productName: optional((v) => str(v, 300)), unit: (v) => str(v, 40), quantity: qty, fromWarehouseId: isId, fromName: optional((v) => str(v, 200)), toWarehouseId: isId, toName: optional((v) => str(v, 200)), neededBy: optional((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)) }),
     async execute({ orgId, membership, actorEmail, args, operationId, origin }) {
       const r = await createTransfer({ orgId, membership, actorEmail, input: { fromWarehouseId: args.fromWarehouseId, toWarehouseId: args.toWarehouseId, lines: [{ productId: args.productId, quantity: args.quantity }], neededBy: args.neededBy || null, note: `From action ${origin.actionNumber}`, operationId, origin } });
