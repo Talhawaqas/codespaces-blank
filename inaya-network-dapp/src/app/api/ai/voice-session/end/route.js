@@ -15,10 +15,11 @@ import { ObjectId } from "mongodb";
 import { requireMembership } from "../../../../../lib/orgs.js";
 import { logVoiceSessionEnd } from "../../../../../lib/ai-voice-session.js";
 import { trackConcurrentSession } from "../../../../../lib/voice-rate-limit.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, sessionId, durationMs, requestCount, toolCallCount, errorCount, endReason } = await req.json();
+    const { orgId, sessionId, durationMs, requestCount, toolCallCount, errorCount, endReason } = ((await req.json()) ?? {});
     if (!orgId || !sessionId) return NextResponse.json({ error: "orgId and sessionId are required." }, { status: 400 });
 
     const auth = await requireMembership(req, orgId);
@@ -44,6 +45,7 @@ export async function POST(req) {
 
     return NextResponse.json({ ended: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("voice-session/end POST failed:", err);
     return NextResponse.json({ error: "Could not record the session end." }, { status: 500 });
   }

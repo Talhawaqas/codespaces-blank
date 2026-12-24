@@ -25,7 +25,7 @@ export async function POST(req, ctx) {
   try {
     const { token } = await ctx.params;
     if (await limited("reserve:manage:act", getClientIp(req) || "unknown", 20)) return json({ error: "Too many requests." }, 429);
-    let body = {}; try { body = await req.json(); } catch { return json({ error: "Body must be JSON." }, 400); }
+    let body = {}; try { body = ((await req.json()) ?? {}); } catch { return json({ error: "Body must be JSON." }, 400); }
     return out(await RES.publicManageAction(token, body || {}));
   } catch (err) { console.error("reserve manage POST failed:", err?.message); return json({ error: "Something went wrong." }, 500); }
 }

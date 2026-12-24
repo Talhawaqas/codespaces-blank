@@ -25,11 +25,12 @@ import {
   GLOBAL_PROGRAM_CAP_INAYA,
   REWARD_PER_SUCCESSFUL_REFERRAL_INAYA,
 } from "../../../../lib/referrals.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = 'force-dynamic';
 export async function POST(req) {
   try {
-    const { referrerEmail: rawReferrer, referredEmail: rawReferred } = await req.json();
+    const { referrerEmail: rawReferrer, referredEmail: rawReferred } = ((await req.json()) ?? {});
     const referrerEmail = normalizeEmail(rawReferrer);
     const referredEmail = normalizeEmail(rawReferred);
 
@@ -110,6 +111,7 @@ export async function POST(req) {
 
     return NextResponse.json({ status: "pending", url: session.url, referralCode: referrer.referralCode, referralId: referralDoc._id.toString(), emailSent: sent });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof DiditOutOfCreditsError) return NextResponse.json({ error: err.message }, { status: 503 });
     console.error("referrals/initiate failed:", err);
     return NextResponse.json({ error: "Could not start the referral. Please try again." }, { status: 500 });

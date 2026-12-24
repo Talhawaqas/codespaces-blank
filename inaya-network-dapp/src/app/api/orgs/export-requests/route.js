@@ -34,7 +34,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, reason, scope, format } = await req.json();
+    const { orgId, reason, scope, format } = ((await req.json()) ?? {});
     if (!orgId || !reason || !format) return NextResponse.json({ error: "orgId, reason, and format are required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -52,7 +52,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, requestId, approve } = await req.json();
+    const { orgId, requestId, approve } = ((await req.json()) ?? {});
     if (!orgId || !requestId || approve === undefined) return NextResponse.json({ error: "orgId, requestId, and approve are required." }, { status: 400 });
 
     await ensureOrgIndexes();

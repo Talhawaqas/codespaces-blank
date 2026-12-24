@@ -23,7 +23,7 @@ export async function GET(req, ctx) {
 export async function POST(req, ctx) {
   try {
     const { instanceId } = await ctx.params;
-    const { orgId, recoveryTimeUnix } = await req.json();
+    const { orgId, recoveryTimeUnix } = ((await req.json()) ?? {});
     if (!orgId || !Number.isFinite(recoveryTimeUnix)) return NextResponse.json({ error: "orgId and recoveryTimeUnix are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

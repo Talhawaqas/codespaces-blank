@@ -33,7 +33,7 @@ export async function GET(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, frameworkIds } = await req.json();
+    const { orgId, frameworkIds } = ((await req.json()) ?? {});
     if (!orgId || !Array.isArray(frameworkIds)) return NextResponse.json({ error: "orgId and frameworkIds are required." }, { status: 400 });
 
     await ensureOrgIndexes();

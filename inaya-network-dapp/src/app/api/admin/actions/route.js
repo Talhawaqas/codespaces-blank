@@ -16,6 +16,6 @@ export async function GET(req) {
   return out(p.get("q") ? await trace({ company: p.get("company"), q: p.get("q") }) : await pilots());
 }
 export async function POST(req) {
-  if (!isAdminAuthenticated(req)) return deny(); let b; try { b = await req.json(); } catch { return out({ error: "Send JSON." }); }
+  if (!isAdminAuthenticated(req)) return deny(); let b; try { b = ((await req.json()) ?? {}); } catch { return out({ error: "Send JSON." }); }
   if (typeof b?.enabled !== "boolean") return out({ error: "Say whether to switch it on or off." }); return out(await setPilot({ company: b.company, enabled: b.enabled, agreedBy: b.agreedBy, actor: adminActorName() }));
 }

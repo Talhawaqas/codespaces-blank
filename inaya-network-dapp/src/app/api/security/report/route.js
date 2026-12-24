@@ -12,12 +12,13 @@
 
 import { NextResponse } from "next/server";
 import { ensureSecurityIndexes, recordSecurityReport } from "../../../../lib/security.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
     await ensureSecurityIndexes();
 
     let result;
@@ -29,6 +30,7 @@ export async function POST(req) {
 
     return NextResponse.json({ recorded: true, ...result });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("security/report POST failed:", err);
     return NextResponse.json({ error: "Could not record report." }, { status: 500 });
   }

@@ -14,7 +14,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, productId, sourceWarehouseId, destWarehouseId, quantity, note, lotNumber } = await req.json();
+    const { orgId, productId, sourceWarehouseId, destWarehouseId, quantity, note, lotNumber } = ((await req.json()) ?? {});
     if (!orgId || !productId || !sourceWarehouseId || !destWarehouseId) {
       return NextResponse.json({ error: "orgId, productId, sourceWarehouseId, and destWarehouseId are required." }, { status: 400 });
     }

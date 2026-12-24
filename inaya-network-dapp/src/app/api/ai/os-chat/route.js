@@ -23,6 +23,7 @@ import { buildOsContext, runOsTool, getOsToolDeclarations, osSystemInstruction }
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { guardAiInput, guardAiOutput } from "../../../../lib/aiSecurity/routeGuard.js";
 import { aiPersonalization, personalizationText } from "../../../../lib/customization/studio.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const MAX_TOOL_ROUNDS = 5;
 const CALL_TIMEOUT_MS = 15_000;
@@ -105,7 +106,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, toolDeclarations, 
 
 export async function POST(req) {
   try {
-    const { orgId, messages } = await req.json();
+    const { orgId, messages } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: "messages array is required." }, { status: 400 });
@@ -176,6 +177,7 @@ export async function POST(req) {
     const out = await guardAiOutput({ orgId, actorKey: guard.actorKey, surface: "os-chat", security: guard.security, text: finalText });
     return NextResponse.json({ reply: out.text, security: out.security });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("os-chat failed:", err);
     return NextResponse.json({ error: "AI service temporarily unavailable." }, { status: 502 });
   }

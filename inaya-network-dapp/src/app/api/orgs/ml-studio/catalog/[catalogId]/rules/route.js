@@ -22,7 +22,7 @@ export async function GET(req, ctx) {
 export async function POST(req, ctx) {
   try {
     const { catalogId } = await ctx.params;
-    const { orgId, type, column, params } = await req.json();
+    const { orgId, type, column, params } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId, { requireManage: true }); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

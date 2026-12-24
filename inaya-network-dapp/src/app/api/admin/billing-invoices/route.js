@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
 import { getPaymentChannels, savePaymentChannels, previewInvoice, previewSample, emailInvoice } from "../../../../lib/invoicing.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -31,6 +32,7 @@ export async function GET(req) {
     }
     return NextResponse.json({ channels: await getPaymentChannels() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/billing-invoices GET failed:", err);
     return NextResponse.json({ error: "Could not load invoice data." }, { status: 500 });
   }
@@ -39,7 +41,7 @@ export async function GET(req) {
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   let body = {};
-  try { body = await req.json(); } catch { body = {}; }
+  try { body = ((await req.json()) ?? {}); } catch { body = {}; }
   try {
     if (body.action === "saveChannels") { const c = await savePaymentChannels(body.channels); return c.error ? NextResponse.json(c, { status: 400 }) : NextResponse.json({ channels: c }); }
     if (body.action === "email") {
@@ -49,6 +51,7 @@ export async function POST(req) {
     }
     return NextResponse.json({ error: "action must be saveChannels or email." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/billing-invoices POST failed:", err);
     return NextResponse.json({ error: "Could not complete that." }, { status: 500 });
   }

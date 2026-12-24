@@ -9,6 +9,7 @@
 // the org's audit chain). Route files stay thin wrappers over the library.
 
 import { NextResponse } from "next/server";
+import { badInput } from "../../../../lib/badInput.js";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
 
@@ -26,6 +27,7 @@ export function respond(result, okStatus = 200) {
 }
 
 export function fail(err, label) {
+  const bad = badInput(err); if (bad) return bad;
   console.error(`documents-automation ${label} failed:`, err);
   return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
 }

@@ -6,10 +6,11 @@
 // discipline as requireApiKey().
 import { NextResponse } from "next/server";
 import { enrollNode, InfrastructureError } from "../../../../../lib/infrastructure/nodes.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = ((await req.json().catch(() => ({}))) ?? {});
     const result = await enrollNode({
       enrollmentToken: body.enrollmentToken,
       hostname: body.hostname,
@@ -17,6 +18,7 @@ export async function POST(req) {
     });
     return NextResponse.json(result, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof InfrastructureError) {
       return NextResponse.json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, { status: err.status });
     }

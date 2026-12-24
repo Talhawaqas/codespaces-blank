@@ -34,6 +34,7 @@ import {
 } from '@/lib/groqFallback';
 import { slidingWindowCheck } from '@/lib/rateLimit';
 import { supportContactFacts } from '@/lib/supportPhone';
+import { badInput } from "../../../../lib/badInput.js";
 
 // ============================================================
 // RAG grounding instructions
@@ -340,7 +341,7 @@ export async function POST(req) {
     // ----------------------------------------------------------
 
     // sourceLinks: the website renders Markdown, so it asks for linked sources; the phone app shows plain text.
-    const { messages: rawMessages, walletContext, sourceLinks } = await req.json();
+    const { messages: rawMessages, walletContext, sourceLinks } = ((await req.json()) ?? {});
     // Our own source line is not part of the conversation: left in, the model starts writing one itself.
     const messages = Array.isArray(rawMessages)
       ? rawMessages.map((m) => (m?.role === "assistant" && typeof m.content === "string" ? { ...m, content: splitSources(m.content).answer } : m))
@@ -630,6 +631,7 @@ export async function POST(req) {
       },
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("Chat route error:", err);
 
     return Response.json(

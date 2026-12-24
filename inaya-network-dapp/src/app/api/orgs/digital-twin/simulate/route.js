@@ -47,7 +47,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, scenarioType, entityId, params } = await req.json();
+    const { orgId, scenarioType, entityId, params } = ((await req.json()) ?? {});
     if (!orgId || !scenarioType || !entityId) return NextResponse.json({ error: "orgId, scenarioType and entityId are required." }, { status: 400 });
     if (!SCENARIO_TYPES.includes(scenarioType)) return NextResponse.json({ error: `Unknown scenarioType. Must be one of ${SCENARIO_TYPES.join(", ")}.` }, { status: 400 });
 

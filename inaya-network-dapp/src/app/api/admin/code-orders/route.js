@@ -9,4 +9,4 @@ async function run(req, fn) {
   try { const r = await fn(); return NextResponse.json(r, { status: r.error ? r.status : 200 }); } catch (e) { console.error("admin/code-orders failed:", e); return NextResponse.json({ error: "Something went wrong. Try again." }, { status: 500 }); }
 }
 export const GET = (req) => run(req, async () => ({ orders: await adminOrders() }));
-export const POST = (req) => run(req, async () => { const b = await req.json().catch(() => ({})); return typeof b.paid === "boolean" && b.number ? adminClose({ number: String(b.number), paid: b.paid, reference: b.reference }) : { error: "Choose an order.", status: 400 }; });
+export const POST = (req) => run(req, async () => { const b = ((await req.json().catch(() => ({}))) ?? {}); return typeof b.paid === "boolean" && b.number ? adminClose({ number: String(b.number), paid: b.paid, reference: b.reference }) : { error: "Choose an order.", status: 400 }; });

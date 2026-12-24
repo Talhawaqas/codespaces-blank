@@ -34,7 +34,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { email: rawEmail, returnTo: rawReturnTo } = await req.json();
+    const { email: rawEmail, returnTo: rawReturnTo } = ((await req.json()) ?? {});
     // Optional return path after sign-in: only Inaya's own OAuth consent pages (AI Gateway, Power BI), never another site.
     const returnTo = typeof rawReturnTo === "string" && (/^\/business\/(ai-authorize|powerbi-authorize)\?[^\s]{0,4000}$/.test(rawReturnTo) || /^\/(sales|partners|ops|success|affiliates\/portal)$/.test(rawReturnTo)) && !rawReturnTo.includes("//") ? rawReturnTo : null;
     const email = normalizeEmail(rawEmail);

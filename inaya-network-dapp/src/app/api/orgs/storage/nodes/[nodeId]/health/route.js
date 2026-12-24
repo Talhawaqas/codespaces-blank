@@ -14,7 +14,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { nodeId } = params;
-    const { orgId, capacityGB, healthy } = await req.json();
+    const { orgId, capacityGB, healthy } = ((await req.json()) ?? {});
     if (!orgId || typeof healthy !== "boolean") return NextResponse.json({ error: "orgId and a boolean healthy flag are required." }, { status: 400 });
 
     await ensureOrgIndexes();

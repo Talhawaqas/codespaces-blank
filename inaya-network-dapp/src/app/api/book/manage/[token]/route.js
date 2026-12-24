@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "../../../../../lib/rateLimit.js";
 import * as A from "../../../../../lib/engagement/appointments.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -21,6 +22,7 @@ export async function GET(req, ctx) {
     const slots = await A.customerSlots({ token, from: q.from, to: q.to });
     return out(slots.error ? slots : { ...view, slots: slots.slots });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("manage booking GET failed:", err?.message);
     return json({ error: "Something went wrong." }, 500);
   }
@@ -35,6 +37,7 @@ export async function POST(req, ctx) {
     if (r.error) return out(r);
     return json({ appointment: r.appointment, newToken: r.manageToken || null, alreadyConfirmed: !!r.alreadyConfirmed });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("manage booking POST failed:", err?.message);
     return json({ error: "Something went wrong." }, 500);
   }

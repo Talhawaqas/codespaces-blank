@@ -11,6 +11,7 @@
 
 import { NextResponse } from "next/server";
 import { ensureLearnIndexes, getLearnCollections, validateSaveInput, normalizeWallet } from "../../../../lib/learn.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function GET(req) {
 
     return NextResponse.json({ items });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("learn/saved GET failed:", err);
     return NextResponse.json({ error: "Could not load saved videos." }, { status: 500 });
   }
@@ -35,7 +37,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
 
     let clean;
     try {
@@ -56,6 +58,7 @@ export async function POST(req) {
 
     return NextResponse.json({ saved: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("learn/saved POST failed:", err);
     return NextResponse.json({ error: "Could not save this video." }, { status: 500 });
   }

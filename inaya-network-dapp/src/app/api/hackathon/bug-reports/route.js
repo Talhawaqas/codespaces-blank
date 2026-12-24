@@ -16,6 +16,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyHackathonReportAuth, ensureHackathonReportIndexes, createBugReport, listBugReports } from "../../../../lib/hackathonReports";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export async function GET(req) {
     const reports = await listBugReports(db);
     return NextResponse.json({ reports });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("hackathon/bug-reports GET failed:", err);
     return NextResponse.json({ error: "Could not load reports." }, { status: 500 });
   }
@@ -35,7 +37,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
     const { title, layer, severity, description, stepsToReproduce, evidenceUrl, walletAddress, message, signature, timestamp } = body;
 
     verifyHackathonReportAuth({ walletAddress, title, layer, severity, message, signature, timestamp });
@@ -46,6 +48,7 @@ export async function POST(req) {
 
     return NextResponse.json({ report });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("hackathon/bug-reports POST failed:", err);
     return NextResponse.json({ error: err.message || "Could not submit report." }, { status: 403 });
   }

@@ -67,7 +67,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, configId, active } = await req.json();
+    const { orgId, configId, active } = ((await req.json()) ?? {});
     const { response } = await authorize(req, orgId);
     if (response) return response;
     return reply(await setNotificationActive({ orgId, configId, active }));

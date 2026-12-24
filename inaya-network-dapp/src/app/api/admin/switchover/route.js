@@ -8,6 +8,7 @@ import { isAdminAuthenticated } from "../../../../lib/admin-auth";
 import { adminActorName } from "../../../../lib/licensing/config.js";
 import { getOrgCollections } from "../../../../lib/orgs.js";
 import { planSwitch, runSwitch, listSwitches, EXPORT_HELP } from "../../../../lib/switchover.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -26,7 +27,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  let b; try { b = await req.json(); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
+  let b; try { b = ((await req.json()) ?? {}); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
   if (!/^[a-f0-9]{24}$/i.test(String(b?.orgId || ""))) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
   try {
     const ctx = { orgId: b.orgId, actorEmail: actor(), assisted: true };
@@ -34,6 +35,7 @@ export async function POST(req) {
     if (b.action === "run") return out(await runSwitch({ ...ctx, planId: b.planId }));
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/switchover failed:", String(err?.message || "").slice(0, 160));
     return NextResponse.json({ error: "Could not complete this. Run the plan again." }, { status: 500 });
   }

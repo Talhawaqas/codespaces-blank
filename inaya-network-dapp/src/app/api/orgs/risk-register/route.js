@@ -53,7 +53,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, riskId, status } = await req.json();
+    const { orgId, riskId, status } = ((await req.json()) ?? {});
     if (!orgId || !riskId || !status) return NextResponse.json({ error: "orgId, riskId, and status are required." }, { status: 400 });
 
     await ensureOrgIndexes();

@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../../lib/admin-auth";
 import { adoptLegacySubscription, bulkAssign, legacySubscriptions, LicenseError } from "../../../../../lib/licensing/service.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -18,7 +19,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  let b = {}; try { b = await req.json(); } catch { b = {}; }
+  let b = {}; try { b = ((await req.json()) ?? {}); } catch { b = {}; }
   try {
     if (b.action === "adopt") {
       if (b.confirm !== true) return NextResponse.json({ error: "Confirm this change first.", code: "CONFIRM_REQUIRED" }, { status: 400 });
@@ -31,6 +32,7 @@ export async function POST(req) {
     }
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof LicenseError || err?.status) return NextResponse.json({ error: err.message, code: err.code }, { status: err.status || 400 });
     console.error("admin/licenses/migration POST failed:", err?.message);
     return NextResponse.json({ error: "The change could not be saved. Nothing was changed." }, { status: 500 });

@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes } from "../../../../../../../lib/orgs.js";
 import { requireApiKey } from "../../../../../../../lib/api-keys.js";
 import { getStorageResource, expandStorageResourceCapacity, deleteStorageResource } from "../../../../../../../lib/storageResources.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -21,6 +22,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("public/v1/storage/resources/[resourceId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch storage resource." }, { status: 500 });
   }
@@ -34,7 +36,7 @@ export async function PATCH(req, { params }) {
     const auth = await requireApiKey(req);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const body = await req.json().catch(() => ({}));
+    const body = ((await req.json().catch(() => ({}))) ?? {});
     const { action, newCapacityGB } = body;
     if (action !== "expand") return NextResponse.json({ error: `Unknown action "${action}".` }, { status: 400 });
 
@@ -42,6 +44,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("public/v1/storage/resources/[resourceId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update storage resource." }, { status: 500 });
   }
@@ -59,6 +62,7 @@ export async function DELETE(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("public/v1/storage/resources/[resourceId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete storage resource." }, { status: 500 });
   }

@@ -16,7 +16,7 @@ export async function GET(req) {
 }
 export async function POST(req) {
   try {
-    let b = {}; try { b = await req.json(); } catch { b = {}; }
+    let b = {}; try { b = ((await req.json()) ?? {}); } catch { b = {}; }
     if (b.decision === "deny") return json(await deny(b.params || {}));
     const s = await getSession(getRawSessionToken(req)); if (!s) return json({ error: "login_required", error_description: "Sign in first." }, 401);
     return json(await approve({ email: s.email, orgId: String(b.orgId || ""), params: b.params || {}, scopes: Array.isArray(b.scopes) ? b.scopes : null }));

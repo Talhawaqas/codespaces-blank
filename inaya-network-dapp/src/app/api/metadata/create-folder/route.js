@@ -13,10 +13,11 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth, verifyDbFolderOwner } from "../../../../lib/metadata-auth";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { name, parentFolderId = null, address, message, signature, timestamp } = await req.json();
+    const { name, parentFolderId = null, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!name) {
       return NextResponse.json({ error: "name is required." }, { status: 400 });
     }
@@ -46,6 +47,7 @@ export async function POST(req) {
 
     return NextResponse.json(doc);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("metadata/create-folder failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

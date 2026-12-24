@@ -71,7 +71,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, employeeId, leaveType: rawType, startDate, endDate, reason } = await req.json();
+    const { orgId, employeeId, leaveType: rawType, startDate, endDate, reason } = ((await req.json()) ?? {});
     const leaveType = String(rawType || "").trim();
     if (!orgId || !employeeId || !startDate || !endDate) return NextResponse.json({ error: "orgId, employeeId, startDate, and endDate are required." }, { status: 400 });
     if (!leaveType) return NextResponse.json({ error: "leaveType is required." }, { status: 400 });

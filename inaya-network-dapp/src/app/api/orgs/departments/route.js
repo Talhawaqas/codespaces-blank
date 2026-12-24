@@ -36,7 +36,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, name: rawName } = await req.json();
+    const { orgId, name: rawName } = ((await req.json()) ?? {});
     const name = String(rawName || "").trim();
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!name) return NextResponse.json({ error: "Department name is required." }, { status: 400 });

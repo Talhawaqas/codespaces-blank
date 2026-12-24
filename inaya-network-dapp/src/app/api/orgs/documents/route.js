@@ -59,7 +59,7 @@ export const maxDuration = 60; // on-chain confirmations can be slow, same reaso
 
 export async function POST(req) {
   try {
-    const { orgId, departmentId, projectId, filename, fileHash, sizeBytes, cidAlpha, cidBeta, accessLevel = "DEPARTMENT", chunkedUploadToken = null } = await req.json();
+    const { orgId, departmentId, projectId, filename, fileHash, sizeBytes, cidAlpha, cidBeta, accessLevel = "DEPARTMENT", chunkedUploadToken = null } = ((await req.json()) ?? {});
 
     if (!orgId || !departmentId || !projectId) {
       return NextResponse.json({ error: "orgId, departmentId, and projectId are required." }, { status: 400 });

@@ -55,7 +55,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, departmentId, vendor: rawVendor, category: rawCategory, amount, currency, expenseDate, description } = await req.json();
+    const { orgId, departmentId, vendor: rawVendor, category: rawCategory, amount, currency, expenseDate, description } = ((await req.json()) ?? {});
     const vendor = String(rawVendor || "").trim();
     const category = String(rawCategory || "").trim();
     if (!orgId || !departmentId) return NextResponse.json({ error: "orgId and departmentId are required." }, { status: 400 });

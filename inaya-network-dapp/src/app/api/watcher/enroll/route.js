@@ -18,12 +18,13 @@ import {
 } from "../../../../lib/watcherPioneer.js";
 import { verifySocialLogin, enrollSocial, assertWalletNotLinked, socialKey } from "../../../../lib/watcherSocial.js";
 import { enforceRiskGate, RISK_GATE_REJECTION } from "../../../../lib/riskGate.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
     const { walletAddress, followedX, joinedTelegram, message, signature, timestamp } = body;
 
     // Social login (a provider token instead of a wallet signature). Only taken when a token is sent WITHOUT a signature, so every existing
@@ -84,6 +85,7 @@ export async function POST(req) {
       return NextResponse.json({ error: programErr.message }, { status: programErr.status || 409 });
     }
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("watcher/enroll failed:", err);
     return NextResponse.json({ error: "Could not enroll. Please try again." }, { status: 500 });
   }

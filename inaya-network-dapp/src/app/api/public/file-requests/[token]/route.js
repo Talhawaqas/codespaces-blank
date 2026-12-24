@@ -24,7 +24,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { token } = await params; await ensureOrgIndexes();
-    let b = {}; try { b = await req.json(); } catch { b = {}; }
+    let b = {}; try { b = ((await req.json()) ?? {}); } catch { b = {}; }
     if (b.action === "begin") return json(await beginUpload({ token, uploader: b.uploader || {}, ext: b.ext, size: b.size, partCount: b.partCount, keyEnvelope: b.keyEnvelope, ip: getClientIp(req) }));
     if (b.action === "part") return json(await uploadPart({ token, uploadId: b.uploadId, uploadKey: b.uploadKey, index: b.index, data: b.data }));
     if (b.action === "complete") return json(await completeUpload({ token, uploadId: b.uploadId, uploadKey: b.uploadKey }));

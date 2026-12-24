@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "../../../../../lib/rateLimit.js";
 import * as B from "../../../../../lib/engagement/booking.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -36,6 +37,7 @@ async function handle(req, ctx) {
     }
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("public booking route failed:", err?.message);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }

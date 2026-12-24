@@ -29,6 +29,7 @@ import { buildOsContext, getBusinessChatToolDeclarations, runBusinessChatTool, b
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { checkInputSecurity, validateOutput } from "../../../../lib/aiSecurity/gateway.js";
 import { aiPersonalization, personalizationText } from "../../../../lib/customization/studio.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const MAX_TOOL_ROUNDS = 5;
 // The first fix attempt here (a between-round budget check alone) turned
@@ -149,7 +150,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, ctx) {
 
 export async function POST(req) {
   try {
-    const { orgId, messages, currentView } = await req.json();
+    const { orgId, messages, currentView } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: "messages array is required." }, { status: 400 });
@@ -243,6 +244,7 @@ export async function POST(req) {
 
     return NextResponse.json({ reply: validated.text, ...(cards.length ? { cards: cards.slice(0, 5) } : {}), security: { requestId: security.requestId, redacted: validated.wasRedacted } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("business-chat failed:", err);
     return NextResponse.json({ error: "AI service temporarily unavailable." }, { status: 502 });
   }

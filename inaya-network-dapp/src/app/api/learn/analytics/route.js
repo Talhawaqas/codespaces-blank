@@ -8,12 +8,13 @@
 
 import { NextResponse } from "next/server";
 import { ensureLearnIndexes, getLearnCollections, validateAnalyticsInput } from "../../../../lib/learn.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
 
     let clean;
     try {
@@ -28,6 +29,7 @@ export async function POST(req) {
 
     return NextResponse.json({ logged: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     // Analytics must never break the user-facing flow that triggered it —
     // log server-side and return success regardless.
     console.error("learn/analytics failed:", err);

@@ -21,7 +21,7 @@ export async function publicRoute(req, routeCtx, { flag = null }, handler) {
     const key = await apiKeys.findOne({ tokenHash: hashToken(req.headers.get("authorization").slice(7).trim()), revokedAt: null }, { projection: { createdByEmail: 1 } });
     const url = new URL(req.url);
     let body = {};
-    if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") { try { body = await req.json(); } catch { body = {}; } }
+    if (req.method === "POST" || req.method === "PUT" || req.method === "PATCH") { try { body = ((await req.json()) ?? {}); } catch { body = {}; } }
     const params = routeCtx?.params ? await routeCtx.params : {};
     return json((await handler({ orgId: auth.orgId, membership: auth.membership, email: key?.createdByEmail || "api@inaya.invalid", body, query: Object.fromEntries(url.searchParams.entries()), params })) ?? { ok: true });
   } catch (err) {

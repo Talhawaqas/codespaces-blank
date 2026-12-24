@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
 import { buildTransitionReport, reportCsv, setTransitionExempt, recordNonConversion, NON_CONVERSION_REASONS } from "../../../../lib/freePlanTransition.js";
 import { adminActorName } from "../../../../lib/licensing/config.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export async function GET(req) {
     }
     return NextResponse.json(report, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/free-plan-transition GET failed:", err?.message);
     return NextResponse.json({ error: "Could not build the report." }, { status: 500 });
   }
@@ -27,7 +29,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
+  let body; try { body = ((await req.json()) ?? {}); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
   if (!/^[a-f0-9]{24}$/i.test(String(body?.orgId || ""))) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
   const r = body.action === "non_conversion"
     ? await recordNonConversion({ orgId: body.orgId, reason: body.reason, note: body.note, actor: adminActorName() })

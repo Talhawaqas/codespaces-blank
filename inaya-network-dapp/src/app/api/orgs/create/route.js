@@ -36,7 +36,7 @@ import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgName, ownerEmail: rawEmail, vertical: rawVertical, referralCode } = await req.json();
+    const { orgName, ownerEmail: rawEmail, vertical: rawVertical, referralCode } = ((await req.json()) ?? {});
     const name = String(orgName || "").trim();
     if (!name) return NextResponse.json({ error: "Company name is required." }, { status: 400 });
     // Healthcare & Legal Expansion SOW — the company-type picker at signup.

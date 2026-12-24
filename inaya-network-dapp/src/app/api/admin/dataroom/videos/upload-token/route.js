@@ -20,6 +20,7 @@ import { NextResponse } from "next/server";
 import { handleUpload } from "@vercel/blob/client";
 import { isAdminAuthenticated } from "../../../../../../lib/admin-auth.js";
 import { ensureDataroomIndexes, getDataroomCollections, validateVideoUploadInput, ALLOWED_VIDEO_MIME_TYPES, MAX_VIDEO_SIZE_BYTES } from "../../../../../../lib/dataroom.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export async function POST(req) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const body = await req.json();
+  const body = ((await req.json()) ?? {});
 
   try {
     const jsonResponse = await handleUpload({
@@ -68,6 +69,7 @@ export async function POST(req) {
 
     return NextResponse.json(jsonResponse);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/dataroom/videos/upload-token failed:", err);
     return NextResponse.json({ error: err.message || "Could not process the upload." }, { status: 400 });
   }

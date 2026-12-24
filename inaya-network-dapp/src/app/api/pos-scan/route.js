@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req) {
-  let body = {}; try { body = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
+  let body = {}; try { body = ((await req.json()) ?? {}); } catch { return json({ error: "Bad request." }, 400); }
   try {
     const r = body.check ? await pairStatus({ token: body.token }) : await pushScan({ token: body.token, code: body.code });
     return r.error ? json({ error: r.error, code: r.code }, r.status || 400) : json(r);

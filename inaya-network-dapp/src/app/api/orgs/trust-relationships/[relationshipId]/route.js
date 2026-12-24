@@ -17,7 +17,7 @@ export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { relationshipId } = params;
-    const { orgId, action } = await req.json();
+    const { orgId, action } = ((await req.json()) ?? {});
     if (!orgId || !action) return NextResponse.json({ error: "orgId and action are required." }, { status: 400 });
     if (!["accept", "reject", "revoke"].includes(action)) {
       return NextResponse.json({ error: `Unknown action "${action}". Valid actions: accept, reject, revoke.` }, { status: 400 });

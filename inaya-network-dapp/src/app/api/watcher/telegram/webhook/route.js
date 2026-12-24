@@ -15,7 +15,7 @@ export async function POST(req) {
   const given = Buffer.from(req.headers.get("x-telegram-bot-api-secret-token") || "");
   const expected = Buffer.from(webhookSecret());
   if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  try { await handleTelegramUpdate(await req.json()); }
+  try { await handleTelegramUpdate(((await req.json()) ?? {})); }
   catch (err) { console.error("watcher/telegram/webhook handling failed:", err); }
   return NextResponse.json({ ok: true });
 }

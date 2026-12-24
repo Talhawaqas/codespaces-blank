@@ -16,7 +16,7 @@ function err(e) {
   if (e instanceof O.OpsError || e instanceof SalesError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status, headers: H });
   console.error("ops api:", e); return NextResponse.json({ error: "Something went wrong." }, { status: 500, headers: H });
 }
-async function body(req) { try { return await req.json(); } catch { return {}; } }
+async function body(req) { try { return ((await req.json()) ?? {}); } catch { return {}; } }
 
 export async function GET(req, { params }) {
   try {

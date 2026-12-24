@@ -33,7 +33,7 @@ export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { policyId } = params;
-    const { orgId, updates } = await req.json();
+    const { orgId, updates } = ((await req.json()) ?? {});
     if (!orgId || !updates) return NextResponse.json({ error: "orgId and updates are required." }, { status: 400 });
 
     await ensureOrgIndexes();

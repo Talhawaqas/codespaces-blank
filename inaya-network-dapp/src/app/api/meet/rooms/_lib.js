@@ -11,7 +11,7 @@ import { hasAdminRole } from "../../../../lib/orgGates.js";
 
 export const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 
-async function readBody(req) { if (req.method === "GET") return {}; try { return await req.json(); } catch { return {}; } }
+async function readBody(req) { if (req.method === "GET") return {}; try { return ((await req.json()) ?? {}); } catch { return {}; } }
 
 export async function meetRoute(req, routeCtx, handler) {
   try {

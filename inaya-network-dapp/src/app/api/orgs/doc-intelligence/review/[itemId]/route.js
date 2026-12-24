@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req, ctx) {
   try {
     const { itemId } = await ctx.params;
-    const { orgId, action, ...body } = await req.json();
+    const { orgId, action, ...body } = ((await req.json()) ?? {});
     if (!orgId || !action) return NextResponse.json({ error: "orgId and action are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

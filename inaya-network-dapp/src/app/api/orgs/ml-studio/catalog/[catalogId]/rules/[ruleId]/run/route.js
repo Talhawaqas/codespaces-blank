@@ -10,7 +10,7 @@ export const maxDuration = 30;
 export async function POST(req, ctx) {
   try {
     const { ruleId } = await ctx.params;
-    const { orgId } = await req.json();
+    const { orgId } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

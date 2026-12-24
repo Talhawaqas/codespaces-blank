@@ -16,6 +16,7 @@ import Stripe from "stripe";
 import { ethers } from "ethers";
 import { NextResponse } from "next/server";
 import { STORAGE_USDT_PER_TB_MONTH } from "../../../lib/dappPricing.js";
+import { badInput } from "../../../lib/badInput.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -29,7 +30,7 @@ const MIN_CHARGE_CENTS = Math.round(STORAGE_USDT_PER_TB_MONTH * 100); // one TB-
 
 export async function POST(req) {
   try {
-    const { filename, sizeBytes, cidAlpha, cidBeta, fileHash } = await req.json();
+    const { filename, sizeBytes, cidAlpha, cidBeta, fileHash } = ((await req.json()) ?? {});
 
     if (!filename || !sizeBytes || !cidAlpha || !cidBeta || !fileHash) {
       return NextResponse.json({ error: "filename, sizeBytes, cidAlpha, cidBeta, and fileHash are all required." }, { status: 400 });
@@ -100,6 +101,7 @@ export async function POST(req) {
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("create-payg-checkout-session error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

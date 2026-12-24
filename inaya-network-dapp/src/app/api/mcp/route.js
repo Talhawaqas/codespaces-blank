@@ -17,7 +17,7 @@ export async function POST(req) {
   const auth = await resolveBearer(req);
   if (auth.status === 401) return unauth(auth.error, auth.invalidToken);
   if (auth.error) return json({ jsonrpc: "2.0", id: null, error: { code: -32003, message: auth.error } }, 403);
-  let msg; try { msg = await req.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error." } }, 400); }
+  let msg; try { msg = ((await req.json()) ?? {}); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error." } }, 400); }
   if (Array.isArray(msg)) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batch requests are not supported." } }, 400);
   const ctx = auth.ctx;
   const rateCheck = async () => {

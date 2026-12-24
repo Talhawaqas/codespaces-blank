@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { verifyMetadataAuth } from '../../../lib/metadata-auth.js';
 import { checkRateLimit } from '../../../lib/rateLimit.js';
+import { badInput } from "../../../lib/badInput.js";
 
 const POINT_ACTIONS = ['SIGNUP', 'UPLOAD', 'RETRIEVE', 'SOCIAL'];
 
@@ -31,6 +32,7 @@ export async function GET(request) {
 
     return NextResponse.json(data || { dapp_points: 0, social_points: 0, total_points: 0 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
@@ -40,7 +42,7 @@ export async function GET(request) {
 // ========================================================
 export async function POST(request) {
   try {
-    const { walletAddress, actionType, handle, message, signature, timestamp } = await request.json();
+    const { walletAddress, actionType, handle, message, signature, timestamp } = ((await request.json()) ?? {});
 
     if (!walletAddress) {
       return NextResponse.json({ error: 'Missing walletAddress parameter' }, { status: 400 });
@@ -144,6 +146,7 @@ export async function POST(request) {
     
     return NextResponse.json({ success: true, total_points: nextTotal });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("Supabase API Matrix Crash Log:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

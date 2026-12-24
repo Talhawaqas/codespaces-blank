@@ -8,7 +8,7 @@ export const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: {
 export async function visitor(req, handler) {
   try {
     const token = req.cookies.get(SESSION_COOKIE)?.value; if (!token) return json({ error: "Your session is invalid or has expired." }, 401);
-    let body = {}; if (req.method !== "GET") { try { body = await req.json(); } catch { body = {}; } }
+    let body = {}; if (req.method !== "GET") { try { body = ((await req.json()) ?? {}); } catch { body = {}; } }
     return json(await handler({ token, body, query: Object.fromEntries(new URL(req.url).searchParams.entries()), ip: getClientIp(req) }));
   } catch (err) {
     if (err instanceof VdrError) return json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status);

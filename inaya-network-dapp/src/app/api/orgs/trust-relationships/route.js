@@ -12,7 +12,7 @@ import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, toOrgId, scope, purpose, expiresAt } = await req.json();
+    const { orgId, toOrgId, scope, purpose, expiresAt } = ((await req.json()) ?? {});
     if (!orgId || !toOrgId) return NextResponse.json({ error: "orgId and toOrgId are required." }, { status: 400 });
 
     await ensureOrgIndexes();

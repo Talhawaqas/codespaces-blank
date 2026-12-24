@@ -11,6 +11,7 @@ import { ObjectId } from "mongodb";
 import { isAdminAuthenticated } from "../../../../../lib/admin-auth";
 import { connectToDatabase } from "../../../../../lib/mongodb";
 import { isValidSeverity } from "../../../../../lib/hackathon";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const VALID_STATUSES = new Set(["submitted", "confirmed", "duplicate", "rejected", "fixed"]);
 
@@ -21,7 +22,7 @@ export async function PATCH(req, { params }) {
   }
   try {
     const { id } = await params;
-    const { status, finalSeverity, triageNotes } = await req.json();
+    const { status, finalSeverity, triageNotes } = ((await req.json()) ?? {});
 
     const update = {};
     if (status !== undefined) {
@@ -55,6 +56,7 @@ export async function PATCH(req, { params }) {
 
     return NextResponse.json({ report: { ...result, id: result._id.toString(), _id: undefined } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("hackathon/bug-reports/[id] PATCH failed:", err);
     return NextResponse.json({ error: err.message || "Could not update report." }, { status: 400 });
   }

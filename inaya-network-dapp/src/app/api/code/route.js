@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { handlePrivate, Refused } from "../../../lib/code/private/server.js";
 import { addPerson, createSpace, enter, labelOf, LINK_COOKIE, listSpaces, newLink, removePerson, SESSION_COOKIE, SESSION_DAYS, sessionOf, signOut, spaceDeps, spacesOn, useLink, walletLogin } from "../../../lib/code/private/spaces.js";
 import { getClientIp, slidingWindowCheck } from "../../../lib/rateLimit.js";
+import { badInput } from "../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -19,7 +20,7 @@ export async function POST(req) {
   try {
     // A plain form on another website can't send this content type, so it can't act for someone who is signed in here.
     if (!/^application\/json/i.test(req.headers.get("content-type") || "")) return json({ error: "Invalid request." }, 415);
-    let body; try { body = await req.json(); } catch { return json({ error: "Invalid request." }, 400); } if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
+    let body; try { body = ((await req.json()) ?? {}); } catch { return json({ error: "Invalid request." }, 400); } if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
     action = String(body.action || "").slice(0, 30); const ip = getClientIp(req); const origin = new URL(req.url).origin; const token = req.cookies.get(SESSION_COOKIE)?.value;
 
     if (action === "login.email") {
@@ -44,6 +45,7 @@ export async function POST(req) {
     if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "plan.order"].includes(action)) await limit("sensitive", who, 60);
     return json(await handlePrivate(auth, body, await spaceDeps()));
   } catch (e) {
+    const bad = badInput(e); if (bad) return bad;
     if (e instanceof Refused) return json({ error: forTeam(e.message), ...(e.code ? { code: e.code } : {}) }, e.status);
     console.error(`code ${action.replace(/[^a-z.]/g, "")} failed:`, e?.name || "Error", String(e?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Try again." }, 500);
   }

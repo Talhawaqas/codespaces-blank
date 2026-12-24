@@ -20,6 +20,7 @@ import { buildSecurityContext, runSecurityTool, SECURITY_TOOL_DECLARATIONS, secu
 import { ensureSecurityIndexes } from "../../../../lib/security.js";
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { guardAiInput, guardAiOutput } from "../../../../lib/aiSecurity/routeGuard.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const MAX_TOOL_ROUNDS = 5;
 // See business-chat/route.js's identical constants for the full story: a
@@ -107,7 +108,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, ctx) {
 
 export async function POST(req) {
   try {
-    const { identityId, messages } = await req.json();
+    const { identityId, messages } = ((await req.json()) ?? {});
     if (!identityId) return NextResponse.json({ error: "identityId is required." }, { status: 400 });
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: "messages array is required." }, { status: 400 });
@@ -165,6 +166,7 @@ export async function POST(req) {
     const out = await guardAiOutput({ actorKey: guard.actorKey, surface: "security-chat", security: guard.security, text: finalText });
     return NextResponse.json({ reply: out.text, security: out.security });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("security-chat failed:", err);
     return NextResponse.json({ error: "AI service temporarily unavailable." }, { status: 502 });
   }

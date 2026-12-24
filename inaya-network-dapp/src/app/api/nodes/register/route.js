@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import clientPromise from '../../../../lib/mongodb';
 import { verifyNodeAuth } from '../../../../lib/nodeAuth.js';
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(request) {
   try {
-    const { nodeId, operatorWallet, capacityGB, message, signature, timestamp } = await request.json();
+    const { nodeId, operatorWallet, capacityGB, message, signature, timestamp } = ((await request.json()) ?? {});
     if (!nodeId || !operatorWallet || !capacityGB) {
       return NextResponse.json(
         { success: false, error: 'nodeId, operatorWallet, and capacityGB are all required.' },
@@ -38,6 +39,7 @@ export async function POST(request) {
     await nodes.insertOne(newNode);
     return NextResponse.json({ success: true, node: newNode });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error('Node registration error:', err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

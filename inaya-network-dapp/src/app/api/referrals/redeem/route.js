@@ -24,11 +24,12 @@ import {
   REWARD_PER_SUCCESSFUL_REFERRAL_INAYA,
   isDiditSessionStillUsable,
 } from "../../../../lib/referrals.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = 'force-dynamic';
 export async function POST(req) {
   try {
-    const { referralCode, referredEmail: rawReferred } = await req.json();
+    const { referralCode, referredEmail: rawReferred } = ((await req.json()) ?? {});
     const code = String(referralCode || "").trim().toUpperCase();
     const referredEmail = normalizeEmail(rawReferred);
 
@@ -95,6 +96,7 @@ export async function POST(req) {
 
     return NextResponse.json({ status: "pending", url: session.url, referralId: referralDoc._id.toString() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof DiditOutOfCreditsError) return NextResponse.json({ error: err.message }, { status: 503 });
     console.error("referrals/redeem failed:", err);
     return NextResponse.json({ error: "Could not start verification. Please try again." }, { status: 500 });

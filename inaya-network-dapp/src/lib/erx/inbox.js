@@ -143,7 +143,7 @@ export async function setStop({ orgId, membership, email, on, reason }) {
   await auditAction({ orgId, actorEmail: email, action: on ? "ACTIONS_STOPPED" : "ACTIONS_RESUMED", newState: on ? "STOPPED" : "RUNNING", metadata: { reason: clean(reason, 200) } }); return { stop: r.settings.stop };
 }
 export async function setPolicyManagers({ orgId, membership, email, emails }) {
-  if (membership.role !== "owner") return fail("Only the company owner can choose who sets rules.", 403); const list = [...new Set((emails || []).map((e) => String(e).toLowerCase()))].slice(0, 10); for (const e of list) { const m = await memberByEmail(orgId, e); if (!m || !canManageOrg(m)) return fail(`${e} isn't an admin of this company.`); }
+  if (membership.role !== "owner") return fail("Only the company owner can choose who sets rules.", 403); const list = [...new Set((Array.isArray(emails) ? emails : []).map((e) => String(e).toLowerCase()))].slice(0, 10); for (const e of list) { const m = await memberByEmail(orgId, e); if (!m || !canManageOrg(m)) return fail(`${e} isn't an admin of this company.`); }
   const r = await mutateSettings(orgId, email, (s) => ({ ...s, policyManagers: list })); if (r.error) return r; await auditAction({ orgId, actorEmail: email, action: "ACTION_RULE_MANAGERS_SET", metadata: { count: list.length } }); return { policyManagers: list };
 }
 

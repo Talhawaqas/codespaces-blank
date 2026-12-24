@@ -6,10 +6,11 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth, verifyDbFolderOwner } from "../../../../lib/metadata-auth";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { folderId, newName, address, message, signature, timestamp } = await req.json();
+    const { folderId, newName, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!folderId || !newName) {
       return NextResponse.json({ error: "folderId and newName are required." }, { status: 400 });
     }
@@ -27,6 +28,7 @@ export async function POST(req) {
 
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("metadata/rename-folder failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

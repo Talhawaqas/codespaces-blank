@@ -9,6 +9,7 @@
 
 import { NextResponse } from "next/server";
 import { getDataroomVisitor, recordViewEvent } from "../../../../../../lib/dataroom.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function POST(req, { params }) {
     if (!visitor) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
     const { documentId } = params;
-    const { event } = await req.json();
+    const { event } = ((await req.json()) ?? {});
     if (!VALID_EVENTS.includes(event)) {
       return NextResponse.json({ error: "Invalid event." }, { status: 400 });
     }
@@ -29,6 +30,7 @@ export async function POST(req, { params }) {
     await recordViewEvent({ visitorId: visitor._id, documentId, event });
     return NextResponse.json({ recorded: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     // View telemetry must never break the viewer UI over a logging hiccup.
     console.error("dataroom/documents/view-event failed:", err);
     return NextResponse.json({ recorded: false });

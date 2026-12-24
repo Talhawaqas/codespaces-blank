@@ -74,7 +74,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, departmentId, contactId, title: rawTitle, value, projectId } = await req.json();
+    const { orgId, departmentId, contactId, title: rawTitle, value, projectId } = ((await req.json()) ?? {});
     const title = String(rawTitle || "").trim();
     if (!orgId || !departmentId || !contactId) return NextResponse.json({ error: "orgId, departmentId, and contactId are required." }, { status: 400 });
     if (!title) return NextResponse.json({ error: "Deal title is required." }, { status: 400 });

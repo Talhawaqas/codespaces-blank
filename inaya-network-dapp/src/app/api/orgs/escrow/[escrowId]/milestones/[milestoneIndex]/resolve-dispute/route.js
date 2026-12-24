@@ -10,7 +10,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { escrowId, milestoneIndex } = params;
-    const { orgId, resolution } = await req.json();
+    const { orgId, resolution } = ((await req.json()) ?? {});
     if (!orgId || !resolution) return NextResponse.json({ error: "orgId and resolution are required." }, { status: 400 });
 
     await ensureOrgIndexes();

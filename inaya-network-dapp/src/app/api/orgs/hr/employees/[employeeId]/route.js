@@ -56,7 +56,7 @@ export async function GET(req, { params }) {
 export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
-    const { orgId, fullName, jobTitle, contactEmail, contactPhone, annualLeaveAllocationDays, managerEmployeeId } = await req.json();
+    const { orgId, fullName, jobTitle, contactEmail, contactPhone, annualLeaveAllocationDays, managerEmployeeId } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     const result = await loadForRead(req, orgId, params.employeeId);

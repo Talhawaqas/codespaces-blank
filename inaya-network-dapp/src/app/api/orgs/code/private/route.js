@@ -10,6 +10,7 @@ import { companyMayOperate } from "../../../../../lib/licensing/gate.js";
 import { getMfaStatus } from "../../../../../lib/mfa.js";
 import { hasStepUp } from "../../../../../lib/stepup.js";
 import { getClientIp, slidingWindowCheck } from "../../../../../lib/rateLimit.js";
+import { badInput } from "../../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -41,6 +42,7 @@ export async function POST(req) {
     }
     return json(await handlePrivate(auth, body));
   } catch (e) {
+    const bad = badInput(e); if (bad) return bad;
     if (e instanceof Refused) return json({ error: e.message, ...(e.code ? { code: e.code } : {}) }, e.status);
     console.error(`orgs/code/private ${action.replace(/[^a-z.]/g, "")} failed:`, e?.name || "Error", String(e?.message || "").slice(0, 200));
     return json({ error: "Something went wrong. Try again." }, 500);

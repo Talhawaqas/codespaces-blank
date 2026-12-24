@@ -13,6 +13,7 @@ import {
   FAUCET_INAYA_LIFETIME_CAP,
   FAUCET_MAX_UNIQUE_WALLETS,
 } from '../../../lib/faucet.js';
+import { badInput } from "../../../lib/badInput.js";
 
 const RPC_URL = process.env.BNB_TESTNET_RPC || "https://data-seed-prebsc-1-s1.binance.org:8545/";
 const FAUCET_PRIVATE_KEY = process.env.FAUCET_PRIVATE_KEY;
@@ -44,7 +45,7 @@ export async function POST(request) {
       );
     }
 
-    const { walletAddress } = await request.json();
+    const { walletAddress } = ((await request.json()) ?? {});
     if (!walletAddress || !ethers.isAddress(walletAddress)) {
       return NextResponse.json({ success: false, error: "Invalid wallet address." }, { status: 400 });
     }
@@ -116,6 +117,7 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, results });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("Faucet dispatch error:", err);
     return NextResponse.json(
       { success: false, error: err.message || "Faucet dispatch failed." },

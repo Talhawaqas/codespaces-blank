@@ -12,6 +12,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../../../../lib/admin-auth.js";
 import { adminOverrideThreatStatus } from "../../../../../../../lib/security.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export async function POST(req, { params }) {
 
   try {
     const { threatId } = params;
-    const { status, confidenceBps } = await req.json();
+    const { status, confidenceBps } = ((await req.json()) ?? {});
 
     if (typeof status !== "number" || status < 0 || status > 3) {
       return NextResponse.json({ error: "status must be 0 (Unverified), 1 (Confirmed), 2 (Disputed), or 3 (Cleared)." }, { status: 400 });
@@ -32,6 +33,7 @@ export async function POST(req, { params }) {
     const result = await adminOverrideThreatStatus(threatId, status, confidenceBps ?? 0);
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/security/threats override POST failed:", err);
     return NextResponse.json({ error: err.message || "Override failed." }, { status: 500 });
   }

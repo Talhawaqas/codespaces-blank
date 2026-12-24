@@ -72,7 +72,7 @@ export async function POST(req, { params }) {
   try {
     const store = await resolveStore({ slug: params.slug }); if (!store) return json({ error: "Store not found." }, 404);
     if (!(await companyMayOperate(store.orgId))) return closed();
-    const body = await req.json().catch(() => ({}));
+    const body = ((await req.json().catch(() => ({}))) ?? {});
     if (seg[0] === "view") { const lim = await limited(req, "shop_view", 120, 60000); if (lim) return json({ ok: true }); await countVisit(store._id, store.orgId, body.kind === "product" ? "productViews" : "views"); return json({ ok: true }); }
     if (seg[0] === "cart") { const lim = await limited(req, "shop_cart", 120, 60000); if (lim) return lim; return out(await cartSummary(store, body)); }
     if (seg[0] === "checkout") { const lim = await limited(req, "shop_checkout", 10, 10 * 60000); if (lim) return lim; return out(await placeCheckout({ store, input: body, baseUrl: storeBase(req, store.slug) })); }
