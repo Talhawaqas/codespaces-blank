@@ -80,7 +80,7 @@ charged automatically. When a plan ends there are 7 days of grace, then new uplo
 - The Business version is private cloud storage. Do not call it decentralized.
 
 ## Before release
-1. Two storage spaces, each only for code: `INAYA_CODE_S3_BUCKET` (private) and `INAYA_CODE_IPFS_BUCKET` (IPFS, for the dApp version). The saved Filebase keys are used unless `INAYA_CODE_S3_ACCESS_KEY` and `INAYA_CODE_S3_SECRET_KEY` are set. After the release the founder presses **Set up and test** in Admin > Billing: it makes a missing space, lets the website use it, and tests saving, size limits, reading, privacy and deleting with a throwaway file (`storageCheck.js`).
+1. Two storage spaces, each only for code: `INAYA_CODE_S3_BUCKET` (private) and `INAYA_CODE_IPFS_BUCKET` (IPFS, for the dApp version). The saved Filebase keys are used unless `INAYA_CODE_S3_ACCESS_KEY` and `INAYA_CODE_S3_SECRET_KEY` are set. Once the names are set, the website does the rest within five minutes (`storageCheck.js`, from the identity worker): it makes a missing space, lets the website use it, and tests saving, size limits, reading, privacy and deleting with a throwaway file. It retries until everything is right, then tests every week and emails the founder when the result changes. Admin > Billing shows the last result and has a **Set up and test** button.
 2. Then the switches: `FEATURE_INAYA_CODE`, `NEXT_PUBLIC_INAYA_CODE_DAPP`, `INAYA_CODE_SALES`, and the Payoneer link in Admin > Billing.
 3. Publish the installers and set `released: true` for `inaya-code` on the download page. The Mac app is built, tested and opened on a real Mac by GitHub (24 Dec 2026).
 4. The outside review, before wide advertising.
