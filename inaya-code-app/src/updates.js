@@ -36,6 +36,6 @@ export async function download({ file, folder, base = new URL(".", FEED).href, g
   const r = await get(base + encodeURIComponent(file.name.replace(/ /g, ".")), { signal: AbortSignal.timeout(30 * 60_000) }); if (!r.ok || !r.body) throw new Error("The new version can't be downloaded right now."); await mkdir(folder, { recursive: true }); const to = path.join(folder, path.basename(file.name)); const part = `${to}.part`; const h = createHash("sha256"); let n = 0; const out = createWriteStream(part, { mode: 0o600 });
   try {
     for await (const b of r.body) { n += b.length; if (n > file.size) throw new Error("wrong"); h.update(b); if (!out.write(b)) await new Promise((res) => out.once("drain", res)); onProgress?.(n / file.size); } await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res()))); if (n !== file.size || h.digest("hex") !== file.sha256) throw new Error("wrong");
-  } catch (e) { out.destroy(); await rm(part, { force: true }); throw new Error(e.message === "wrong" ? "The downloaded file isn't the one Inaya published, so it was deleted." : "The download broke off. Try again."); }
+  } catch (e) { if (!out.closed) await new Promise((r) => { out.once("close", r); out.destroy(); }); /* a file that is still opening or open can't be removed */ await rm(part, { force: true, maxRetries: 5, retryDelay: 100 }); throw new Error(e.message === "wrong" ? "The downloaded file isn't the one Inaya published, so it was deleted." : "The download broke off. Try again."); }
   await rename(part, to); return to;
 }

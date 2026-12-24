@@ -99,6 +99,10 @@ export class GitObjects {
   files(treeOid, prefix = "", out = new Map()) { for (const e of this.tree(treeOid)) { if (e.dir) this.files(e.oid, `${prefix}${e.name}/`, out); else out.set(prefix + e.name, { oid: e.oid, mode: e.mode }); } return out; }
   /** Newest first. */
   history(tip, limit = 200) { const seen = new Set(); const heap = [this.commit(tip)]; const out = []; while (heap.length && out.length < limit) { heap.sort((a, b) => b.at - a.at); const c = heap.shift(); if (seen.has(c.oid)) continue; seen.add(c.oid); out.push(c); for (const p of c.parents) if (!seen.has(p) && this.has(p)) heap.push(this.commit(p)); } return out; }
+  /** Is everything of `old` also in `tip`? */
+  contains(tip, old) { const seen = new Set(); const left = [this.commit(tip).oid]; old = this.commit(old).oid; while (left.length) { const o = left.pop(); if (o === old) return true; if (seen.has(o) || !this.has(o)) continue; seen.add(o); left.push(...this.commit(o).parents); } return false; }
+  /** The newest commit both have in common, or null. */
+  meeting(a, b) { const mine = new Set(this.history(a, Infinity).map((c) => c.oid)); return this.history(b, Infinity).find((c) => mine.has(c.oid)) || null; }
   /** Files that differ between two commits (either may be null). */
   changes(fromTree, toTree) { const a = fromTree ? this.files(fromTree) : new Map(), b = toTree ? this.files(toTree) : new Map(); const out = []; for (const [path, f] of b) { const was = a.get(path); if (!was) out.push({ path, kind: "added", to: f.oid }); else if (was.oid !== f.oid || was.mode !== f.mode) out.push({ path, kind: "changed", from: was.oid, to: f.oid }); } for (const [path, f] of a) if (!b.has(path)) out.push({ path, kind: "removed", from: f.oid }); return out.sort((x, y) => (x.path < y.path ? -1 : 1)); }
   blob(oid) { return this.read(oid).data; }

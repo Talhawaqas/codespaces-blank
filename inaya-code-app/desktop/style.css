@@ -39,3 +39,6 @@ a { color:var(--accent); }
 progress { width:100%; height:8px; accent-color:var(--accent); } select { padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0d1428; color:var(--text); font:inherit; }
 ol { margin:0; padding-left:20px; } ol li { margin:4px 0; }
 button:focus-visible, a:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+
+.preline { white-space: pre-line; }
+#importBox label input { width: 100%; box-sizing: border-box; }

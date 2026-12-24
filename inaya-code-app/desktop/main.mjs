@@ -32,9 +32,11 @@ const actions = {
   chooseFolder: async () => { const f = await pick({ title: "Choose the folder with your code", properties: ["openDirectory"] }, "INAYA_TEST_FOLDER"); if (!f) return null; known.add(f); return { folder: f, name: path.basename(f).normalize("NFC").replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 63) }; },
   addFolder: ({ slug, folder: f, name }) => ops.addFolder({ slug, folder: folder(f), name }),
   send: ({ slug, folder: f, message }) => ops.send({ slug, folder: folder(f), message }), latest: ({ slug, folder: f }) => ops.latest({ slug, folder: folder(f) }),
+  importFolder: async () => { const f = await pick({ title: "Choose the project folder", properties: ["openDirectory"] }, "INAYA_TEST_FOLDER"); return f || null; },
+  importCheck: (a) => ops.importCheck(a), importRun: (a) => ops.importRun(a), importState: () => ops.importState(), importStop: () => ops.importStop(),
   open: ({ folder: f }) => shell.openPath(folder(f)), terminal: () => ops.terminal(), forget: ({ slug }) => ops.forget(slug),
 }; let backup = null, offer = null;
-ipcMain.handle("do", async (_e, name, args) => { if (!Object.hasOwn(actions, name)) return { error: "Unknown action." }; const work = ["send", "latest", "getProject", "addFolder"].includes(name); if (work) busy++; try { return { ok: await actions[name](args || {}) }; } catch (e) { return { error: e.message, code: e.code }; } finally { if (work) busy--; } });
+ipcMain.handle("do", async (_e, name, args) => { if (!Object.hasOwn(actions, name)) return { error: "Unknown action." }; const work = ["send", "latest", "getProject", "addFolder", "importRun"].includes(name); if (work) busy++; try { return { ok: await actions[name](args || {}) }; } catch (e) { return { error: e.message, code: e.code }; } finally { if (work) busy--; } });
 
 app.whenReady().then(() => { if (process.platform !== "darwin") Menu.setApplicationMenu(null); ops.installLaunchers({ asNode: true, version: app.getVersion() }); createWindow(); app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow()); });
 app.on("window-all-closed", () => app.quit());
