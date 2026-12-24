@@ -42,6 +42,8 @@ No AI reads your code. The AI help in Inaya has no access to it.
 
 We don't have your key, so we can't reset it. When you start, you save and check two files: your own backup file and a recovery file for the company or team. If every backup file and the recovery file are lost, nobody can open the code again, and that includes us. Keep the files and their passwords in separate places, and give a copy of the recovery file to a second person you trust.
 
+Check them now and then: under **Your key**, press **Test a backup file**. It shows whether the file still opens your projects and changes nothing.
+
 ## Getting started
 
 1. Open Inaya Code and press **Start**. Your keys are made on your own device.
@@ -67,6 +69,12 @@ A maintenance fee is added once a year: $12 up to 1 TB, $24 for 5 TB and $48 for
 If something is overwritten or removed, the owner or an admin can bring it back: open the project, open **Earlier versions**, choose one marked **Good** and press **Go back to this version**. Newer work stays in the list, so you can return to it.
 
 Versions from the last 30 days are kept. In a very busy project some may be removed sooner. They don't count towards your storage. This also means that something you remove from a project can stay in an earlier version for up to 30 days. Deleting the whole project removes every version at once.
+
+## Freeing space
+
+When a branch with big files is deleted, the files stay stored. The owner or an admin can open the project, open **Big files nobody uses** and look for them. Files that no version needs can be removed after 30 days.
+
+If an upload breaks off, just send again. It continues where it stopped.
 
 ## Deleting a project
 

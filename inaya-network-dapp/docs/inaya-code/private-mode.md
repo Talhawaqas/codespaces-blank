@@ -89,7 +89,7 @@ charged automatically. When a plan ends there are 7 days of grace, then new uplo
 - Someone who leaves keeps what they already had on their computer. The new company key protects what is saved afterwards.
 - We can't run pull requests, branch rules, code scanning or automatic builds on our side, because we can't read the code.
 - Projects over 250 MB open in the app, not in the browser.
-- Big files (Git LFS) stay stored when the branch that used them is deleted. File locking is not supported.
+- Big files (Git LFS) stay stored when the branch that used them is deleted, until a manager removes them (`devops-phase-1.md`). File locking is not supported.
 - The Business version is private cloud storage. Do not call it decentralized.
 
 ## Before release
