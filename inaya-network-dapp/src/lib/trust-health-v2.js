@@ -68,7 +68,7 @@ async function computeDataIntegrityDimension(orgId) {
 }
 
 async function computeAuditIntegrityDimension(orgId) {
-  const result = await verifyChainIntegrity(orgId);
+  const result = await verifyChainIntegrity(orgId, { quick: true });
   // Evidence Graph & Trusted Business Event Layer SOW §20.6/§51 — Trust
   // Health may consume graph-level signals such as unresolved high-risk
   // events, without fabricating a score: an unresolved-count is a real

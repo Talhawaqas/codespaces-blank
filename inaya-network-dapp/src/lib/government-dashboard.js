@@ -30,7 +30,7 @@ export async function getGovernmentDashboard(orgId) {
     citizenRecords.find({ orgId: orgObjectId, deletedAt: null }).toArray(),
     listUnreviewedSessions(orgId),
     listExpiringEntries(orgId, { withinDays: 30 }),
-    verifyChainIntegrity(orgId),
+    verifyChainIntegrity(orgId, { quick: true }),
   ]);
 
   const openCases = cases.filter((c) => c.status !== "CLOSED");

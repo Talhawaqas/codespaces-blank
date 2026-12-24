@@ -99,7 +99,7 @@ export async function explainBusinessEvent({ orgId, eventId, membership }) {
     }
   }
 
-  const chainCheck = await verifyChainIntegrity(orgId).catch(() => null);
+  const chainCheck = await verifyChainIntegrity(orgId, { quick: true }).catch(() => null);
 
   return {
     explanation: {

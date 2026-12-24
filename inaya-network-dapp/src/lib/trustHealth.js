@@ -36,7 +36,7 @@ const MAX_ASSETS_CHECKED = 25;
 
 async function computeOrgSnapshot({ orgId, membership, email }) {
   const [chainResult, pendingActions, approvedActions, insights, platformSecurity, documents] = await Promise.all([
-    verifyChainIntegrity(orgId),
+    verifyChainIntegrity(orgId, { quick: true }),
     listAiActionRequests({ orgId, status: "PENDING_APPROVAL" }),
     listAiActionRequests({ orgId, status: "APPROVED" }),
     computeBusinessInsights({ orgId, membership, email, periodDays: 30 }).catch(() => null),
