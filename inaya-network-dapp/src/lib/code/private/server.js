@@ -6,8 +6,8 @@
 //
 // No new MongoDB collections:
 //   orgs.code.vault = { v, vaultId, epoch, rev, createdAt, createdBy, recovery, members[], invites[], repos[], usedBytes, limitBytes? }
-//   api_keys rows of kind "code" with private: true hold access tokens (SHA-256 only, in codeTokenHash, so such a token can
-//   never be used as a Business OS API key). Expiry, revocation, package and membership are checked on every request.
+//   api_keys rows of kind "code" with private: true hold access tokens (tokenHash = "code:" + SHA-256, a form no
+//   Business OS API key lookup can match, and present on every row because that field has a unique index). Expiry, revocation, package and membership are checked on every request.
 //
 // Bucket layout: pcode/<vaultId>/<repoId>/o/<objectId>/<part>   encrypted parts
 //                pcode/<vaultId>/<repoId>/o/<objectId>.json      { size, parts, done, alias? }
@@ -54,7 +54,7 @@ async function defaultDeps() {
 export async function tokenAuth(raw, deps) {
   if (!/^inc_[\w-]{43}$/.test(String(raw || ""))) return null;
   const d = deps || (await defaultDeps());
-  const k = await d.apiKeys.findOne({ kind: "code", private: true, codeTokenHash: hash(raw), revokedAt: null, expiresAt: { $gt: d.now().toISOString() } });
+  const k = await d.apiKeys.findOne({ kind: "code", private: true, tokenHash: `code:${hash(raw)}`, revokedAt: null, expiresAt: { $gt: d.now().toISOString() } });
   if (!k) return null;
   const m = await d.orgMembers.findOne({ _id: d.toObjectId(k.memberId), orgId: k.orgId, status: "active" });
   if (!m || m.identityFrozenAt) return null;
@@ -239,7 +239,7 @@ const actions = {
     const token = `inc_${randomBytes(32).toString("base64url")}`; const expiresAt = new Date(+c.d.now() + days * 86400_000).toISOString();
     const label = String(c.body.label || "My computer").replace(/[^\p{L}\p{N} ._-]/gu, "").slice(0, 60) || "My computer";
     // engineRevokedAt is set so the engine sweep (service.js) never picks these rows up.
-    const { insertedId } = await c.d.apiKeys.insertOne({ orgId: c._id, kind: "code", private: true, codeTokenHash: hash(token), label, scope, createdByEmail: c.email, memberId: c.me, createdAt: c.now, expiresAt, revokedAt: null, engineRevokedAt: "private" });
+    const { insertedId } = await c.d.apiKeys.insertOne({ orgId: c._id, kind: "code", private: true, tokenHash: `code:${hash(token)}`, label, scope, createdByEmail: c.email, memberId: c.me, createdAt: c.now, expiresAt, revokedAt: null, engineRevokedAt: "private" });
     await c.log("code.token.created", { scope, days }, "inaya_code_token"); return { token, tokenId: String(insertedId), expiresAt };
   },
   async "token.list"(c) {

@@ -148,7 +148,7 @@ export async function createCodeToken({ orgId, membership, actorEmail, label, sc
   const engineName = `inaya-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const { engineTokenId, token } = await d.engine.createToken(username, { name: engineName, scope });
   const doc = {
-    orgId: d.toObjectId(orgId), kind: "code", label: cleanLabel, scope, createdByEmail: actorEmail, memberId: String(membership._id),
+    orgId: d.toObjectId(orgId), kind: "code", tokenHash: `code-engine:${engineTokenId}:${username}`, /* never an API key; the field has a unique index */ label: cleanLabel, scope, createdByEmail: actorEmail, memberId: String(membership._id),
     engineUser: username, engineTokenId, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + days * 86400000).toISOString(),
     revokedAt: null, engineRevokedAt: null,
   };
@@ -181,7 +181,7 @@ export async function sweepCode(deps, { batch = 200 } = {}) {
   if (!d.cfg) return { skipped: "not configured" };
   const now = d.now().toISOString();
   const out = { tokensDeleted: 0, tokensFailed: 0, membersRemoved: 0 };
-  const due = await d.collections.apiKeys.find({ kind: "code", engineRevokedAt: null, $or: [{ revokedAt: { $ne: null } }, { expiresAt: { $lte: now } }] }).limit(batch).toArray();
+  const due = await d.collections.apiKeys.find({ kind: "code", private: { $ne: true }, engineRevokedAt: null, $or: [{ revokedAt: { $ne: null } }, { expiresAt: { $lte: now } }] }).limit(batch).toArray();
   for (const k of due) {
     try {
       await d.engine.deleteToken(k.engineUser, k.engineTokenId);
@@ -199,7 +199,7 @@ export async function sweepCode(deps, { batch = 200 } = {}) {
     for (const u of users.filter((x) => !keep.has(String(x.memberId)))) {
       try {
         // Tokens first (deleting needs a login), then out of the team, then suspended.
-        const open = await d.collections.apiKeys.find({ kind: "code", orgId: org._id, memberId: String(u.memberId), engineRevokedAt: null }).toArray();
+        const open = await d.collections.apiKeys.find({ kind: "code", private: { $ne: true }, orgId: org._id, memberId: String(u.memberId), engineRevokedAt: null }).toArray();
         for (const k of open) { await d.engine.deleteToken(k.engineUser, k.engineTokenId); await d.collections.apiKeys.updateOne({ _id: k._id }, { $set: { engineRevokedAt: now, revokedAt: k.revokedAt || now, revokedReason: k.revokedReason || "left the company" } }); }
         await d.engine.removeTeamMember(org.code.teamId, u.username);
         await d.engine.suspendUser(u.username);

@@ -1721,7 +1721,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     resilienceTesting: { title: "Resilience Testing", description: "Disaster-recovery test results, RTO/RPO compliance, and test history." },
     integrations: { title: "Integrations", description: "Connect external identity, productivity, and financial systems." },
     powerBi: { title: "Microsoft Power BI", description: "Read-only Power BI reports on your Inaya data (Enterprise)." },
-    inayaCode: { title: "Inaya Code", description: "Private git repositories for your company's code (Business and Enterprise)." },
+    inayaCode: { title: "Inaya Code", description: "Private code storage, encrypted on your own devices (Business and Enterprise)." },
     payrollTax: { title: "Payroll & Tax Providers", description: "Connect Employment Hero and HMRC VAT: sync, reconcile with your books, and file VAT with a second approval." },
     aiAssistants: { title: "AI Assistants", description: "Connect ChatGPT or Claude to your live Inaya data, under your permissions and approvals." },
     payroll: { title: "Payroll", description: "Monthly payroll with tax, contributions, loans, approval, payslips and bank files." },

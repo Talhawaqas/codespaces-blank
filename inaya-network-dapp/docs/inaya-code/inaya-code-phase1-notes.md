@@ -1,5 +1,7 @@
 # Inaya Code: Phase 1 build notes (20 Dec 2026)
 
+> **24 December 2026:** the screen described here was replaced by Private mode (`private-mode.md`). The server parts are parked.
+
 Status: built on the development branch, switched off, not released. Tested against a sandbox Forgejo 15; the real
 server (D6) and the real Filebase run (D7) are still pending.
 

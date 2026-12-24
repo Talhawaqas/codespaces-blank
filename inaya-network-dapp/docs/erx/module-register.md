@@ -148,7 +148,7 @@ For 41 kinds of records in 29 modules: up to four conditions on the record's fie
 
 | Module | What is missing | Next step |
 |---|---|---|
-| Inaya Code | A server for the private code projects (the module isn't open to customers without it). | Choose the server, install it, then run the token rule against a real code project. |
+| Inaya Code | Its own private storage for encrypted code (the module isn't open to customers without it). | Set up the storage, then run the access code rule against a real code project. |
 
 ## Outside services
 
@@ -166,7 +166,7 @@ Tracked apart from module coverage. The rules read results these services leave 
 | Cloud storage and databases (AWS, Azure, Google, NAS devices) | Cloud Backup, Storage Control Plane, Sovereign NAS, Databases, Data Sources, SQL Console, S3-Compatible Storage, Infrastructure | Backups, databases | Stored run results only. |
 | Power BI, ChatGPT and Claude | Microsoft Power BI, AI Assistants (ChatGPT, Claude) | Connections people approve | Stored connections only. |
 | Storage network nodes | DePIN Storage | Company storage nodes | Stored heartbeats only. |
-| Code server | Inaya Code | Private code projects | Tokens and access rules only. The server itself isn't set up yet. |
+| Code storage | Inaya Code | Private code projects | Access codes and access rules only. Its own private storage isn't set up yet. |
 | AI model | AI Assistant, AI Action Requests, AI Security, ERX | Optional wording of an explanation | With a stand-in model, and with the model off: every decision works without it. |
 
 ## Shared parts
@@ -639,7 +639,7 @@ Outside services: Power BI, ChatGPT and Claude.
 
 ### Inaya Code
 
-Outside services: Code server.
+Outside services: Code storage.
 
 **Your code access ends soon** (`code.token_ending`) - Blocked
 

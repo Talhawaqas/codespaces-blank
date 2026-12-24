@@ -1,0 +1,120 @@
+"use client";
+
+// src/components/business/InayaCodeProject.js -- one Inaya Code project in the browser: files, history, compare, search.
+// The encrypted parts are downloaded and opened here, on the person's own device. The server is never asked a question
+// about the content: it can't answer one.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getObject, readHead } from "../../lib/code/private/client.js";
+import { GitObjects, diffLines, hunks, isBinary, lfsPointer, textOf } from "../../lib/code/private/gitread.js";
+import { remember, seen } from "../../lib/code/private/device.js";
+import { btn, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
+
+const BROWSER_MAX = 250 * 1024 * 1024;
+const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+function save(parts, name) { const url = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
+
+export default function InayaCodeProject({ call, ring, vaultId, project, onBack, onClone }) {
+  const [state, setState] = useState({ note: "Getting the encrypted project..." });
+  const [ref, setRef] = useState("");
+  const [tab, setTab] = useState("files");
+  const [file, setFile] = useState(null);
+  const [commit, setCommit] = useState(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const head = await readHead(call, ring, project.id, await seen(vaultId, project.id)); await remember(vaultId, project.id, head);
+        const { refs, packs, head: main } = head.manifest; if (!Object.keys(refs).length) { if (live) setState({ empty: true }); return; }
+        const total = packs.reduce((n, p) => n + p.size, 0); if (total > BROWSER_MAX) { if (live) setState({ error: `This project is ${sizeText(total)}, which is too big to open in a browser. Use the Inaya Code app instead.` }); return; }
+        const git = new GitObjects(); let got = 0;
+        for (const p of packs) { const all = new Uint8Array(p.size); let at = 0; await getObject(call, ring, project.id, { id: p.id }, (b) => { all.set(b, at); at += b.length; got += b.length; if (live) setState({ note: `Getting and opening on this device: ${Math.round((100 * got) / total)}%` }); }); if (!live) return; await git.addPack(all); }
+        if (live) { setState({ git, refs }); setRef(refs[main] ? main : Object.keys(refs)[0]); }
+      } catch (e) { if (live) setState({ error: e.message }); }
+    })();
+    return () => { live = false; };
+  }, [call, ring, vaultId, project.id]);
+
+  const { git, refs } = state; const tip = useMemo(() => (git && ref ? git.commit(refs[ref]) : null), [git, refs, ref]);
+  const names = refs ? Object.keys(refs).sort() : []; const short = (r) => r.replace(/^refs\/(heads|tags)\//, "");
+  const go = (t) => { setTab(t); setFile(null); setCommit(null); };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3 justify-between">
+        <div className="min-w-0"><button type="button" className="text-sm underline" onClick={onBack}>All projects</button><h2 className="font-semibold text-lg break-words">{project.name}</h2>{project.description && <p className={muted}>{project.description}</p>}</div>
+        <button type="button" className={ghost} onClick={onClone}>Work on this project</button>
+      </div>
+      {state.note && <p className={muted} role="status">{state.note}</p>}
+      {state.error && <p className="text-sm text-red-600" role="alert">{state.error}</p>}
+      {state.empty && <div className={panel}><p>Nothing here yet.</p><p className={muted}>Send your first version from the Inaya Code app: choose &quot;Get on this computer&quot;, add your files, then &quot;Save and send&quot;.</p></div>}
+      {tip && (
+        <>
+          <div className="flex flex-wrap gap-2 items-center">
+            <select className={field} aria-label="Branch or version" value={ref} onChange={(e) => { setRef(e.target.value); setFile(null); setCommit(null); }}>{names.map((r) => <option key={r} value={r}>{short(r)}{r.startsWith("refs/tags/") ? " (version)" : ""}</option>)}</select>
+            <div role="tablist" className="flex flex-wrap gap-1">{[["files", "Files"], ["history", "History"], ["compare", "Compare"], ["search", "Search"]].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`${ghost} ${tab === k ? "!border-[var(--inaya-accent)] font-semibold" : ""}`} onClick={() => go(k)}>{l}</button>)}</div>
+          </div>
+          {file ? <FileView git={git} file={file} onBack={() => setFile(null)} call={call} ring={ring} repoId={project.id} />
+            : commit ? <Changes git={git} from={commit.parents[0] && git.has(commit.parents[0]) ? git.commit(commit.parents[0]).tree : null} to={commit.tree} title={commit.message.split("\n")[0]} sub={`${commit.author}, ${when(commit.at)}`} rest={commit.message.split("\n").slice(1).join("\n").trim()} onBack={() => setCommit(null)} />
+              : tab === "files" ? <Tree key={tip.oid} git={git} tip={tip} onOpen={setFile} />
+                : tab === "history" ? <History git={git} tip={tip} onOpen={setCommit} />
+                  : tab === "compare" ? <Compare git={git} refs={refs} names={names} short={short} current={ref} />
+                    : <Search git={git} tip={tip} onOpen={setFile} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Tree({ git, tip, onOpen }) {
+  const [path, setPath] = useState([]); const last = git.commit(tip.oid);
+  const oid = path.length ? path.at(-1).oid : tip.tree; const list = [...git.tree(oid)].sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+  return (
+    <div className={panel}>
+      <p className={muted}>Last change: {last.message.split("\n")[0]} ({last.author}, {when(last.at)})</p>
+      <nav aria-label="Folder" className="text-sm break-words"><button type="button" className="underline" onClick={() => setPath([])}>Top folder</button>{path.map((p, i) => <span key={p.oid + i}> / <button type="button" className="underline" onClick={() => setPath(path.slice(0, i + 1))}>{p.name}</button></span>)}</nav>
+      <ul className="divide-y divide-[var(--inaya-overlay-10)]">{list.map((e) => <li key={e.name}><button type="button" disabled={e.mode === "160000"} className="w-full text-left py-2 text-sm break-all hover:underline" onClick={() => (e.dir ? setPath([...path, e]) : onOpen({ path: [...path.map((p) => p.name), e.name].join("/"), oid: e.oid }))}><span aria-hidden="true">{e.dir ? "📁" : "📄"}</span> {e.name}{e.dir ? "/" : ""}</button></li>)}</ul>
+    </div>
+  );
+}
+
+function FileView({ git, file, onBack, call, ring, repoId }) {
+  const [note, setNote] = useState(""); const data = useMemo(() => git.blob(file.oid), [git, file.oid]); const big = lfsPointer(data); const name = file.path.split("/").at(-1); const lineRef = useRef(null);
+  useEffect(() => { lineRef.current?.scrollIntoView({ block: "center" }); }, [file]);
+  const getBig = async () => { try { const parts = []; let n = 0; await getObject(call, ring, repoId, { oid: big.oid }, (b) => { parts.push(b); n += b.length; setNote(`Getting and opening on this device: ${Math.round((100 * n) / (big.size || 1))}%`); }); save(parts, name); setNote("Saved to your downloads."); } catch (e) { setNote(e.message); } };
+  const lines = !big && !isBinary(data) && data.length < 3e6 ? textOf(data).split("\n") : null;
+  return (
+    <div className={panel}>
+      <div className="flex flex-wrap gap-2 justify-between items-center"><div className="min-w-0"><button type="button" className="text-sm underline" onClick={onBack}>Back</button><p className="font-medium break-all">{file.path}</p><p className={muted}>{sizeText(big ? big.size : data.length)}</p></div><button type="button" className={ghost} onClick={() => (big ? getBig() : save([data], name))}>Download</button></div>
+      {note && <p className={muted} role="status">{note}</p>}
+      {lines ? <Code>{lines.slice(0, 5000).map((l, i) => <tr key={i} ref={file.line === i + 1 ? lineRef : null} className={file.line === i + 1 ? "bg-amber-400/20" : ""}><td className="select-none text-right pr-3 opacity-50 align-top">{i + 1}</td><td className="whitespace-pre-wrap break-all">{l || " "}</td></tr>)}</Code> : <p className={muted}>{big ? "This is a big file. Download it to open it." : "This file can't be shown as text. Download it to open it."}</p>}
+      {lines?.length > 5000 && <p className={muted}>Showing the first 5,000 lines. Download the file to see the rest.</p>}
+    </div>
+  );
+}
+const Code = ({ children }) => <div className="overflow-x-auto rounded-lg border border-[var(--inaya-overlay-10)]"><table className="w-full text-xs font-mono leading-5"><tbody>{children}</tbody></table></div>;
+
+function History({ git, tip, onOpen }) {
+  const [n, setN] = useState(50); const list = useMemo(() => git.history(tip.oid, n + 1), [git, tip.oid, n]);
+  return <div className={panel}><ul className="divide-y divide-[var(--inaya-overlay-10)]">{list.slice(0, n).map((c) => <li key={c.oid}><button type="button" className="w-full text-left py-2" onClick={() => onOpen(c)}><span className="block text-sm font-medium break-words">{c.message.split("\n")[0] || "(no message)"}</span><span className={muted}>{c.author}, {when(c.at)} · <code>{c.oid.slice(0, 8)}</code></span></button></li>)}</ul>{list.length > n && <button type="button" className={ghost} onClick={() => setN(n + 100)}>Show more</button>}</div>;
+}
+
+function Compare({ git, refs, names, short, current }) {
+  const other = names.find((n) => n !== current) || current; const [a, setA] = useState(other); const [b, setB] = useState(current); const pick = (v, set, label) => <label className="text-sm">{label} <select className={field} value={v} onChange={(e) => set(e.target.value)}>{names.map((n) => <option key={n} value={n}>{short(n)}</option>)}</select></label>;
+  return <div className="space-y-3"><div className="flex flex-wrap gap-3">{pick(a, setA, "From")}{pick(b, setB, "To")}</div>{a === b ? <p className={muted}>Choose two different branches or versions.</p> : <Changes key={a + b} git={git} from={git.commit(refs[a]).tree} to={git.commit(refs[b]).tree} title={`${short(a)} to ${short(b)}`} />}</div>;
+}
+function Changes({ git, from, to, title, sub, rest, onBack }) {
+  const list = useMemo(() => git.changes(from, to), [git, from, to]); const [n, setN] = useState(20);
+  return (
+    <div className="space-y-3">
+      <div className={panel}>{onBack && <button type="button" className="text-sm underline" onClick={onBack}>Back</button>}<p className="font-medium break-words">{title}</p>{sub && <p className={muted}>{sub}</p>}{rest && <p className="text-sm whitespace-pre-wrap break-words">{rest}</p>}<p className={muted}>{list.length === 0 ? "No differences." : `${list.length} file${list.length === 1 ? "" : "s"} changed`}</p></div>
+      {list.slice(0, n).map((c) => <FileChange key={c.path} git={git} c={c} />)}{list.length > n && <button type="button" className={ghost} onClick={() => setN(n + 50)}>Show more files</button>}
+    </div>
+  );
+}
+function FileChange({ git, c }) {
+  const rows = useMemo(() => { try { const [x, y] = [c.from ? git.blob(c.from) : new Uint8Array(), c.to ? git.blob(c.to) : new Uint8Array()]; if (isBinary(x) || isBinary(y) || x.length + y.length > 4e6 || lfsPointer(x) || lfsPointer(y)) return null; const d = diffLines(textOf(x), textOf(y)); return d && hunks(d); } catch { return null; } }, [git, c]);
+  return <div className={panel}><p className="text-sm font-medium break-all">{c.path} <span className={muted}>({c.kind === "added" ? "new" : c.kind === "removed" ? "deleted" : "changed"})</span></p>{!rows ? <p className={muted}>These changes can&apos;t be shown as text.</p> : <Code>{rows.slice(0, 1500).map((l, i) => (l ? <tr key={i} className={l.t === "+" ? "bg-green-500/15" : l.t === "-" ? "bg-red-500/15" : ""}><td className="select-none text-right pr-2 opacity-50 align-top">{l.a || ""}</td><td className="select-none text-right pr-2 opacity-50 align-top">{l.b || ""}</td><td className="whitespace-pre-wrap break-all">{l.t} {l.s}</td></tr> : <tr key={i}><td colSpan={3} className="opacity-50 text-center">...</td></tr>))}</Code>}{rows?.length > 1500 && <p className={muted}>Only the first part of this change is shown.</p>}</div>;
+}
+function Search({ git, tip, onOpen }) {
+  const [q, setQ] = useState(""); const [found, setFound] = useState(null);
+  return <div className={panel}><form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) setFound(git.search(tip.tree, q.trim())); }}><input className={`${field} flex-1 min-w-0`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this project" aria-label="Find in this project" /><button className={btn}>Search</button></form><p className={muted}>The search runs on this device. What you search for is not sent anywhere.</p>{found && (found.length === 0 ? <p className="text-sm">Nothing found.</p> : <><p className={muted}>{found.length >= 200 ? "First 200 results" : `${found.length} result${found.length === 1 ? "" : "s"}`}</p><ul className="divide-y divide-[var(--inaya-overlay-10)]">{found.map((f, i) => <li key={i}><button type="button" className="w-full text-left py-2 text-sm" onClick={() => onOpen({ path: f.path, oid: git.files(tip.tree).get(f.path).oid, line: f.line })}><span className="block break-all">{f.path}{f.line ? `, line ${f.line}` : ""}</span>{f.text && <code className={`${muted} break-all`}>{f.text.trim().slice(0, 160)}</code>}</button></li>)}</ul></>)}</div>;
+}

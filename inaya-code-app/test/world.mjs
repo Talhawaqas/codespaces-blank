@@ -21,10 +21,10 @@ function matches(d, q, hit = {}) {
   });
 }
 function set(d, p, fn, hit) { const ks = p.split(".").map((k) => (k === "$" ? hit.i : k)); let o = d; for (const k of ks.slice(0, -1)) o = o[k] ??= {}; o[ks.at(-1)] = fn(o[ks.at(-1)]); }
-export function memory(rows = []) {
+export function memory(rows = [], unique) {
   const cur = (list) => ({ sort: () => cur([...list].reverse()), limit: () => cur(list), toArray: async () => clone(list) });
   return { rows, findOne: async (q) => clone(rows.find((r) => matches(r, q))) ?? null, find: (q) => cur(rows.filter((r) => matches(r, q))), countDocuments: async (q) => rows.filter((r) => matches(r, q)).length,
-    insertOne: async (r) => { const x = { _id: randomBytes(12).toString("hex"), ...clone(r) }; rows.push(x); return { insertedId: x._id }; },
+    insertOne: async (r) => { const x = { _id: randomBytes(12).toString("hex"), ...clone(r) }; if (unique && rows.some((y) => (y[unique] ?? null) === (x[unique] ?? null))) throw new Error(`E11000 duplicate ${unique}`); /* the live database has this index */ rows.push(x); return { insertedId: x._id }; },
     updateOne: async (q, u) => { const hit = {}; const r = rows.find((x) => matches(x, q, hit)); if (!r) return { matchedCount: 0 }; for (const [k, v] of Object.entries(u.$set || {})) set(r, k, () => clone(v), hit); for (const [k, v] of Object.entries(u.$inc || {})) set(r, k, (n) => (n || 0) + v, hit); for (const [k, v] of Object.entries(u.$push || {})) set(r, k, (a) => [...(a || []), clone(v)], hit); return { matchedCount: 1 }; } };
 }
 
@@ -38,7 +38,7 @@ export async function world({ db } = {}) {
     catch (e) { if (!(e instanceof Refused)) console.error("test server:", e); reply(e.status || 500, { error: e.message, code: e.code }); }
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r)); const url = `http://127.0.0.1:${server.address().port}`; store = folderStore(dir, url);
-  const c = db || { orgs: memory(), orgMembers: memory(), apiKeys: memory(), toObjectId: (x) => String(x) };
+  const c = db || { orgs: memory(), orgMembers: memory(), apiKeys: memory([], "tokenHash"), toObjectId: (x) => String(x) };
   const deps = { ...c, store, now: () => new Date(world.now || Date.now()), log: async (e) => audit.push(e) };
   const { insertedId: orgId } = await c.orgs.insertOne({ name: "Acme Software Ltd" }); const person = async (email, role = "member") => { const r = { orgId, email, role, status: "active" }; const { insertedId } = await c.orgMembers.insertOne(r); return { ...r, _id: insertedId }; };
   /** What the website does for a signed-in person: the same service without an access code. */

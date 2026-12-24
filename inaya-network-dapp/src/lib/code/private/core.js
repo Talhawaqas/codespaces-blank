@@ -6,7 +6,7 @@
 //   secret on the device                      what the server gets
 //   identity private key (P-256)              the public key
 //   company keyring (32 random bytes/epoch)   the keyring sealed to each member's public key
-//   invite secret (in the link after "#")     the keyring sealed with a key derived from it
+//   invite secret (in the code an admin sends) the keyring sealed with a key derived from it
 //   project names, branches, commits, files   AES-256-GCM output only
 //
 // Rules that keep a dishonest server from slipping in its own key:
@@ -91,15 +91,15 @@ export async function checkTag(ring, who, pub, tag) {
   return bad === 0;
 }
 
-/* ---------- invites: the secret travels in the link after "#", which browsers never send to a server ---------- */
+/* ---------- invites: the admin copies a code and passes it on; its secret half never goes to the server ---------- */
 export async function sealInvite(ring, memberId) {
   const secret = random(32);
   return { secret: b64(secret), sealed: b64(await sealBytes(await hkdf(secret, "invite"), te.encode(JSON.stringify(ring)), `invite|${memberId}`)) };
 }
 export async function openInvite(secret, sealed, memberId) {
-  const raw = unb64(secret); if (raw.length !== 32) throw new PrivateError("This invite link is incomplete. Copy the whole link.", "BAD_LINK");
+  const raw = unb64(secret); if (raw.length !== 32) throw new PrivateError("This invite code is incomplete. Copy the whole code.", "BAD_LINK");
   const ring = JSON.parse(td.decode(await openBytes(await hkdf(raw, "invite"), unb64(sealed), `invite|${memberId}`)));
-  if (!ring.vaultId || !Array.isArray(ring.keys)) throw new PrivateError("This invite link can't be used.", "BAD_LINK");
+  if (!ring.vaultId || !Array.isArray(ring.keys)) throw new PrivateError("This invite code can't be used.", "BAD_LINK");
   return ring;
 }
 
