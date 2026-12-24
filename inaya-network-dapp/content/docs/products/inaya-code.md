@@ -1,0 +1,73 @@
+---
+slug: inaya-code
+title: Inaya Code
+description: A private home for your code with full history. It is encrypted on your own device before it reaches us, and only your team holds the key.
+product: Inaya Code
+category: guide
+contentType: Product Guide
+audience: [developer, business-admin, enterprise-it]
+status: live
+version: current
+tags: [code, git, private repositories, encryption, git lfs]
+lastVerifiedAt: "2026-12-24"
+relatedDocs: [business-workspace, storage]
+---
+
+## Overview
+
+Inaya Code keeps a company's or a developer's code safe, with every version kept. Your code is encrypted on your own device before it reaches us. We don't have the key, so we can't read it.
+
+There are two ways to use it:
+
+- **In Inaya Business OS**, for companies on the Business and Enterprise packages. Sign in, open **All apps** and choose **Inaya Code**. 20 GB is free. Encrypted files are kept in private cloud storage.
+- **On the Inaya dApp**, for one person or a team of up to 10. Open [inayanetwork.com/code](/code) and sign in with a wallet or a link sent to your email. 1 GB is free. Encrypted files are kept on IPFS.
+
+## What you can do
+
+- Keep all your code in one place and go back to any earlier version.
+- Work together: each person gets the others' changes with one button, or with `git pull` and `git push`.
+- Read files, history and changes, compare versions and search a whole project in the browser. The search runs on your own device.
+- Store big files up to 5 GB each with Git LFS.
+- Bring an existing Git folder, with its whole history.
+- Use the app for Windows, Mac and Linux from the [download page](/download), or normal Git commands.
+
+## What we can and can't see
+
+- **We can't see:** your code, file names, project names, branches, change notes and big files.
+- **We can see:** your company and user names, how many projects you have, the storage used, and when changes are saved, by whom and how big they are.
+
+No AI reads your code. The AI help in Inaya has no access to it.
+
+## Your backup files matter
+
+We don't have your key, so we can't reset it. When you start, you save and check two files: your own backup file and a recovery file for the company or team. If every backup file and the recovery file are lost, nobody can open the code again, and that includes us. Keep the files and their passwords in separate places, and give a copy of the recovery file to a second person you trust.
+
+## Getting started
+
+1. Open Inaya Code and press **Start**. Your keys are made on your own device.
+2. Save your backup file and the recovery file, and check them as the screen asks.
+3. Create a project.
+4. Under **People**, invite your team. Send each person their invite code yourself. It works once, for 7 days.
+5. Under **Use it on your computer**, create an access code. Install Git and the Inaya Code app, then connect with the access code and your backup file.
+
+## Storage and price
+
+| Storage | Per month | Per year |
+|---|---|---|
+| 100 GB | $9 | $90 |
+| 500 GB | $29 | $290 |
+| 1 TB | $59 | $590 |
+| 5 TB | $279 | $2,790 |
+| 10 TB | $549 | $5,490 |
+
+A maintenance fee is added once a year: $12 up to 1 TB, $24 for 5 TB and $48 for 10 TB. 100 GB by the month is paid three months at a time. The total is shown before you order, and nothing is charged automatically. The owner or an admin presses **Get more storage** in Inaya Code. When a plan ends, your code stays and you can still read it. Only new uploads stop.
+
+## Deleting a project
+
+Delete a project and it's removed from our storage straight away. Its key disappears from our backups within 14 days, and after that nobody can open any copy that was left behind. Copies on people's own computers stay there.
+
+## Limits
+
+- We can't run, test or review your code on our side, because we can't read it.
+- Projects over 250 MB open in the app instead of the browser.
+- Someone who already had the code on their own computer keeps that copy after they leave. Remove them, then press **Change the company key** to protect everything saved from then on.

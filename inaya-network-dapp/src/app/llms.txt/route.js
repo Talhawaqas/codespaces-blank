@@ -15,6 +15,7 @@ export function GET() {
     link("Why Inaya", "/business/why-inaya", "what is live, what is in beta, and a comparison with sources"),
     link("Product guide", "/docs/products/business-workspace", "modules, packages and support"),
     link("Payroll", "/docs/products/payroll", "countries covered, and limits"),
+    link("Inaya Code", "/docs/products/inaya-code", "private code storage with full history, encrypted on the customer's own device"),
     link("Demo videos", "/business/demo", "the product in use"), "",
     "## Packages and prices by country", "",
     ...COUNTRY_PAGES.map((c) => link(c.name, countryPath(c.slug), "every package in the local price list, payroll, tax and common questions")), "",
