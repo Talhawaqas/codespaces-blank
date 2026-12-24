@@ -810,6 +810,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
             </button>
             <a href="/business/demo" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline px-1">▶ Watch the demo</a>
             <a href="/business/pricing" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline px-1">See pricing</a>
+            <a href="/business/countries" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline px-1">Prices by country</a>
           </div>
           <ul aria-label="Data protection" className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-[var(--inaya-text-primary)] mb-3">
             {["Encrypted chunked storage", "Immutable snapshots & point-in-time rollback", "Automated nightly backups"].map((t) => (

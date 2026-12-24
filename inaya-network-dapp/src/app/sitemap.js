@@ -18,6 +18,7 @@
 import { loadAllDocs } from "../lib/docsContent.js";
 import { SDK_PACKAGES } from "../lib/docsSdkReference.js";
 import { CLI_TOOLS } from "../lib/docsCliReference.js";
+import { COUNTRY_PAGES, countryPath } from "../lib/countryPages.js";
 
 const BASE_URL = "https://www.inayanetwork.com";
 
@@ -56,6 +57,9 @@ export default function sitemap() {
     { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },
     { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
   ];
+
+  routes.push({ path: "/business/countries", priority: 0.7, changeFrequency: "monthly" });
+  for (const c of COUNTRY_PAGES) routes.push({ path: countryPath(c.slug), priority: 0.8, changeFrequency: "monthly" });
 
   const docs = loadAllDocs();
   for (const d of docs.filter((x) => x.contentType === "Product Guide")) routes.push({ path: `/docs/products/${d.slug}`, priority: 0.7, changeFrequency: "monthly" });
