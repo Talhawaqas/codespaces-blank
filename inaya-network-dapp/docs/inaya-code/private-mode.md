@@ -79,8 +79,9 @@ charged automatically. When a plan ends there are 7 days of grace, then new uplo
 - Big files (Git LFS) stay stored when the branch that used them is deleted. File locking is not supported.
 - The Business version is private cloud storage. Do not call it decentralized.
 
-## Before release
-1. Two storage spaces, each only for code: `INAYA_CODE_S3_BUCKET` (private) and `INAYA_CODE_IPFS_BUCKET` (IPFS, for the dApp version). The saved Filebase keys are used unless `INAYA_CODE_S3_ACCESS_KEY` and `INAYA_CODE_S3_SECRET_KEY` are set. Once the names are set, the website does the rest within five minutes (`storageCheck.js`, from the identity worker): it makes a missing space, lets the website use it, and tests saving, size limits, reading, privacy and deleting with a throwaway file. It retries until everything is right, then tests every week and emails the founder when the result changes. Admin > Billing shows the last result and has a **Set up and test** button.
-2. Then the switches: `FEATURE_INAYA_CODE`, `NEXT_PUBLIC_INAYA_CODE_DAPP`, `INAYA_CODE_SALES`, and the Payoneer link in Admin > Billing.
-3. Publish the installers and set `released: true` for `inaya-code` on the download page. The Mac app is built, tested and opened on a real Mac by GitHub (24 Dec 2026).
-4. The outside review, before wide advertising.
+## Live since 24 December 2026
+1. Two storage spaces, each only for code: `INAYA_CODE_S3_BUCKET` (private) and `INAYA_CODE_IPFS_BUCKET` (IPFS, for the dApp version). The saved Filebase keys are used unless `INAYA_CODE_S3_ACCESS_KEY` and `INAYA_CODE_S3_SECRET_KEY` are set. Once the names are set, the website does the rest within five minutes (`storageCheck.js`, from the identity worker): it makes a missing space, lets the website use it, and tests saving, size limits, reading, privacy and deleting with a throwaway file. It retries until everything is right, then tests every week and emails the founder when the result changes. Admin > Billing shows the last result and has a **Set up and test** button. Filebase makes every space an IPFS one when it is created over the API, so the private Business space has to be made by hand in the Filebase console (type S3). The check refuses an IPFS space for Business.
+2. Switches on in production: `FEATURE_INAYA_CODE`, `NEXT_PUBLIC_INAYA_CODE_DAPP` (needs a new build), `INAYA_CODE_SALES`. The payment link is in Admin > Billing.
+3. The apps (0.1.0 for Windows, Mac and Linux) are on the download page.
+4. Tested on the live website with the real storage, one full customer journey per version: sign in, backup files, project, access code, sending and downloading code with a large file, order with the payment link, cancelling, deleting. dApp: also a second person on a phone, removing that person, and the email sign-in link.
+5. Still planned: the outside review, before wide advertising.
