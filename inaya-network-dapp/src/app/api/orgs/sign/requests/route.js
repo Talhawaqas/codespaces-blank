@@ -21,7 +21,7 @@ function serialize(r) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, documentId, signers, deadline, message } = body;
     if (!orgId || !documentId) return NextResponse.json({ error: "orgId and documentId are required." }, { status: 400 });
 

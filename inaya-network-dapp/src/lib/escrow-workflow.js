@@ -21,6 +21,7 @@
 // the exact replay-safety/atomicity/idempotency that module already has —
 // nothing reimplemented here.
 
+import { ObjectId } from "mongodb";
 import { getOrgCollections, toObjectId, canManageEscrow } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
 
@@ -128,7 +129,7 @@ export async function confirmMilestone({ orgId, escrowId, milestoneIndex, actorE
 
   const updatedMilestones = escrow.milestones.map((m, i) => (i === milestoneIndex ? { ...m, status: "CONFIRMED" } : m));
   const updated = await escrows.findOneAndUpdate(
-    { _id: escrowObjectId, orgId: orgObjectId, status: escrow.status },
+    { _id: escrowObjectId, orgId: orgObjectId, status: escrow.status, milestones: escrow.milestones },
     { $set: { milestones: updatedMilestones } },
     { returnDocument: "after" }
   );
@@ -156,7 +157,7 @@ export async function disputeMilestone({ orgId, escrowId, milestoneIndex, reason
   const updatedMilestones = escrow.milestones.map((m, i) => (i === milestoneIndex ? { ...m, status: "DISPUTED" } : m));
 
   const updated = await escrows.findOneAndUpdate(
-    { _id: escrowObjectId, orgId: orgObjectId, status: escrow.status },
+    { _id: escrowObjectId, orgId: orgObjectId, status: escrow.status, milestones: escrow.milestones },
     { $set: { milestones: updatedMilestones, status: "DISPUTED" }, $push: { disputes: dispute } },
     { returnDocument: "after" }
   );
@@ -188,7 +189,7 @@ export async function resolveMilestoneDispute({ orgId, escrowId, milestoneIndex,
 
   const now = new Date().toISOString();
   const updated = await escrows.findOneAndUpdate(
-    { _id: escrowObjectId, orgId: orgObjectId, status: escrow.status },
+    { _id: escrowObjectId, orgId: orgObjectId, status: escrow.status, milestones: escrow.milestones },
     {
       $set: {
         milestones: updatedMilestones, status: newEscrowStatus,
@@ -229,19 +230,22 @@ export async function releaseMilestonePayment({ orgId, escrowId, milestoneIndex,
   if (!po) return { error: "The linked purchase order no longer exists.", status: 409 };
 
   const now = new Date().toISOString();
-  const paymentResult = await payments.insertOne({
+  // Take the milestone first, then record the payment: two clicks (or two approvers) at the same moment used to record two.
+  const paymentId = new ObjectId(); const field = `milestones.${milestoneIndex}`;
+  const taken = await escrows.findOneAndUpdate({ _id: escrowObjectId, orgId: orgObjectId, [`${field}.status`]: milestone.status }, { $set: { [`${field}.status`]: "RELEASED", [`${field}.releasedPaymentId`]: paymentId } }, { returnDocument: "after" });
+  if (!taken) return { error: "This milestone was changed or released at the same time. Reload it.", status: 409 };
+  const paymentResult = await payments.insertOne({ _id: paymentId,
     orgId: orgObjectId, departmentId: po.departmentId, direction: "OUTGOING",
     relatedInvoiceId: null, relatedExpenseId: null, relatedPurchaseOrderId: escrow.purchaseOrderId, relatedEscrowId: escrowObjectId,
     amount: milestone.amount, currency: escrow.currency, method: "escrow_release", paymentDate: now, status: "RECORDED",
     createdByEmail: actorEmail, createdAt: now, deletedAt: null,
+  }).catch(async (err) => { // the payment couldn't be recorded: give the milestone back
+    await escrows.updateOne({ _id: escrowObjectId, [`${field}.releasedPaymentId`]: paymentId }, { $set: { [`${field}.status`]: milestone.status }, $unset: { [`${field}.releasedPaymentId`]: "" } }); throw err;
   });
 
-  const updatedMilestones = escrow.milestones.map((m, i) => (i === milestoneIndex ? { ...m, status: "RELEASED", releasedPaymentId: paymentResult.insertedId } : m));
-  const allReleased = updatedMilestones.every((m) => m.status === "RELEASED" || m.status === "CANCELLED");
-  const anyReleased = updatedMilestones.some((m) => m.status === "RELEASED");
-  const newStatus = allReleased ? "FULLY_RELEASED" : anyReleased ? "PARTIALLY_RELEASED" : escrow.status;
-
-  await escrows.updateOne({ _id: escrowObjectId, orgId: orgObjectId }, { $set: { milestones: updatedMilestones, status: newStatus } });
+  const allReleased = taken.milestones.every((m) => m.status === "RELEASED" || m.status === "CANCELLED");
+  const newStatus = allReleased ? "FULLY_RELEASED" : "PARTIALLY_RELEASED";
+  await escrows.updateOne({ _id: escrowObjectId, orgId: orgObjectId, ...(allReleased ? {} : { status: { $ne: "FULLY_RELEASED" } }) }, { $set: { status: newStatus } });
 
   await logOrgActivity({
     orgId: orgObjectId, recordType: "ESCROW", recordId: escrowObjectId, actorEmail,

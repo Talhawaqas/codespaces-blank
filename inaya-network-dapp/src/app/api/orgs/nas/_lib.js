@@ -8,6 +8,7 @@
 // enforces the NAS permission, validates input, audits, and never leaks
 // secrets. Route files stay thin wrappers over src/lib/nas/*.
 
+import { badInput } from "../../../../lib/badInput.js";
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } from "../../../../lib/orgs.js";
 import { checkRateLimit } from "../../../../lib/rateLimit.js";
@@ -31,7 +32,7 @@ async function readBody(req) {
   try {
     const text = await req.text();
     if (text.length > MAX_JSON_BYTES) return { error: "Request body is too large.", status: 413 };
-    return { body: text ? JSON.parse(text) : {} };
+    return { body: (text ? JSON.parse(text) : {}) ?? {} };
   } catch {
     return { error: "Request body must be valid JSON.", status: 400 };
   }
@@ -94,6 +95,7 @@ export function nasRoute(handler, { okStatus = 200 } = {}) {
       }
       return NextResponse.json(out.body, { status: out.status });
     } catch (err) {
+      const bad = badInput(err); if (bad) return bad;
       console.error(`nas route ${req.method} ${req.url} failed:`, err?.message || err);
       return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
     }

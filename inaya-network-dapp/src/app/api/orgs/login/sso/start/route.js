@@ -16,7 +16,7 @@ export async function POST(req) {
   try {
     try { await checkRateLimit({ action: "workforce-sso-start", key: getClientIp(req), max: 20, windowMs: 10 * 60 * 1000 }); }
     catch { return json({ error: "Too many attempts. Please wait a few minutes." }, 429); }
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     return json(await startWorkforceSso({ email: body.email, returnTo: body.returnTo, origin: req.headers.get("origin") }));
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;

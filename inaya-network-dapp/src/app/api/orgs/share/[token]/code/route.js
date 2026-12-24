@@ -16,7 +16,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { token } = await params; await ensureOrgIndexes();
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     return json(await requestShareCode({ token, email: body.email, ip: getClientIp(req) }));
   } catch (err) { return fail(err); }
 }

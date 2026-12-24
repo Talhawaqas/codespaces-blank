@@ -36,7 +36,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, fundId, metric, limitValue } = body;
     if (!orgId || !fundId || !metric || typeof limitValue !== "number") return NextResponse.json({ error: "orgId, fundId, metric, and a numeric limitValue are required." }, { status: 400 });
 

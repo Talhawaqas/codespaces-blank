@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export async function POST(req) {
-  let b; try { b = await req.json(); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
+  let b; try { b = (await req.json()) ?? {}; } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
   await ensureOrgIndexes();
   const auth = await requireMembership(req, b?.orgId);
   if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

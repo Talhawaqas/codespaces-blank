@@ -233,7 +233,9 @@ export async function receivePurchaseOrder({ orgId, poId, receipts, membership, 
   const now = new Date().toISOString();
 
   const updated = await purchaseOrders.findOneAndUpdate(
-    { _id: poObjectId, orgId: orgObjectId, status: po.status },
+    // the receipt number must still be free: a second delivery on a partly received order keeps the same status, so the status
+    // alone let two people receiving at the same moment overwrite each other's quantities
+    { _id: poObjectId, orgId: orgObjectId, status: po.status, [`receipts.${(po.receipts || []).length}`]: { $exists: false } },
     { $set: { items, status: newStatus, updatedAt: now }, $push: { receipts: receiptRecord } },
     { returnDocument: "after" }
   );

@@ -11,7 +11,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { exitId } = await params;
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, buyerName, buyerType, amount } = body;
     if (!orgId || !buyerName || !buyerType || typeof amount !== "number") return NextResponse.json({ error: "orgId, buyerName, buyerType, and a numeric amount are required." }, { status: 400 });
 

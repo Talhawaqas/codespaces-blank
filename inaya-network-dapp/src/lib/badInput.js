@@ -12,6 +12,8 @@ export function badInputMessage(err) {
   if (name === "BSONError" || name === "BSONTypeError" || /must be a 24 character hex string/.test(m)) return "That item wasn't found. Check the link and try again.";
   if (name === "SyntaxError" && /JSON/.test(m)) return "The request was cut off or not readable. Please try again.";
   if (name === "TypeError" && /^Cannot destructure property .* as it is null\.?$/.test(m)) return "The request was empty. Please try again.";
+  // a list or a number arrived where text belongs (body.name.trim(), body.email.toLowerCase())
+  if (name === "TypeError" && /\.(trim|toLowerCase|toUpperCase) is not a function$/.test(m)) return "One of the fields isn't in the right format. Check it and try again.";
   if (name === "RangeError" && /^Invalid time value$/.test(m)) return "That date isn't valid. Check it and try again.";
   if (name === "URIError") return "That link isn't valid. Check it and try again.";
   return null;

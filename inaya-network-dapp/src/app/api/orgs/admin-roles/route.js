@@ -19,7 +19,7 @@ export async function GET(req) {
   return json({ catalog: ADMIN_ROLES, members: rows.map((m) => ({ email: m.email, role: m.role, adminRoles: m.adminRoles || [] })) });
 }
 export async function PUT(req) {
-  let body = {}; try { body = await req.json(); } catch { body = {}; } const { orgId, email } = body; if (!orgId || !email) return json({ error: "orgId and email are required." }, 400);
+  let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; } const { orgId, email } = body; if (!orgId || !email) return json({ error: "orgId and email are required." }, 400);
   await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error }, auth.status);
     { const g = await requirePlanFeature(orgId, "rolePermissions"); if (g) return json(g, g.status); }
   if (!canManageOrg(auth.membership)) return json({ error: "Only an owner or admin can manage administrator roles." }, 403);

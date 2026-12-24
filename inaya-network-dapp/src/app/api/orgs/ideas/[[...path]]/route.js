@@ -23,7 +23,7 @@ export async function GET(req) {
 export async function POST(req, { params }) {
   params = await params; const seg = params.path || [];
   try {
-    const body = await req.json().catch(() => ({})); const c = await ctx(req, body.orgId); if (c.error) return c.error;
+    const body = (await req.json().catch(() => ({}))) ?? {}; const c = await ctx(req, body.orgId); if (c.error) return c.error;
     if (!seg.length) return out(await submitIdea({ orgId: body.orgId, orgName: c.membership.orgName, email: c.email, input: body }));
     if (seg[1] === "vote") return out(await voteIdea({ orgId: body.orgId, email: c.email, id: seg[0], on: body.on !== false }));
     return json({ error: "Not found." }, 404);

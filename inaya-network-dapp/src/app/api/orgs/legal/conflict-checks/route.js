@@ -33,7 +33,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     if (!body.orgId || !body.status) return NextResponse.json({ error: "orgId and status are required." }, { status: 400 });
 
     await ensureOrgIndexes();

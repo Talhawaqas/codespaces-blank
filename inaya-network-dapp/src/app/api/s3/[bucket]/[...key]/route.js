@@ -8,6 +8,7 @@
 //   HEAD   .../key                          -> HeadObject
 //   DELETE .../key                          -> DeleteObject
 //   DELETE .../key?uploadId=X                -> AbortMultipartUpload
+import { storedFileHeaders } from "../../../../../lib/s3-compat/safeContent.mjs";
 import { etagOf } from "../../../../../lib/s3-compat/etag.js";
 import { authenticateS3Request, S3AuthError } from "../../../../../lib/s3-compat/auth.js";
 import * as orgStore from "../../../../../lib/s3-compat/store.js";
@@ -296,7 +297,7 @@ export async function GET(req, { params }) {
         return new Response(slice, {
           status: 206,
           headers: {
-            "Content-Type": doc.contentType || "application/octet-stream",
+            ...storedFileHeaders(doc.contentType),
             "Content-Range": `bytes ${start}-${end}/${total}`,
             "Content-Length": String(slice.length),
             ETag: `"${etagOf(doc)}"`,
@@ -311,7 +312,7 @@ export async function GET(req, { params }) {
     return new Response(buffer, {
       status: 200,
       headers: {
-        "Content-Type": doc.contentType || "application/octet-stream",
+        ...storedFileHeaders(doc.contentType),
         "Content-Length": String(buffer.length),
         ETag: `"${etagOf(doc)}"`,
         "Accept-Ranges": "bytes",
@@ -340,7 +341,7 @@ export async function HEAD(req, { params }) {
     return new Response(null, {
       status: 200,
       headers: {
-        "Content-Type": doc.contentType || "application/octet-stream",
+        ...storedFileHeaders(doc.contentType),
         "Content-Length": String(doc.sizeBytes ?? doc.fileSizeBytes ?? 0),
         ETag: `"${etagOf(doc)}"`,
         "Accept-Ranges": "bytes",

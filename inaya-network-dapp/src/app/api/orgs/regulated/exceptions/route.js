@@ -41,7 +41,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, justification, expiresAt } = body;
     if (!orgId || !justification || !expiresAt) return NextResponse.json({ error: "orgId, justification, and expiresAt are required." }, { status: 400 });
 

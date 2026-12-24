@@ -35,7 +35,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, testType, scope, result: testResult } = body;
     if (!orgId || !testType || !scope || !testResult) return NextResponse.json({ error: "orgId, testType, scope, and result are required." }, { status: 400 });
 

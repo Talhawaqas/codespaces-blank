@@ -32,7 +32,7 @@ import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, email: rawEmail, role = "member", departmentIds = [] } = body;
     const email = normalizeEmail(rawEmail);
 
@@ -55,6 +55,8 @@ export async function POST(req) {
       return NextResponse.json({ error: "That person is already a member." }, { status: 409 });
     }
 
+    if (existing?.role === "owner" && auth.membership.role !== "owner") return NextResponse.json({ error: "Only an owner can invite an owner again." }, { status: 403 });
+
     // Seat limit — an "invited" (not-yet-accepted) row doesn't count
     // against the limit here (getOrgUsage only counts status:"active"), so
     // re-sending a pending invite never double-charges a seat.
@@ -73,7 +75,7 @@ export async function POST(req) {
     const departmentObjectIds = departmentIds.map((id) => new ObjectId(id));
     await orgMembers.updateOne(
       { orgId: orgObjectId, email },
-      { $set: { orgId: orgObjectId, email, role, departmentIds: departmentObjectIds, status: "invited", invitedAt: now } },
+      { $set: { orgId: orgObjectId, email, role, departmentIds: departmentObjectIds, status: "invited", invitedAt: now }, $unset: { identityFrozenAt: "", identityFrozenReason: "", identityFrozenBy: "", identityPreviousStatus: "" } },
       { upsert: true }
     );
 

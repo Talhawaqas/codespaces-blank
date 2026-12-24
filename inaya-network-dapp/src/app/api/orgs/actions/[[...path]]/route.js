@@ -51,7 +51,7 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
-    let b = {}; try { b = await req.json(); } catch { return json({ error: "Send JSON." }, 400); }
+    let b = {}; try { b = (await req.json()) ?? {}; } catch { return json({ error: "Send JSON." }, 400); }
     const c = await ctx(req, b.orgId); if (c.error) return c.error; const { orgId, membership, email } = c; const base = { orgId, membership, email };
     if (path === "scan") { const rl = await slidingWindowCheck({ action: "action-scan", key: String(orgId), max: 12, windowMs: 60000 }); if (!rl.allowed) return json({ error: "Just checked. Try again in a minute." }, 429); const r = await E.scanCompany({ orgId }); const { errors = [], byWorkflow: _b, ...rest } = r; return json({ ...rest, problems: errors.length }); }
     if (path === "settings") return out(await I.saveSettings({ ...base, input: b }), c);

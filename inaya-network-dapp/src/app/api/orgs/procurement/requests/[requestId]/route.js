@@ -48,7 +48,7 @@ export async function GET(req, { params }) {
 export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, title, description, estimatedCost } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
@@ -71,7 +71,8 @@ export async function PATCH(req, { params }) {
       updateFields.estimatedCost = estimatedCost;
     }
 
-    await purchaseRequests.updateOne({ _id: request._id }, { $set: updateFields });
+    const saved = await purchaseRequests.updateOne({ _id: request._id, status: "DRAFT", deletedAt: null }, { $set: updateFields }); // still a draft at the moment of saving
+    if (!saved.matchedCount) return NextResponse.json({ error: "Only a DRAFT request's fields can be edited. It was submitted at the same time; reload it." }, { status: 409 });
     const updated = await purchaseRequests.findOne({ _id: request._id });
     return NextResponse.json(serializeRequest(updated));
   } catch (err) {

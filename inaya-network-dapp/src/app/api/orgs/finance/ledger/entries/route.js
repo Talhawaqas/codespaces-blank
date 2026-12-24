@@ -25,7 +25,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { response, auth } = await ledgerAuth(req, body.orgId, { write: true });
     if (response) return response;
     const result = await postEntry({ orgId: body.orgId, date: body.date, memo: body.memo, lines: body.lines, actorEmail: auth.session.email });

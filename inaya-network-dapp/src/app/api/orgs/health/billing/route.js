@@ -42,7 +42,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     if (!body.orgId || !body.patientId || !body.lineItems?.length) return NextResponse.json({ error: "orgId, patientId, and at least one line item are required." }, { status: 400 });
 
     await ensureOrgIndexes();

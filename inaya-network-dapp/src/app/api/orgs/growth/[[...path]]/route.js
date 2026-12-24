@@ -73,7 +73,7 @@ export async function GET(req, { params }) {
 async function write(req, params, method) {
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const b = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (method === "PUT" && seg[0] === "customers" && seg[1] && seg[2] === "profile") return out(await C360.updateProfile({ ...b, customerId: seg[1], input: body }));

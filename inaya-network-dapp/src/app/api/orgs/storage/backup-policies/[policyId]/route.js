@@ -10,7 +10,7 @@ export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { policyId } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId, enabled } = body;
     if (!orgId || typeof enabled !== "boolean") return NextResponse.json({ error: "orgId and a boolean enabled are required." }, { status: 400 });
 

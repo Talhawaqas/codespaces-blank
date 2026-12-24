@@ -11,7 +11,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { snapshotId } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId, recipientOrgId, operationScope, expiresAt } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
@@ -31,7 +31,7 @@ export async function POST(req, { params }) {
 
 export async function DELETE(req) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId, grantId } = body;
     if (!orgId || !grantId) return NextResponse.json({ error: "orgId and grantId are required." }, { status: 400 });
 

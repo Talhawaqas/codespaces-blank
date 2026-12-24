@@ -89,7 +89,7 @@ export async function POST(req, { params }) {
       const buffer = Buffer.from(await req.arrayBuffer());
       return out(await A.uploadEvidence({ orgId, membership: c.membership, actorEmail: c.actorEmail, jobId: seg[1], filename: qs.get("filename"), buffer, caption: qs.get("caption"), checklistItemId: qs.get("checklistItemId") }));
     }
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const orgId = body.orgId || qs.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     if (await limited(`ops:${c.actorEmail}`, 600, 3600000)) return json({ error: "Too many requests; slow down a little." }, 429);
     const b = { orgId, membership: c.membership, actorEmail: c.actorEmail };
@@ -149,7 +149,7 @@ export async function POST(req, { params }) {
 export async function PATCH(req, { params }) {
   params = await params; const seg = params.path || [];
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const c = await ctx(req, body.orgId); if (c.error) return c.error;
     if (seg[0] === "jobs" && seg[1]) return out(await J.updateJob({ orgId: body.orgId, membership: c.membership, actorEmail: c.actorEmail, jobId: seg[1], input: body }));
     return json({ error: "Not found." }, 404);

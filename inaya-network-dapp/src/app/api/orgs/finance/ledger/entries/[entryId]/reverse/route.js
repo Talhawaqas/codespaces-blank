@@ -8,7 +8,7 @@ import { badInput } from "../../../../../../../../lib/badInput.js";
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { response, auth } = await ledgerAuth(req, body.orgId, { write: true });
     if (response) return response;
     const { entryId } = await params;

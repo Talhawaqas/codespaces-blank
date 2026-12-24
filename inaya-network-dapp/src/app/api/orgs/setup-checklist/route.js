@@ -17,7 +17,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  let body; try { body = await req.json(); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
+  let body; try { body = (await req.json()) ?? {}; } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
   const { orgId, action, key } = body || {};
   if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
   const auth = await requireMembership(req, orgId);

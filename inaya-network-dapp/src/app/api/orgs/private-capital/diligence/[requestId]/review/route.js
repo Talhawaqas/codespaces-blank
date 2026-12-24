@@ -15,7 +15,7 @@ export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { requestId } = await params;
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, conclusion } = body;
     if (!orgId || !conclusion) return NextResponse.json({ error: "orgId and conclusion are required." }, { status: 400 });
 

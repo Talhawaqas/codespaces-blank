@@ -12,6 +12,7 @@ import { getOrgCollections, toObjectId, canAccessDepartment, canManageOrg } from
 import { recordStockMovement, withStockTransaction, StockError } from "../inventory.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { ccol, nextNumber, ensureCommerceIndexes } from "../commerce/store.js";
+import { csvSafe } from "../csv.js";
 
 export const COUNT_KIND = "i_count";
 const r6 = (n) => Math.round(n * 1e6) / 1e6;
@@ -97,7 +98,7 @@ export async function exportCountCsv({ orgId, membership, countId }) {
   const x = await load(orgId, countId); if (!x) return fail("Count not found.", 404);
   const blind = x.blind && !canManageOrg(membership);
   const esc = (v) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const rows = [["sku", "barcode", "name", ...(blind ? [] : ["expected"]), "counted"], ...x.lines.map((l) => [l.sku, l.barcode || "", l.name, ...(blind ? [] : [l.expectedAtStart]), l.counted ?? ""])];
+  const rows = [["sku", "barcode", "name", ...(blind ? [] : ["expected"]), "counted"], ...x.lines.map((l) => [l.sku, l.barcode || "", csvSafe(l.name), ...(blind ? [] : [l.expectedAtStart]), l.counted ?? ""])];
   return { csv: rows.map((r) => r.map(esc).join(",")).join("\n"), filename: `${x.number}.csv` };
 }
 /** CSV with columns sku (or barcode) and counted; sets those lines (a second import replaces, never doubles). */

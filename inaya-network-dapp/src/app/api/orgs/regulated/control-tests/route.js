@@ -40,7 +40,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, controlId, method, result } = body;
     if (!orgId || !controlId || !method || !result) return NextResponse.json({ error: "orgId, controlId, method, and result are required." }, { status: 400 });
 

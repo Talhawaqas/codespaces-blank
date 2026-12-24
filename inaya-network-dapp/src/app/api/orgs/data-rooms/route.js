@@ -38,7 +38,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, roomType, templateId, name } = body;
     if (!orgId || !name) return NextResponse.json({ error: "orgId and name are required." }, { status: 400 });
     if (!templateId && !roomType) return NextResponse.json({ error: "Either roomType or templateId is required." }, { status: 400 });

@@ -38,7 +38,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     if (!body.orgId || !body.matterId || !body.minutes) return NextResponse.json({ error: "orgId, matterId, and minutes are required." }, { status: 400 });
 
     await ensureOrgIndexes();

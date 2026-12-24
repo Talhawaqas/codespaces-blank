@@ -1,3 +1,4 @@
+import { FILE_POLICY } from "./src/lib/s3-compat/safeContent.mjs";
 import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import path from "node:path";
@@ -184,6 +185,8 @@ const nextConfig = {
       // COOP severs window.opener for good (seen live 27 Nov 2026: blank OAuthRedirect, code never
       // redeemed), so these pages and the sign-in hops they pass through opt out. The later entry wins.
       ...["/business/powerbi-authorize", "/business/ai-authorize", "/api/orgs/login/:path*"].map((source) => ({ source, headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }] })),
+      // Stored customer files (S3 and Azure addresses) are never allowed to run as a page of this site: src/lib/s3-compat/safeContent.mjs.
+      ...["/api/s3/:path*", "/api/azure/:path*"].map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FILE_POLICY }] })),
       {
         // The Outlook add-in task pane (public/outlook) is shown by Outlook inside an iframe, so it may be framed by Microsoft's own Office hosts and nobody else.
         source: "/outlook/:path*",

@@ -42,7 +42,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, positionId, method, value } = body;
     if (!orgId || !positionId || !method || typeof value !== "number") return NextResponse.json({ error: "orgId, positionId, method, and a numeric value are required." }, { status: 400 });
 

@@ -16,7 +16,7 @@ export const flagForType = (type) => (type === "dlp" ? "FEATURE_DLP" : type === 
 export async function govRoute(req, routeCtx, flag, handler) {
   try {
     const url = new URL(req.url);
-    let body = {}; if (req.method !== "GET" && req.method !== "HEAD") { try { body = await req.json(); } catch { body = {}; } }
+    let body = {}; if (req.method !== "GET" && req.method !== "HEAD") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = url.searchParams.get("orgId") || body?.orgId;
     if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes();

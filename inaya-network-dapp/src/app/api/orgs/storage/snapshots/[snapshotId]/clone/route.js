@@ -9,7 +9,7 @@ import { badInput } from "../../../../../../../lib/badInput.js";
 export async function POST(req, { params }) {
   try {
     const { snapshotId } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     if (!body.orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, body.orgId);

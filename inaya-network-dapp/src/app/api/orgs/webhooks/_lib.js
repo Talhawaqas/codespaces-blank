@@ -6,7 +6,7 @@ import { WebhookError } from "../../../../lib/webhooks/registry.js";
 export const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 export async function route(req, routeCtx, handler) {
   try {
-    const url = new URL(req.url); let body = {}; if (req.method !== "GET" && req.method !== "DELETE") { try { body = await req.json(); } catch { body = {}; } }
+    const url = new URL(req.url); let body = {}; if (req.method !== "GET" && req.method !== "DELETE") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = url.searchParams.get("orgId") || body?.orgId; if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error }, auth.status);
     const params = routeCtx?.params ? await routeCtx.params : {};

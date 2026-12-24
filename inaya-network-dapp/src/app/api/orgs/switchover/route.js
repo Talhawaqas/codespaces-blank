@@ -23,7 +23,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  let b; try { b = await req.json(); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
+  let b; try { b = (await req.json()) ?? {}; } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
   if (!b?.orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
   try {
     await ensureOrgIndexes();

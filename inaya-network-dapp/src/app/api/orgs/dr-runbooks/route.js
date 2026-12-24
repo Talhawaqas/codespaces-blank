@@ -38,7 +38,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, name, restorationProcedure } = body;
     if (!orgId || !name || !restorationProcedure) return NextResponse.json({ error: "orgId, name, and restorationProcedure are required." }, { status: 400 });
 

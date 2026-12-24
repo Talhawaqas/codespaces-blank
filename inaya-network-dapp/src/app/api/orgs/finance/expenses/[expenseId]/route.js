@@ -64,7 +64,8 @@ export async function PATCH(req, { params }) {
       updateFields.amount = amount;
     }
 
-    await expenses.updateOne({ _id: expense._id }, { $set: updateFields });
+    const saved = await expenses.updateOne({ _id: expense._id, status: "DRAFT", deletedAt: null }, { $set: updateFields }); // still a draft at the moment of saving
+    if (!saved.matchedCount) return NextResponse.json({ error: "Only a DRAFT expense can be edited. It was submitted at the same time; reload it." }, { status: 409 });
     const updated = await expenses.findOne({ _id: expense._id });
     return NextResponse.json(serializeExpense(updated));
   } catch (err) {
@@ -82,7 +83,8 @@ export async function DELETE(req, { params }) {
     const result = await loadAuthorized(req, orgId, params.expenseId);
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     if (result.expense.status !== "DRAFT") return NextResponse.json({ error: "Only a DRAFT expense can be deleted — cancel it instead once submitted." }, { status: 409 });
-    await result.expenses.updateOne({ _id: result.expense._id }, { $set: { deletedAt: new Date().toISOString() } });
+    const gone = await result.expenses.updateOne({ _id: result.expense._id, status: "DRAFT" }, { $set: { deletedAt: new Date().toISOString() } });
+    if (!gone.matchedCount) return NextResponse.json({ error: "Only a DRAFT expense can be deleted. It was submitted at the same time; reload it." }, { status: 409 });
     return NextResponse.json({ deleted: true });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;

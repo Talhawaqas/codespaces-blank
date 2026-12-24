@@ -225,7 +225,10 @@ export async function createRun({ orgId, membership, actorEmail, period, adjustm
   if (!settings.confirmed || settings.confirmed.version !== PRESETS[settings.country].version) return fail("Review and confirm the payroll rules for your country before the first run (Payroll > Settings).", 409, "RULES_NOT_CONFIRMED");
   const c = await ccol();
   if (await c.findOne({ orgId: oid(orgId), kind: K.run, period, status: { $ne: "CANCELLED" } })) return fail(`There is already a payroll for ${periodLabel(period)}. Open it, or cancel it first.`, 409);
-  const ins = await c.insertOne({ orgId: oid(orgId), kind: K.run, period, status: "DRAFT", preparedBy: actorEmail, createdAt: nowIso(), adjustments: seal(adjustments || {}) });
+  // opsKey is unique per company: two people (or two clicks) at the same moment still give one payroll. Cancelling frees it.
+  await c.createIndex({ orgId: 1, opsKey: 1 }, { unique: true, partialFilterExpression: { opsKey: { $exists: true } }, name: "ops_key" }).catch(() => {});
+  let ins; try { ins = await c.insertOne({ orgId: oid(orgId), kind: K.run, period, opsKey: `payroll:${period}`, status: "DRAFT", preparedBy: actorEmail, createdAt: nowIso(), adjustments: seal(adjustments || {}) }); }
+  catch (e) { if (e?.code === 11000) return fail(`There is already a payroll for ${periodLabel(period)}. Open it, or cancel it first.`, 409); throw e; }
   const built = await buildSlips(orgId, { period }, settings, adjustments || {});
   if (!built.slips.length) { await c.deleteOne({ _id: ins.insertedId }); return fail("No employee has a pay profile yet. Add salaries under Payroll > Employees."); }
   await writeSlips(orgId, ins.insertedId, period, built.slips);
@@ -262,7 +265,7 @@ export async function transitionRun({ orgId, membership, actorEmail, runId, acti
   } else if (action === "cancel") { if (!isPreparer(membership)) return fail("Not allowed.", 403); if (r.status === "PAID") return fail("A paid payroll can't be cancelled.", 409); Object.assign(set, { status: "CANCELLED", cancelledReason: clean(reason, 300) || null, cancelledBy: actorEmail }); await c.deleteMany({ orgId: oid(orgId), kind: K.slip, runId: r._id }); }
   else if (action === "pay") return markPaid({ orgId, membership, actorEmail, run: r, settings });
   else return fail("Unknown action.");
-  const u = await c.updateOne({ _id: r._id, status: r.status }, { $set: set }); if (!u.modifiedCount) return fail("Someone else changed this payroll; reload it.", 409);
+  const u = await c.updateOne({ _id: r._id, status: r.status }, { $set: set, ...(set.status === "CANCELLED" ? { $unset: { opsKey: "" } } : {}) }); if (!u.modifiedCount) return fail("Someone else changed this payroll; reload it.", 409);
   await audit(orgId, actorEmail, `PAYROLL_RUN_${action.toUpperCase()}`, r._id, { period: r.period });
   return { run: runView(await runOf(orgId, runId)) };
 }

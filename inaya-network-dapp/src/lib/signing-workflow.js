@@ -193,7 +193,12 @@ export async function sendSigningRequest({ orgId, requestId, actorEmail }) {
  *  Re-validates the document's CURRENT hash against the hash this request was
  *  bound to at creation before accepting any signature — the tamper/version
  *  binding the SOW requires. */
-export async function recordSignature({ orgId, requestId, signerIdentity, method, proof, actorEmail }) {
+export async function recordSignature(input) {
+  // Two people often sign within the same second. The one that arrives second reads the request again and adds its own
+  // signature, so neither is lost and nobody is asked to sign twice.
+  for (let i = 0; ; i++) { const r = await recordSignatureOnce(input); if (!r.changed || i >= 9) return r; await new Promise((ok) => setTimeout(ok, 15 + Math.random() * 60)); }
+}
+async function recordSignatureOnce({ orgId, requestId, signerIdentity, method, proof, actorEmail }) {
   const { signingRequests, orgDocuments } = await getOrgCollections();
   const orgObjectId = toObjectId(orgId);
   const requestObjectId = toObjectId(requestId);
@@ -252,11 +257,12 @@ export async function recordSignature({ orgId, requestId, signerIdentity, method
   const newStatus = allRequiredSigned ? "FULLY_SIGNED" : "PARTIALLY_SIGNED";
 
   const updated = await signingRequests.findOneAndUpdate(
-    { _id: requestObjectId, orgId: orgObjectId, status: request.status },
+    // the signatures must be exactly the ones read above: the status alone stays PARTIALLY_SIGNED between two signers
+    { _id: requestObjectId, orgId: orgObjectId, status: request.status, signers: request.signers },
     { $set: { signers: updatedSigners, status: newStatus, completedAt: newStatus === "FULLY_SIGNED" ? now : null } },
     { returnDocument: "after" }
   );
-  if (!updated) return { error: "This request was modified concurrently — please retry.", status: 409 };
+  if (!updated) return { error: "This request was modified concurrently — please retry.", status: 409, changed: true };
 
   await logOrgActivity({
     orgId: orgObjectId, recordType: "SIGNING_REQUEST", recordId: requestObjectId, actorEmail,

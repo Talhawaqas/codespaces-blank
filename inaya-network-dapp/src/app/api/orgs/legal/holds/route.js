@@ -38,7 +38,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     if (!body.orgId || !body.scope) return NextResponse.json({ error: "orgId and scope are required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -60,7 +60,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, holdId, action } = body;
     if (!orgId || !holdId || !action) return NextResponse.json({ error: "orgId, holdId, and action are required." }, { status: 400 });
 

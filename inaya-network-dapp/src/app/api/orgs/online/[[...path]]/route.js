@@ -62,7 +62,7 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
-    const body = await req.json().catch(() => ({})); const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
+    const body = (await req.json().catch(() => ({}))) ?? {}; const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const b = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (path === "store") return out(await ST.createStore({ ...b, ...body }));
     if (path === "store/publish" || path === "store/unpublish") return out(await ST.publishStore({ ...b, action: seg[1] }));
@@ -111,7 +111,7 @@ export async function POST(req, { params }) {
 export async function PUT(req, { params }) {
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
-    const body = await req.json().catch(() => ({})); const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
+    const body = (await req.json().catch(() => ({}))) ?? {}; const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const b = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (path === "store") return out(await ST.updateStore({ ...b, input: body }));
     if (path === "store/payments") return out(await ST.updatePayments({ ...b, input: body }));

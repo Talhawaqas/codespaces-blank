@@ -17,7 +17,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, notifyOnApprovals } = body;
     if (!orgId || typeof notifyOnApprovals !== "boolean") {
       return NextResponse.json({ error: "orgId and a boolean notifyOnApprovals are required." }, { status: 400 });

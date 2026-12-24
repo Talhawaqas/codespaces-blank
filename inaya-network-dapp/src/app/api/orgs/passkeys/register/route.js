@@ -13,7 +13,7 @@ export async function POST(req) {
   try {
     const session = await getSession(getRawSessionToken(req));
     if (!session) return json({ error: "Not signed in." }, 401);
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     if (body.step === "start") return json(await startRegistration({ email: session.email, origin: req.headers.get("origin") }));
     if (body.step === "finish") return json({ passkey: await finishRegistration({ email: session.email, requestToken: body.requestToken, response: body.response, name: body.name }) });
     return json({ error: "step must be start or finish." }, 400);

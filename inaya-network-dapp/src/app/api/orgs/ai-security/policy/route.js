@@ -33,7 +33,7 @@ export async function GET(req) {
 
 export async function PUT(req) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId, policy } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!policy || typeof policy !== "object") return NextResponse.json({ error: "policy object is required." }, { status: 400 });

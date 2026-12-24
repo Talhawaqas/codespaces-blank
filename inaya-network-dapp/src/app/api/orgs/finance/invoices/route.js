@@ -14,6 +14,7 @@ import { isSupportedCurrency } from "../../../../../lib/currency.js";
 import { parseInvoiceExtras, validateInvoiceLines, computeInvoiceTotals } from "../../../../../lib/documentAutomation/invoiceTerms.js";
 import { getDocumentSettings } from "../../../../../lib/documentAutomation/settings.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { autoInvoiceNumber } from "../../../../../lib/invoiceNumber.js";
 
 function computeTotal(lineItems) {
   return lineItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unitPrice), 0);
@@ -74,7 +75,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, departmentId, contactId, invoiceNumber, issueDate, dueDate, lineItems: rawItems, notes, currency } = body;
     if (!orgId || !departmentId || !contactId || !dueDate) {
       return NextResponse.json({ error: "orgId, departmentId, contactId, and dueDate are required." }, { status: 400 });
@@ -113,9 +114,10 @@ export async function POST(req) {
       return NextResponse.json({ error: `Cannot total this invoice: ${calcErr.message}` }, { status: 400 });
     }
     const now = new Date().toISOString();
+    const number = invoiceNumber ? String(invoiceNumber).trim() : autoInvoiceNumber(); // one number, stored and returned
     const result = await invoices.insertOne({
       orgId: orgObjectId, departmentId: departmentObjectId, contactId: contactObjectId,
-      invoiceNumber: invoiceNumber ? String(invoiceNumber).trim() : `INV-${Date.now().toString(36).toUpperCase()}`,
+      invoiceNumber: number,
       issueDate: issueDate || now, dueDate, lineItems, subtotal, total, currency: invoiceCurrency,
       status: "DRAFT", notes: notes ? String(notes).trim() : null,
       ...extras.top, ...(Object.keys(extras.terms).length ? { documentTerms: extras.terms } : {}),
@@ -124,7 +126,7 @@ export async function POST(req) {
 
     return NextResponse.json(serializeInvoice({
       _id: result.insertedId, orgId: orgObjectId, departmentId: departmentObjectId, contactId: contactObjectId,
-      invoiceNumber: invoiceNumber || `INV-${Date.now().toString(36).toUpperCase()}`, issueDate: issueDate || now, dueDate,
+      invoiceNumber: number, issueDate: issueDate || now, dueDate,
       lineItems, subtotal, total, currency: invoiceCurrency, status: "DRAFT", notes, ...extras.top, documentTerms: Object.keys(extras.terms).length ? extras.terms : null,
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));

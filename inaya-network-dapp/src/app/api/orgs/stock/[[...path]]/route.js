@@ -90,7 +90,7 @@ export async function GET(req, { params }) {
 async function write(req, params, method) {
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const base = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (!worksWithStock(c.membership)) return out(NO_STOCK);

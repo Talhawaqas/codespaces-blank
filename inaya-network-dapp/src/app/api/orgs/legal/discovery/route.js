@@ -14,7 +14,7 @@ function serialize(d) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     if (!body.orgId || !body.matterId) return NextResponse.json({ error: "orgId and matterId are required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -36,7 +36,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, discoveryId, action } = body;
     if (!orgId || !discoveryId || !action) return NextResponse.json({ error: "orgId, discoveryId, and action are required." }, { status: 400 });
 

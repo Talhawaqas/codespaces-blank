@@ -55,7 +55,7 @@ export async function POST(req, { params }) {
   try {
     const orgId = new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     if (await limited(`${orgId}:${c.actorEmail}`, 120, 60000)) return json({ error: "Too many requests. Wait a minute." }, 429);
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const b = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (path === "connection") { if (await limited(`connect:${orgId}`, 10, 3600000)) return json({ error: "Too many connection attempts. Try again later." }, 429); return out(await N.connect({ ...b, input: body })); }
     if (path === "connection/link-app") return out(await N.relinkApp(b));

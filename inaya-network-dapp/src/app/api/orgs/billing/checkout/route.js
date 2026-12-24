@@ -47,7 +47,7 @@ export async function POST(req) {
     return NextResponse.json({ error: "Card checkout is not offered. Request your package from Billing; payment is by NayaPay or bank transfer." }, { status: 410 });
   }
   try {
-    let reqBody = {}; try { reqBody = await req.json(); } catch { reqBody = {}; }
+    let reqBody = {}; try { reqBody = (await req.json()) ?? {}; } catch { reqBody = {}; }
     const { orgId, planId, interval = "month" } = reqBody;
     const extraUsers = Number(reqBody.extraUsers) || 0;
 

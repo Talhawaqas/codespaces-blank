@@ -4,6 +4,7 @@
 // insights payload (computeBusinessInsights). Pure: one row per KPI, plus
 // the period-over-period comparison rows, so a spreadsheet gets exactly
 // the numbers the dashboard shows.
+import { csvCell } from "./csv.js";
 
 const COMPARISON_LABELS = { revenue: "Revenue in period", expenses: "Expenses in period", dealsWon: "Deals won in period", tasksCompleted: "Tasks completed in period" };
 
@@ -17,7 +18,7 @@ export function insightsToRows(insights) {
 
 export function insightsToCsv(insights) {
   const columns = ["section", "metric", "value", "previous", "changePct"];
-  const esc = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const esc = csvCell;
   const meta = `# periodDays=${insights.periodDays ?? ""},generatedAt=${insights.generatedAt ?? ""}`;
   return [meta, columns.join(","), ...insightsToRows(insights).map((r) => columns.map((c) => esc(r[c])).join(","))].join("\n");
 }

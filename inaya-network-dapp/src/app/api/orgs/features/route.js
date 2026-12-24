@@ -32,7 +32,7 @@ export async function GET(req) {
 
 export async function PATCH(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     if (!body.orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes();
     const auth = await requireMembership(req, body.orgId, { requireManage: true });

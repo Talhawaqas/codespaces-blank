@@ -17,7 +17,7 @@ const out = (r, ok = 200) => (r?.error ? json({ error: r.error, ...(r.code ? { c
 async function handle(req, ctx) {
   try {
     const { path = [] } = await ctx.params; const method = req.method; const q = Object.fromEntries(new URL(req.url).searchParams.entries()); let body = {};
-    if (method === "POST") { try { body = await req.json(); } catch { body = {}; } }
+    if (method === "POST") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = q.orgId || body.orgId; if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error }, auth.status);
     const ent = await G.entitled(orgId); if (ent.error) return out(ent);

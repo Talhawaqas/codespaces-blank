@@ -26,7 +26,7 @@
 // `purpose: "saml-request"`).
 
 import { createHash, X509Certificate } from "node:crypto";
-import { getOrgCollections, toObjectId, normalizeEmail, isValidEmail, hashToken, generateToken } from "./orgs.js";
+import { getOrgCollections, toObjectId, normalizeEmail, isValidEmail, hashToken, generateToken, keepSeat } from "./orgs.js";
 import { canManageOrg } from "./orgGates.js";
 import { connectToDatabase } from "./mongodb.js";
 import { discover, verifyIdToken } from "./support/sso.js";
@@ -252,7 +252,10 @@ async function admit({ org, st, email: rawEmail, emailVerified }) {
   const { orgMembers } = await getOrgCollections();
   const m = await orgMembers.findOne({ orgId: st.orgId, email, status: { $in: ["active", "invited", "pending"] } });
   if (!m) fail(403, `You are not a member of ${org.name} yet. Ask an administrator to invite you.`);
-  if (m.status !== "active") await orgMembers.updateOne({ _id: m._id }, { $set: { status: "active", joinedAt: nowIso(), joinedVia: "sso" } });
+  if (m.status !== "active") {
+    await orgMembers.updateOne({ _id: m._id }, { $set: { status: "active", joinedAt: nowIso(), joinedVia: "sso" } });
+    if (!(await keepSeat(st.orgId, email))) fail(403, `${org.name}'s package has no free place for another user. Ask the owner to add a user, then sign in again.`);
+  }
   await logOrgActivity({ orgId: st.orgId, recordType: "SSO", recordId: st.orgId, actorEmail: email, action: "SSO_SIGN_IN", previousState: null, newState: null, metadata: { protocol: c.protocol === "saml" ? "saml" : "oidc" } }).catch(() => {});
   return { email, orgId: String(st.orgId), returnTo: st.returnTo || "/business", base: st.base || appUrl() };
 }

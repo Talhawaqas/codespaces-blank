@@ -6,6 +6,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../lib/orgs.js";
+import { removeMember, changeRole } from "../../../../lib/teamMembers.js";
 import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
@@ -37,3 +38,17 @@ export async function GET(req) {
     return NextResponse.json({ error: "Could not fetch members." }, { status: 500 });
   }
 }
+
+// PATCH { orgId, email, role }  changes a role;  DELETE { orgId, email }  removes a person or cancels an invitation (src/lib/teamMembers.js).
+async function change(req, run) {
+  try {
+    const { orgId, email, role } = (await req.json()) ?? {}; if (!orgId || !email) return NextResponse.json({ error: "orgId and email are required." }, { status: 400 });
+    await ensureOrgIndexes(); const auth = await requireMembership(req, orgId, { requireManage: true }); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const { status, ...r } = await run({ orgId, email, role, membership: auth.membership, actorEmail: auth.session.email }); return NextResponse.json(r, { status: r.error ? status || 400 : 200 });
+  } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
+    console.error(`orgs/members ${req.method} failed:`, err); return NextResponse.json({ error: "Could not save that. Please try again." }, { status: 500 });
+  }
+}
+export const PATCH = (req) => change(req, changeRole);
+export const DELETE = (req) => change(req, removeMember);

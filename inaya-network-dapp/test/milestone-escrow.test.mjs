@@ -175,6 +175,14 @@ test("VALIDATION: a duplicate/replayed release attempt is rejected, never double
   assert.equal(paymentCount, 1, "a replayed release must never create a second payment");
 });
 
+test("release pressed eight times at the same moment, and two milestones at once: one payment each", async () => {
+  const fx = await makeOrgWithPO("at-once"); const me = { orgId: fx.orgId, membership: fx.owner, actorEmail: fx.ownerEmail };
+  const { escrowId } = await createEscrow({ ...me, purchaseOrderId: fx.poId, milestones: [{ description: "M1", amount: 60 }, { description: "M2", amount: 40 }] }); for (const action of ["requestFunding", "fund", "activate"]) await transitionEscrow({ ...me, escrowId, action });
+  for (let i = 0; i < 2; i++) await confirmMilestone({ ...me, escrowId, milestoneIndex: i });
+  const rs = await Promise.all(Array.from({ length: 8 }, (_, i) => releaseMilestonePayment({ ...me, escrowId, milestoneIndex: i % 2 }))); assert.equal(rs.filter((r) => r.paymentId).length, 2);
+  assert.equal(await collections.payments.countDocuments({ relatedEscrowId: escrowId }), 2); const e = await collections.escrows.findOne({ _id: escrowId }); assert.ok(e.milestones.every((m) => m.status === "RELEASED")); assert.equal(e.status, "FULLY_RELEASED");
+});
+
 test("VALIDATION: milestone amounts must be positive -- rejects zero/negative amounts up front", async () => {
   const fx = await makeOrgWithPO("amount-validation");
   const zero = await createEscrow({ orgId: fx.orgId, purchaseOrderId: fx.poId, milestones: [{ description: "M1", amount: 0 }], membership: fx.owner, actorEmail: fx.ownerEmail });

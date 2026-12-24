@@ -7,6 +7,7 @@ import { toObjectId } from "../orgs.js";
 import { engagementCollections } from "../engagement/store.js";
 import { resolveAudience, normalizeRules } from "../engagement/segments.js";
 import { logOrgActivity } from "../org-activity-log.js";
+import { csvCell } from "../csv.js";
 
 async function loadSegment(orgId, segmentId) { const { marketing } = await engagementCollections(); return marketing.findOne({ _id: toObjectId(segmentId), orgId: toObjectId(orgId), kind: "segment" }); }
 
@@ -27,7 +28,7 @@ export async function exportSegment({ orgId, membership, actorEmail, segmentId }
   const seg = await loadSegment(orgId, segmentId); if (!seg) return { error: "Segment not found.", status: 404 };
   const v = normalizeRules(seg.rules || {}); if (v.error) return { error: v.error, status: 400 };
   const a = await resolveAudience(orgId, v.rules, { limit: 50000 });
-  const esc = (s) => { const x = String(s ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+  const esc = csvCell;
   const csv = ["name,email", ...a.recipients.map((r) => `${esc(r.name)},${esc(r.email)}`)].join("\n");
   await logOrgActivity({ orgId: toObjectId(orgId), recordType: "SEGMENT", recordId: seg._id, actorEmail, action: "SEGMENT_EXPORTED", previousState: null, newState: null, metadata: { name: seg.name, rows: a.recipients.length, suppressedExcluded: a.suppressedCount } }).catch(() => {});
   return { csv, filename: `${String(seg.name).replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`, rows: a.recipients.length };
