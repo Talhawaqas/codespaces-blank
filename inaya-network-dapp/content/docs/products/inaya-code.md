@@ -62,6 +62,12 @@ We don't have your key, so we can't reset it. When you start, you save and check
 
 A maintenance fee is added once a year: $12 up to 1 TB, $24 for 5 TB and $48 for 10 TB. 100 GB by the month is paid three months at a time. The total is shown before you order, and nothing is charged automatically. The owner or an admin presses **Get more storage** in Inaya Code. When a plan ends, your code stays and you can still read it. Only new uploads stop.
 
+## Going back after a mistake
+
+If something is overwritten or removed, the owner or an admin can bring it back: open the project, open **Earlier versions**, choose one marked **Good** and press **Go back to this version**. Newer work stays in the list, so you can return to it.
+
+Versions from the last 30 days are kept. In a very busy project some may be removed sooner. They don't count towards your storage. This also means that something you remove from a project can stay in an earlier version for up to 30 days. Deleting the whole project removes every version at once.
+
 ## Deleting a project
 
 Delete a project and it's removed from our storage straight away. Its key disappears from our backups within 14 days, and after that nobody can open any copy that was left behind. Copies on people's own computers stay there.

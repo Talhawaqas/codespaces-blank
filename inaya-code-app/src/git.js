@@ -50,7 +50,7 @@ export async function remoteHelper(url) {
   }
 
   async function push(specs) {
-    const say1 = new Map(); let sent = null; // { pack, basedOn } of an earlier try in this same push
+    const say1 = new Map(); const pause = path.join(dir, `join-later-${project.id}`); let join = Date.now() > Number(await readFile(pause, "utf8").catch(() => 0)); let sent = null; // { pack, basedOn } of an earlier try in this same push
     for (let tries = 0; ; tries++) {
       say1.clear(); const refs = { ...head.manifest.refs }; const want = [];
       for (const { force, src, dst } of specs) {
@@ -66,10 +66,10 @@ export async function remoteHelper(url) {
         if (sent.pack && !ids.has(sent.pack.id)) packs.push(sent.pack); // already there if our save worked but its answer was lost
       }
       const tips = [...new Set(Object.values(refs))]; let whole = null;
-      if (packs.length > MANY && packs.reduce((n, p) => n + p.size, 0) < REPACK_MAX && tips.length && (await complete2(tips))) { say("tidying up: joining many small parts into one"); whole = await sendPack(tips, []); if (whole) packs = [whole]; }
+      const many = packs; if (join && packs.length > MANY && packs.reduce((n, p) => n + p.size, 0) < REPACK_MAX && tips.length && (await complete2(tips))) { say("tidying up: joining many small parts into one"); whole = await sendPack(tips, []); if (whole) packs = [whole]; }
       const branches = Object.keys(refs).filter((r) => r.startsWith("refs/heads/")); let main = head.manifest.head; if (!refs[main]) main = branches.find((b) => b === "refs/heads/main") || branches.find((b) => b === "refs/heads/master") || branches[0] || "";
       try { head = await writeHead(s.call, project.ring, project.id, head, { head: main, refs, packs }); remember(s.status.vaultId, project.id, head); const mine = await have(); for (const p of packs) if (p === sent?.pack || p === whole) mine.add(p.id); await writeFile(listFile(), JSON.stringify([...mine])); return say1; }
-      catch (e) { if (e.code !== "CONFLICT" || tries >= 8) throw e; await new Promise((r) => setTimeout(r, 200 + Math.random() * 600 * (tries + 1))); await load(); }
+      catch (e) { if (e.code === "KEPT_FULL" && whole && many.length <= 400) { join = false; await writeFile(pause, String(Date.now() + 86400_000)); continue; } /* earlier versions are using the room: save without joining */ if (e.code !== "CONFLICT" || tries >= 8) throw e; await new Promise((r) => setTimeout(r, 200 + Math.random() * 600 * (tries + 1))); await load(); }
     }
   }
   const complete2 = async (tips) => { for (const t of tips) if (!(await has(t))) return false; return git(["rev-list", "--objects", "--quiet", "--stdin"], { input: `${tips.join("\n")}\n`, ok: true }); };
