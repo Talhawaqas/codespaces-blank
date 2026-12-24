@@ -123,3 +123,23 @@ test("the AI support agent's hand-over opens a desk ticket (once, even if repeat
   assert.equal(fallback.done, true); assert.equal(fallback.ticketNumber, undefined);
   assert.equal(emails.filter((e) => /\[Inaya support\]/.test(e.subject)).length, 1, "without a desk the team still gets the email");
 });
+
+test("Inaya's desk mailbox also hears about portal tickets, customer answers and late replies; one agent reply sends the customer one email; other desks get no copy", async () => {
+  const { createTicket } = await import("../src/lib/support/tickets.js"); const { addReply } = await import("../src/lib/support/messages.js"); const { notifyStaff } = await import("../src/lib/support/notify.js"); const { getSettings } = await import("../src/lib/support/settings.js");
+  const settings = await getSettings(deskId); const cust = `help-${RUN}-shop@example.com`; const actor = { type: "customer", email: cust };
+  const toOf = (m) => [].concat(m.to).join(","); const desk = () => emails.filter((m) => toOf(m).includes("support@inayanetwork.com")); const theirs = () => emails.filter((m) => toOf(m).includes(cust));
+  emails.length = 0;
+  const { ticket } = await createTicket({ orgId: deskId, settings, actor, requester: { email: cust }, subject: "Till not opening", description: "Customers are waiting at the till.", channel: "AI_CHAT" });
+  assert.equal(desk().length, 1); assert.match(desk()[0].subject, /^\[Support\] New ticket /); assert.match(desk()[0].text, /Customers are waiting at the till\./); assert.match(desk()[0].text, new RegExp(`/business\\?view=support&ticket=${ticket._id}`)); assert.ok(desk()[0].text.includes(cust));
+  emails.length = 0;
+  assert.ok(!(await addReply({ orgId: deskId, settings, ticketId: ticket._id, author: { type: "agent", email: `help-${RUN}-admin@example.com` }, body: "Which till is it?", setStatus: "WAITING_FOR_CUSTOMER" })).error);
+  assert.equal(theirs().length, 1, "one reply, one email"); assert.match(theirs()[0].text, /Which till is it\?/); assert.equal(desk().length, 0, "our own reply is not copied");
+  emails.length = 0;
+  assert.ok(!(await addReply({ orgId: deskId, settings, ticketId: ticket._id, author: actor, body: "The one by the door." })).error);
+  assert.equal(desk().length, 1); assert.match(desk()[0].subject, /Customer replied on /); assert.match(desk()[0].text, /The one by the door\./);
+  emails.length = 0;
+  const late = { orgId: deskId, emails: [`help-${RUN}-admin@example.com`], title: `SLA breached on ${ticket.number}`, body: ticket.subject, ticket, dedupeKey: `late:${RUN}`, severity: "critical", deskMail: true };
+  await notifyStaff(late); await notifyStaff(late); assert.equal(desk().length, 1, "sent once, also after a retry"); assert.match(desk()[0].subject, /^URGENT: /);
+  emails.length = 0;
+  await notifyStaff({ ...late, orgId: memberOrgId, ticket: null, dedupeKey: `other:${RUN}` }); assert.equal(emails.length, 0, "another company's desk sends nothing to our mailbox");
+});

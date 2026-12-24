@@ -26,8 +26,27 @@ export const CUSTOMER_NOTIFICATION_CATEGORY = {
 };
 export const DEFAULT_PREFS = { ticketUpdates: true, productAnnouncements: false, ideaUpdates: true, kbSubscriptions: false, security: true };
 
-/** Notifies members of the organization. `emails` = specific people; null = every owner/admin. Never throws. */
-export async function notifyStaff({ orgId, emails = null, title, body, ticket = null, dedupeKey, severity = "info", type = "support" }) {
+/**
+ * Inaya's own desk only (INAYA_SUPPORT_ORG_ID): an email copy to the support mailbox (INAYA_SUPPORT_NOTIFY_EMAIL), so a ticket
+ * from the portal, the AI chat or email, a customer's answer or a late reply is also seen by someone who isn't in the app.
+ * Other companies' desks keep in-app notices only. Best effort, sent once per dedupeKey.
+ */
+async function mailInayaDesk({ orgId, title, body, ticket, dedupeKey, severity }) {
+  const to = process.env.INAYA_SUPPORT_NOTIFY_EMAIL;
+  if (!process.env.INAYA_SUPPORT_ORG_ID || String(orgId) !== process.env.INAYA_SUPPORT_ORG_ID || !isEmailish(to)) return { sent: false, reason: "not_inaya_desk" };
+  const { supportCustomerNotifications } = await getSupportCollections();
+  const at = nowIso();
+  const mark = { orgId: toObjectId(orgId), portalUserId: null, email: `desk:${normEmail(to)}`, type: "desk_copy", ticketId: ticket?._id || null, title: String(title).slice(0, 200), body: "", dedupeKey: `desk:${dedupeKey}`, readAt: at, createdAt: at };
+  try { await supportCustomerNotifications.insertOne(mark); } catch (err) { if (err?.code === 11000) return { sent: false, reason: "duplicate" }; throw err; }
+  const urgent = severity === "critical" || ticket?.priority === "URGENT";
+  const from = ticket?.requester?.email ? `From: ${ticket.requester.email}\nTitle: ${ticket.subject}\n\n` : "";
+  const mail = emailBody({ heading: title, message: `${from}${String(body || "").slice(0, 2000)}`, linkUrl: `${APP_URL()}/business?view=support${ticket ? `&ticket=${ticket._id}` : ""}`, linkLabel: "Open it in the support desk", footer: "Answer in the support desk, so the customer's request stays complete." });
+  return sendEmail({ to, subject: `${urgent ? "URGENT: " : ""}[Support] ${title}`.slice(0, 220), html: mail.html, text: mail.text });
+}
+
+/** Notifies members of the organization. `emails` = specific people; null = every owner/admin. `deskMail` = also email Inaya's own support mailbox. Never throws. */
+export async function notifyStaff({ orgId, emails = null, title, body, ticket = null, dedupeKey, severity = "info", type = "support", deskMail = false }) {
+  if (deskMail) await mailInayaDesk({ orgId, title, body: typeof deskMail === "string" ? deskMail : body, ticket, dedupeKey, severity }).catch((err) => console.error("support desk email failed (non-fatal):", err?.message));
   try {
     let targets = emails;
     if (!targets) {

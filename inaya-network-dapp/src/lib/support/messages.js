@@ -69,14 +69,14 @@ export async function addReply({ orgId, settings, ticketId, author, body, setSta
     else if (ticket.status === "WAITING_FOR_CUSTOMER") { const r = await transition({ orgId, settings, ticketId, to: "OPEN", actor: { type: "customer", email: author.email }, reason: "Customer replied" }); if (!r.error) ticket = r.ticket; }
   } else {
     if (ticket.status === "NEW") { const r = await transition({ orgId, settings, ticketId, to: "OPEN", actor: { type: author.type, email: author.email }, reason: "First reply" }); if (!r.error) ticket = r.ticket; }
-    if (setStatus && setStatus !== ticket.status) { const r = await transition({ orgId, settings, ticketId, to: setStatus, actor: { type: author.type, email: author.email }, reason: "Set with reply" }); if (r.error) return { ...r, message: messageOut(msg), ticket }; ticket = r.ticket; }
+    if (setStatus && setStatus !== ticket.status) { const r = await transition({ orgId, settings, ticketId, to: setStatus, actor: { type: author.type, email: author.email }, reason: "Set with reply", withReply: true }); if (r.error) return { ...r, message: messageOut(msg), ticket }; ticket = r.ticket; }
   }
 
   await audit({ orgId, ticketId: ticket._id, action: isCustomer ? "TICKET_CUSTOMER_REPLIED" : "TICKET_REPLIED", actorEmail: author.email, metadata: { number: ticket.number, via: viaEmail ? "email" : author.type, ai: !!aiGenerated, firstResponse: !isCustomer && !ticket0.firstResponseAt } });
   await emit({ orgId, type: isCustomer ? "ticket.customer_replied" : "ticket.replied", ticket, actor: author.email, data: { messageId: String(msg._id), via: viaEmail ? "email" : author.type }, customerVisible: false });
 
   if (isCustomer) {
-    await notifyStaff({ orgId, emails: ticket.assigneeEmail ? [ticket.assigneeEmail] : null, title: `Customer replied on ${ticket.number}`, body: text.slice(0, 200), ticket, dedupeKey: `support:custreply:${msg._id}` });
+    await notifyStaff({ orgId, emails: ticket.assigneeEmail ? [ticket.assigneeEmail] : null, title: `Customer replied on ${ticket.number}`, body: text.slice(0, 200), ticket, dedupeKey: `support:custreply:${msg._id}`, deskMail: text });
   } else if (!ticket.requester?.unverified) {
     const inReplyTo = await lastHeaderId({ ...ticket, _id: ticket._id });
     const headers = { "Message-ID": msg.messageIdHeader, ...(inReplyTo && inReplyTo !== msg.messageIdHeader ? { "In-Reply-To": inReplyTo, References: inReplyTo } : {}) };
