@@ -10,6 +10,8 @@
 //   codeCount:<repoId>      the running number per project;  codeRoom:<orgId>  how much text a company has stored
 // repos[].people = { <memberId>: "read" | "write" } (missing = everybody writes);  repos[].guards = ids of its protected branches
 import { signingOn } from "./trustServer.js";
+import { checksFor, jobFiles } from "./runServer.js";
+import { openRunnerRow } from "./runnerProof.js";
 import { clean, fits, hashOf, readIt } from "./statements.js";
 
 export const reviewsOn = () => signingOn() && process.env.INAYA_CODE_REVIEWS === "on";
@@ -31,13 +33,13 @@ export async function branchesOf(c, r) { if (!r.guards?.length) return undefined
 export function guardsKnown(c, r) { if (!r.guards?.length) return; const g = c.body.guards; if (!Array.isArray(g)) c.no(409, "This project has protected branches. Update the Inaya Code app to save here.", "UPDATE_APP"); if ([...g].sort().join() !== [...r.guards].sort().join()) c.no(409, "Someone changed the protected branches. Try again.", "CONFLICT"); }
 
 /** Signing keys as the managers signed them: memberId -> { pub, manager }. */
-function keysOf(c) {
+export function keysOf(c) {
   const t = c.vault.trust || c.no(409, "Open Inaya Code as the owner or an admin first, so the signing keys are set up.", "NO_TRUST"); const boss = new Map(JSON.parse(t.chain.at(-1).body).list); const out = new Map();
   for (const [id, pub, left] of JSON.parse(t.people.body).list) if (!left) out.set(id, { pub, manager: boss.get(id) === pub }); return out;
 }
 async function said(c, kind, s, r) { const o = (await readIt(kind, s, { vaultId: c.vault.vaultId, repoId: r.id })) || c.no(400, "The signature is not valid.", "BAD_SIGNATURE"); return o; }
 /** ...and it is from the person who is signed in, with the key the managers have on their list. */
-async function saidByMe(c, kind, s, r, keys) { const o = await said(c, kind, s, r); const k = keys.get(c.me); if (o.by !== c.me || k?.pub !== s.by) c.no(403, "Your signing key isn't confirmed yet. Ask the owner or an admin to open Inaya Code and confirm it.", "KEY_NOT_CONFIRMED"); if (Math.abs(+new Date(o.at) - +c.d.now()) > 15 * 60_000) c.no(400, "The clock on this device is wrong. Set it and try again.", "CLOCK"); return o; }
+export async function saidByMe(c, kind, s, r, keys) { const o = await said(c, kind, s, r); const k = keys.get(c.me); if (o.by !== c.me || k?.pub !== s.by) c.no(403, "Your signing key isn't confirmed yet. Ask the owner or an admin to open Inaya Code and confirm it.", "KEY_NOT_CONFIRMED"); if (Math.abs(+new Date(o.at) - +c.d.now()) > 15 * 60_000) c.no(400, "The clock on this device is wrong. Set it and try again.", "CLOCK"); return o; }
 const branch = async (c, r, id) => ((r.guards || []).includes(id) && (await c.d.items.findOne({ _id: `codeBranch:${id}`, kind: "codeBranch" }))) || c.no(404, "This branch is not protected.", "NOT_FOUND");
 const setGuards = (c, r, op) => c.change(op, { "code.vault.repos.id": r.id });
 
@@ -98,7 +100,7 @@ export const collabActions = {
     if (m.emergency) { if (c.member.role !== "owner" || !p.emergency) c.no(403, "Only the owner can do this, and only if the branch rules allow it."); reason = sealed(c, c.body.reason, 6000); }
     else {
       if (blocked) c.no(403, "Someone asked for changes. They need to look again first.", "CHANGES_REQUESTED"); if (good.size < p.need) c.no(403, `This needs ${p.need} approval${p.need === 1 ? "" : "s"} of exactly this version. It has ${good.size}.`, "NEEDS_APPROVAL");
-      const passed = new Set(); for (const s of it.checks || []) { const o = await readIt("check", s, { vaultId: c.vault.vaultId, repoId: r.id }); if (o?.ok && o.commit === m.to && (await c.d.checkKey?.(c, r, o, s.by))) passed.add(o.check); } if (p.checks.some((x) => !passed.has(x))) c.no(403, "A required check hasn't passed for this version.", "NEEDS_CHECK");
+      const passed = new Set(); for (const x of p.checks.length ? await checksFor(c, r, m.to) : []) { const o = await readIt("check", x.result, { vaultId: c.vault.vaultId, repoId: r.id }); const k = await openRunnerRow(c, r, x.runner); if (o?.ok && o.commit === m.to && k?.kind === "build" && k.sign === x.result.by && k.id === o.runner) passed.add(o.check); } if (p.checks.some((x) => !passed.has(x))) c.no(403, "A required check hasn't passed for this version.", "NEEDS_CHECK");
     }
     const u = await c.d.items.updateOne({ _id: b._id, kind: "codeBranch", gen: b.gen, "policy.sig": b.policy.sig, "move.sig": b.move.sig }, { $set: { gen: m.gen, sealed: sealed(c, c.body.sealed, 2000), move: clean(c.body.move), approvals: [...good.values()].map(clean), ...(reason ? { reason } : {}), movedAt: c.now } }); if (!u.matchedCount) c.no(409, "The branch moved meanwhile. Update the review and ask again.", "CONFLICT");
     await c.d.items.updateOne({ _id: it._id }, { $set: { state: "merged", merged: { gen: m.gen, by: c.me, at: c.now, ...(m.emergency ? { emergency: true } : {}) }, updatedAt: c.now }, $inc: { rev: 1 } }); await c.log(m.emergency ? "code.private.branch_emergency" : "code.private.branch_merged", { project: r.id, branch: b.id, gen: m.gen, review: it.n, approvals: good.size }); tell(c, [it.by, ...(m.emergency ? [...keys].filter(([, k]) => k.manager).map(([id]) => id) : [])], m.emergency ? "emergency" : "merged"); return { gen: m.gen };
@@ -109,7 +111,7 @@ export const collabActions = {
     on(c); const r = c.repo(); const type = c.body.type === "issue" ? "issue" : "review"; const before = Number(c.body.before) || Infinity; const q = { kind: "codeItem", repoId: r.id, type, ...(before < Infinity ? { n: { $lt: before } } : {}), ...(c.body.open ? { state: { $in: OPEN[type] } } : {}) };
     const l = await c.d.items.find(q).sort({ n: -1 }).limit(100).toArray(); return { items: await Promise.all(l.map(async (x) => view(x.type === "review" && x.state !== "closed" && x.state !== "merged" ? await settle(c, r, x) : x))), more: l.length === 100 };
   },
-  async "item.get"(c) { on(c); const r = c.repo(); const it = await settle(c, r, await item(c, r)); const notes = await c.d.items.find({ kind: "codeNote", item: it.id }).sort({ at: 1 }).limit(MAX_NOTES).toArray(); return { item: { ...view(it), ...(it.merged ? { merged: it.merged } : {}), checks: it.checks || [] }, notes: notes.map(({ id, by, at, sealed: s, objects, editedAt, gone }) => ({ id, by, at, ...(gone ? { gone: true } : { sealed: s, objects: objects || [] }), ...(editedAt ? { editedAt } : {}) })) }; },
+  async "item.get"(c) { on(c); const r = c.repo(); const it = await settle(c, r, await item(c, r)); const notes = await c.d.items.find({ kind: "codeNote", item: it.id }).sort({ at: 1 }).limit(MAX_NOTES).toArray(); return { item: { ...view(it), ...(it.merged ? { merged: it.merged } : {}), checks: it.type === "review" ? await checksFor(c, r, it.review.to) : [] }, notes: notes.map(({ id, by, at, sealed: s, objects, editedAt, gone }) => ({ id, by, at, ...(gone ? { gone: true } : { sealed: s, objects: objects || [] }), ...(editedAt ? { editedAt } : {}) })) }; },
   async "item.create"(c) {
     on(c); const r = c.repo(true); const id = id32(c, c.body.id, "item"); const type = STATES[c.body.type] ? c.body.type : c.no(400, "Unknown item."); const s = sealed(c, c.body.sealed); const review = type === "review" ? await result(c, r, c.body.review) : undefined; const assignees = await people(c, r, c.body.assignees || []); const objects = await files(c, r, c.body.objects);
     if ((await c.d.items.countDocuments({ kind: "codeItem", repoId: r.id })) >= MAX_ITEMS) c.no(409, `A project can hold ${MAX_ITEMS} reviews and issues.`); if (await c.d.items.findOne({ kind: "codeItem", id })) c.no(409, "Try again.", "CONFLICT"); await room(c, s.length + 500);
@@ -142,6 +144,6 @@ async function note(c) { const r = c.repo(); const x = (await c.d.items.findOne(
 async function result(c, r, x) { const b = await branch(c, r, id32(c, x?.branchId, "branch")); const last = JSON.parse(b.move.body); const p = JSON.parse(b.policy.body); if (!ALIAS.test(x.to || "")) c.no(400, "Unknown version."); if (x.from !== last.to || x.v !== p.v || x.prev !== (await hashOf(b.move))) c.no(409, "The branch moved meanwhile. Try again.", "CONFLICT"); if (x.to === x.from) c.no(400, "There is nothing to merge."); return { branchId: b.id, from: x.from, to: x.to, v: x.v, prev: x.prev, at: c.now }; }
 
 /** Files attached to reviews and issues. The daily clean-up must not take them for leftovers. */
-export async function attached(d, repoId) { if (!d.items) return []; const l = await d.items.find({ kind: { $in: ["codeItem", "codeNote"] }, repoId, "objects.0": { $exists: true } }).toArray(); return l.flatMap((x) => x.objects || []); }
+export async function attached(d, repoId) { if (!d.items) return []; const builds = await jobFiles(d, repoId); const l = await d.items.find({ kind: { $in: ["codeItem", "codeNote"] }, repoId, "objects.0": { $exists: true } }).toArray(); return [...builds, ...l.flatMap((x) => x.objects || [])]; }
 /** A deleted project takes everything about it along. */
-export async function forgetRepo(d, orgId, repoId) { if (!d.items) return; const l = await d.items.find({ kind: { $in: ["codeItem", "codeNote"] }, repoId }).toArray(); const bytes = l.reduce((n, x) => n + (x.sealed?.length || 0) + (x.kind === "codeItem" ? 500 : 300), 0); await d.items.deleteMany({ kind: { $in: ["codeItem", "codeNote", "codeBranch", "codeBranchOff", "codeCount"] }, repoId }); if (bytes) await d.items.updateOne({ _id: `codeRoom:${orgId}` }, { $inc: { bytes: -bytes } }); }
+export async function forgetRepo(d, orgId, repoId) { if (!d.items) return; const l = await d.items.find({ kind: { $in: ["codeItem", "codeNote"] }, repoId }).toArray(); const bytes = l.reduce((n, x) => n + (x.sealed?.length || 0) + (x.kind === "codeItem" ? 500 : 300), 0); await d.items.deleteMany({ kind: { $in: ["codeItem", "codeNote", "codeBranch", "codeBranchOff", "codeCount", "codeRules", "codeRunner", "codeRunnerOff", "codeSecret", "codeJob"] }, repoId }); if (bytes) await d.items.updateOne({ _id: `codeRoom:${orgId}` }, { $inc: { bytes: -bytes } }); }

@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import readline from "node:readline";
 import { getObject, putObject, readHead, writeHead } from "./client.js";
+import { PIPELINE_FILE, openRules, startJobs } from "./pipeline.js";
 import { findProject, parseUrl, remember, seen, session } from "./store.js";
 
 const say = (t) => process.stderr.write(`inaya: ${t}\n`);
@@ -86,6 +87,12 @@ export async function remoteHelper(url) {
       catch (e) { if (e.code === "KEPT_FULL" && whole && many.length <= 400) { join = false; await writeFile(pause, String(Date.now() + 86400_000)); continue; } /* earlier versions are using the room: save without joining */ if (e.code !== "CONFLICT" || tries >= 8) throw e; await new Promise((r) => setTimeout(r, 200 + Math.random() * 600 * (tries + 1))); await load(); }
     }
   }
+  /** The approved pipeline file may ask for work after a push. A problem here never stops the push: the code is already saved. */
+  async function start(specs, answers) {
+    if (!s.status.runners || !s.me) return; for (const { src, dst } of specs) if (src && dst.startsWith("refs/heads/") && answers.get(dst)?.startsWith("ok") && !head.branches.some((b) => b.ref === dst)) try {
+      const oid = (await git(["rev-parse", "--verify", src])).trim(); const text = await git(["cat-file", "blob", `${oid}:${PIPELINE_FILE}`]).catch(() => null); if (!text) continue; const p = await s.call("pipe.get", { repoId: project.id }); const rules = await openRules(project.ring, project.id, p.rules, s.trust); if (!rules.v) continue; const title = (await git(["log", "-1", "--format=%s", oid])).trim(); const r = await startJobs(s.call, project.ring, project.id, { text, oid, ref: dst, trigger: "push", title }, rules, s.me); if (r.jobs?.length) say(`started ${r.jobs.length} task${r.jobs.length === 1 ? "" : "s"} for ${dst.slice(11)}. See: inaya-code builds ${project.name}`); else if (r.skipped === "not_approved") say(`nothing was started: this version's ${PIPELINE_FILE} isn't approved yet. An admin can approve it on the website`);
+    } catch (e) { say(`the code is saved, but no build was started: ${e.message}`); }
+  }
   const complete2 = async (tips) => { for (const t of tips) if (!(await has(t))) return false; return git(["rev-list", "--objects", "--quiet", "--stdin"], { input: `${tips.join("\n")}\n`, ok: true }); };
 
   /** Big files (Git LFS) go through this program too. Set per project folder, never for the whole computer. */
@@ -105,7 +112,7 @@ export async function remoteHelper(url) {
     else if (line === "") {
       if (!batch.length) break; const work = batch; batch = [];
       if (work[0].startsWith("fetch ")) { await fetchAll([...new Set(work.map((l) => l.split(" ")[1]))]); out("\n"); }
-      else { const specs = work.map((l) => { const m = l.slice(5).match(/^(\+?)([^:]*):(.+)$/); return { force: !!m[1], src: m[2], dst: m[3] }; }); let r; try { r = await push(specs); } catch (e) { r = new Map(specs.map((x) => [x.dst, `error ${x.dst} ${e.message.replace(/\s+/g, " ")}`])); } out(`${[...r.values()].join("\n")}\n\n`); }
+      else { const specs = work.map((l) => { const m = l.slice(5).match(/^(\+?)([^:]*):(.+)$/); return { force: !!m[1], src: m[2], dst: m[3] }; }); let r; try { r = await push(specs); await start(specs, r); } catch (e) { r = new Map(specs.map((x) => [x.dst, `error ${x.dst} ${e.message.replace(/\s+/g, " ")}`])); } out(`${[...r.values()].join("\n")}\n\n`); }
     }
   }
 }

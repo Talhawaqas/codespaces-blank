@@ -22,7 +22,7 @@ function matches(d, q, hit = {}) {
 }
 function set(d, p, fn, hit) { const ks = p.split(".").map((k) => (k === "$" ? hit.i : k)); let o = d; for (const k of ks.slice(0, -1)) o = o[k] ??= {}; o[ks.at(-1)] = fn(o[ks.at(-1)]); }
 export function memory(rows = [], unique) {
-  const cur = (list) => ({ sort: (o) => { const [[k, way]] = Object.entries(o || { _: -1 }); return cur(k === "_" || k === "createdAt" ? [...list].reverse() : [...list].sort((a, b) => (a[k] < b[k] ? -way : a[k] > b[k] ? way : 0))); }, limit: (n) => cur(n ? list.slice(0, n) : list), toArray: async () => clone(list) });
+  const cur = (list) => ({ sort: (o) => { const [[k, way]] = Object.entries(o || { _: -1 }); return cur(k === "_" || (k === "createdAt" && way < 0) ? [...list].reverse() : [...list].sort((a, b) => (a[k] < b[k] ? -way : a[k] > b[k] ? way : 0))); }, limit: (n) => cur(n ? list.slice(0, n) : list), toArray: async () => clone(list) });
   const insertOne = async (r) => { const x = { _id: randomBytes(12).toString("hex"), ...clone(r) }; if (rows.some((y) => same(y._id, x._id))) throw new Error("E11000 duplicate _id"); if (unique && rows.some((y) => (y[unique] ?? null) === (x[unique] ?? null))) throw new Error(`E11000 duplicate ${unique}`); /* the live database has this index */ rows.push(x); return { insertedId: x._id }; };
   return { rows, findOne: async (q) => clone(rows.find((r) => matches(r, q))) ?? null, find: (q) => cur(rows.filter((r) => matches(r, q))), countDocuments: async (q) => rows.filter((r) => matches(r, q)).length,
     insertOne, deleteOne: async (q) => { const i = rows.findIndex((r) => matches(r, q)); if (i >= 0) rows.splice(i, 1); }, deleteMany: async (q) => { for (let i = rows.length; i--;) if (matches(rows[i], q)) rows.splice(i, 1); },

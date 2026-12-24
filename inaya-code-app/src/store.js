@@ -10,8 +10,8 @@ import { mySigner, verifyTrust } from "./trust.js";
 
 export const home = () => process.env.INAYA_CODE_HOME || path.join(os.homedir(), ".inaya-code");
 export const SERVER = "https://www.inayanetwork.com";
-function read(name) { try { return JSON.parse(readFileSync(path.join(home(), name), "utf8")); } catch (e) { if (e.code === "ENOENT") return null; throw new PrivateError(`${path.join(home(), name)} can't be read. ${e.message}`); } }
-function write(name, obj) {
+export function read(name) { try { return JSON.parse(readFileSync(path.join(home(), name), "utf8")); } catch (e) { if (e.code === "ENOENT") return null; throw new PrivateError(`${path.join(home(), name)} can't be read. ${e.message}`); } }
+export function write(name, obj) {
   const f = path.join(home(), name); mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 }); if (process.platform !== "win32") chmodSync(home(), 0o700);
   const t = `${f}.${randomBytes(4).toString("hex")}.tmp`; writeFileSync(t, JSON.stringify(obj, null, 1), { mode: 0o600 }); renameSync(t, f);
 }
