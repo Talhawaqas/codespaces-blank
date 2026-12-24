@@ -187,6 +187,19 @@ function PaymentDetails() {
   );
 }
 
+/** Sets up and tests the two storage spaces of Inaya Code with a throwaway file. */
+function CodeStorage() {
+  const [results, setResults] = useState(null); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  async function run() { setBusy(true); setError(""); setResults(null); try { const r = await fetch("/api/admin/code-storage", { method: "POST" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Failed."); setResults(d.results); } catch (e) { setError(e.message); } finally { setBusy(false); } }
+  return (
+    <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 mb-6">
+      <div className="flex flex-wrap items-center gap-3 justify-between"><p className="text-white text-sm font-bold">Inaya Code storage spaces</p><button disabled={busy} onClick={run} className="px-3 py-2 min-h-[40px] rounded border border-white/10 text-white text-[12px] disabled:opacity-50">{busy ? "Testing..." : "Set up and test"}</button></div>
+      {error && <p className="text-rose-300 text-xs mt-2" role="alert">{error}</p>}
+      {results?.map((x) => <div key={x.kind} className="mt-3 text-[12px]" role="status"><p className="text-white font-bold">{x.kind === "dapp" ? "dApp (IPFS)" : "Business (private)"}: {x.ok ? "ready" : "not ready"}</p><ul className="text-[#94a3b8]">{x.steps.map((s) => <li key={s.name}>{s.ok ? "✓" : "✗"} {s.name}{s.note ? `. ${s.note}` : ""}</li>)}</ul></div>)}
+    </div>
+  );
+}
+
 /** Inaya Code storage, ordered by companies and on the dApp. Hidden until there is an order. */
 function CodeOrders() {
   const [orders, setOrders] = useState([]); const [refs, setRefs] = useState({}); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState("");
@@ -280,6 +293,7 @@ export default function BillingRequestsAdminPage() {
         </p>
         <PaymentDetails />
         <CodeOrders />
+        <CodeStorage />
         {loadError && <p className="text-red-400 text-sm mb-4">{loadError}</p>}
         <p className="text-white text-sm font-bold mb-2">{pending.length} waiting for payment</p>
         <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 overflow-x-auto">

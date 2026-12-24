@@ -6,7 +6,9 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/p
 import { dirname, join } from "node:path";
 
 export function storeConfig(env = process.env) {
-  if (env.INAYA_CODE_S3_BUCKET && env.INAYA_CODE_S3_ACCESS_KEY && env.INAYA_CODE_S3_SECRET_KEY) return { kind: "s3", bucket: env.INAYA_CODE_S3_BUCKET, accessKeyId: env.INAYA_CODE_S3_ACCESS_KEY, secretAccessKey: env.INAYA_CODE_S3_SECRET_KEY, endpoint: env.INAYA_CODE_S3_ENDPOINT || "https://s3.filebase.io" };
+  // Filebase has one key pair per account, so without its own keys the saved Filebase ones are used. The bucket is always named here.
+  const key = env.INAYA_CODE_S3_ACCESS_KEY || env.FILEBASE_ACCESS_KEY; const secret = env.INAYA_CODE_S3_SECRET_KEY || env.FILEBASE_SECRET_KEY;
+  if (env.INAYA_CODE_S3_BUCKET && key && secret) return { kind: "s3", bucket: env.INAYA_CODE_S3_BUCKET, accessKeyId: key, secretAccessKey: secret, endpoint: env.INAYA_CODE_S3_ENDPOINT || "https://s3.filebase.io" };
   // A plain folder, for tests and for trying it locally. Never on the live site.
   if (env.INAYA_CODE_PRIVATE_DIR && env.VERCEL !== "1") return { kind: "folder", root: env.INAYA_CODE_PRIVATE_DIR, baseUrl: env.INAYA_CODE_PRIVATE_URL || "http://localhost:3000" };
   return null;
@@ -15,7 +17,7 @@ export function storeConfig(env = process.env) {
  *  Anyone who has an address can fetch the file, so only encrypted data goes here and each project's key part never does. */
 export function ipfsStoreConfig(env = process.env) {
   const key = env.INAYA_CODE_IPFS_ACCESS_KEY || env.FILEBASE_ACCESS_KEY; const secret = env.INAYA_CODE_IPFS_SECRET_KEY || env.FILEBASE_SECRET_KEY;
-  if (env.INAYA_CODE_IPFS_BUCKET && key && secret) return { kind: "s3", bucket: env.INAYA_CODE_IPFS_BUCKET, accessKeyId: key, secretAccessKey: secret, endpoint: "https://s3.filebase.io" };
+  if (env.INAYA_CODE_IPFS_BUCKET && key && secret) return { kind: "s3", bucket: env.INAYA_CODE_IPFS_BUCKET, accessKeyId: key, secretAccessKey: secret, endpoint: env.INAYA_CODE_IPFS_ENDPOINT || "https://s3.filebase.io" };
   const c = storeConfig(env); return c?.kind === "folder" ? c : null; // never the Business bucket
 }
 const cached = new Map();
