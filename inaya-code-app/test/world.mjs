@@ -1,0 +1,49 @@
+// A small Inaya server for tests: the website's REAL private-mode service and folder store over HTTP. Collections are
+// in memory, or a real MongoDB when `db` is given. Everything the server ever receives or stores is kept for inspection.
+import http from "node:http";
+import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import os from "node:os";
+import path from "node:path";
+const site = new URL("../../inaya-network-dapp/src/lib/code/private/", import.meta.url);
+export const { handlePrivate, tokenAuth, Refused, sweepPrivate } = await import(new URL("server.js", site)); const { folderStore } = await import(new URL("store.js", site));
+
+/* in-memory collections: only the operators the service uses */
+const clone = (x) => (x === undefined ? x : structuredClone(x)); const same = (a, b) => String(a) === String(b);
+const get = (o, p) => p.split(".").reduce((v, k) => (Array.isArray(v) && !/^\d+$/.test(k) ? v.flatMap((x) => (x?.[k] === undefined ? [] : [x[k]])) : v?.[k]), o);
+function matches(d, q, hit = {}) {
+  return Object.entries(q).every(([k, c]) => {
+    if (k === "$expr") { const v = (e) => (typeof e === "string" && e[0] === "$" ? get(d, e.slice(1)) : e?.$add ? e.$add.reduce((n, x) => n + v(x), 0) : e?.$ifNull ? v(e.$ifNull[0]) ?? e.$ifNull[1] : e); return v(c.$lte[0]) <= v(c.$lte[1]); }
+    const val = get(d, k); const parent = k.split(".").slice(0, -1).join("."); const arr = parent && get(d, parent);
+    if (c?.$elemMatch) { const i = (val || []).findIndex((x) => matches(x, c.$elemMatch)); hit.i = i; return i >= 0; }
+    if (c && typeof c === "object" && Object.keys(c)[0]?.startsWith("$")) return Object.entries(c).every(([op, x]) => (op === "$exists" ? (val !== undefined && !(Array.isArray(val) && !val.length && Array.isArray(arr))) === x : op === "$gt" ? val > x : op === "$ne" ? val !== x : false));
+    if (Array.isArray(arr)) { hit.i = arr.findIndex((x) => same(x[k.split(".").at(-1)], c)); return hit.i >= 0; } return c === null ? val == null : same(val, c) && val !== undefined;
+  });
+}
+function set(d, p, fn, hit) { const ks = p.split(".").map((k) => (k === "$" ? hit.i : k)); let o = d; for (const k of ks.slice(0, -1)) o = o[k] ??= {}; o[ks.at(-1)] = fn(o[ks.at(-1)]); }
+export function memory(rows = []) {
+  const cur = (list) => ({ sort: () => cur([...list].reverse()), limit: () => cur(list), toArray: async () => clone(list) });
+  return { rows, findOne: async (q) => clone(rows.find((r) => matches(r, q))) ?? null, find: (q) => cur(rows.filter((r) => matches(r, q))), countDocuments: async (q) => rows.filter((r) => matches(r, q)).length,
+    insertOne: async (r) => { const x = { _id: randomBytes(12).toString("hex"), ...clone(r) }; rows.push(x); return { insertedId: x._id }; },
+    updateOne: async (q, u) => { const hit = {}; const r = rows.find((x) => matches(x, q, hit)); if (!r) return { matchedCount: 0 }; for (const [k, v] of Object.entries(u.$set || {})) set(r, k, () => clone(v), hit); for (const [k, v] of Object.entries(u.$inc || {})) set(r, k, (n) => (n || 0) + v, hit); for (const [k, v] of Object.entries(u.$push || {})) set(r, k, (a) => [...(a || []), clone(v)], hit); return { matchedCount: 1 }; } };
+}
+
+export async function world({ db } = {}) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "inaya-code-server-")); const heard = []; const audit = []; let store; let hooks = {};
+  const server = http.createServer(async (req, res) => {
+    const chunks = []; for await (const c of req) chunks.push(c); const body = Buffer.concat(chunks); const u = new URL(req.url, "http://x"); heard.push(Buffer.from(`${req.method} ${req.url} ${JSON.stringify(req.headers)}\n`), body);
+    if (u.pathname.endsWith("/blob")) { if (hooks.blob?.(req) === "fail") { res.writeHead(500).end(); return; } const r = await store.serve(req.method, u.searchParams, body); res.writeHead(r.status, { "Access-Control-Allow-Origin": "*" }).end(r.body || ""); return; }
+    const reply = (s, o) => res.writeHead(s, { "Content-Type": "application/json" }).end(JSON.stringify(o));
+    try { const b = JSON.parse(body); const auth = await tokenAuth(req.headers.authorization?.slice(7), deps); if (!auth) return reply(401, { error: "This access code has expired or was removed.", code: "BAD_TOKEN" }); await hooks.before?.(b); let out = await handlePrivate(auth, b, deps); if (hooks.after) out = await hooks.after(b, out); if (out === "drop") return req.socket.destroy(); reply(200, out); }
+    catch (e) { if (!(e instanceof Refused)) console.error("test server:", e); reply(e.status || 500, { error: e.message, code: e.code }); }
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r)); const url = `http://127.0.0.1:${server.address().port}`; store = folderStore(dir, url);
+  const c = db || { orgs: memory(), orgMembers: memory(), apiKeys: memory(), toObjectId: (x) => String(x) };
+  const deps = { ...c, store, now: () => new Date(world.now || Date.now()), log: async (e) => audit.push(e) };
+  const { insertedId: orgId } = await c.orgs.insertOne({ name: "Acme Software Ltd" }); const person = async (email, role = "member") => { const r = { orgId, email, role, status: "active" }; const { insertedId } = await c.orgMembers.insertOne(r); return { ...r, _id: insertedId }; };
+  /** What the website does for a signed-in person: the same service without an access code. */
+  const web = (m) => async (action, body = {}) => { const b = { ...body, action }; heard.push(Buffer.from(JSON.stringify(b))); const fresh = await c.orgMembers.findOne({ _id: m._id }); if (fresh.status !== "active") throw new Error("not a member"); return handlePrivate({ orgId: String(orgId), membership: fresh, email: m.email }, JSON.parse(JSON.stringify(b)), deps); };
+  const files = () => readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => statSync(f).isFile());
+  return { url, dir, heard, audit, deps, orgId, person, web, files, hook: (h) => { hooks = h; }, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
+    everything: async () => Buffer.concat([...heard, ...files().map((f) => readFileSync(f)), Buffer.from(JSON.stringify([await c.orgs.find({ _id: orgId }).toArray(), await c.orgMembers.find({ orgId }).toArray(), await c.apiKeys.find({ orgId }).toArray(), audit]))]) };
+}

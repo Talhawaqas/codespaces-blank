@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'" />
+<title>Inaya Code</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header>
+  <img src="build/icon.png" alt="" width="36" height="36" />
+  <div><h1>Inaya Code</h1><p class="muted">Your code is encrypted on this computer before it is sent.</p></div>
+  <span id="version" class="muted small"></span>
+</header>
+<main>
+  <div id="message" class="message" role="status" hidden></div>
+  <section id="noGit" class="card" hidden>
+    <h2>One thing to install first</h2>
+    <p>Inaya Code needs Git, a free program that keeps track of versions. Install it, then open Inaya Code again.</p>
+    <p><a href="https://git-scm.com/downloads" target="_blank" rel="noreferrer">Download Git</a></p>
+  </section>
+
+  <section id="connect" class="card" hidden>
+    <h2>Connect this computer</h2>
+    <ol class="muted">
+      <li>On the website, open Business Workspace, then Inaya Code, and press "Create an access code".</li>
+      <li>Paste the code below and choose the backup file you saved when you set up Inaya Code.</li>
+    </ol>
+    <div class="grid">
+      <label class="wide"><span>Access code</span><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="inc_..." /></label>
+      <div><label><span>Your backup file</span></label><button id="chooseBackup" class="secondary">Choose file</button> <span id="backupName" class="muted small"></span></div>
+      <label><span>Backup password</span><input id="password" type="password" autocomplete="off" /></label>
+    </div>
+    <div class="buttons"><button id="doConnect">Connect</button><button id="cancelConnect" class="secondary" hidden>Cancel</button></div>
+    <p class="note small">The backup file and password are opened on this computer only. They are never sent to Inaya.</p>
+  </section>
+
+  <section id="projectsCard" class="card" hidden>
+    <div class="row"><h2><span id="companyName"></span></h2><div class="buttons"><select id="companies" aria-label="Company" hidden></select><button id="refresh" class="secondary">Refresh</button></div></div>
+    <p id="storage" class="muted small"></p><progress id="storageBar" aria-label="Code storage used" max="100" value="0"></progress>
+    <div id="projects"></div>
+    <div id="addBox" class="here" hidden>
+      <b>Add code from this computer</b>
+      <p class="muted small">Choose a folder. It becomes a new encrypted project. If the folder already uses Git, its whole history comes along.</p>
+      <div class="buttons"><button id="chooseFolder" class="secondary">Choose folder</button><input id="newName" aria-label="Project name" placeholder="Project name" hidden /><button id="addFolder" hidden>Add project</button></div>
+    </div>
+  </section>
+
+  <section id="more" class="card" hidden>
+    <h2>More</h2>
+    <div class="buttons"><button id="terminal" class="secondary">Also use it in my terminal and code editor</button><button id="another" class="secondary">Connect another company</button><button id="forget" class="secondary">Disconnect this computer</button></div>
+    <p class="muted small">Disconnecting removes your keys from this computer. Your code folders stay, and your backup file still works.</p>
+  </section>
+</main>
+<script type="module" src="renderer.js"></script>
+</body>
+</html>

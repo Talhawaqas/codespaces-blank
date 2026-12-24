@@ -1,0 +1,94 @@
+name: Build Inaya Code desktop (Windows, macOS, Linux)
+
+# Builds the Inaya Code desktop installers on each system:
+# Windows .exe installer, macOS .dmg (Apple silicon and Intel), Linux
+# .AppImage and .deb. Installers are attached to the run as downloads.
+# Publishing them to a public release happens when started by hand with
+# "publish" ticked, or on a push whose commit message contains [publish-code].
+
+on:
+  push:
+    branches: [main-8783hm]
+    paths:
+      - "inaya-code-app/**"
+      - "inaya-network-dapp/src/lib/code/private/**"
+      - ".github/workflows/build-inaya-code-desktop.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the installers to the inaya-code-latest release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win nsis --x64
+          - os: macos-latest
+            args: --mac dmg --arm64 --x64
+          - os: ubuntu-latest
+            args: --linux AppImage deb --x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ./inaya-code-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: inaya-code-app/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Tests with real git (encryption, two people, big files, a dishonest server)
+        run: node --test --test-timeout=600000 test/e2e.test.mjs test/ops.test.mjs
+
+      - name: Desktop window test (Linux only, test server)
+        if: runner.os == 'Linux'
+        run: |
+          npm install --no-save playwright@1
+          xvfb-run -a node desktop/ui-test.mjs
+
+      - name: Build installers (unsigned)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder ${{ matrix.args }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inaya-code-${{ runner.os }}
+          path: |
+            inaya-code-app/dist/*.exe
+            inaya-code-app/dist/*.dmg
+            inaya-code-app/dist/*.AppImage
+            inaya-code-app/dist/*.deb
+          if-no-files-found: error
+
+  publish:
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-code]'))
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish to the inaya-code-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release view inaya-code-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create inaya-code-latest -R "$GITHUB_REPOSITORY" --title "Inaya Code" --notes "Desktop app for Inaya Code. Your code is encrypted on your computer before it is sent."
+          gh release upload inaya-code-latest out/* -R "$GITHUB_REPOSITORY" --clobber

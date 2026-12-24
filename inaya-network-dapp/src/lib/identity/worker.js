@@ -108,5 +108,7 @@ export async function runIdentityWorker({ orgId = null, now = Date.now() } = {})
   await step("outboundEvents", out, () => processDeliveries({ orgId }));
   // Inaya Code: delete expired/revoked git tokens in the engine and remove people who left (no-op when not configured).
   if (!orgId) await step("inayaCode", out, async () => (await import("../code/service.js")).sweepCode());
+  // Inaya Code private mode: remove encrypted uploads that were never used (no-op when not configured).
+  if (!orgId) await step("inayaCodePrivate", out, async () => (await import("../code/private/server.js")).sweepPrivate());
   return out;
 }
