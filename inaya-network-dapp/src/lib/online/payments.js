@@ -151,7 +151,7 @@ export async function stripeWebhook({ storeId, rawBody, signature, fetchImpl = f
   const c = await ccol(); const store = await c.findOne({ _id: oid(storeId), kind: OK.store });
   if (!store) return fail("Unknown store.", 404);
   if (!verifyStripeSignature(rawBody, signature, openSafe(store.payments?.stripe?.webhookSecretSealed))) return fail("Invalid signature.", 400);
-  let ev; try { ev = JSON.parse(rawBody); } catch { return fail("Invalid payload.", 400); }
+  let ev; try { ev = JSON.parse(rawBody) ?? {}; } catch { return fail("Invalid payload.", 400); }
   const obj = ev?.data?.object || {};
   const sessionId = obj.object === "checkout.session" ? obj.id : null;
   if (sessionId) { const r = await reconcilePayment({ provider: "stripe", providerRef: sessionId, fetchImpl }); return { received: true, state: r.state || null }; }
@@ -165,7 +165,7 @@ export async function safepayWebhook({ storeId, rawBody, signature, fetchImpl = 
   const c = await ccol(); const store = await c.findOne({ _id: oid(storeId), kind: OK.store });
   if (!store) return fail("Unknown store.", 404);
   if (!verifySafepaySignature(rawBody, signature, openSafe(store.payments?.safepay?.webhookSecretSealed))) return fail("Invalid signature.", 400);
-  let ev; try { ev = JSON.parse(rawBody); } catch { return fail("Invalid payload.", 400); }
+  let ev; try { ev = JSON.parse(rawBody) ?? {}; } catch { return fail("Invalid payload.", 400); }
   const tracker = ev?.data?.tracker || ev?.data?.token || ev?.tracker; if (!tracker) return { received: true, ignored: ev?.type || null };
   const r = await reconcilePayment({ provider: "safepay", providerRef: String(tracker), fetchImpl });
   return { received: true, state: r.state || null };

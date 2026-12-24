@@ -10,6 +10,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { PURCHASE_REQUEST_STATES } from "../../../../../lib/purchase-request-workflow.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 function serializeRequest(r) {
   return {
@@ -40,13 +41,13 @@ export async function GET(req) {
       const { purchaseRequests } = await getOrgCollections();
       list = await purchaseRequests.find({ orgId: toObjectId(orgId), departmentId: toObjectId(departmentId), deletedAt: null }).sort({ createdAt: -1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visiblePurchaseRequests"] });
       list = scope.visiblePurchaseRequests;
     }
 
     if (status && PURCHASE_REQUEST_STATES.includes(status)) list = list.filter((r) => r.status === status);
 
-    return NextResponse.json({ requests: list.map(serializeRequest) });
+    return await bigJson(req, { requests: list.map(serializeRequest) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/requests GET failed:", err);

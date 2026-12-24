@@ -20,6 +20,7 @@ import SectionTabs from "./ui/SectionTabs";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
 import { showDay } from "../../lib/calendar-day.js";
+import Shown from "./Shown";
 
 const DESTRUCTIVE_ACTIONS = new Set(["terminate", "reject", "cancel"]);
 
@@ -110,7 +111,7 @@ function EmployeesTab({ orgId, email, departments }) {
           <p className="text-[var(--inaya-text-muted)] text-xs">No employees match "{search}".</p>
         ) : (
           <div className="space-y-2">
-            {filtered.map((emp) => (
+            <Shown rows={filtered}>{(emp) => (
               <button key={emp.id} onClick={() => setSelected(emp)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{emp.fullName}</span>
@@ -118,7 +119,7 @@ function EmployeesTab({ orgId, email, departments }) {
                 </div>
                 <StatusBadge status={emp.employmentStatus} />
               </button>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>

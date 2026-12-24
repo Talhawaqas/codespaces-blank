@@ -13,7 +13,7 @@ const visitorKey = (req) => createHash("sha256").update(`why-inaya:${(req.header
 export async function POST(req) {
   const raw = await req.text().catch(() => "");
   if (raw.length > MAX_BODY) return NextResponse.json({ error: "Too much data." }, { status: 413 });
-  let b; try { b = JSON.parse(raw || "{}"); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
+  let b; try { b = JSON.parse(raw || "{}") ?? {}; } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   const { verifyNarration, synthesize } = await import("../../../../lib/whyInaya/explainer.server.js");
   if (typeof b.text !== "string" || !verifyNarration(b.text, b.token)) return NextResponse.json({ error: "This narration has expired. Please create the explanation again.", code: "BAD_TOKEN" }, { status: 403 });
   try { await checkRateLimit({ action: "why-inaya-tts", key: visitorKey(req), max: 40, windowMs: 60 * 60 * 1000 }); }

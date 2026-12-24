@@ -42,8 +42,7 @@ export async function GET(req) {
     } = await getAccessibleScope({
       orgId,
       membership: auth.membership,
-      email: auth.session.email,
-    });
+      email: auth.session.email, only: ["visibleContacts", "visibleDeals", "visibleDepartments", "visibleDocuments", "visibleEmployees", "visibleExpenses", "visibleInvoices", "visibleProducts", "visibleProjects", "visiblePurchaseOrders", "visiblePurchaseRequests", "visibleSuppliers", "visibleTasks"] });
 
     const projectCountByDept = new Map();
     for (const p of visibleProjects) {

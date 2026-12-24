@@ -10,6 +10,7 @@ import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { EXPENSE_STATES } from "../../../../../lib/expense-workflow.js";
 import { isSupportedCurrency } from "../../../../../lib/currency.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 function serializeExpense(e) {
   return {
@@ -40,12 +41,12 @@ export async function GET(req) {
       const { expenses } = await getOrgCollections();
       list = await expenses.find({ orgId: toObjectId(orgId), departmentId: toObjectId(departmentId), deletedAt: null }).sort({ createdAt: -1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleExpenses"] });
       list = scope.visibleExpenses;
     }
     if (status && EXPENSE_STATES.includes(status)) list = list.filter((e) => e.status === status);
 
-    return NextResponse.json({ expenses: list.map(serializeExpense) });
+    return await bigJson(req, { expenses: list.map(serializeExpense) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/expenses GET failed:", err);

@@ -32,7 +32,7 @@ export async function GET(req) {
     // gates matters/assignment, but clients themselves aren't assignment-scoped
     // the way matters are per the SOW -- getAccessibleScope's visibleClients
     // already reflects that (canSeeAllMatters-gated only, no assignment fallback).
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleClients"] });
     let list = scope.visibleClients;
     if (search) {
       const needle = search.toLowerCase();

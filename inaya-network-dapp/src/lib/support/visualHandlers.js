@@ -47,7 +47,7 @@ export function visualHandlers(who, tag = "visual") {
       try {
         const c = await who(req, ctx); if (c.res) return c.res;
         const { id } = await ctx.params;
-        const body = await req.json().catch(() => ({}));
+        const body = ((await req.json().catch(() => ({}))) ?? {});
         if (body.grant === true && !visualAiEnabled(c.desk.settings)) return json({ error: "The AI cannot look at screenshots right now. The support team can still see it.", reasonCode: "VISUAL_AI_DISABLED" }, 403);
         return out(await setVisualConsent({ deskOrgId: c.desk.orgId, id, email: c.email, grant: body.grant === true, policyVersion: String(body.policyVersion || "") }));
       } catch (err) { return oops(`${tag} consent`)(err); }
@@ -56,7 +56,7 @@ export function visualHandlers(who, tag = "visual") {
     async videoStart(req, ctx) {
       try {
         const c = await who(req, ctx); if (c.res) return c.res;
-        let body; try { body = await req.json(); } catch { return json({ error: "Send JSON." }, 400); }
+        let body; try { body = (await req.json()) ?? {}; } catch { return json({ error: "Send JSON." }, 400); }
         const s = await c.scope({ orgId: body?.orgId, surface: body?.surface });
         return out(await startVideo({ deskOrgId: c.desk.orgId, settings: c.desk.settings, uploader: { email: c.email, ...s }, filename: body?.filename, sizeBytes: body?.sizeBytes }), 201);
       } catch (err) { return oops(`${tag} video start`)(err); }

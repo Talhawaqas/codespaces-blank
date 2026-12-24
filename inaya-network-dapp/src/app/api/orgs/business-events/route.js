@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createBusinessEvent, listBusinessEvents } from "../../../../lib/businessEvents.js";
 import { badInput } from "../../../../lib/badInput.js";
+import { bigJson } from "../../../../lib/bigJson.js";
 
 function serializeEvent(e) {
   return {
@@ -33,7 +34,7 @@ export async function GET(req) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     const events = await listBusinessEvents({ orgId, membership: auth.membership, status, subjectType });
-    return NextResponse.json({ events: events.map(serializeEvent) });
+    return await bigJson(req, { events: events.map(serializeEvent) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/business-events GET failed:", err);

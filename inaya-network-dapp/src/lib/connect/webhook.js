@@ -32,7 +32,7 @@ function phoneIdsOf(body) {
 /** Returns { status, body, orgIds } (orgIds: companies that have new messages to process). */
 export async function receiveEvents({ headers, rawBody }) {
   if (Buffer.byteLength(rawBody || "") > MAX_BODY) return { status: 413, body: { error: "Too large." } };
-  let body; try { body = JSON.parse(rawBody); } catch { return { status: 400, body: { error: "Invalid JSON." } }; }
+  let body; try { body = JSON.parse(rawBody) ?? {}; } catch { return { status: 400, body: { error: "Invalid JSON." } }; }
   if (body?.object !== "whatsapp_business_account") return { status: 200, body: { ignored: true } };
   const sig = String(headers["x-hub-signature-256"] || "").replace(/^sha256=/, "");
   const c = await ccol(); const out = { messages: 0, duplicates: 0, statuses: 0, rejected: 0 }; const orgIds = new Set();

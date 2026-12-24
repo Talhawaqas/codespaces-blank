@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { syncLedger, listEntries, postEntry } from "../../../../../../lib/ledger.js";
 import { ledgerAuth, serializeEntry } from "../_lib.js";
 import { badInput } from "../../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../../lib/bigJson.js";
 
 export async function GET(req) {
   try {
@@ -15,7 +16,7 @@ export async function GET(req) {
     if (response) return response;
     const sync = await syncLedger(orgId);
     const entries = await listEntries(orgId, { from: searchParams.get("from"), to: searchParams.get("to"), limit: Number(searchParams.get("limit")) || 200 });
-    return NextResponse.json({ entries: entries.map(serializeEntry), sync });
+    return await bigJson(req, { entries: entries.map(serializeEntry), sync });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("ledger/entries GET failed:", err);

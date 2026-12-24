@@ -508,7 +508,7 @@ export async function getDocument({ orgId, documentId, membership, email, detail
 }
 
 export async function listDocuments({ orgId, membership, email, documentType, status, sourceRecordType, sourceRecordId, seriesKey, q, limit = 50, skip = 0 }) {
-  const scope = await getAccessibleScope({ orgId, membership, email });
+  const scope = await getAccessibleScope({ orgId, membership, email, only: ["visibleDepartments"] });
   const visibleDepartmentIds = scope.visibleDepartments.map((d) => d._id);
   const { generatedDocuments } = await getOrgCollections();
   const query = { orgId: toObjectId(orgId), deletedAt: null, ...documentVisibilityFilter({ membership, email, visibleDepartmentIds }) };

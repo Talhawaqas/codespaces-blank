@@ -44,7 +44,7 @@ export async function unifiedSearch({ orgId, membership, email, query, filters =
   }
 
   // documents: name (existing search) plus metadata, classification, tags, path. Permission-filtered by getAccessibleScope.
-  const scope = await getAccessibleScope({ orgId, membership, email }); const docs = scope.visibleDocuments || [];
+  const scope = await getAccessibleScope({ orgId, membership, email, only: ["visibleDocuments"] }); const docs = scope.visibleDocuments || [];
   const prefs = await prefsForDocs({ orgId, email, documentIds: docs.map((d) => String(d._id)) }).catch(() => new Map());
   const c = await getOrgCollections(); const defs = await c.db.collection("metadata_fields").find({ orgId: toObjectId(orgId), archived: { $ne: true } }).project({ key: 1, visibility: 1 }).toArray().catch(() => []);
   const managerOnly = new Set(defs.filter((d) => d.visibility === "managers").map((d) => d.key)); const canSeeManagerFields = canManageOrg(membership) || hasAdminRole(membership, "dataGovernanceAdmin");

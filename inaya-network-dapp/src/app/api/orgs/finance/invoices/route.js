@@ -14,6 +14,7 @@ import { isSupportedCurrency } from "../../../../../lib/currency.js";
 import { parseInvoiceExtras, validateInvoiceLines, computeInvoiceTotals } from "../../../../../lib/documentAutomation/invoiceTerms.js";
 import { getDocumentSettings } from "../../../../../lib/documentAutomation/settings.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 import { autoInvoiceNumber } from "../../../../../lib/invoiceNumber.js";
 
 function computeTotal(lineItems) {
@@ -59,13 +60,13 @@ export async function GET(req) {
       if (contactId) query.contactId = toObjectId(contactId);
       list = await invoices.find(query).sort({ createdAt: -1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleInvoices"] });
       list = scope.visibleInvoices;
       if (contactId) list = list.filter((i) => i.contactId.toString() === contactId);
     }
     if (status && INVOICE_STATES.includes(status)) list = list.filter((i) => i.status === status);
 
-    return NextResponse.json({ invoices: list.map(serializeInvoice) });
+    return await bigJson(req, { invoices: list.map(serializeInvoice) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices GET failed:", err);

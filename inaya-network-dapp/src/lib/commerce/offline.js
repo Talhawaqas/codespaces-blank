@@ -187,7 +187,7 @@ export async function syncOfflineSales({ orgId, membership, actorEmail, packId, 
   const pack = await c.findOne({ orgId: o, kind: PACK_KIND, packId: clean(packId, 60) });
   if (!pack) return fail("This till's offline price list is not known to the server.", 404, "UNKNOWN_PACK");
   if (registerId && sid(registerId) !== pack.registerId) return fail("These sales belong to another register.", 409, "PACK_REGISTER");
-  const { salesOrders } = await getOrgCollections(); const results = []; const started = Date.now(); let recordedAny = false;
+  const { salesOrders } = await getOrgCollections(); const results = []; const started = Date.now(); const recorded = [];
   for (const s of sales) {
     if (Date.now() - started > SYNC_BUDGET_MS) break; // the rest stay on the till and are sent next time
     const id = String(s?.offlineId || "");
@@ -207,12 +207,12 @@ export async function syncOfflineSales({ orgId, membership, actorEmail, packId, 
     if (r.shiftClosed) review.push("Its shift was already closed when it synced: re-check that shift's cash count.");
     if (r.negative?.length) review.push(`Stock went below zero: ${r.negative.map((n) => `${n.name} (${n.quantity})`).join(", ")}.`);
     if (review.length) await raiseIssue({ orgId, pack, s, type: "REVIEW", reasons: review, saleDoc: r.sale });
-    if (!r.duplicate) recordedAny = true;
+    if (!r.duplicate) recorded.push(r.sale._id);
     results.push({ offlineId: id, status: r.duplicate ? "DUPLICATE" : "RECORDED", saleId: sid(r.sale._id), saleNumber: r.sale.saleNumber, ...(review.length ? { review } : {}) });
   }
   // the books once per batch (not once per sale), skipped when this request is already long: the next round or the
   // nightly ledger sync posts them (the ledger is derived from the sales, so nothing is lost)
-  if (recordedAny && Date.now() - started < 18000) try { const { syncLedger } = await import("../ledger.js"); await syncLedger(orgId, { actorEmail: "system:pos" }); } catch (e) { console.error("offline sync: ledger sync failed (nightly sync will retry):", e?.message); }
+  if (recorded.length && Date.now() - started < 18000) try { const { syncSales } = await import("../ledger.js"); await syncSales(orgId, recorded); } catch (e) { console.error("offline sync: ledger sync failed (nightly sync will retry):", e?.message); }
   return { results, pending: sales.length - results.length };
 }
 

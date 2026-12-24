@@ -12,6 +12,7 @@
 import { useState, useEffect, useCallback } from "react";
 import EmptyState from "../EmptyState";
 import EvidenceGraph from "./EvidenceGraph";
+import Shown from "./Shown";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -244,7 +245,7 @@ export default function BusinessEventsView({ orgId }) {
           <EmptyState compact icon="🔗" description="No business events yet." />
         ) : (
           <div className="space-y-2">
-            {events.map((e) => (
+            <Shown rows={events}>{(e) => (
               <div key={e.id}>
                 <div
                   className="bg-black/20 border border-white/5 rounded-lg p-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-black/30"
@@ -265,7 +266,7 @@ export default function BusinessEventsView({ orgId }) {
                   </div>
                 )}
               </div>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>

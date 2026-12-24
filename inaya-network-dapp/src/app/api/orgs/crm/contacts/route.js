@@ -17,6 +17,7 @@ import { normalizeAddress } from "../../../../../lib/documentAutomation/settings
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 const CONTACT_TYPES = ["LEAD", "CUSTOMER"];
 
@@ -59,7 +60,7 @@ export async function GET(req) {
       const { crmContacts } = await getOrgCollections();
       list = await crmContacts.find({ orgId: toObjectId(orgId), departmentId: toObjectId(departmentId), deletedAt: null }).sort({ createdAt: -1 }).toArray();
     } else {
-      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+      const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleContacts"] });
       list = scope.visibleContacts;
     }
 
@@ -69,7 +70,7 @@ export async function GET(req) {
       list = list.filter((c) => c.name.toLowerCase().includes(needle) || (c.company || "").toLowerCase().includes(needle) || (c.email || "").toLowerCase().includes(needle));
     }
 
-    return NextResponse.json({ contacts: list.map(serializeContact) });
+    return await bigJson(req, { contacts: list.map(serializeContact) });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/contacts GET failed:", err);

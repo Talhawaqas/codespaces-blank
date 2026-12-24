@@ -174,16 +174,39 @@ function branchScoped(membership, list) {
   const ids = canManageOrg(membership) ? [] : (membership?.locationIds || []).map(String).filter(Boolean);
   return ids.length ? list.filter((w) => ids.includes(String(w._id))) : list;
 }
-export async function getAccessibleScope({ orgId, membership, email }) {
-  const {
-    departments, projects, orgDocuments, projectMembers, tasks,
-    crmContacts, crmDeals, suppliers, purchaseRequests, purchaseOrders, warehouses, products,
-    invoices, expenses, employees, leaveRequests,
-    healthPatients, healthEncounters, healthCareTeamAssignments,
-    legalClients, legalMatters, legalMatterTeamAssignments,
-    financialFunds, financialFundTeamAssignments, financialEntities,
-    businessEvents, generatedDocuments,
-  } = await getOrgCollections();
+/** `only` names the lists a screen shows (["visibleInvoices"]): the others aren't read and aren't in the answer, so a page
+ *  doesn't load a whole company to show one list. Who may see what is decided by the same rules either way. */
+const SCOPE_NEEDS = { visibleDocuments: ["visibleProjects"], visibleTasks: ["visibleProjects"], visibleLeaveRequests: ["visibleEmployees"], visibleEncounters: ["visiblePatients"] };
+const NOTHING = { find: () => ({ sort() { return this; }, limit() { return this; }, toArray: async () => [] }), findOne: async () => null };
+export async function getAccessibleScope({ orgId, membership, email, only = null }) {
+  const need = only && new Set(only.flatMap((k) => [k, ...(SCOPE_NEEDS[k] || [])])); const on = (key, collection) => (!need || need.has(key) ? collection : NOTHING);
+  const all = await getOrgCollections(); const { departments } = all;
+  const projects = on("visibleProjects", all.projects);
+  const orgDocuments = on("visibleDocuments", all.orgDocuments);
+  const projectMembers = on("visibleProjects", all.projectMembers);
+  const tasks = on("visibleTasks", all.tasks);
+  const crmContacts = on("visibleContacts", all.crmContacts);
+  const crmDeals = on("visibleDeals", all.crmDeals);
+  const suppliers = on("visibleSuppliers", all.suppliers);
+  const purchaseRequests = on("visiblePurchaseRequests", all.purchaseRequests);
+  const purchaseOrders = on("visiblePurchaseOrders", all.purchaseOrders);
+  const warehouses = on("visibleWarehouses", all.warehouses);
+  const products = on("visibleProducts", all.products);
+  const invoices = on("visibleInvoices", all.invoices);
+  const expenses = on("visibleExpenses", all.expenses);
+  const employees = on("visibleEmployees", all.employees);
+  const leaveRequests = on("visibleLeaveRequests", all.leaveRequests);
+  const healthPatients = on("visiblePatients", all.healthPatients);
+  const healthEncounters = on("visibleEncounters", all.healthEncounters);
+  const healthCareTeamAssignments = on("visiblePatients", all.healthCareTeamAssignments);
+  const legalClients = on("visibleClients", all.legalClients);
+  const legalMatters = on("visibleMatters", all.legalMatters);
+  const legalMatterTeamAssignments = on("visibleMatters", all.legalMatterTeamAssignments);
+  const financialFunds = on("visibleFunds", all.financialFunds);
+  const financialFundTeamAssignments = on("visibleFunds", all.financialFundTeamAssignments);
+  const financialEntities = on("visibleEntities", all.financialEntities);
+  const businessEvents = on("visibleBusinessEvents", all.businessEvents);
+  const generatedDocuments = on("visibleGeneratedDocuments", all.generatedDocuments);
   const orgObjectId = toObjectId(orgId);
   const isOrgManager = canManageOrg(membership);
 
@@ -383,7 +406,7 @@ export async function getAccessibleScope({ orgId, membership, email }) {
     { projection: { documentNumber: 1, documentVersion: 1, documentType: 1, status: 1, counterpartyName: 1, searchText: 1, departmentId: 1, createdAt: 1, currency: 1, grandTotal: 1 } }
   ).sort({ createdAt: -1 }).limit(500).toArray();
 
-  return {
+  const scope = {
     visibleDepartments, visibleProjects, visibleDocuments, visibleTasks,
     visibleContacts, visibleDeals, visibleSuppliers, visiblePurchaseRequests, visiblePurchaseOrders, visibleProducts,
     // Branch scoping (Commerce SOW 10.1): a member assigned to branches sees only those warehouses/branches.
@@ -393,6 +416,7 @@ export async function getAccessibleScope({ orgId, membership, email }) {
     visibleFunds, visibleEntities,
     visibleBusinessEvents, visibleGeneratedDocuments,
   };
+  return only ? Object.fromEntries(only.map((key) => { if (!(key in scope)) throw new Error(`Unknown list ${key}`); return [key, scope[key]]; })) : scope;
 }
 
 /** The full chain for a single-document route: load the document (scoped to

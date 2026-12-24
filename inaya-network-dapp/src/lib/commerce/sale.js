@@ -220,7 +220,7 @@ export async function buildSale({ orgId, membership, actorEmail, input, ctx, ses
 /** After commit: finance, audit, events. None of these can un-make the sale; failures are logged and the nightly ledger
  *  sync posts anything missed. */
 export async function afterSale({ orgId, actorEmail, saleDoc, cid, idem, skipLedger = false }) {
-  if (!skipLedger) try { const { syncLedger } = await import("../ledger.js"); await syncLedger(orgId, { actorEmail: "system:pos" }); } catch (e) { console.error("pos: ledger sync after sale failed (nightly sync will retry):", e?.message); }
+  if (!skipLedger) try { const { syncSales } = await import("../ledger.js"); await syncSales(orgId, [saleDoc._id]); } catch (e) { console.error("pos: ledger sync after sale failed (nightly sync will retry):", e?.message); }
   await audit({ orgId, actorEmail, recordType: "POS_SALE", recordId: saleDoc._id, action: "SALE_COMPLETED", newState: { saleNumber: saleDoc.saleNumber, total: fromMinor(saleDoc.totals.totalMinor), currency: saleDoc.currency, lines: saleDoc.lines.length }, metadata: { correlationId: cid, approval: saleDoc.approval ? { by: saleDoc.approval.decidedBy } : null } });
   const payload = { saleNumber: saleDoc.saleNumber, total: fromMinor(saleDoc.totals.totalMinor), currency: saleDoc.currency, lines: saleDoc.lines.map((l) => ({ sku: l.sku, quantity: l.quantity })), warehouseId: sid(saleDoc.warehouseId) };
   // restaurant dishes linked to menu items go to the kitchen display (never affects the sale)

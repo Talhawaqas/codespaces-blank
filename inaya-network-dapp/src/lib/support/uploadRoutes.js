@@ -24,7 +24,7 @@ export function initHandler(resolve) {
   return async function POST(req, routeCtx) {
     try {
       const g = await guard(resolve, req, routeCtx, 120); if (g.res) return g.res;
-      const body = await req.json().catch(() => ({}));
+      const body = ((await req.json().catch(() => ({}))) ?? {});
       return out(await upInit(g.ctx, body));
     } catch (err) { console.error("support upload init failed:", err?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
   };

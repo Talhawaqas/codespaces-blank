@@ -550,7 +550,7 @@ export async function channelWebhook({ platform, channelId, rawBody, headers, fe
   if (!verifyChannelSignature(rawBody, sig, openSafe(ch.webhookSecretSealed))) return fail("Invalid signature.", 401);
   if (ch.status !== "ACTIVE") return { received: true, paused: true };
   const topic = platform === "SHOPIFY" ? headers.get("x-shopify-topic") : headers.get("x-wc-webhook-topic");
-  let body; try { body = JSON.parse(rawBody); } catch { return fail("Invalid payload.", 400); }
+  let body; try { body = JSON.parse(rawBody) ?? {}; } catch { return fail("Invalid payload.", 400); }
   if (/^orders?[./]/.test(String(topic || ""))) {
     // never trust the webhook body for money: re-read the order from the channel's API
     const ext = platform === "SHOPIFY" ? body.admin_graphql_api_id || (body.id ? `gid://shopify/Order/${body.id}` : null) : String(body.id || "");

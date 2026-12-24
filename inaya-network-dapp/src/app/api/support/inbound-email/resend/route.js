@@ -16,7 +16,7 @@ export async function POST(req) {
     if (raw.length > 512 * 1024) return NextResponse.json({ error: "Payload too large." }, { status: 413 });
     const ok = verifySvix({ id: req.headers.get("svix-id"), timestamp: req.headers.get("svix-timestamp"), signature: req.headers.get("svix-signature"), rawBody: raw, secret });
     if (!ok) return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
-    let event; try { event = JSON.parse(raw); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
+    let event; try { event = JSON.parse(raw) ?? {}; } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
     if (event?.type !== "email.received") return NextResponse.json({ status: "IGNORED", reason: "EVENT_TYPE" });
     await ensureOrgIndexes();
     try { await checkRateLimit({ action: "support:inbound:resend", key: "all", max: 3000, windowMs: 3600000 }); } catch { return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 }); }

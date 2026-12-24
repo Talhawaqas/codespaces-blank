@@ -20,6 +20,7 @@ import { BomsTab, ProductionTab } from "./ProductionViews";
 import { AvailabilityTab, QualityTab, TransfersTab, CountsTab, ReplenishTab, SuppliersCatalogTab, ProductStockSettings } from "./StockControlViews";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
+import Shown from "./Shown";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -141,7 +142,7 @@ function ProductsTab({ orgId, departments }) {
             <table className="w-full text-sm min-w-[560px]">
               <thead><tr className="text-left text-[12px] text-[var(--inaya-text-muted)]"><th className="font-medium py-2 px-2">{tw("product", "Product")}</th><th className="font-medium py-2 px-2 text-right">In stock</th><th className="font-medium py-2 px-2">Status</th><th className="py-2 px-2"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
-                {filtered.map((p) => { const out = Number(p.totalStock) <= 0; const pill = p.status === "DISCONTINUED" ? ["Discontinued", "bg-zinc-500/10 text-zinc-500 border-zinc-500/30"] : p.openReorderRequestId ? ["Reorder drafted", "bg-sky-500/10 text-sky-600 border-sky-500/30"] : out ? ["Out of stock", "bg-red-500/10 text-red-600 border-red-500/30"] : p.lowStock ? ["Low stock", "bg-amber-400/15 text-amber-600 border-amber-500/30"] : ["In stock", "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"]; return (
+                <Shown table rows={filtered}>{(p) => { const out = Number(p.totalStock) <= 0; const pill = p.status === "DISCONTINUED" ? ["Discontinued", "bg-zinc-500/10 text-zinc-500 border-zinc-500/30"] : p.openReorderRequestId ? ["Reorder drafted", "bg-sky-500/10 text-sky-600 border-sky-500/30"] : out ? ["Out of stock", "bg-red-500/10 text-red-600 border-red-500/30"] : p.lowStock ? ["Low stock", "bg-amber-400/15 text-amber-600 border-amber-500/30"] : ["In stock", "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"]; return (
                   <tr key={p.id} className="border-t border-[var(--inaya-overlay-10)] hover:bg-[var(--inaya-overlay-5)]">
                     <td className="py-2.5 px-2"><span className="text-[var(--inaya-text-primary)] font-medium">{p.name}</span><p className="text-[var(--inaya-text-muted)] text-[12px] mt-0.5">SKU {p.sku}{p.barcode ? ` · ${p.barcode}` : ""}{p.trackLots ? " · batches" : ""}</p></td>
                     <td className="py-2.5 px-2 text-right tabular-nums text-[var(--inaya-text-primary)]">{p.totalStock}{p.unit && p.unit !== "each" ? ` ${p.unit}` : ""}</td>
@@ -150,7 +151,7 @@ function ProductsTab({ orgId, departments }) {
                       {(p.lowStock || out) && !p.openReorderRequestId && <button type="button" onClick={() => setSelected(p)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg border border-[var(--inaya-overlay-15)] text-[var(--inaya-text-primary)] mr-1.5">Reorder</button>}
                       <button type="button" onClick={() => setSelected(p)} className="text-[12px] font-semibold px-2.5 py-1 rounded-lg bg-[var(--inaya-accent)] text-[var(--inaya-on-accent)]">Open</button>
                     </td>
-                  </tr>); })}
+                  </tr>); }}</Shown>
               </tbody>
             </table>
           </div>

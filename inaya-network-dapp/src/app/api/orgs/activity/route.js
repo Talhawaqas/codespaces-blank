@@ -23,7 +23,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const { visibleDocuments } = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const { visibleDocuments } = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleDocuments"] });
     const docIds = visibleDocuments.map((d) => d._id);
     const filenameById = new Map(visibleDocuments.map((d) => [d._id.toString(), d.filename]));
 

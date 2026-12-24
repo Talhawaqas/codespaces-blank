@@ -79,7 +79,7 @@ function canonicalJSON(obj) {
 /** Builds the canonical, currency-normalized dataset for one statement type
  *  + period, from REAL scoped records — never a client-supplied dataset. */
 async function buildCanonicalDataset({ orgId, membership, email, statementType, startDate, endDate, displayCurrency }) {
-  const scope = await getAccessibleScope({ orgId, membership, email });
+  const scope = await getAccessibleScope({ orgId, membership, email, only: ["visibleExpenses", "visibleInvoices"] });
   const rangeStart = new Date(startDate).getTime();
   const rangeEnd = new Date(endDate).getTime();
   if (!Number.isFinite(rangeStart) || !Number.isFinite(rangeEnd) || rangeEnd < rangeStart) {

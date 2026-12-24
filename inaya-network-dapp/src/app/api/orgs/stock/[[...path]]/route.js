@@ -40,11 +40,13 @@ import * as Q from "../../../../../lib/stock-control/quality.js";
 import { promise } from "../../../../../lib/stock-control/atp.js";
 import { worksWithStock, seesStockValue, branchRows, stockProductGate, NO_STOCK, NO_VALUE } from "../../../../../lib/stock-control/access.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { bigJson } from "../../../../../lib/bigJson.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
-const out = (r) => (r?.error ? json({ error: r.error, ...(r.code ? { code: r.code } : {}) }, r.status || 400) : json(r));
+const plain = (r) => (r?.error ? json({ error: r.error, ...(r.code ? { code: r.code } : {}) }, r.status || 400) : json(r));
+const out = plain;
 
 async function ctx(req, orgId) {
   if (!orgId) return { error: json({ error: "orgId is required." }, 400) };
@@ -55,6 +57,7 @@ async function ctx(req, orgId) {
 }
 
 export async function GET(req, { params }) {
+  const out = async (r) => (r?.error ? plain(r) : bigJson(req, r, { headers: { "Cache-Control": "no-store" } })); // stock lists can be large
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
     const qs = new URL(req.url).searchParams; const orgId = qs.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;

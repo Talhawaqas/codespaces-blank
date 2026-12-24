@@ -39,9 +39,15 @@ async function demandSeries({ orgId, days, end = Date.now() }) {
   for (const r of rows) { const k = `${r._id.p}:${r._id.w}`; if (!out.has(k)) out.set(k, new Map()); out.get(k).set(r._id.d, (out.get(k).get(r._id.d) || 0) + r.units); }
   return out;
 }
+const dayLists = new Map(); // the same dates are used for every product: worked out once
+function lastDays(days, end) {
+  const key = `${days}:${Math.floor(end / DAY)}`; if (dayLists.size > 50) dayLists.clear();
+  if (!dayLists.has(key)) dayLists.set(key, Array.from({ length: days }, (_, k) => new Date(end - (days - 1 - k) * DAY).toISOString().slice(0, 10)));
+  return dayLists.get(key);
+}
 function stats(dayMap, days, end = Date.now()) {
   const vals = []; let firstSeen = null;
-  for (let i = days - 1; i >= 0; i--) { const d = new Date(end - i * DAY).toISOString().slice(0, 10); const v = Math.max(0, dayMap?.get(d) || 0); vals.push(v); if (v > 0 && !firstSeen) firstSeen = d; }
+  for (const d of lastDays(days, end)) { const v = Math.max(0, dayMap?.get(d) || 0); vals.push(v); if (v > 0 && !firstSeen) firstSeen = d; }
   const n = vals.length; const mean = vals.reduce((a, b) => a + b, 0) / n; const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
   const historyDays = firstSeen ? Math.round((end - Date.parse(firstSeen)) / DAY) + 1 : 0;
   return { mean, sd, total: vals.reduce((a, b) => a + b, 0), historyDays, cv: mean ? sd / mean : null };
@@ -59,6 +65,7 @@ export async function recommendations({ orgId, windowDays = 90, warehouseId = nu
   // when stock first arrived at each location: a product stocked for less than the window can't be judged dead/slow
   const { stockMovements } = await getOrgCollections();
   const firstIn = new Map((await stockMovements.aggregate([{ $match: { orgId: o, delta: { $gt: 0 } } }, { $group: { _id: { p: "$productId", w: "$warehouseId" }, first: { $min: "$createdAt" } } }]).toArray()).map((x) => [`${x._id.p}:${x._id.w}`, x.first]));
+  const catOf = new Map(); for (const x of cat) { const id = String(x.productId); if (!catOf.has(id)) catOf.set(id, []); catOf.get(id).push(x); }
   const rows = []; const byProduct = new Map();
   for (const a of avail.rows) {
     if (a.kit || a.quarantine) continue;
@@ -68,7 +75,7 @@ export async function recommendations({ orgId, windowDays = 90, warehouseId = nu
     let season = null; const yr = yearSeries.get(k);
     if (st.historyDays >= 365 && yr) { const ly = stats(yr, 30, Date.now() - 335 * DAY); const lyAvg = stats(yr, 365, Date.now() - 0 * DAY).mean; if (lyAvg > 0) season = Math.min(2, Math.max(0.5, ly.mean / lyAvg)); }
     const daily = st.mean * (season ?? 1);
-    const supItems = cat.filter((x) => String(x.productId) === a.productId);
+    const supItems = catOf.get(a.productId) || [];
     const pref = supItems.find((x) => x.preferred) || supItems.find((x) => String(x.supplierId) === p.preferredSupplierId) || supItems[0] || null;
     const measured = pref?.leadTimeHistory?.length ? pref.leadTimeHistory.reduce((n, h) => n + h.days, 0) / pref.leadTimeHistory.length : null;
     const lead = measured ?? pref?.leadTimeDays ?? p.leadTimeDays ?? 7; const leadSource = measured != null ? "measured from past deliveries" : pref?.leadTimeDays != null ? "supplier catalogue" : p.leadTimeDays != null ? "product setting" : "assumed 7 days (no lead time recorded)";

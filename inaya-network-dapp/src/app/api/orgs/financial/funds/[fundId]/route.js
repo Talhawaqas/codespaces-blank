@@ -34,7 +34,7 @@ export async function GET(req, { params }) {
     const verticalCheck = await requireVertical(orgId, ["financial", "private_capital"]);
     if (verticalCheck.error) return NextResponse.json({ error: verticalCheck.error }, { status: verticalCheck.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleFunds"] });
     const fund = scope.visibleFunds.find((f) => f._id.toString() === fundId);
     if (!fund) return NextResponse.json({ error: "Fund not found." }, { status: 404 });
 

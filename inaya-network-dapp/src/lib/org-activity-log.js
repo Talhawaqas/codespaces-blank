@@ -15,7 +15,7 @@
 
 import { randomUUID } from "node:crypto";
 import { getOrgCollections, toObjectId } from "./orgs.js";
-import { appendAuditEntry } from "./auditChain.js";
+import { appendAuditEntry, appendAuditEntries } from "./auditChain.js";
 
 export async function logOrgActivity({ orgId, recordType, recordId, actorEmail, action, previousState, newState, metadata }) {
   const { orgActivity } = await getOrgCollections();
@@ -47,6 +47,14 @@ export async function logOrgActivity({ orgId, recordType, recordId, actorEmail, 
     console.error("org-activity-log: audit chain append failed:", err.message);
   }
   return event;
+}
+
+/** The same as logOrgActivity for many events of one company, written together. */
+export async function logOrgActivities({ orgId, events }) {
+  if (!events.length) return;
+  const { orgActivity } = await getOrgCollections(); const o = toObjectId(orgId); const now = new Date().toISOString();
+  await orgActivity.insertMany(events.map((e) => ({ eventId: randomUUID(), orgId: o, recordType: e.recordType, recordId: toObjectId(e.recordId), actorEmail: e.actorEmail, action: e.action, previousState: e.previousState ?? null, newState: e.newState ?? null, timestamp: now, metadata: e.metadata || {} })));
+  try { await appendAuditEntries({ orgId, events }); } catch (err) { console.error("org-activity-log: audit chain append failed:", err.message); }
 }
 
 export async function listOrgActivityForRecord({ orgId, recordType, recordId }) {

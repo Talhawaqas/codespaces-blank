@@ -101,7 +101,7 @@ Create a support API key in **Settings → Webhooks & API keys**. Keys carry nam
 
 - No telephony, WhatsApp or SMS channels.
 - Attachments are limited to 25 MB each.
-- Invoices are read-only and show the fields Finance stores; Inaya has no "outstanding balance" field to show.
+- Invoices are read-only. The balance due is the invoice total less approved payments and deposits received for it.
 - A message's text is stored as plain text; rich formatting in email is reduced to text.
 
 ## Help & Support for Inaya users

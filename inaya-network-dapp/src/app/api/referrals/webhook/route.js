@@ -41,7 +41,7 @@ export async function POST(req) {
 
   let payload;
   try {
-    payload = JSON.parse(rawBody);
+    payload = JSON.parse(rawBody) ?? {};
   } catch {
     return NextResponse.json({ error: "Malformed JSON body" }, { status: 400 });
   }

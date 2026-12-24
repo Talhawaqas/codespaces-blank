@@ -74,7 +74,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email });
+    const scope = await getAccessibleScope({ orgId, membership: auth.membership, email: auth.session.email, only: ["visibleProducts"] });
     let visibleProducts = scope.visibleProducts;
     if (departmentId) {
       if (!canAccessDepartment(auth.membership, departmentId)) {

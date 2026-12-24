@@ -15,6 +15,7 @@ import StatusBadge from "./ui/StatusBadge";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
+import Shown from "./Shown";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -75,7 +76,7 @@ export default function SalesOrdersTab({ orgId, departments, openCreateSignal = 
           <EmptyState compact icon="🧾" description="No sales orders yet." ctaLabel="Create one" onCta={() => setShowCreate(true)} />
         ) : (
           <div className="space-y-2">
-            {orders.map((o) => (
+            <Shown rows={orders}>{(o) => (
               <button key={o.id} onClick={() => setSelected(o)} className="w-full flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3 text-left hover:bg-white/5">
                 <div className="min-w-0">
                   <span className="text-[var(--inaya-text-primary)] text-sm">{o.customerName || tw("customer", "Customer")}</span>
@@ -89,7 +90,7 @@ export default function SalesOrdersTab({ orgId, departments, openCreateSignal = 
                   {o.invoiceId && o.status !== "INVOICED" && <span className="text-[11px] font-bold uppercase text-[#00f2fe]">invoiced</span>}
                 </div>
               </button>
-            ))}
+            )}</Shown>
           </div>
         )}
       </div>
