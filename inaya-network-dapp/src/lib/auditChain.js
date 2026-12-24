@@ -24,7 +24,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 
 const GENESIS_HASH = "0".repeat(64);
-const MAX_APPEND_ATTEMPTS = 8;
+const MAX_APPEND_ATTEMPTS = 40;
 
 function canonicalize(fields) {
   // Stable key order so the same logical event always hashes the same way
@@ -41,78 +41,54 @@ function computeEntryHash(prevHash, canonicalFields) {
  *  logDocumentActivity — this doesn't replace those calls, it runs
  *  alongside them (see the wiring in org-activity-log.js/activity-log.js). */
 export async function appendAuditEntry({ orgId, recordType, recordId, actorEmail, action, previousState, newState, metadata }) {
-  const { auditChainEntries, auditChainHeads } = await getOrgCollections();
-  const orgObjectId = toObjectId(orgId);
-
-  const eventFields = {
-    recordType,
-    recordId: recordId ? recordId.toString() : null,
-    actorEmail: actorEmail || null,
-    action,
-    previousState: previousState ?? null,
-    newState: newState ?? null,
-    timestamp: new Date().toISOString(),
-    metadata: metadata || {},
-  };
-  const canonicalFields = canonicalize(eventFields);
-
-  for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt++) {
-    const head = await auditChainHeads.findOne({ orgId: orgObjectId });
-    const lastSeq = head?.lastSeq || 0;
-    const prevHash = head?.lastHash || GENESIS_HASH;
-    const seq = lastSeq + 1;
-    const entryHash = computeEntryHash(prevHash, canonicalFields);
-
-    // Optimistic CAS: only advance the head if it still matches what we
-    // just read (lastSeq for an existing head; no document at all for the
-    // very first entry). Either branch modifying/creating exactly one
-    // document means we own this seq number; zero means someone else beat
-    // us to it and we retry against the new head.
-    // First entry: only a head that has no lastSeq yet may be claimed, so a second concurrent writer's upsert collides on the
-    // unique {orgId} index (caught below) instead of silently re-claiming seq 1 and producing a duplicate entry.
-    const filter = head ? { orgId: orgObjectId, lastSeq } : { orgId: orgObjectId, lastSeq: { $exists: false } };
-    let claimed;
-    try {
-      claimed = await auditChainHeads.findOneAndUpdate(
-        filter,
-        { $set: { orgId: orgObjectId, lastSeq: seq, lastHash: entryHash } },
-        { upsert: !head, returnDocument: "after" }
-      );
-    } catch (err) {
-      // Concurrent upsert on the unique {orgId} index — someone else just
-      // created the head document first; retry against it.
-      if (err?.code === 11000) continue;
-      throw err;
-    }
-    if (!claimed || claimed.lastSeq !== seq) continue;
-
-    const entry = { eventId: randomUUID(), orgId: orgObjectId, seq, prevHash, entryHash, ...eventFields };
-    await auditChainEntries.insertOne(entry);
-    return entry;
-  }
-
-  throw new Error(`auditChain: failed to append after ${MAX_APPEND_ATTEMPTS} attempts (org ${orgId} under heavy concurrent write load)`);
+  const [entry] = await appendAuditEntries({ orgId, events: [{ recordType, recordId, actorEmail, action, previousState, newState, metadata }] });
+  return entry;
 }
 
 /** Appends many events in one go: they take consecutive places in the chain with a single claim, each linked to the one before. */
 export async function appendAuditEntries({ orgId, events }) {
   if (!events.length) return [];
-  const { auditChainEntries, auditChainHeads } = await getOrgCollections(); const orgObjectId = toObjectId(orgId);
   const fields = events.map((e) => ({ recordType: e.recordType, recordId: e.recordId ? e.recordId.toString() : null, actorEmail: e.actorEmail || null, action: e.action, previousState: e.previousState ?? null, newState: e.newState ?? null, timestamp: new Date().toISOString(), metadata: e.metadata || {} }));
+  // One writer per company on each server: whatever arrives while it is writing goes out together in its next step, so a busy
+  // company's people don't compete with each other for the next place in the chain (25 Dec 2026: 300 people at once lost entries).
+  const key = String(orgId);
+  return new Promise((ok, no) => {
+    const job = { fields, ok, no };
+    if (waiting.has(key)) { waiting.get(key).push(job); return; }
+    waiting.set(key, [job]); writeWaiting(key);
+  });
+}
+
+const waiting = new Map(); // orgId -> jobs not yet written; present only while its writer runs
+async function writeWaiting(key) {
+  while (waiting.get(key).length) {
+    const queue = waiting.get(key); const jobs = []; let n = 0;
+    while (queue.length && (!jobs.length || n + queue[0].fields.length <= 1000)) { n += queue[0].fields.length; jobs.push(queue.shift()); }
+    try { const entries = await claimAndWrite(key, jobs.flatMap((x) => x.fields)); let at = 0; for (const x of jobs) { x.ok(entries.slice(at, at + x.fields.length)); at += x.fields.length; } }
+    catch (err) { for (const x of jobs) x.no(err); }
+  }
+  waiting.delete(key);
+}
+
+async function claimAndWrite(orgId, fields) {
+  const { auditChainEntries, auditChainHeads } = await getOrgCollections(); const orgObjectId = toObjectId(orgId);
   const canonical = fields.map(canonicalize);
   for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, Math.random() * Math.min(250, 5 * 2 ** attempt))); // other servers are writing for this company too: step aside for a moment
     const head = await auditChainHeads.findOne({ orgId: orgObjectId });
     let seq = head?.lastSeq || 0, prevHash = head?.lastHash || GENESIS_HASH;
     const entries = fields.map((f, i) => { const entryHash = computeEntryHash(prevHash, canonical[i]); const entry = { eventId: randomUUID(), orgId: orgObjectId, seq: ++seq, prevHash, entryHash, ...f }; prevHash = entryHash; return entry; });
+    // Only advance the head if it still matches what was just read. First entry: only a head that has no lastSeq yet may be
+    // claimed, so a second concurrent writer's upsert collides on the unique {orgId} index instead of re-claiming place 1.
     const filter = head ? { orgId: orgObjectId, lastSeq: head.lastSeq } : { orgId: orgObjectId, lastSeq: { $exists: false } };
     let claimed;
     try { claimed = await auditChainHeads.findOneAndUpdate(filter, { $set: { orgId: orgObjectId, lastSeq: seq, lastHash: prevHash } }, { upsert: !head, returnDocument: "after" }); }
     catch (err) { if (err?.code === 11000) continue; throw err; }
     if (!claimed || claimed.lastSeq !== seq || claimed.lastHash !== prevHash) continue;
-    await auditChainEntries.insertMany(entries);
+    if (entries.length === 1) await auditChainEntries.insertOne(entries[0]); else await auditChainEntries.insertMany(entries);
     return entries;
   }
-  throw new Error(`auditChain: failed to append ${events.length} events after ${MAX_APPEND_ATTEMPTS} attempts (org ${orgId})`);
+  throw new Error(`auditChain: failed to append ${fields.length} event(s) after ${MAX_APPEND_ATTEMPTS} attempts (org ${orgId} under heavy concurrent write load)`);
 }
 
 /** Walks orgId's whole chain and recomputes every hash. Returns
