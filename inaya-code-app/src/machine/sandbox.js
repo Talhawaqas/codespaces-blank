@@ -23,7 +23,7 @@ export async function ready() { const r = await tool(["version", "--format", "{{
 export async function own(dir) { if (!root()) return; const [u, g] = USER(); await chown(dir, u, g); for (const e of await readdir(dir, { withFileTypes: true, recursive: true })) await lchown(path.join(e.parentPath, e.name), u, g); }
 async function fetchImage(image, log) { if ((await tool(["image", "inspect", image])).code) { log(`getting the image ${image}\n`); const r = await tool(["pull", "-q", image]); if (r.code) throw new Error(`The image ${image} couldn't be fetched. ${r.err.trim().slice(0, 300)}`); } return (await tool(["image", "inspect", "--format", "{{.Id}}", image])).out.trim(); }
 
-const SAFE = ["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--pids-limit", "1024", "--init", "--log-driver", "none", "--ulimit", "nofile=65536:65536"];
+const SAFE = ["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only", "--pids-limit", "1024", "--init", "--log-driver", "none"];
 /**
  * o = { id, label, image, script, args, env, secrets, dir, readOnly, mounts, hosts, open, minutes, memory, cpus, diskMb, lan, via, log, signal, onOut }
  * Returns { code, why } where why is "time", "stopped", "disk" or null. Always leaves nothing behind.
