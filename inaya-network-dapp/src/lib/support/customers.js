@@ -6,6 +6,7 @@
 
 import { getOrgCollections, toObjectId } from "../orgs.js";
 import { getSupportCollections, ensureSupportIndexes } from "./db.js";
+import { receivedByInvoice, balanceOf } from "../invoiceBalance.js";
 import { fail, normEmail, isEmail, nowIso } from "./common.js";
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -75,15 +76,16 @@ export async function customerContext({ orgId, email, includeInvoices }) {
 export async function invoicesForContact(orgId, contactId, limit = 25) {
   const { invoices } = await getOrgCollections();
   const rows = await invoices.find({ orgId: toObjectId(orgId), contactId: toObjectId(contactId), deletedAt: null, status: { $ne: "DRAFT" } }).sort({ issueDate: -1 }).limit(limit).toArray();
-  return rows.map(invoiceView);
+  const received = await receivedByInvoice(orgId, rows);
+  return rows.map((i) => invoiceView(i, Date.now(), received.get(String(i._id))));
 }
 
 const DAY_MS = 86_400_000;
 
-/** Finance records an invoice as settled or not as a whole (there is no partial-payment ledger), so an
- *  invoice is either fully outstanding (sent or overdue) or owes nothing (paid, cancelled, draft). */
-export function outstandingOf(i) {
-  return i.status === "SENT" || i.status === "OVERDUE" ? Math.max(0, Number(i.total) || 0) : 0;
+/** What is still owed: the total less the approved payments and order deposits received so far. Paid, cancelled and
+ *  draft invoices owe nothing. */
+export function outstandingOf(i, received = 0) {
+  return balanceOf(i, received);
 }
 
 export function daysOverdue(i, now = Date.now()) {
@@ -92,10 +94,10 @@ export function daysOverdue(i, now = Date.now()) {
   return Number.isFinite(due) && now > due ? Math.floor((now - due) / DAY_MS) : 0;
 }
 
-export function invoiceView(i, now = Date.now()) {
+export function invoiceView(i, now = Date.now(), received = 0) {
   return {
     id: String(i._id), invoiceNumber: i.invoiceNumber, issueDate: i.issueDate, dueDate: i.dueDate, status: i.status, currency: i.currency, total: i.total, subtotal: i.subtotal,
-    outstanding: outstandingOf(i), daysOverdue: daysOverdue(i, now),
+    outstanding: outstandingOf(i, received), daysOverdue: outstandingOf(i, received) > 0 ? daysOverdue(i, now) : 0,
   };
 }
 

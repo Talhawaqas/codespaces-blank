@@ -870,7 +870,7 @@ function ReportsTab({ orgId }) {
           <EmptyState compact icon="📊" description="No data for this report yet." />
         ) : (
           <div className="space-y-3">
-            <p className="text-[var(--inaya-text-primary)] text-sm font-mono tabular-nums">{report.count} record{report.count === 1 ? "" : "s"} · Total ${report.totalAmount.toFixed(2)}</p>
+            <p className="text-[var(--inaya-text-primary)] text-sm font-mono tabular-nums">{report.count} record{report.count === 1 ? "" : "s"} · {type === "outstanding" ? "Still owed" : "Total"} {Object.entries(report.totals || {}).map(([cur, v]) => `${cur} ${money(v)}`).join(" + ")}</p>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead><tr className="text-[var(--inaya-text-muted)] uppercase text-[10px]">{Object.keys(report.rows[0]).map((k) => <th key={k} className="text-left py-1.5 pr-4 font-bold">{k}</th>)}</tr></thead>
@@ -933,7 +933,7 @@ function LedgerTab({ orgId }) {
         {view === "journal" && <button onClick={() => setShowEntry(true)} className="text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3.5 py-2 rounded-lg">+ Manual entry</button>}
         {view === "accounts" && <button onClick={() => setShowAccount(true)} className="text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3.5 py-2 rounded-lg">+ Account</button>}
       </div>
-      <p className="text-[var(--inaya-text-muted)] text-[11px]">Sent and paid invoices, approved expenses and approved payments post automatically. Non-USD amounts use reference exchange rates, not live FX.</p>
+      <p className="text-[var(--inaya-text-muted)] text-[11px]">Sent and paid invoices, approved expenses and approved payments post automatically. The books are kept in US dollars (USD). Other currencies use reference exchange rates, not live FX.</p>
       {sync?.errors?.length > 0 && <p className="text-amber-400 text-xs">{sync.errors.length} record{sync.errors.length === 1 ? "" : "s"} couldn&apos;t be posted: {sync.errors.map((e) => e.error || e).join("; ")}</p>}
       {error && <p className="text-red-400 text-xs">{error}</p>}
 

@@ -13,6 +13,7 @@ import { ccol, oid, sid, clean, fail, nowIso } from "../commerce/store.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { planAllows, PLAN_GATE_PROJECTION, planGateMessage } from "../planGates.js";
 import { isSupportedCurrency } from "../currency.js";
+import { isUnpaidLeave } from "../leave-workflow.js";
 import { PRESETS, COUNTRIES, uaeGratuity, saudiEndOfService, qatarGratuity, contributoryWage } from "./rules.js";
 import { computePayslip, taxYearStart } from "./engine.js";
 import { payslipPdf, periodLabel } from "./pdf.js";
@@ -156,6 +157,9 @@ export async function createLoan({ orgId, membership, actorEmail, employeeId, in
   if (!(principal > 0) || !(inst > 0) || inst > principal) return fail("Enter the amount and a monthly instalment no larger than the amount.");
   const c = await ccol(); const doc = { orgId: oid(orgId), kind: K.loan, employeeId: e._id, name: clean(input.name || "Advance", 60), data: seal({ principal, installment: inst }), remaining: seal(principal), status: "ACTIVE", createdAt: nowIso(), createdBy: actorEmail };
   const r = await c.insertOne(doc); await audit(orgId, actorEmail, "PAYROLL_LOAN_CREATED", e._id, { employee: e.fullName });
+  // The money leaves the company now and comes back through the payslips. A loan paid out before the company started here
+  // is already in its opening balances, so it isn't posted again.
+  if (!input.alreadyPaid) await postPayroll({ orgId, actorEmail, id: r.insertedId, event: "loan", memo: "Employee loan or advance", currency: (await getSettings(orgId)).currency, debits: [["LOAN", principal, "Loan or advance paid out"]], credits: [], cashMemo: "Loan or advance paid out" });
   return { loanId: sid(r.insertedId) };
 }
 export async function listLoans({ orgId, membership, employeeId }) {
@@ -170,7 +174,7 @@ async function attendanceFor(orgId, e, period, settings) {
   const { from, to, days } = monthRange(period); const { leaveRequests } = await getOrgCollections();
   const leaves = await leaveRequests.find({ orgId: toObjectId(orgId), employeeId: e._id, status: "APPROVED", startDate: { $lte: to.toISOString().slice(0, 10) }, endDate: { $gte: from.toISOString().slice(0, 10) } }).toArray();
   let unpaid = 0;
-  for (const l of leaves) if (/unpaid|without pay|lwp|no pay/i.test(String(l.leaveType || ""))) { const s = new Date(Math.max(Date.parse(l.startDate), from.getTime())); const en = new Date(Math.min(Date.parse(l.endDate), to.getTime())); unpaid += Math.max(0, Math.round((en - s) / 86400000) + 1); }
+  for (const l of leaves) if (isUnpaidLeave(l.leaveType)) { const s = new Date(Math.max(Date.parse(l.startDate), from.getTime())); const en = new Date(Math.min(Date.parse(l.endDate), to.getTime())); unpaid += Math.max(0, Math.round((en - s) / 86400000) + 1); }
   let overtime = 0; const email = empEmail(e);
   if (email) {
     try {
@@ -227,7 +231,7 @@ export async function createRun({ orgId, membership, actorEmail, period, adjustm
   if (await c.findOne({ orgId: oid(orgId), kind: K.run, period, status: { $ne: "CANCELLED" } })) return fail(`There is already a payroll for ${periodLabel(period)}. Open it, or cancel it first.`, 409);
   // opsKey is unique per company: two people (or two clicks) at the same moment still give one payroll. Cancelling frees it.
   await c.createIndex({ orgId: 1, opsKey: 1 }, { unique: true, partialFilterExpression: { opsKey: { $exists: true } }, name: "ops_key" }).catch(() => {});
-  let ins; try { ins = await c.insertOne({ orgId: oid(orgId), kind: K.run, period, opsKey: `payroll:${period}`, status: "DRAFT", preparedBy: actorEmail, createdAt: nowIso(), adjustments: seal(adjustments || {}) }); }
+  let ins; try { ins = await c.insertOne({ orgId: oid(orgId), kind: K.run, period, opsKey: `payroll:${period}`, status: "DRAFT", currency: settings.currency, preparedBy: actorEmail, createdAt: nowIso(), adjustments: seal(adjustments || {}) }); }
   catch (e) { if (e?.code === 11000) return fail(`There is already a payroll for ${periodLabel(period)}. Open it, or cancel it first.`, 409); throw e; }
   const built = await buildSlips(orgId, { period }, settings, adjustments || {});
   if (!built.slips.length) { await c.deleteOne({ _id: ins.insertedId }); return fail("No employee has a pay profile yet. Add salaries under Payroll > Employees."); }
@@ -271,6 +275,23 @@ export async function transitionRun({ orgId, membership, actorEmail, runId, acti
 }
 
 const ACC = { SAL: { code: "5100", name: "Salaries & Wages", type: "EXPENSE" }, ER: { code: "5110", name: "Employer Payroll Contributions", type: "EXPENSE" }, LIAB: { code: "2400", name: "Payroll Taxes & Deductions Payable", type: "LIABILITY" }, LOAN: { code: "1300", name: "Employee Loans & Advances", type: "ASSET" } };
+/** One balanced entry for the books, which are kept in USD: every amount is converted from the payroll currency at the
+ *  day's rate and keeps its original amount; Cash takes the difference, so the entry always balances to the cent. */
+async function postPayroll({ orgId, actorEmail, id, event, memo, currency, debits, credits, cashMemo }) {
+  try {
+    const L = await import("../ledger.js"); const { convertAt } = await import("../fx-rates.js"); const accounts = await L.listAccounts(orgId); const have = new Set(accounts.map((a) => a.code));
+    for (const a of Object.values(ACC)) if (!have.has(a.code)) await L.createAccount({ orgId, ...a, actorEmail: "system:payroll" });
+    const cur = String(currency || "USD").toUpperCase(); const date = nowIso(); let cash = 0; let original = 0; let fx = {}; const lines = []; // cash = debits - credits
+    for (const [side, list] of [["debit", debits], ["credit", credits]]) for (const [acc, amount, note] of list) {
+      if (!(amount > 0)) continue; let usd = Math.round(amount * 100) / 100;
+      if (cur !== "USD") { const x = await convertAt(amount, cur, "USD", date.slice(0, 10)); if (x.error) throw new Error(x.error); usd = x.convertedAmount; fx = { originalCurrency: cur, fxRate: x.rate, ratesAsOf: x.ratesAsOf, fxSource: x.source }; }
+      if (!(usd > 0)) continue; lines.push({ accountCode: ACC[acc].code, [side]: usd, memo: note, ...(cur !== "USD" ? { originalAmount: amount, ...fx } : {}) }); cash += side === "debit" ? usd : -usd; original += side === "debit" ? amount : -amount;
+    }
+    cash = Math.round(cash * 100) / 100; if (cash > 0) lines.push({ accountCode: L.ACCOUNTS.CASH, credit: cash, memo: cashMemo, ...(cur !== "USD" ? { originalAmount: Math.round(original * 100) / 100, ...fx } : {}) });
+    const pe = await L.postEntry({ orgId, date, memo, lines, source: { type: "payroll", id: sid(id), event }, actorEmail }); if (pe.error) throw new Error(pe.error);
+    return pe.entry ? sid(pe.entry._id) : null;
+  } catch (e) { console.error("payroll ledger post failed (payroll itself is saved):", e.message); return null; }
+}
 async function markPaid({ orgId, membership, actorEmail, run, settings }) {
   if (!isApprover(membership)) return fail("Only an owner/admin or a finance manager can mark payroll as paid.", 403);
   if (run.status !== "APPROVED") return fail("Approve the payroll before marking it paid.", 409);
@@ -278,19 +299,9 @@ async function markPaid({ orgId, membership, actorEmail, run, settings }) {
   const slips = await c.find({ orgId: oid(orgId), kind: K.slip, runId: run._id }).toArray(); const t = unseal(run.totals);
   let loanTotal = 0;
   for (const s of slips) { const d = unseal(s.data); for (const l of d.loanLines || []) { const loan = await c.findOne({ _id: oid(l.loanId), orgId: oid(orgId), kind: K.loan }); if (!loan) continue; const rem = Math.max(0, Math.round((unseal(loan.remaining) - l.amount) * 100) / 100); loanTotal += l.amount; await c.updateOne({ _id: loan._id }, { $set: { remaining: seal(rem), status: rem <= 0 ? "REPAID" : "ACTIVE" } }); } }
-  let ledgerEntryId = null;
-  try {
-    const L = await import("../ledger.js"); const accounts = await L.listAccounts(orgId); const have = new Set(accounts.map((a) => a.code));
-    for (const a of Object.values(ACC)) if (!have.has(a.code)) await L.createAccount({ orgId, ...a, actorEmail: "system:payroll" });
-    const liab = Math.round((t.deductions - loanTotal + t.employerCost) * 100) / 100;
-    const lines = [{ accountCode: ACC.SAL.code, debit: t.gross, memo: "Gross pay" }];
-    if (t.employerCost > 0) lines.push({ accountCode: ACC.ER.code, debit: t.employerCost, memo: "Employer contributions" });
-    lines.push({ accountCode: L.ACCOUNTS.CASH, credit: t.net, memo: "Net pay" });
-    if (liab > 0) lines.push({ accountCode: ACC.LIAB.code, credit: liab, memo: "Tax and contributions to pay" });
-    if (loanTotal > 0) lines.push({ accountCode: ACC.LOAN.code, credit: Math.round(loanTotal * 100) / 100, memo: "Loan repayments" });
-    const pe = await L.postEntry({ orgId, date: nowIso(), memo: `Payroll ${periodLabel(run.period)}`, lines, source: { type: "payroll", id: sid(run._id), event: "paid" }, actorEmail });
-    if (pe.entry) ledgerEntryId = sid(pe.entry._id);
-  } catch (e) { console.error("payroll ledger post failed (payroll still paid):", e.message); }
+  const liab = Math.round((t.deductions - loanTotal + t.employerCost) * 100) / 100;
+  const ledgerEntryId = await postPayroll({ orgId, actorEmail, id: run._id, event: "paid", memo: `Payroll ${periodLabel(run.period)}`, currency: run.currency || settings.currency, cashMemo: "Net pay",
+    debits: [["SAL", t.gross, "Gross pay"], ["ER", t.employerCost, "Employer contributions"]], credits: [["LIAB", liab, "Tax and contributions to pay"], ["LOAN", loanTotal, "Loan repayments"]] });
   await c.updateMany({ orgId: oid(orgId), kind: K.slip, runId: run._id }, { $set: { status: "PAID", publishedAt: nowIso() } });
   await c.updateOne({ _id: run._id }, { $set: { status: "PAID", paidAt: nowIso(), paidBy: actorEmail, ledgerEntryId } });
   await audit(orgId, actorEmail, "PAYROLL_RUN_PAID", run._id, { period: run.period, employees: slips.length, ledgerEntryId });

@@ -7,6 +7,7 @@
 import { toObjectId } from "../orgs.js";
 import { getBookkeeperCollections } from "./db.js";
 import { cents, fromCents, nowIso, round4, comparableAmount } from "./common.js";
+import { receivedByInvoice, balanceOf } from "../invoiceBalance.js";
 import { txnView } from "./review.js";
 
 const scope = (orgId, departmentIds) => ({ orgId: toObjectId(orgId), ...(departmentIds ? { departmentId: { $in: departmentIds } } : {}) });
@@ -100,8 +101,8 @@ export async function buildReport({ orgId, orgName = null, type, departmentIds =
     rows = [...agg.values()].sort((a, b) => a.month.localeCompare(b.month)).map((a) => ({ month: a.month, currency: a.currency, moneyIn: fromCents(a.inCents), moneyOut: fromCents(a.outCents), net: fromCents(a.inCents - a.outCents) }));
   } else if (type === "aging") {
     const invs = await c.invoices.find({ orgId: oid, deletedAt: null, status: { $in: ["SENT", "OVERDUE"] }, ...(departmentIds ? { departmentId: { $in: departmentIds } } : {}) }).limit(20000).toArray();
-    const now = Date.now(); const buckets = ["current", "1-30", "31-60", "61-90", "90+"]; const agg = new Map();
-    for (const i of invs) { const days = i.dueDate ? Math.floor((now - Date.parse(i.dueDate)) / 86400000) : 0; const b = days <= 0 ? "current" : days <= 30 ? "1-30" : days <= 60 ? "31-60" : days <= 90 ? "61-90" : "90+"; const k = `${b}|${i.currency || "USD"}`; const a = agg.get(k) || { bucket: b, currency: i.currency || "USD", count: 0, cents: 0 }; a.count++; a.cents += cents(i.total); agg.set(k, a); }
+    const received = await receivedByInvoice(oid, invs); const now = Date.now(); const buckets = ["current", "1-30", "31-60", "61-90", "90+"]; const agg = new Map();
+    for (const i of invs) { const days = i.dueDate ? Math.floor((now - Date.parse(i.dueDate)) / 86400000) : 0; const b = days <= 0 ? "current" : days <= 30 ? "1-30" : days <= 60 ? "31-60" : days <= 90 ? "61-90" : "90+"; const k = `${b}|${i.currency || "USD"}`; const a = agg.get(k) || { bucket: b, currency: i.currency || "USD", count: 0, cents: 0 }; a.count++; a.cents += cents(balanceOf(i, received.get(String(i._id)))); agg.set(k, a); }
     columns = ["bucket", "currency", "invoices", "outstanding"];
     rows = [...agg.values()].sort((a, b) => buckets.indexOf(a.bucket) - buckets.indexOf(b.bucket)).map((a) => ({ bucket: a.bucket, currency: a.currency, invoices: a.count, outstanding: fromCents(a.cents) }));
   } else if (type === "processing_accuracy") {

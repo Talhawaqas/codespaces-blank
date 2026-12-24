@@ -106,10 +106,10 @@ export async function POST(req) {
 
     // Stored subtotal/total come from the same exact decimal engine the
     // generated document uses (Document Automation SOW section 8), never float math.
-    let subtotal; let total;
+    let subtotal; let total; let taxTotal;
     try {
       const settings = await getDocumentSettings(orgId);
-      ({ subtotal, total } = computeInvoiceTotals({ lineItems, currency: invoiceCurrency, terms: extras.terms, orgDefaultTaxPercent: settings.billingProfile.defaultTaxPercent }));
+      ({ subtotal, total, taxTotal } = computeInvoiceTotals({ lineItems, currency: invoiceCurrency, terms: extras.terms, orgDefaultTaxPercent: settings.billingProfile.defaultTaxPercent }));
     } catch (calcErr) {
       return NextResponse.json({ error: `Cannot total this invoice: ${calcErr.message}` }, { status: 400 });
     }
@@ -118,7 +118,7 @@ export async function POST(req) {
     const result = await invoices.insertOne({
       orgId: orgObjectId, departmentId: departmentObjectId, contactId: contactObjectId,
       invoiceNumber: number,
-      issueDate: issueDate || now, dueDate, lineItems, subtotal, total, currency: invoiceCurrency,
+      issueDate: issueDate || now, dueDate, lineItems, subtotal, total, taxTotal, currency: invoiceCurrency,
       status: "DRAFT", notes: notes ? String(notes).trim() : null,
       ...extras.top, ...(Object.keys(extras.terms).length ? { documentTerms: extras.terms } : {}),
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now, deletedAt: null,

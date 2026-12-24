@@ -268,7 +268,7 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
     const inv = await invoices.insertOne({
       orgId: org, departmentId: order.departmentId, contactId: order.contactId,
       invoiceNumber: autoInvoiceNumber(), issueDate: now, dueDate: due,
-      lineItems, subtotal: totals.subtotal, total: totals.total, currency: order.currency, status: "DRAFT",
+      lineItems, subtotal: totals.subtotal, total: totals.total, taxTotal: totals.taxTotal, currency: order.currency, status: "DRAFT",
       notes: `From sales order ${order.orderNumber}${pay.paid > 0 ? ` (${order.currency} ${pay.paid.toFixed(2)} already received as deposit)` : ""}`, reference: order.orderNumber, relatedSalesOrderId: order._id,
       depositsReceived: pay.paid, ...(order.shippingAmount ? { shippingAmount: order.shippingAmount, taxPercent: 0 } : {}), createdByEmail: actorEmail, createdAt: now, updatedAt: now, deletedAt: null,
     });

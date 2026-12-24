@@ -23,6 +23,7 @@ import { getAccessibleScope } from "../../../../lib/document-permissions.js";
 import { isLowStock } from "../../../../lib/inventory.js";
 import { pastDue, invoiceOverdue } from "../../../../lib/calendar-day.js";
 import { companyTimeZone } from "../../../../lib/company-day.js";
+import { receivedByInvoice, balanceOf } from "../../../../lib/invoiceBalance.js";
 import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
@@ -144,8 +145,9 @@ export async function GET(req) {
     const inventorySummary = { totalProducts: visibleProducts.length, lowStockCount };
 
     const outstandingInvoices = visibleInvoices.filter((i) => ["SENT", "OVERDUE"].includes(i.status));
+    const received = await receivedByInvoice(orgId, outstandingInvoices);
     const financeSummary = {
-      outstandingTotal: outstandingInvoices.reduce((sum, i) => sum + (i.total || 0), 0),
+      outstandingTotal: Math.round(outstandingInvoices.reduce((sum, i) => sum + balanceOf(i, received.get(String(i._id))), 0) * 100) / 100,
       overdueCount: visibleInvoices.filter((i) => invoiceOverdue(i, { timeZone })).length,
       pendingExpenseApprovals: visibleExpenses.filter((e) => e.status === "PENDING_APPROVAL").length,
     };

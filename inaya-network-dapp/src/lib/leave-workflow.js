@@ -20,6 +20,8 @@ import { logOrgActivity } from "./org-activity-log.js";
 
 export const LEAVE_STATES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"];
 const DEFAULT_ANNUAL_ALLOCATION_DAYS = 20;
+/** Leave without pay: payroll takes the days off the salary, so they never come off the paid allowance as well. */
+export const isUnpaidLeave = (type) => /unpaid|without pay|lwp|no pay/i.test(String(type || ""));
 
 function daySpan(startDate, endDate) {
   const ms = new Date(endDate).getTime() - new Date(startDate).getTime();
@@ -41,7 +43,7 @@ export async function getLeaveBalance(orgId, employeeId) {
     .find({ orgId: orgObjectId, employeeId: employeeObjectId, status: "APPROVED", startDate: { $gte: yearStart } })
     .toArray();
 
-  const daysUsed = approvedThisYear.reduce((sum, r) => sum + daySpan(r.startDate, r.endDate), 0);
+  const daysUsed = approvedThisYear.filter((r) => !isUnpaidLeave(r.leaveType)).reduce((sum, r) => sum + daySpan(r.startDate, r.endDate), 0);
   return { allocationDays: allocation, usedDays: daysUsed, remainingDays: Math.max(0, allocation - daysUsed) };
 }
 

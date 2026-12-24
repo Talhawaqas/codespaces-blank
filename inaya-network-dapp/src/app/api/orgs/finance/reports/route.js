@@ -16,6 +16,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessFinanc
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { badInput } from "../../../../../lib/badInput.js";
 import { csvSafe } from "../../../../../lib/csv.js";
+import { receivedByInvoice, balanceOf, isOpenInvoice, sumByCurrency } from "../../../../../lib/invoiceBalance.js";
 
 const REPORT_TYPES = ["revenue", "expenses", "outstanding", "paid-unpaid"];
 
@@ -57,8 +58,9 @@ export async function GET(req) {
       columns = ["vendor", "category", "expenseDate", "amount", "currency"];
       filenamePart = "expenses";
     } else if (type === "outstanding") {
-      rows = visibleInvoices.filter((i) => ["SENT", "OVERDUE"].includes(i.status)).map((i) => ({ invoiceNumber: i.invoiceNumber, dueDate: i.dueDate, total: i.total, currency: i.currency, status: i.status }));
-      columns = ["invoiceNumber", "dueDate", "total", "currency", "status"];
+      const open = visibleInvoices.filter(isOpenInvoice); const received = await receivedByInvoice(orgId, open);
+      rows = open.map((i) => { const got = received.get(String(i._id)) || 0; return { invoiceNumber: i.invoiceNumber, dueDate: i.dueDate, total: i.total, received: got, balance: balanceOf(i, got), currency: i.currency, status: i.status }; });
+      columns = ["invoiceNumber", "dueDate", "total", "received", "balance", "currency", "status"];
       filenamePart = "outstanding-invoices";
     } else {
       rows = visibleInvoices.map((i) => ({ invoiceNumber: i.invoiceNumber, status: i.status, total: i.total, currency: i.currency }));
@@ -66,7 +68,9 @@ export async function GET(req) {
       filenamePart = "paid-unpaid";
     }
 
-    const totalAmount = rows.reduce((sum, r) => sum + (Number(r.total ?? r.amount) || 0), 0);
+    const amountOf = (r) => Number(r.balance ?? r.total ?? r.amount) || 0;
+    const totalAmount = Math.round(rows.reduce((sum, r) => sum + amountOf(r), 0) * 100) / 100;
+    const totals = sumByCurrency(rows, amountOf);
 
     if (format === "csv") {
       const csv = toCsv(rows, columns);
@@ -75,7 +79,7 @@ export async function GET(req) {
       });
     }
 
-    return NextResponse.json({ type, count: rows.length, totalAmount, rows });
+    return NextResponse.json({ type, count: rows.length, totalAmount, totals, rows });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/reports failed:", err);
