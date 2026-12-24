@@ -13,7 +13,7 @@
 import { ObjectId } from "mongodb";
 import { getOrgCollections } from "../orgs.js";
 import { nextNumber } from "../commerce/store.js";
-import { ccol, K, oid, sid, nowIso, fail, clean, hashOf, canonical, ensureErxIndexes, isKeyConflict, auditAction, getErxSettings, workflowSettings, stopReason, memberByEmail, addUsage, SYSTEM_ACTOR } from "./store.js";
+import { ccol, K, oid, sid, nowIso, fail, clean, hashOf, canonical, ensureErxIndexes, isKeyConflict, auditAction, getErxSettings, workflowSettings, stopReason, memberByEmail, addUsage, SYSTEM_ACTOR, withLock } from "./store.js";
 import { getWorkflow, WORKFLOWS, availableFor } from "./registry.js";
 import { getAction, validateCommand } from "./actions.js";
 import { measureOf } from "./delegation.js";
@@ -210,10 +210,17 @@ export async function approve({ orgId, membership, email, proposalId, version, c
   if (Number(version) !== p.version || (contentHash && contentHash !== p.contentHash)) return fail("This action changed. Reload to see the current version.", 409, "STALE");
   const mode = workflowSettings(settings, wf.key).mode; if (!["APPROVE", "POLICY"].includes(mode)) return fail("This workflow only recommends. An owner or admin can switch it to 'Approve and execute'.", 409, "RECOMMEND_ONLY");
   if (p.expiresAt <= now.toISOString()) { await closeWaiting(p, "EXPIRED", { what: "EXPIRED" }); return fail("This action expired. Check again to get a fresh one.", 409, "EXPIRED"); }
+  return alone(orgId, p, async () => {
+  const seen = await load(orgId, p._id); // decided by someone else (or by the first of two clicks) while this one waited
+  if (seen?.receipt) return doneAlready(seen); if (["EXECUTING", "UNCERTAIN"].includes(seen?.xStatus)) return { ...fail("It is being carried out right now.", 409, "IN_PROGRESS"), proposal: seen };
+  if (!seen || seen.xStatus !== p.xStatus) return fail("This action changed. Reload to see the current version.", 409, "STALE");
   const check = await recheck({ orgId, wf, settings, p, by: email, now }); if (check.error) return check;
   const size = measureOf(p.command)?.n; const cap = size ? hardCapCheck({ policy: check.policy, quantity: size, membership, override }) : { ok: true }; if (!cap.ok) { const { ok: _ok, ...e } = cap; return e; }
   return execute({ orgId, wf, p, actor: { email, kind: "person", authorizedBy: email, membership }, policy: check.policy, auto: false, overrideCap: cap.overridden, overrideReason: cap.overridden ? clean(override.reason) : null, now, fault });
+  });
 }
+/** The last check and the writing happen together, one at a time for actions that draw on the same stock. */
+const alone = (orgId, p, fn) => withLock({ orgId, key: getAction(p.command?.type)?.lockKey?.(p.command.args) }, fn);
 
 /** Right before writing: does a fresh look at the records still lead to exactly this command, under the same rules? */
 async function recheck({ orgId, wf, settings, p, by, now }) {
@@ -241,8 +248,7 @@ async function tryPolicy({ orgId, wf, proposal: p, finding, now }) {
   // a rule never reaches further than the person who set it: what they couldn't approve themselves, waits
   if (!no.length) { const own = approveObjection(setter, p, settings); if (own) no.push(`The person who set the rule can't approve this themselves. ${own}`); }
   if (!no.length) {
-    const check = await recheck({ orgId, wf, settings, p, by: null, now }); if (check.error) return { executed: false };
-    const r = await execute({ orgId, wf, p, actor: { email: policy.createdBy, kind: "policy", authorizedBy: policy.createdBy, membership: setter }, policy: check.policy, auto: true, now });
+    const r = await alone(orgId, p, async () => { const check = await recheck({ orgId, wf, settings, p, by: null, now }); if (check.error) return { stop: true }; return execute({ orgId, wf, p, actor: { email: policy.createdBy, kind: "policy", authorizedBy: policy.createdBy, membership: setter }, policy: check.policy, auto: true, now }); }); if (r.stop) return { executed: false };
     if (r.receipt) return { executed: true }; if (r.code && !["DAILY_COUNT", "DAILY_QUANTITY", "HARD_CAP_DAY"].includes(r.code)) return { executed: false }; no.push(r.error);
   }
   const reasons = no.slice(0, 5); const cur = await load(orgId, p._id); if (canonical(cur?.waitingBecause || []) !== canonical(reasons)) await c.updateOne({ _id: p._id, xStatus: "OPEN" }, { $set: { waitingBecause: reasons, updatedAt: nowIso() }, $push: { history: event(null, "WAITS_FOR_APPROVAL", reasons.join(" ")) } });
@@ -313,6 +319,7 @@ export async function recoverCompany({ orgId, now = new Date(), only = null }) {
     const found = await action.find({ orgId, operationId: p.intent.operationId }); if (found) { await finish({ orgId, p, receipt: found, actor, how: "Found during recovery" }); out.found++; continue; }
     const surface = async (message, code) => { out.waiting++; if (p.xStatus !== "UNCERTAIN" || p.error?.code !== code) await c.updateOne({ _id: p._id, xStatus: p.xStatus }, { $set: { xStatus: "UNCERTAIN", updatedAt: nowIso(), error: { code, message, retryable: true, at: nowIso() } }, $push: { history: event(null, "NEEDS_ATTENTION", message) } }); };
     const stop = await stopReason(orgId, p.workflow); if (stop) { await surface(`${stop.message} Nothing was created. It will be looked at again when work resumes.`, "HELD"); continue; }
+    await alone(orgId, p, async () => {
     // nothing was created: the operation id makes a second attempt safe, but only if it is still allowed and still right
     const settings = await getErxSettings(orgId); const wf = getWorkflow(p.workflow); const cur = await currentFinding({ orgId, wf, settings, caseKey: p.caseKey, edit: p.edit || null, now }); const st = cur.finding ? await stamp({ orgId, wf, settings, finding: cur.finding }) : null;
     const policyOk = p.intent.auto ? st && !(await policyObjections({ orgId, policy: st.policy, finding: cur.finding, now, operationId: p.intent.operationId })).length : true;
@@ -320,10 +327,11 @@ export async function recoverCompany({ orgId, now = new Date(), only = null }) {
     if (!stillOk || p.intent.attempt >= MAX_ATTEMPTS) {
       await releaseAllowance({ orgId, operationId: p.intent.operationId }); const why = !actor.membership || (st && approveObjection(actor.membership, p, settings)) ? "The person who approved it no longer has the authority." : p.intent.attempt >= MAX_ATTEMPTS ? "It was tried several times without a result." : "The records changed in the meantime.";
       const u = await c.updateOne({ _id: p._id, xStatus: p.xStatus }, { $set: { xStatus: "FAILED", updatedAt: nowIso(), closedAt: nowIso(), error: { code: "NOT_DONE", message: `${why} Nothing was created.`, retryable: false, at: nowIso() } }, $unset: { xKey: "" }, $push: { history: event(null, "FAILED", why) } });
-      if (u.modifiedCount) { out.failed++; await auditAction({ orgId, recordId: p._id, action: "ACTION_FAILED", previousState: p.xStatus, newState: "FAILED", metadata: { number: p.number, code: "NOT_DONE" } }); } continue;
+      if (u.modifiedCount) { out.failed++; await auditAction({ orgId, recordId: p._id, action: "ACTION_FAILED", previousState: p.xStatus, newState: "FAILED", metadata: { number: p.number, code: "NOT_DONE" } }); } return;
     }
     const again = await c.findOneAndUpdate({ _id: p._id, xStatus: p.xStatus, "intent.attempt": p.intent.attempt }, { $set: { xStatus: "EXECUTING", "intent.leaseUntil": new Date(Date.now() + LEASE_MS).toISOString(), updatedAt: nowIso() }, $inc: { "intent.attempt": 1 }, $push: { history: event(null, "TRIED_AGAIN", "Checked first that nothing had been created") } }, { returnDocument: "after" });
-    if (!again) continue; await carryOut({ orgId, p: again, actor, policy: st.policy, auto: p.intent.auto, overrideCap: !!p.intent.overrideReason, now, returnTo: "FAILED" }); out.retried++;
+    if (!again) return; await carryOut({ orgId, p: again, actor, policy: st.policy, auto: p.intent.auto, overrideCap: !!p.intent.overrideReason, now, returnTo: "FAILED" }); out.retried++;
+    });
   }
   return out;
 }

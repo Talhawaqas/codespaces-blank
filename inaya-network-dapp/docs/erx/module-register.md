@@ -942,7 +942,7 @@ Outside services: WhatsApp Business.
 - **Owner:** Buyer. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The ordered goods are received.
 - **Needs:** package: inventory.
-- **Tests:** erx-demo.test.mjs, erx-engine.test.mjs, erx-rules.test.mjs, erx-work.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-engine.test.mjs, erx-rules.test.mjs, erx-storm.test.mjs, erx-work.test.mjs
 
 **Approved order to the supplier** (`procurement.order_send`) - Demo-verified
 
@@ -975,7 +975,7 @@ Outside services: WhatsApp Business.
 - **Owner:** Branch or stock manager. **Seen by:** any member the record is about or open to. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The goods are received at the branch that ran short.
 - **Needs:** package: inventory.
-- **Tests:** erx-demo.test.mjs, erx-engine.test.mjs, erx-levels.test.mjs, erx-work.test.mjs
+- **Tests:** erx-demo.test.mjs, erx-engine.test.mjs, erx-levels.test.mjs, erx-storm.test.mjs, erx-work.test.mjs
 
 - **Customer order due and not shipped** (`crm.order_due`): see CRM.
 

@@ -7,6 +7,7 @@
 //   x_counter   per rule and business day: how much of the allowance is used
 //   x_cursor    per company and workflow: where the last bounded scan stopped
 //   x_own       a rule the company made itself (own.js)      x_op   one run of an action that keeps no operation id of its own
+//   x_lock      held for a moment while one action is checked and carried out, so two can't use the same stock
 //   x_usage     per company and day: scans, records checked and AI use
 // Two partial indexes, both limited to documents that carry the field, so no other kind in the collection is affected.
 import { createHash } from "node:crypto";
@@ -17,7 +18,7 @@ import { ccol } from "../commerce/store.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { ensureOperationIndexes } from "../operations.js";
 
-export const K = { proposal: "x_proposal", policy: "x_policy", settings: "x_settings", counter: "x_counter", cursor: "x_cursor", usage: "x_usage", alert: "x_alert", own: "x_own", op: "x_op" };
+export const K = { lock: "x_lock", proposal: "x_proposal", policy: "x_policy", settings: "x_settings", counter: "x_counter", cursor: "x_cursor", usage: "x_usage", alert: "x_alert", own: "x_own", op: "x_op" };
 export const FLAG = "FEATURE_ERX";
 export const MODES = ["OFF", "OBSERVE", "RECOMMEND", "APPROVE", "POLICY"];
 export const SYSTEM_ACTOR = "inaya-actions";
@@ -53,6 +54,24 @@ export async function ensureErxIndexes() {
   return ready;
 }
 export const isKeyConflict = (e) => e?.code === 11000;
+
+/**
+ * Checking a record and acting on it has to be one step when two actions draw on the same thing (two branches asking for the
+ * last spare stock). Whoever comes second waits, then checks again with the first one's result in place. The lock ends by
+ * itself if a worker stops. Without a key nothing is locked.
+ */
+export async function withLock({ orgId, key, waitMs = 15000, holdMs = 60000 }, fn) {
+  if (!key) return fn();
+  const c = await ccol(); const o = oid(orgId); const xKey = `lock:${key}`; const token = new ObjectId(); const until = Date.now() + waitMs;
+  for (;;) {
+    const now = Date.now();
+    try { await c.updateOne({ orgId: o, xKey, lockUntil: { $lt: now } }, { $set: { token, lockUntil: now + holdMs }, $setOnInsert: { orgId: o, kind: K.lock, xKey } }, { upsert: true }); break; }
+    catch (e) { if (!isKeyConflict(e)) throw e; }
+    if (Date.now() > until) return fail("Someone is approving another action for the same stock right now. Try again in a moment.", 409, "BUSY");
+    await new Promise((r) => setTimeout(r, 40 + Math.random() * 80));
+  }
+  try { return await fn(); } finally { await c.deleteOne({ orgId: o, xKey, token }).catch(() => {}); }
+}
 
 /** Audit: the company's existing hash-chained trail. Identifiers, versions and outcomes only -- never document contents. */
 export async function auditAction({ orgId, recordId, actorEmail, action, previousState = null, newState = null, metadata = {} }) {
