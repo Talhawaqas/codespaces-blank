@@ -31,7 +31,7 @@ export function memory(rows = [], unique) {
 export async function world({ db } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "inaya-code-server-")); const heard = []; const audit = []; let store; let hooks = {};
   const server = http.createServer(async (req, res) => {
-    const chunks = []; for await (const c of req) chunks.push(c); const body = Buffer.concat(chunks); const u = new URL(req.url, "http://x"); heard.push(Buffer.from(`${req.method} ${req.url} ${JSON.stringify(req.headers)}\n`), body);
+    const chunks = []; try { for await (const c of req) chunks.push(c); } catch { return; /* the other side was cut off */ } const body = Buffer.concat(chunks); const u = new URL(req.url, "http://x"); heard.push(Buffer.from(`${req.method} ${req.url} ${JSON.stringify(req.headers)}\n`), body);
     if (u.pathname.endsWith("/blob")) { if (hooks.blob?.(req) === "fail") { res.writeHead(500).end(); return; } const r = await store.serve(req.method, u.searchParams, body); res.writeHead(r.status, { "Access-Control-Allow-Origin": "*" }).end(r.body || ""); return; }
     const reply = (s, o) => res.writeHead(s, { "Content-Type": "application/json" }).end(JSON.stringify(o));
     try { const b = JSON.parse(body); const auth = await tokenAuth(req.headers.authorization?.slice(7), deps); if (!auth) return reply(401, { error: "This access code has expired or was removed.", code: "BAD_TOKEN" }); await hooks.before?.(b); let out = await handlePrivate(auth, b, deps); if (hooks.after) out = await hooks.after(b, out); if (out === "drop") return req.socket.destroy(); reply(200, out); }
