@@ -500,6 +500,11 @@ export async function listEntries(orgId, { from, to, limit = 200 } = {}) {
   if (from || to) q.date = { ...(from ? { $gte: dateOnly(from) } : {}), ...(to ? { $lte: dateOnly(to) } : {}) };
   return journalEntries.find(q).sort({ date: -1, createdAt: -1 }).limit(Math.min(limit, 1000)).toArray();
 }
+export async function countEntries(orgId, { from, to } = {}) {
+  const { journalEntries } = await getOrgCollections(); const q = { orgId: toObjectId(orgId) };
+  if (from || to) q.date = { ...(from ? { $gte: dateOnly(from) } : {}), ...(to ? { $lte: dateOnly(to) } : {}) };
+  return journalEntries.countDocuments(q);
+}
 
 /** Per-account debit/credit totals (in cents) for entries dated within [from, to]. */
 async function accountTotals(orgId, { from, to } = {}) {

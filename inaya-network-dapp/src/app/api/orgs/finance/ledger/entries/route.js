@@ -3,7 +3,7 @@
 // POST /api/orgs/finance/ledger/entries  { orgId, date, memo, lines:[{accountCode, debit, credit, memo?}] }
 //        -> a manual, balanced journal entry (Finance Manager / owner / admin).
 import { NextResponse } from "next/server";
-import { syncLedger, listEntries, postEntry } from "../../../../../../lib/ledger.js";
+import { syncLedger, listEntries, countEntries, postEntry } from "../../../../../../lib/ledger.js";
 import { ledgerAuth, serializeEntry } from "../_lib.js";
 import { badInput } from "../../../../../../lib/badInput.js";
 import { bigJson } from "../../../../../../lib/bigJson.js";
@@ -15,8 +15,9 @@ export async function GET(req) {
     const { response } = await ledgerAuth(req, orgId);
     if (response) return response;
     const sync = await syncLedger(orgId);
-    const entries = await listEntries(orgId, { from: searchParams.get("from"), to: searchParams.get("to"), limit: Number(searchParams.get("limit")) || 200 });
-    return await bigJson(req, { entries: entries.map(serializeEntry), sync });
+    const range = { from: searchParams.get("from"), to: searchParams.get("to") };
+    const [entries, total] = await Promise.all([listEntries(orgId, { ...range, limit: Math.max(1, Number(searchParams.get("limit")) || 200) }), countEntries(orgId, range)]);
+    return await bigJson(req, { entries: entries.map(serializeEntry), total, sync });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("ledger/entries GET failed:", err);
