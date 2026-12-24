@@ -30,7 +30,7 @@ const SECRET = { file: "launch-codes.txt", text: `TOPSECRET-${randomBytes(8).toS
 const a = new Computer("ana"), b = new Computer("ben"), c = new Computer("cy"); let ring; const big = randomBytes(19 * 1024 * 1024 + 7); // three parts
 const ids = [];
 
-test("the encryption code is the same as the website's", () => { for (const f of ["core.js", "client.js"]) assert.equal(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r/g, ""), readFileSync(new URL(`../../inaya-network-dapp/src/lib/code/private/${f}`, import.meta.url), "utf8").replace(/\r/g, "")); });
+test("the encryption code is the same as the website's", () => { for (const f of ["core.js", "client.js", "trust.js"]) assert.equal(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r/g, ""), readFileSync(new URL(`../../inaya-network-dapp/src/lib/code/private/${f}`, import.meta.url), "utf8").replace(/\r/g, "")); });
 
 test("switching on: keys and both backup files are made on the device", async () => {
   const owner = await w.person("ana@acme.test", "owner"); const v = await C.prepareVault(); ring = v.ring;

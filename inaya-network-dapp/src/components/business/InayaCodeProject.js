@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getObject, goBack, openVersion, readHead } from "../../lib/code/private/client.js";
 import { GitObjects, diffLines, hunks, isBinary, lfsPointer, textOf } from "../../lib/code/private/gitread.js";
+import { checkCode } from "../../lib/code/private/trust.js";
 import { remember, seen } from "../../lib/code/private/device.js";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 
@@ -13,18 +14,19 @@ const BROWSER_MAX = 250 * 1024 * 1024;
 const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 function save(parts, name) { const url = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
 
-export default function InayaCodeProject({ call, ring, vaultId, project, onBack, onClone, canDelete, onDelete }) {
+export default function InayaCodeProject({ sign, call, ring, vaultId, project, onBack, onClone, canDelete, onDelete }) {
   const [state, setState] = useState({ note: "Getting the encrypted project..." });
   const [ref, setRef] = useState("");
   const [tab, setTab] = useState("files");
   const [file, setFile] = useState(null);
   const [commit, setCommit] = useState(null);
   const [again, setAgain] = useState(0);
+  const [saved, setSaved] = useState(null); // who saved the newest version
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        const head = await readHead(call, ring, project.id, await seen(vaultId, project.id)); await remember(vaultId, project.id, head);
+        const head = await readHead(call, ring, project.id, await seen(vaultId, project.id), sign?.trust); await remember(vaultId, project.id, head); if (live && head.gen) setSaved({ ...head.saved, code: await checkCode(project.id, head.gen, head.hash) });
         const { refs, packs, head: main } = head.manifest; if (!Object.keys(refs).length) { if (live) setState({ empty: true }); return; }
         const total = packs.reduce((n, p) => n + p.size, 0); if (total > BROWSER_MAX) { if (live) setState({ error: `This project is ${sizeText(total)}, which is too big to open in a browser. Use the Inaya Code app instead.` }); return; }
         const git = new GitObjects(); let got = 0;
@@ -33,7 +35,7 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
       } catch (e) { if (live) setState({ error: e.message }); }
     })();
     return () => { live = false; };
-  }, [call, ring, vaultId, project.id, again]);
+  }, [call, ring, vaultId, project.id, again, sign]);
 
   const { git, refs } = state; const tip = useMemo(() => (git && ref ? git.commit(refs[ref]) : null), [git, refs, ref]);
   const names = refs ? Object.keys(refs).sort() : []; const short = (r) => r.replace(/^refs\/(heads|tags)\//, "");
@@ -44,6 +46,7 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
         <div className="min-w-0"><button type="button" className="text-sm underline" onClick={onBack}>All projects</button><h2 className="font-semibold text-lg break-words">{project.name}</h2>{project.description && <p className={muted}>{project.description}</p>}</div>
         <button type="button" className={ghost} onClick={onClone}>Work on this project</button>
       </div>
+      {sign?.trust && saved && <SavedBy saved={saved} sign={sign} />}
       {state.note && <p className={muted} role="status">{state.note}</p>}
       {state.error && <p className={danger} role="alert">{state.error}{canDelete && !git && !project.archived && " If this version was damaged, you can go back to an earlier one below."}</p>}
       {state.empty && <div className={panel}><p>Nothing here yet.</p><p className={muted}>Send your first version from the Inaya Code app: choose &quot;Get on this computer&quot;, add your files, then &quot;Save and send&quot;.</p></div>}
@@ -61,20 +64,20 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
                     : <Search git={git} tip={tip} onOpen={setFile} />}
         </>
       )}
-      {canDelete && !project.archived && !state.empty && <Versions call={call} ring={ring} repoId={project.id} onDone={() => { setState({ note: "Getting the encrypted project..." }); setFile(null); setCommit(null); setAgain((n) => n + 1); }} />}
+      {canDelete && !project.archived && !state.empty && <Versions me={sign?.me} call={call} ring={ring} repoId={project.id} onDone={() => { setState({ note: "Getting the encrypted project..." }); setFile(null); setCommit(null); setAgain((n) => n + 1); }} />}
       {canDelete && <Delete name={project.name} onDelete={onDelete} />}
     </div>
   );
 }
 
 /** Earlier versions, for the owner and admins. Going back saves the old version again as the newest, so it can be undone too. */
-function Versions({ call, ring, repoId, onDone }) {
+function Versions({ me, call, ring, repoId, onDone }) {
   const [list, setList] = useState(null); const [info, setInfo] = useState({}); const [n, setN] = useState(10); const [pick, setPick] = useState(null); const [note, setNote] = useState(""); const [bad, setBad] = useState(""); const [busy, setBusy] = useState(false);
   const exact = (t) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
   // Which versions are good is checked here, on this device: the server can't tell.
   useEffect(() => { let live = true; (async () => { for (const v of (list || []).slice(0, n)) { if (!live) return; let r; try { const m = await openVersion(call, ring, repoId, v.gen); r = { branches: Object.keys(m.refs).filter((x) => x.startsWith("refs/heads/")).length }; } catch { r = { broken: true }; } if (live) setInfo((x) => ({ ...x, [v.gen]: r })); } })(); return () => { live = false; }; }, [list, n, call, ring, repoId]);
   const load = async () => { setBad(""); try { setList((await call("versions", { repoId })).versions); } catch (e) { setBad(e.message); } };
-  const go = async () => { setBusy(true); setBad(""); setNote(""); try { await goBack(call, ring, repoId, pick); setPick(null); setNote("Done. The project is back to that version."); onDone(); await load(); } catch (e) { setBad(e.message); } setBusy(false); };
+  const go = async () => { setBusy(true); setBad(""); setNote(""); try { await goBack(call, ring, repoId, pick, me); setPick(null); setNote("Done. The project is back to that version."); onDone(); await load(); } catch (e) { setBad(e.message); } setBusy(false); };
   return (
     <details className={panel} onToggle={(e) => { if (e.currentTarget.open && !list) load(); }}><summary className="text-sm cursor-pointer">Earlier versions</summary>
       <div className="space-y-2 pt-2">
@@ -159,4 +162,8 @@ function FileChange({ git, c }) {
 function Search({ git, tip, onOpen }) {
   const [q, setQ] = useState(""); const [found, setFound] = useState(null);
   return <div className={panel}><form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) setFound(git.search(tip.tree, q.trim())); }}><input className={`${field} flex-1 min-w-0`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this project" aria-label="Find in this project" /><button className={btn}>Search</button></form><p className={muted}>The search runs on this device. What you search for is not sent anywhere.</p>{found && (found.length === 0 ? <p className="text-sm">Nothing found.</p> : <><p className={muted}>{found.length >= 200 ? "First 200 results" : `${found.length} result${found.length === 1 ? "" : "s"}`}</p><ul className="divide-y divide-[var(--inaya-overlay-10)]">{found.map((f, i) => <li key={i}><button type="button" className="w-full text-left py-2 text-sm" onClick={() => onOpen({ path: f.path, oid: git.files(tip.tree).get(f.path).oid, line: f.line })}><span className="block break-all">{f.path}{f.line ? `, line ${f.line}` : ""}</span>{f.text && <code className={`${muted} break-all`}>{f.text.trim().slice(0, 160)}</code>}</button></li>)}</ul></>)}</div>;
+}
+function SavedBy({ saved, sign }) {
+  const name = sign.list.signers.find((x) => x.memberId === saved.by)?.name || "someone who left"; const at = saved.at && new Date(saved.at).toLocaleString();
+  return <details className="text-sm"><summary className="cursor-pointer">{saved.state === "signed" ? `Saved by ${name}, ${at}. Signature checked.` : saved.state === "unknown" ? "Not confirmed: the newest version was saved with a signing key that the owner or an admin hasn't confirmed." : "The newest version isn't signed. It was saved with an older app."}</summary><p className="pt-1">Check code: <code>{saved.code}</code></p><p className={muted}>On a new device, compare this code with a colleague by phone. The same code means you both have the same version.</p></details>;
 }

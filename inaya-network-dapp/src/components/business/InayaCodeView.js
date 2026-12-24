@@ -11,13 +11,24 @@ import InayaCodeProject from "./InayaCodeProject";
 import InayaCodeStorage from "./InayaCodeStorage";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 import { createProject, deleteProject, epochOf, invite, makeBackup, openBackup, openInvitation, openProjects, parseInvite, prepareVault, recover, rotate, switchOn, unlock } from "../../lib/code/private/client.js";
-import { forgetKeys, loadKeys, saveKeys } from "../../lib/code/private/device.js";
+import { forgetKeys, loadKeys, savePin, saveKeys, trustPin } from "../../lib/code/private/device.js";
+import { changeTrust, mySigner, recoverTrust, reviewTrust, startTrust, verifyTrust } from "../../lib/code/private/trust.js";
 
 const day = (d) => (d ? new Date(d).toLocaleDateString() : "");
 function saveText(text, name) { const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
 const fileName = (s) => `${s.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60)}.inayakey`;
 
 // The same screens serve a company (Business OS) and a person or small team (the dApp, /code). Only the word and the address differ.
+/** Checks who signs with which key and brings the list up to date where that needs no decision. Works only while signing is on. */
+async function openTrust(call, ring, s, mine) {
+  if (!s.signing) return null; const signer = await mySigner(call, ring, s, mine.identity, { make: true }); let known = (await trustPin(ring.vaultId)) || (mine.root ? { root: mine.root } : {}); const me = { id: s.memberId, signer };
+  let list = await call("trust.get"); if (mine.recovery && list.chain.length) list = await recoverTrust(call, ring, s, mine.recovery, signer, known);
+  if (!list.chain.length && !known.root) { if (!s.canManage) return { me, list }; list = await startTrust(call, ring, s, signer); }
+  let trust = await verifyTrust(ring, list, known); const isManager = () => trust.managers.get(me.id) === signer.pub; let review = await reviewTrust(ring, list, trust);
+  if (s.canManage && isManager() && (review.safe.add.length || review.safe.left.length)) { known = trust.pin; try { await changeTrust(call, ring, signer, trust, review.safe); list = await call("trust.get"); } catch (e) { if (e.code !== "CONFLICT") throw e; list = await call("trust.get"); } trust = await verifyTrust(ring, list, known); review = await reviewTrust(ring, list, trust); }
+  await savePin(ring.vaultId, trust.pin); return { me, trust, list, review, root: trust.root, manager: s.canManage && isManager() };
+}
+
 const Word = createContext("company"); const useWord = () => useContext(Word);
 const forWord = (t, w) => (w === "company" ? t : String(t).replace(/\bcompany/g, w).replace(/\bCompany/g, w[0].toUpperCase() + w.slice(1)).replace(/\b(your|an) admin\b/g, "the owner"));
 
@@ -25,6 +36,7 @@ export default function InayaCodeView({ orgId, endpoint = "/api/orgs/code/privat
   const [status, setStatus] = useState(null);
   const [keys, setKeys] = useState(undefined); // undefined = looking, null = none on this device
   const [projects, setProjects] = useState([]);
+  const [sign, setSign] = useState(null); // signing keys: { me, trust, list, review }
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
   const [done, setDone] = useState("");
@@ -40,7 +52,7 @@ export default function InayaCodeView({ orgId, endpoint = "/api/orgs/code/privat
     let s; try { s = await call("status"); } catch (e) { setStatus({ off: true, message: e.message }); return; }
     const mine = given || (await loadKeys(orgId));
     if (s.enabled && mine) {
-      try { const ring = await unlock(s, mine); const k = { identity: mine.identity, ring }; await saveKeys(orgId, k); setKeys(k); setProjects(await openProjects(ring, s.repos)); }
+      try { const ring = await unlock(s, mine); const k = { identity: mine.identity, ring }; await saveKeys(orgId, k); const signing = await openTrust(call, ring, s, mine); setSign(signing); setKeys(k); setProjects(await openProjects(ring, s.repos)); }
       catch (e) { if (e.code !== "NOT_MY_KEY") setError(e.message); setKeys(null); }
     } else setKeys(null);
     setStatus(s);
@@ -61,8 +73,8 @@ export default function InayaCodeView({ orgId, endpoint = "/api/orgs/code/privat
       {stepUp && <StepUp orgId={orgId} onCancel={() => setStepUp(null)} onDone={() => { const { again } = stepUp; setStepUp(null); act(again); }} />}
       {!status.enabled ? (status.canManage ? <Setup {...shared} /> : <EmptyState title="Inaya Code" description="Private code storage for your company. Ask your company owner or an admin to switch it on." />)
         : !keys ? <Unlock {...shared} />
-          : open ? <InayaCodeProject call={call} ring={open.ring} vaultId={status.vaultId} project={open} canDelete={status.canManage} onDelete={async (typed) => { const r = await deleteProject(call, open, typed); setOpen(null); await load(); setDone(r.cleaned ? `"${open.name}" was deleted: its files are gone from our storage and its key was destroyed.` : `"${open.name}" was deleted and its key was destroyed. Some files are still being removed; we keep trying until none are left.`); }} onBack={() => setOpen(null)} onClone={() => { setOpen(null); setTimeout(() => document.getElementById("inaya-code-computer")?.scrollIntoView(), 50); }} />
-            : <Home {...shared} keys={keys} projects={projects} onOpen={(p) => { setDone(""); setOpen(p); }} team={team} />}
+          : open ? <InayaCodeProject sign={sign} call={call} ring={open.ring} vaultId={status.vaultId} project={open} canDelete={status.canManage} onDelete={async (typed) => { const r = await deleteProject(call, open, typed); setOpen(null); await load(); setDone(r.cleaned ? `"${open.name}" was deleted: its files are gone from our storage and its key was destroyed.` : `"${open.name}" was deleted and its key was destroyed. Some files are still being removed; we keep trying until none are left.`); }} onBack={() => setOpen(null)} onClone={() => { setOpen(null); setTimeout(() => document.getElementById("inaya-code-computer")?.scrollIntoView(), 50); }} />
+            : <Home {...shared} sign={sign} keys={keys} projects={projects} onOpen={(p) => { setDone(""); setOpen(p); }} team={team} />}
     </div></Word.Provider>
   );
 }
@@ -118,11 +130,11 @@ function Setup({ status, call, act, load }) {
 
 function Unlock({ status, call, act, load }) {
   const w = useWord(); const [password, setPassword] = useState(""); const [code, setCode] = useState(""); const [busy, setBusy] = useState(false); const [fresh, setFresh] = useState(null); const [mode, setMode] = useState(status.me ? "file" : "invite");
-  const wrap = async (fn) => { setBusy(true); await act(fn); setBusy(false); };
+  const wrap = async (fn) => { setBusy(true); await act(fn); setBusy(false); }; const carry = (x) => ({ identity: x.identity, ring: x.ring, ...(x.root ? { root: x.root } : {}), ...(x.recovery ? { recovery: x.recovery } : {}) });
   const fromFile = (f) => f && wrap(async () => { const b = await openBackup(await f.text(), password); if (b.role !== "member") throw new Error("This is the recovery file. Choose your own backup file, or use the \"Recover\" button."); await unlock(status, b); await load(b); });
   const fromCompany = (f) => f && wrap(async () => { setFresh(await recover(call, await openBackup(await f.text(), password))); });
   const fromInvite = () => wrap(async () => { const p = parseInvite(code); if (!p) throw new Error("Paste the whole invite code from your admin. It starts with inaya-invite-"); setFresh(await openInvitation(call, p)); setCode(""); });
-  if (fresh) return <div className={panel}><h2 className="font-semibold">Save your own backup file</h2><BackupStep title="Your key was just made on this device" text="Save a backup now. You need it on other computers, and if this browser is cleared." name={fileName(`inaya-code-my-key`)} passwordLabel="A password for this file" make={(p) => makeBackup({ role: "member", identity: fresh.identity, ring: fresh.ring }, p)} onChecked={async (b) => { if (b.identity.priv !== fresh.identity.priv) throw new Error("That's a different file. Choose the one you just saved."); await act(async () => { await fresh.finish(); await load({ identity: fresh.identity, ring: fresh.ring }); }); }} /></div>;
+  if (fresh) return <div className={panel}><h2 className="font-semibold">Save your own backup file</h2><BackupStep title="Your key was just made on this device" text="Save a backup now. You need it on other computers, and if this browser is cleared." name={fileName(`inaya-code-my-key`)} passwordLabel="A password for this file" make={(p) => makeBackup({ role: "member", identity: fresh.identity, ring: fresh.ring, root: fresh.root }, p)} onChecked={async (b) => { if (b.identity.priv !== fresh.identity.priv) throw new Error("That's a different file. Choose the one you just saved."); await act(async () => { await fresh.finish(); await load(carry(fresh)); }); }} /></div>;
   const tab = (k, l) => <button type="button" className={`${ghost} ${mode === k ? "!border-[var(--inaya-accent)] font-semibold" : ""}`} aria-pressed={mode === k} onClick={() => { setMode(k); setPassword(""); }}>{l}</button>;
   return (
     <div className={panel}>
@@ -135,12 +147,13 @@ function Unlock({ status, call, act, load }) {
   );
 }
 
-function Home({ status, call, act, load, orgId, keys, projects, onOpen, team }) {
+function Home({ status, call, act, load, orgId, keys, sign, projects, onOpen, team }) {
   const w = useWord(); const { ring } = keys; const [name, setName] = useState(""); const [about, setAbout] = useState(""); const [busy, setBusy] = useState(false); const { usedBytes, limitBytes } = status.storage;
-  const run = async (fn) => { setBusy(true); const r = await act(fn); setBusy(false); return r; }; const kit = { status, call, load, orgId, keys, run, busy };
+  const run = async (fn) => { setBusy(true); const r = await act(fn); setBusy(false); return r; }; const kit = { status, call, load, orgId, keys, sign, run, busy };
   return (
     <>
       {status.leavers > 0 && <div className={`${panel} border-amber-400`}><p className="font-medium">Someone with the {w} key has left</p><p className="text-sm">Their access ended already. Change the {w} key so anything saved from now on can&apos;t be opened with the key they had.</p><RotateButton {...kit} /></div>}
+      {sign?.review && <Signers {...kit} />}
       <section className={panel}>
         <h2 className="font-semibold">Projects ({projects.length}/{status.maxRepos})</h2>
         <div><p className={muted}>Encrypted storage: {sizeText(usedBytes)} of {sizeText(limitBytes)} used</p><div className="mt-1 w-full h-2 rounded-full bg-[var(--inaya-overlay-10)] overflow-hidden" role="progressbar" aria-label="Code storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((100 * usedBytes) / limitBytes))}><div className="h-full bg-[var(--inaya-accent)]" style={{ width: `${Math.min(100, Math.max(1, (100 * usedBytes) / limitBytes))}%` }} /></div>{usedBytes >= limitBytes * 0.9 && <p className="text-sm text-[var(--inaya-warning)]">Your code storage is almost full. New uploads stop when it is full. You can always read your code.{status.prices ? " You can get more under Storage below." : ""}</p>}</div>
@@ -173,14 +186,23 @@ function Computer({ status, call, run, busy }) {
 }
 function Copy({ text }) { const [done, setDone] = useState(false); return <button type="button" className="underline" onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 2000); } catch { /* select and copy by hand */ } }}>{done ? "Copied" : "Copy"}</button>; }
 
-function People({ status, call, load, keys, run, busy, team }) {
+/** Questions about signing keys that only a person can answer. Shows nothing when there is nothing to decide. */
+function Signers({ sign, call, load, keys, run, busy }) {
+  const w = useWord(); const { review, trust, me, manager } = sign; const { ask } = review; const go = (change) => run(async () => { await changeTrust(call, keys.ring, me.signer, trust, change); await load(); });
+  if (!manager) return trust.people.get(me.id)?.pub === me.signer.pub ? null : <p className={`${panel} text-sm`}>Your signing key is new. The owner or an admin confirms it the next time they open Inaya Code. Until then your saves are shown as &quot;not confirmed&quot;.</p>;
+  const rows = [...ask.keys.map((x) => ({ x, text: `${x.name} has a new signing key. Ask them, not by a message in here, if they set up Inaya Code again. If they didn't, don't confirm it.`, yes: "Confirm the new key", change: { add: [x] } })), ...ask.managers.map((x) => ({ x, text: `${x.name} is an admin now. Should they be able to confirm other people's signing keys?`, yes: "Allow", change: { managers: [x] } })), ...ask.unmanagers.map((x) => ({ x, text: `${x.name} is no longer an admin, but can still confirm signing keys.`, yes: "Take this away", change: { unmanagers: [x] } }))];
+  if (!rows.length) return null;
+  return <section className={`${panel} border-amber-400`}><h2 className="font-semibold">Please check</h2><p className={muted}>Signing keys show who saved a change in your {w}.</p><ul className="divide-y divide-[var(--inaya-overlay-10)]">{rows.map((r) => <li key={r.yes + r.x.id} className="py-2 flex flex-wrap gap-2 justify-between items-center text-sm"><span className="flex-1 min-w-[14rem] [overflow-wrap:anywhere]">{r.text}</span><ConfirmButton className={ghost} disabled={busy} onConfirm={() => go(r.change)}>{r.yes}</ConfirmButton></li>)}</ul></section>;
+}
+
+function People({ status, call, load, keys, sign, run, busy, team }) {
   const [made, setMade] = useState(null); const [who, setWho] = useState("");
   return (
     <section className={panel}>
       <h2 className="font-semibold">People</h2><p className="text-sm">{team ? "Work with up to 10 people. Add someone by email or wallet address, then invite them: the invite gives them the team key." : "Being in your company is not enough to read the code: each person also needs the company key. Invite them here."}</p>
       {team && <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await call("person.add", { who }); setWho(""); await load(); }); }}><input className={`${field} flex-1 min-w-0`} placeholder="Email or wallet address (0x...)" aria-label="Email or wallet address" value={who} onChange={(e) => setWho(e.target.value)} autoComplete="off" /><button className={btn} disabled={busy || !who.trim()}>Add person</button></form>}
       {made && <div className="rounded-lg border border-amber-400 bg-amber-400/10 p-3 text-sm space-y-2 [overflow-wrap:anywhere]"><p className="font-medium">Send this code to {made.email} yourself, for example in a private message.</p><code className="block break-all">{made.code}</code><div className="flex gap-3"><Copy text={made.code} /><button type="button" className="underline" onClick={() => setMade(null)}>Done</button></div><p>We can&apos;t send it for you, because then we could read it. It works once, only for {made.email}, until {day(made.expiresAt)}. {team ? "They sign in at inayanetwork.com/code with that email or wallet and paste it." : "They sign in, open Inaya Code and paste it."}</p></div>}
-      <ul className="divide-y divide-[var(--inaya-overlay-10)]">{(status.people || []).map((p) => <li key={p.memberId} className="py-2 flex flex-wrap justify-between items-center gap-2 text-sm"><span className="break-all">{p.email} <span className={muted}>{p.state === "joined" ? "Has the key" : p.state === "invited" ? "Invited, not joined yet" : "No access to the code"}</span></span>{p.memberId !== status.memberId && <span className="flex gap-3 items-center">{team && <ConfirmButton onConfirm={() => run(async () => { await call("person.remove", { memberId: p.memberId }); await load(); })}>Remove</ConfirmButton>}<button type="button" className="underline" disabled={busy} onClick={() => run(async () => { setMade({ ...(await invite(call, keys.ring, p.memberId)), email: p.email }); await load(); })}>{p.state === "none" ? "Invite" : "New invite"}</button></span>}</li>)}</ul>
+      <ul className="divide-y divide-[var(--inaya-overlay-10)]">{(status.people || []).map((p) => <li key={p.memberId} className="py-2 flex flex-wrap justify-between items-center gap-2 text-sm"><span className="break-all">{p.email} <span className={muted}>{p.state === "joined" ? "Has the key" : p.state === "invited" ? "Invited, not joined yet" : "No access to the code"}</span></span>{p.memberId !== status.memberId && <span className="flex gap-3 items-center">{team && <ConfirmButton onConfirm={() => run(async () => { await call("person.remove", { memberId: p.memberId }); await load(); })}>Remove</ConfirmButton>}<button type="button" className="underline" disabled={busy} onClick={() => run(async () => { setMade({ ...(await invite(call, keys.ring, p.memberId, sign?.root)), email: p.email }); await load(); })}>{p.state === "none" ? "Invite" : "New invite"}</button></span>}</li>)}</ul>
     </section>
   );
 }
@@ -189,12 +211,12 @@ function RotateButton({ call, load, keys, run, busy, orgId }) {
   return <div className="space-y-2"><ConfirmButton className={ghost} disabled={busy} onConfirm={() => run(async () => { const r = await rotate(call, keys.ring); const k = { identity: keys.identity, ring: r.ring }; await saveKeys(orgId, k); setDone(r.skipped.length ? `The key was changed. ${r.skipped.length} ${r.skipped.length === 1 ? "person needs" : "people need"} a new invite.` : `The ${w} key was changed. Everyone else carries on as before.`); await load(k); })}>Change the {w} key</ConfirmButton>{done && <p className="text-sm" role="status">{done}</p>}</div>;
 }
 function Keys(kit) {
-  const w = useWord(); const { status, keys, orgId, load } = kit; const [show, setShow] = useState(false); const [ok, setOk] = useState("");
+  const w = useWord(); const { status, keys, orgId, load, sign } = kit; const [show, setShow] = useState(false); const [ok, setOk] = useState("");
   return (
     <section className={panel}>
       <h2 className="font-semibold">Your key</h2><p className="text-sm">Your key is saved in this browser only. Your backup file brings it back anywhere else.</p>
       <div className="flex flex-wrap gap-2"><button type="button" className={ghost} onClick={() => { setShow(!show); setOk(""); }}>Make a new backup file</button><ConfirmButton className={ghost} onConfirm={async () => { await forgetKeys(orgId); await load(); }}>Remove my key from this browser</ConfirmButton></div>
-      {show && <BackupStep title="New backup file" text="Your older backup files keep working too." name={fileName("inaya-code-my-key")} passwordLabel="A password for this file" make={(p) => makeBackup({ role: "member", identity: keys.identity, ring: keys.ring }, p)} onChecked={(b) => { if (b.identity.priv !== keys.identity.priv) throw new Error("That's a different file. Choose the one you just saved."); setShow(false); setOk("Your new backup file works."); }} />}{ok && <p className="text-sm" role="status">{ok}</p>}
+      {show && <BackupStep title="New backup file" text="Your older backup files keep working too." name={fileName("inaya-code-my-key")} passwordLabel="A password for this file" make={(p) => makeBackup({ role: "member", identity: keys.identity, ring: keys.ring, root: sign?.root }, p)} onChecked={(b) => { if (b.identity.priv !== keys.identity.priv) throw new Error("That's a different file. Choose the one you just saved."); setShow(false); setOk("Your new backup file works."); }} />}{ok && <p className="text-sm" role="status">{ok}</p>}
       {status.canManage && <details><summary className="text-sm cursor-pointer">{w === "company" ? "Company" : "Team"} key (changed {epochOf(keys.ring)} time{epochOf(keys.ring) === 1 ? "" : "s"})</summary><div className="pt-2 space-y-2"><p className="text-sm">Change it when someone leaves or a device is lost. What was saved before stays readable to anyone who already had a copy and the old key.</p><RotateButton {...kit} /></div></details>}
     </section>
   );
