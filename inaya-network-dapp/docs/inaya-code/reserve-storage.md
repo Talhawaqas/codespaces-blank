@@ -22,7 +22,7 @@ Each company has its own encryption key and storage limit. At the limit, pushes 
 - This does not change ADR-IC-001: **live git still runs on a normal disk**. The reserve holds packed copies, never the live files.
 - Between a push and the end of its save, the newest commits are only on the server's disk (seconds for small
   repositories, longer for large ones). If the server dies in that time, they are lost there; the developer still has them.
-- Every save stores the whole repository again, and the last 3 copies are kept. The storage shown to a company counts one copy.
+- Every save stores the whole repository again, and the last 2 copies are kept (founder, 24 December 2026). The storage shown to a company counts one copy.
 - It saves **disk**, not much memory. The server still needs memory for people working at the same moment.
 - Opening a resting repository takes as long as its download. The sandbox took under 0.1 s for a tiny one on a local disk;
   real numbers must come from the real server.

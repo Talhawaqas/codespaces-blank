@@ -102,6 +102,7 @@ after(() => { gw?.stop(); engine?.kill(); });
 
 const a = join(root, "a"); let big, head;
 test("big files: git-lfs pushes and pulls through the reserve, encrypted, nothing on the server disk", { skip }, async () => {
+  process.env.GIT_CONFIG_GLOBAL = join(root, "gitconfig"); await run("git", ["lfs", "install", "--skip-repo"]); // every clone below knows Git LFS
   await run("git", ["clone", "-q", url(tok.ma, A, "app"), a]);
   await git(a, "lfs", "install", "--local"); await git(a, "lfs", "track", "*.bin");
   big = Buffer.concat([Buffer.from("BIGFILE-MARKER"), randomBytes(40 * 1024 * 1024)]);

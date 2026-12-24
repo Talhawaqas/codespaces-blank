@@ -131,7 +131,7 @@ export function createGateway({
         if (!fp) return "busy";
         const tar = join(dir, "r.tar"); const { size } = await stat(tar);
         await mkdir(join(dir, "check")); await unpackAndCheck(e, tar, join(dir, "check"), fp);
-        const rec = await reserve.putFile({ slug: e.slug, kind: "repos", name: e.name, path: tar, size, sha256: await fileHash(tar), extra: { fingerprint: fp }, keep: 3 });
+        const rec = await reserve.putFile({ slug: e.slug, kind: "repos", name: e.name, path: tar, size, sha256: await fileHash(tar), extra: { fingerprint: fp }, keep: 2 });
         (await usageOf(e.slug)).set(`repos/${e.name}`, size);
         await setMark(e, { savedFingerprint: fp, savedSha: rec.sha256, savedAt: rec.savedAt });
         log(`saved ${e.id} (${size} bytes)`);
