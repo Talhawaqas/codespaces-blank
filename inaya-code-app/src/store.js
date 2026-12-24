@@ -60,5 +60,5 @@ async function signatures(c, call, ring, status) {
 export function findProject(s, name) { const n = name.toLowerCase(); return s.projects.find((p) => !p.damaged && p.name.toLowerCase() === n) || (() => { throw new PrivateError(`There is no project called "${name}" in ${s.slug}.`, "NO_PROJECT"); })(); }
 /** The newest version of a project this computer has seen, so an old copy can't be passed off as the current one. */
 export const seen = (vaultId, repoId) => read(`seen/${vaultId}-${repoId}.json`) || undefined;
-export const remember = (vaultId, repoId, h) => write(`seen/${vaultId}-${repoId}.json`, { gen: h.gen, hash: h.hash });
+export const remember = (vaultId, repoId, h) => write(`seen/${vaultId}-${repoId}.json`, { gen: h.gen, hash: h.hash, ...(h.guards && Object.keys(h.guards).length ? { guards: h.guards } : {}) });
 export function parseUrl(url) { const m = String(url).match(/^(?:inaya:\/\/)([^/]+)\/(.+?)\/?$/); if (!m) throw new PrivateError(`"${url}" isn't an Inaya Code address. It looks like inaya://company/project`); return { slug: decodeURIComponent(m[1]), name: decodeURIComponent(m[2]) }; }

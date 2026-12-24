@@ -19,4 +19,4 @@ export async function loadKeys(orgId) {
 export async function forgetKeys(orgId) { await (await db()).delete("kv", `keys:${orgId}`); }
 /** The newest version of each project this browser has seen (rollback protection). */
 export async function seen(vaultId, repoId) { return (await (await db()).get("kv", `seen:${vaultId}:${repoId}`)) || undefined; }
-export async function remember(vaultId, repoId, h) { await (await db()).put("kv", { gen: h.gen, hash: h.hash }, `seen:${vaultId}:${repoId}`); }
+export async function remember(vaultId, repoId, h) { await (await db()).put("kv", { gen: h.gen, hash: h.hash, ...(h.guards && Object.keys(h.guards).length ? { guards: h.guards } : {}) }, `seen:${vaultId}:${repoId}`); }

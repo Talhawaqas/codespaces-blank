@@ -35,7 +35,7 @@ export async function POST(req) {
     } else {
       const g = await codeGate(req, body.orgId); if (g.response) return g.response;
       auth = { orgId: body.orgId, membership: g.membership, email: g.email };
-      if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "big.remove"].includes(action)) {
+      if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "big.remove", "branch.protect", "branch.policy", "repo.people"].includes(action)) {
         const rl = await slidingWindowCheck({ action: "code-private-sensitive", key: g.email, max: 60, windowMs: 3600_000 });
         if (!rl.allowed) return json({ error: "Too many changes in the last hour. Try again later." }, 429);
         const mfa = await getMfaStatus(g.email);

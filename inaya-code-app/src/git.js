@@ -67,6 +67,7 @@ export async function remoteHelper(url) {
     for (let tries = 0; ; tries++) {
       say1.clear(); const refs = { ...head.manifest.refs }; const want = [];
       for (const { force, src, dst } of specs) {
+        const guard = head.branches.find((b) => b.ref === dst); if (guard) { if (src && (await git(["rev-parse", "--verify", src])).trim() === guard.oid) say1.set(dst, `ok ${dst}`); else say1.set(dst, `error ${dst} this branch is protected. Push to another branch and open a review on the website`); continue; }
         if (!src) { if (!refs[dst]) say1.set(dst, `error ${dst} not found`); else if (dst === head.manifest.head) say1.set(dst, `error ${dst} the main branch can't be deleted`); else { delete refs[dst]; say1.set(dst, `ok ${dst}`); } continue; }
         const oid = (await git(["rev-parse", "--verify", src])).trim(); const old = refs[dst];
         if (old && old !== oid && !force) { if (dst.startsWith("refs/tags/")) { say1.set(dst, `error ${dst} already exists`); continue; } if (!(await has(old))) { say1.set(dst, `error ${dst} fetch first`); continue; } if (!(await git(["merge-base", "--is-ancestor", old, oid], { ok: true }))) { say1.set(dst, `error ${dst} non-fast-forward`); continue; } }

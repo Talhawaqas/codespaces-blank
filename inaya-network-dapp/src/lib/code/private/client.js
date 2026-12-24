@@ -2,6 +2,7 @@
 // Shared by the web page and the inaya-code command. `call(action, body)` posts to /api/orgs/code/private.
 import { PrivateError, PART_SIZE, newIdentity, newKeyring, nextKeyring, epochOf, sealRing, openRing, tagPub, checkTag, sealInvite, openInvite, sealJson, openJson, aliasFor, partCount, sealedSize, dataSealer, dataOpener, makeBackup, openBackup, random, toHex, sha256Hex, newShare, projectRing } from "./core.js";
 import { checkSave, retag, signSave } from "./trust.js";
+import { guardIds, openBranches, overlay } from "./together.js";
 
 export const RECOVERY = "recovery";
 const entry = async (ring, who, pub) => ({ pub, tag: await tagPub(ring, who, pub), sealed: await sealRing(ring, pub) });
@@ -88,23 +89,24 @@ export async function deleteProject(call, project, typed) {
   if (String(typed).trim() !== project.name) throw new PrivateError("Type the project's name exactly to delete it.", "NAME_MISMATCH");
   return call("repo.delete", { repoId: project.id, confirm: project.id });
 }
-/** The project's current state: { gen, manifest, saved }. The manifest lists branches, tags and packs. gen 0 = nothing pushed yet.
+/** The project's current state: { gen, manifest, saved, branches }. The manifest lists branches, tags and packs. gen 0 = nothing pushed yet.
  *  `trust` (from verifyTrust) checks the signature of the person who saved it. */
 export async function readHead(call, ring, repoId, seen, trust) {
   const h = await call("head", { repoId });
   if (seen && h.gen < seen.gen) throw new PrivateError("The server returned an older version of this project than you have already seen. Nothing was changed. Contact your admin.", "ROLLED_BACK");
-  if (!h.gen) return { gen: 0, hash: "", manifest: { v: 1, gen: 0, prev: "", head: "", refs: {}, packs: [] } };
+  if (!h.gen) return { gen: 0, hash: "", branches: [], guards: {}, manifest: { v: 1, gen: 0, prev: "", head: "", refs: {}, packs: [] } };
   const manifest = await openJson(ring, repoId, "manifest", h.gen, h.manifest);
   const hash = await sha256Hex(h.manifest);
   if (manifest.gen !== h.gen || (seen && h.gen === seen.gen && seen.hash !== hash)) throw new PrivateError("The project's record doesn't match what you have already seen. Contact your admin.", "ROLLED_BACK");
-  return { gen: h.gen, hash, manifest, saved: await checkSave(ring, repoId, manifest, trust) };
+  const saved = await checkSave(ring, repoId, manifest, trust); const { branches, guards } = await openBranches(call, ring, repoId, h.branches, trust, seen?.guards);
+  return { gen: h.gen, hash, manifest: overlay(manifest, branches), saved, branches, guards };
 }
 /** Saves the next state, signed when `me` = { id, signer } is given. Throws code CONFLICT if someone else saved first. */
 export async function writeHead(call, ring, repoId, before, { head, refs, packs }, me) {
   const gen = before.gen + 1; let manifest = { v: 1, gen, prev: before.hash, head, refs, packs }; if (me?.signer) manifest = await signSave(ring, repoId, manifest, me);
   const sealed = await sealJson(ring, repoId, "manifest", gen, manifest);
-  await call("commit", { repoId, expectGen: before.gen, manifest: sealed, objects: packs.map((p) => p.id) });
-  return { gen, hash: await sha256Hex(sealed), manifest };
+  await call("commit", { repoId, expectGen: before.gen, manifest: sealed, objects: packs.map((p) => p.id), guards: guardIds(before.branches) });
+  return { gen, hash: await sha256Hex(sealed), manifest, branches: before.branches || [], guards: before.guards || {} };
 }
 
 /** An earlier version's record, opened here. Throws if it can't be opened with this key. */
@@ -114,9 +116,14 @@ export async function openVersion(call, ring, repoId, gen) {
 }
 /** Goes back to an earlier version: its branches and files are saved again as the newest version, so this can be undone as well.
  *  It also works when the newest version can't be opened (damaged, or saved by someone without the key). */
-export async function goBack(call, ring, repoId, gen, me) {
+export async function goBack(call, ring, repoId, gen, me, trust) {
   const m = await openVersion(call, ring, repoId, gen);
-  const now = await call("head", { repoId }); return writeHead(call, ring, repoId, { gen: now.gen, hash: await sha256Hex(now.manifest) }, { head: m.head, refs: m.refs, packs: m.packs }, me);
+  const now = await call("head", { repoId }); let { head, refs, packs } = m; let branches = [];
+  if (now.branches?.length) { // protected branches never go back. The parts they need are kept, if the newest record can still be opened
+    ({ branches } = await openBranches(call, ring, repoId, now.branches, trust)); refs = overlay({ refs }, branches).refs;
+    const cur = await openJson(ring, repoId, "manifest", now.gen, now.manifest).catch(() => null); const ids = new Set(packs.map((p) => p.id)); packs = [...packs, ...(cur?.packs || []).filter((p) => /^[0-9a-f]{32}$/.test(p?.id) && !ids.has(p.id))];
+  }
+  return writeHead(call, ring, repoId, { gen: now.gen, hash: await sha256Hex(now.manifest), branches }, { head, refs, packs }, me);
 }
 
 /* ---------- objects (packs and big files) ---------- */
