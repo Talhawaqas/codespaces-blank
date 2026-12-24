@@ -54,7 +54,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  let body; try { body = await req.json(); } catch { return err(400, "Body must be JSON."); }
+  let body; try { body = ((await req.json()) ?? {}); } catch { return err(400, "Body must be JSON."); }
   const action = body?.action;
   const who = await founderAccess(req, { need: action === "progress" ? "reader" : "curator" });
   if (!who.ok) return err(who.status, who.error);

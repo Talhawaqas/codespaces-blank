@@ -22,7 +22,7 @@ export async function POST(req) {
     return NextResponse.json({ error: "A package is required. Request one and your workspace opens once payment arrives." }, { status: 410 });
   }
   try {
-    const { orgId } = await req.json();
+    const { orgId } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     await ensureOrgIndexes();

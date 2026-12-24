@@ -72,7 +72,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, caseId, action, note } = await req.json();
+    const { orgId, caseId, action, note } = ((await req.json()) ?? {});
     if (!orgId || !caseId || !action) return NextResponse.json({ error: "orgId, caseId, and action are required." }, { status: 400 });
 
     await ensureOrgIndexes();

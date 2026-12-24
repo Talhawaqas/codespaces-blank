@@ -26,6 +26,7 @@ import { effectiveState, STATE_LABELS } from "../../../../../lib/licensing/state
 import { formatDeadline } from "../../../../../lib/licensing/dates.js";
 import { rowView } from "../../../../../lib/licensing/admin.js";
 import { COMMERCE_PRICING, orderBlockAllowance, checkOrderBlockChange, orderMonthKey } from "../../../../../lib/commercePricing.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const ADDONS = { FEATURE_COMMERCE: "Inaya Commerce (Point of Sale, orders, reports)", FEATURE_MANAGE_ORDERS: "Manage Orders (work and repair orders, technicians, cheques)", FEATURE_INAYA_CONNECT: "Inaya Connect (WhatsApp Business inbox, assistants, document intake)" };
@@ -55,6 +56,7 @@ export async function GET(req, { params }) {
       history, notices, exports,
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/licenses/[orgId] GET failed:", err?.message);
     return NextResponse.json({ error: "Could not load the license." }, { status: 500 });
   }
@@ -63,7 +65,7 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   const { orgId } = await params;
-  let b = {}; try { b = await req.json(); } catch { b = {}; }
+  let b = {}; try { b = ((await req.json()) ?? {}); } catch { b = {}; }
   try { await checkRateLimit({ action: "admin-license", key: "admin", max: 120, windowMs: 60000 }); } catch { return NextResponse.json({ error: "Too many changes in a minute. Slow down." }, { status: 429 }); }
   if (HIGH_IMPACT.has(b.action) && b.confirm !== true) return NextResponse.json({ error: "Confirm this change first.", code: "CONFIRM_REQUIRED" }, { status: 400 });
   try {
@@ -123,6 +125,7 @@ export async function POST(req, { params }) {
     const { invalidateLicenseCache } = await import("../../../../../lib/licensing/gate.js"); invalidateLicenseCache(orgId);
     return NextResponse.json({ ok: true, ...JSON.parse(JSON.stringify(result || {})) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof L.LicenseError || err?.status) {
       if (err.code === "DUPLICATE_REFERENCE") import("../../../../../lib/metrics/metrics.js").then((m) => m.metric?.("license.payment", { orgId, label: "duplicate_prevented" })).catch(() => {});
       return NextResponse.json({ error: err.message, code: err.code }, { status: err.status || 400 });

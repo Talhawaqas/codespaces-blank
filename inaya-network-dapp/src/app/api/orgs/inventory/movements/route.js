@@ -24,7 +24,7 @@ const MANUAL_TYPES = ["RECEIPT", "ISSUE", "ADJUSTMENT"];
 
 export async function POST(req) {
   try {
-    const { orgId, productId, warehouseId, type, quantity, note, lotNumber, expiryDate } = await req.json();
+    const { orgId, productId, warehouseId, type, quantity, note, lotNumber, expiryDate } = ((await req.json()) ?? {});
     if (!orgId || !productId || !warehouseId) return NextResponse.json({ error: "orgId, productId, and warehouseId are required." }, { status: 400 });
     if (!MANUAL_TYPES.includes(type)) return NextResponse.json({ error: "type must be RECEIPT, ISSUE, or ADJUSTMENT." }, { status: 400 });
     if (!Number.isFinite(quantity) || quantity === 0) return NextResponse.json({ error: "quantity must be a non-zero number." }, { status: 400 });

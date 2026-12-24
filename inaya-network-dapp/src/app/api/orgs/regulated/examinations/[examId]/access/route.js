@@ -41,7 +41,7 @@ export async function DELETE(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { examId } = await params;
-    const { orgId, examinerEmail } = await req.json();
+    const { orgId, examinerEmail } = ((await req.json()) ?? {});
     if (!orgId || !examinerEmail) return NextResponse.json({ error: "orgId and examinerEmail are required." }, { status: 400 });
 
     await ensureOrgIndexes();

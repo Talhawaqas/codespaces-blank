@@ -12,7 +12,7 @@ export const maxDuration = 30;
 export async function POST(req, ctx) {
   try {
     const { instanceId } = await ctx.params;
-    const { orgId, sql, readOnly } = await req.json();
+    const { orgId, sql, readOnly } = ((await req.json()) ?? {});
     if (!orgId || !sql) return NextResponse.json({ error: "orgId and sql are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

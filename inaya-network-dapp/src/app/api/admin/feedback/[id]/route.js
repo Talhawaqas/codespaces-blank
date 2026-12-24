@@ -10,6 +10,7 @@ import { ObjectId } from "mongodb";
 import { isAdminAuthenticated } from "../../../../../lib/admin-auth.js";
 import { getFeedbackCollections, FEEDBACK_STATUSES } from "../../../../../lib/feedback.js";
 import { notifyIdeaStatus } from "../../../../../lib/workspaceIdeas.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: "Invalid id." }, { status: 400 });
     }
 
-    const { status, adminNotes, sprint, publicBoard } = await req.json();
+    const { status, adminNotes, sprint, publicBoard } = ((await req.json()) ?? {});
     // Workspace ideas (23 Nov 2026): which development sprint, and whether other companies may see/vote on it.
     if (sprint !== undefined && sprint !== null && (typeof sprint !== "string" || sprint.length > 40)) return NextResponse.json({ error: "sprint must be a short text, e.g. \"Sprint 3\"." }, { status: 400 });
     const update = { updatedAt: new Date() };
@@ -53,6 +54,7 @@ export async function PATCH(req, { params }) {
 
     return NextResponse.json({ ...result, _id: result._id.toString() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/feedback/[id] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update submission." }, { status: 500 });
   }
@@ -74,6 +76,7 @@ export async function DELETE(req, { params }) {
 
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/feedback/[id] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete submission." }, { status: 500 });
   }

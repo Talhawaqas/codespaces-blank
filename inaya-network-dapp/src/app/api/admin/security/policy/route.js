@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../../lib/admin-auth.js";
 import { ensureSecurityIndexes, getCurrentPolicy, publishPolicy } from "../../../../../lib/security.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export async function GET(req) {
     const policy = await getCurrentPolicy();
     return NextResponse.json(policy);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/security/policy GET failed:", err);
     return NextResponse.json({ error: "Could not load policy." }, { status: 500 });
   }
@@ -35,7 +37,7 @@ export async function POST(req) {
   }
 
   try {
-    const { content } = await req.json();
+    const { content } = ((await req.json()) ?? {});
     if (!content || typeof content !== "object") {
       return NextResponse.json({ error: "content (a JSON object) is required." }, { status: 400 });
     }
@@ -44,6 +46,7 @@ export async function POST(req) {
     const result = await publishPolicy(content);
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/security/policy POST failed:", err);
     return NextResponse.json({ error: err.message || "Publish failed." }, { status: 500 });
   }

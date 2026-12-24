@@ -16,10 +16,11 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } from "../../../../lib/orgs.js";
 import { buildBusinessContext, runBusinessTool } from "../../../../lib/ai-business-tools.js";
 import { checkRateLimit } from "../../../../lib/voice-rate-limit.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, toolName, args, currentView } = await req.json();
+    const { orgId, toolName, args, currentView } = ((await req.json()) ?? {});
     if (!orgId || !toolName) return NextResponse.json({ error: "orgId and toolName are required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -50,6 +51,7 @@ export async function POST(req) {
 
     return NextResponse.json({ result });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("voice-tool-relay POST failed:", err);
     return NextResponse.json({ error: "Could not run that request." }, { status: 500 });
   }

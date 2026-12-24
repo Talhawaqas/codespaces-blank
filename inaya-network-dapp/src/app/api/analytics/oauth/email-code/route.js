@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    let b = {}; try { b = await req.json(); } catch { b = {}; }
+    let b = {}; try { b = ((await req.json()) ?? {}); } catch { b = {}; }
     try { await checkRateLimit({ action: "pbi-email-code", key: getClientIp(req), max: 20, windowMs: 15 * 60 * 1000 }); }
     catch { return json({ error: "slow_down", error_description: "Too many attempts. Please wait a few minutes." }, 429); }
     if (!b.code) return json(await sendEmailCode(b.email));

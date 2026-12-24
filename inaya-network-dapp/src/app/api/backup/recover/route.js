@@ -13,10 +13,11 @@
 import { NextResponse } from "next/server";
 import { verifyMetadataAuth, verifyOnChainFileOwner } from "../../../../lib/metadata-auth";
 import { requestRecoveryFor } from "../../../../lib/backupEngine";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { fileHash, address, message, signature, timestamp } = await req.json();
+    const { fileHash, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!fileHash) return NextResponse.json({ error: "fileHash is required." }, { status: 400 });
 
     verifyMetadataAuth({ action: "requestRecovery", resourceId: fileHash, address, message, signature, timestamp });
@@ -25,6 +26,7 @@ export async function POST(req) {
     const status = await requestRecoveryFor(fileHash);
     return NextResponse.json(status);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("backup/recover failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

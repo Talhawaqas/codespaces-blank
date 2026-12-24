@@ -83,3 +83,9 @@ test("rupee payroll and staff loans are converted for the dollar books", async (
   const b = await books(o); assert.equal(b[1300], 100, "only the loan paid out now"); assert.equal(b[1000], -100);
   const [entry] = await listEntries(String(o)); assert.equal(entry.lines[0].originalAmount, 27850); assert.equal(entry.lines[0].originalCurrency, "PKR"); assert.ok(owner);
 });
+
+test("no endpoint reads a request body without guarding against an empty (JSON null) one", async () => {
+  const { readdirSync, readFileSync, statSync } = await import("node:fs"); const bad = [];
+  const walk = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (statSync(p).isDirectory()) walk(p); else if (f.endsWith(".js")) for (const l of readFileSync(p, "utf8").split("\n")) if (/await (req|request)\.json\(\)/.test(l) && !/\?\? \{\}|\|\| \{\}/.test(l) && !l.trim().startsWith("//")) bad.push(`${p}: ${l.trim().slice(0, 80)}`); } };
+  walk("src/app/api"); assert.deepEqual(bad, []);
+});

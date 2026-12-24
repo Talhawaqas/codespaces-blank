@@ -25,7 +25,7 @@ export async function GET(req, ctx) {
 export async function PATCH(req, ctx) {
   try {
     const { instanceId } = await ctx.params;
-    const { orgId, action } = await req.json();
+    const { orgId, action } = ((await req.json()) ?? {});
     if (!orgId || !["start", "stop"].includes(action)) return NextResponse.json({ error: "orgId and action (start|stop) are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -39,7 +39,7 @@ export async function PATCH(req, ctx) {
 export async function DELETE(req, ctx) {
   try {
     const { instanceId } = await ctx.params;
-    const { orgId, confirmName } = await req.json();
+    const { orgId, confirmName } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

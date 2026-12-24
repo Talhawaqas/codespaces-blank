@@ -11,7 +11,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, patientId, reason, hours } = await req.json();
+    const { orgId, patientId, reason, hours } = ((await req.json()) ?? {});
     if (!orgId || !patientId || !reason) return NextResponse.json({ error: "orgId, patientId, and reason are required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -55,7 +55,7 @@ export async function GET(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, assignmentId, reviewNotes } = await req.json();
+    const { orgId, assignmentId, reviewNotes } = ((await req.json()) ?? {});
     if (!orgId || !assignmentId) return NextResponse.json({ error: "orgId and assignmentId are required." }, { status: 400 });
 
     await ensureOrgIndexes();

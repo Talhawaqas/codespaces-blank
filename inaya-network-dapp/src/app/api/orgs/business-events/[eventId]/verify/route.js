@@ -14,7 +14,7 @@ import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, passport } = await req.json();
+    const { orgId, passport } = ((await req.json()) ?? {});
     if (!orgId || !passport) return NextResponse.json({ error: "orgId and passport are required." }, { status: 400 });
 
     await ensureOrgIndexes();

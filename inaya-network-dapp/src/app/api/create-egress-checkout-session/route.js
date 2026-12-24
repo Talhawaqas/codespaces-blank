@@ -22,6 +22,7 @@ import Stripe from "stripe";
 import { ethers } from "ethers";
 import { NextResponse } from "next/server";
 import { EGRESS_INAYA_PER_HALF_TB } from "../../../lib/dappPricing.js";
+import { badInput } from "../../../lib/badInput.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -58,7 +59,7 @@ async function getLiveInayaPriceUsdt(provider) {
 
 export async function POST(req) {
   try {
-    const { fileHash, filename, sizeBytes } = await req.json();
+    const { fileHash, filename, sizeBytes } = ((await req.json()) ?? {});
     if (!fileHash || !filename || !sizeBytes) {
       return NextResponse.json({ error: "fileHash, filename, and sizeBytes are all required." }, { status: 400 });
     }
@@ -116,6 +117,7 @@ export async function POST(req) {
 
     return NextResponse.json({ url: session.url, quotedUsd: (cents / 100).toFixed(2), inayaPriceUsdt });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("create-egress-checkout-session error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

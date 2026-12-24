@@ -19,12 +19,13 @@ import {
   normalizeWallet,
 } from "../../../../lib/watcherPioneer.js";
 import { verifySocialLogin, startSocialSession } from "../../../../lib/watcherSocial.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
     const { walletAddress, method, qualifyingRef, message, signature, timestamp } = body;
 
     // Social login: a provider token instead of a wallet signature (see enroll/route.js). Wallet clients never reach this branch.
@@ -79,6 +80,7 @@ export async function POST(req) {
       );
     }
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("watcher/qualify failed:", err);
     return NextResponse.json({ error: "Could not start a Watcher session. Please try again." }, { status: 500 });
   }

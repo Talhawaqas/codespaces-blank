@@ -21,7 +21,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, language, code, relatedModelId, allowNetwork, timeoutMs } = await req.json();
+    const { orgId, language, code, relatedModelId, allowNetwork, timeoutMs } = ((await req.json()) ?? {});
     if (!orgId || !language || !code) return NextResponse.json({ error: "orgId, language and code are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId, { requireManage: true }); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

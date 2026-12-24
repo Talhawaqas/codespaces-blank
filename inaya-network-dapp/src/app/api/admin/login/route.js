@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import { verifyAdminPassphrase, computeAdminSessionCookieValue, adminEmailAllowList, ADMIN_SESSION_COOKIE, ADMIN_SESSION_COOKIE_OPTIONS } from "../../../../lib/admin-auth";
 import { getRawSessionToken, getSession } from "../../../../lib/orgs.js";
 import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -28,7 +29,7 @@ export async function POST(req) {
       return NextResponse.json({ error: "Too many attempts — please wait a while and try again." }, { status: 429 });
     }
 
-    const { passphrase } = await req.json();
+    const { passphrase } = ((await req.json()) ?? {});
     const ok = verifyAdminPassphrase(passphrase);
     if (!ok) {
       return NextResponse.json({ error: "Invalid passphrase." }, { status: 401 });
@@ -50,6 +51,7 @@ export async function POST(req) {
     res.cookies.set(ADMIN_SESSION_COOKIE, computeAdminSessionCookieValue({ email }), ADMIN_SESSION_COOKIE_OPTIONS);
     return res;
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/login failed:", err);
     return NextResponse.json({ error: "Invalid passphrase." }, { status: 401 });
   }

@@ -7,7 +7,7 @@ import { partnerStatement } from "../../../../lib/salesPortal/commission.js";
 export const dynamic = "force-dynamic";
 const ok = (d) => NextResponse.json(d);
 function err(e) { if (e instanceof S.SalesError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status }); console.error("sales api:", e); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
-async function body(req) { try { return await req.json(); } catch { return {}; } }
+async function body(req) { try { return ((await req.json()) ?? {}); } catch { return {}; } }
 
 export async function GET(req, { params }) {
   try {

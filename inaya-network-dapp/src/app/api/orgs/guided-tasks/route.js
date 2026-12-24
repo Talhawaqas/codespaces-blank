@@ -12,7 +12,7 @@ import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, workflowKey, currentView } = await req.json();
+    const { orgId, workflowKey, currentView } = ((await req.json()) ?? {});
     if (!orgId || !workflowKey) return NextResponse.json({ error: "orgId and workflowKey are required." }, { status: 400 });
     if (!getGuidedWorkflow(workflowKey)) return NextResponse.json({ error: `Unknown workflow "${workflowKey}".` }, { status: 400 });
 

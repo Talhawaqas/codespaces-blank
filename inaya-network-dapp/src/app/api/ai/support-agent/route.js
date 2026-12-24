@@ -60,7 +60,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, ctx) {
 
 export async function POST(req) {
   try {
-    const { orgId, messages, conversationId, platform } = await req.json();
+    const { orgId, messages, conversationId, platform } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!Array.isArray(messages) || messages.length === 0) return NextResponse.json({ error: "messages array is required." }, { status: 400 });
 

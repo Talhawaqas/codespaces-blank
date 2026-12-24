@@ -22,7 +22,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  let b; try { b = await req.json(); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
+  let b; try { b = ((await req.json()) ?? {}); } catch { return NextResponse.json({ error: "Send JSON." }, { status: 400 }); }
   const actor = adminActorName();
   if (b?.action === "create") return out(await buildDemo({ presenters: b.presenters ?? [], actor }));
   if (b?.action === "reset") return out(b.orgId ? await resetDemo({ orgId: b.orgId, actor }) : await resetAll({ actor }));

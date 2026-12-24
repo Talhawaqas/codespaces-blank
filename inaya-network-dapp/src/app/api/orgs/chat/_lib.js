@@ -15,7 +15,7 @@ export { json };
 async function readBody(req) {
   if (req.method === "GET" || req.method === "HEAD") return {};
   if (req.method === "DELETE" && !String(req.headers.get("content-type") || "").includes("json")) return {};
-  try { return await req.json(); } catch { return {}; }
+  try { return ((await req.json()) ?? {}); } catch { return {}; }
 }
 
 /**

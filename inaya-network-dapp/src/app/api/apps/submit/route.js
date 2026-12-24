@@ -11,13 +11,15 @@
 
 import { NextResponse } from "next/server";
 import { submitAppListing } from "../../../../lib/appStoreListings";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
     const listing = await submitAppListing(body);
     return NextResponse.json({ slug: listing.slug, status: listing.status });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("apps/submit POST failed:", err);
     return NextResponse.json({ error: err.message }, { status: 400 });
   }

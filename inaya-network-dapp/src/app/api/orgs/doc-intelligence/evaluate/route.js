@@ -20,7 +20,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, analyzerKey, fieldSchema, samples } = await req.json();
+    const { orgId, analyzerKey, fieldSchema, samples } = ((await req.json()) ?? {});
     if (!orgId || !analyzerKey) return NextResponse.json({ error: "orgId and analyzerKey are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId, { requireManage: true }); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

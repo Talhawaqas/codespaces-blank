@@ -17,10 +17,11 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../../lib/mongodb.js";
 import { verifyMetadataAuth } from "../../../../../lib/metadata-auth.js";
 import { issueS3Credential, listS3Credentials, ensureS3CompatIndexes } from "../../../../../lib/s3-compat/credentials.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { walletAddress, message, signature, timestamp, label, scope } = await req.json();
+    const { walletAddress, message, signature, timestamp, label, scope } = ((await req.json()) ?? {});
     if (!walletAddress) return NextResponse.json({ error: "walletAddress is required." }, { status: 400 });
 
     verifyMetadataAuth({ action: "s3_credential_issue", resourceId: walletAddress, address: walletAddress, message, signature, timestamp });
@@ -36,6 +37,7 @@ export async function POST(req) {
       note: "Use this endpoint with any S3-compatible tool: --endpoint-url pointed at this host's /api/s3 path.",
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("wallet/s3-compat/credentials POST failed:", err);
     return NextResponse.json({ error: err.message || "Could not create the S3-compatible credential." }, { status: 400 });
   }
@@ -48,6 +50,7 @@ export async function GET(req) {
     const result = await listS3Credentials({ type: "wallet", walletAddress });
     return NextResponse.json({ credentials: result });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("wallet/s3-compat/credentials GET failed:", err);
     return NextResponse.json({ error: "Could not list S3-compatible credentials." }, { status: 500 });
   }

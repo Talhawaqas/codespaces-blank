@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes } from "../../../../../../lib/orgs.js";
 import { requireApiKey } from "../../../../../../lib/api-keys.js";
 import { createStorageResource, listStorageResources } from "../../../../../../lib/storageResources.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -33,6 +34,7 @@ export async function GET(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("public/v1/storage/resources GET failed:", err);
     return NextResponse.json({ error: "Could not list storage resources." }, { status: 500 });
   }
@@ -44,13 +46,14 @@ export async function POST(req) {
     const auth = await requireApiKey(req);
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
-    const body = await req.json().catch(() => ({}));
+    const body = ((await req.json().catch(() => ({}))) ?? {});
     const { type, name, region, capacity, performanceProfile, tags } = body;
 
     const result = await createStorageResource({ orgId: auth.orgId, type, name, region, capacity, performanceProfile, tags, membership: auth.membership, actorEmail: "terraform-provider-inaya" });
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ resource: { ...result.resource, _id: result.resource._id.toString() } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("public/v1/storage/resources POST failed:", err);
     return NextResponse.json({ error: "Could not create storage resource." }, { status: 500 });
   }

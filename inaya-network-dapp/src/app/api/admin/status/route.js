@@ -20,7 +20,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  let b; try { b = await req.json(); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
+  let b; try { b = ((await req.json()) ?? {}); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
   const actor = adminActorName();
   try {
     if (b?.action === "set_area") return NextResponse.json(await setAreaState({ area: b.area, state: b.state, actor }), { headers: H });

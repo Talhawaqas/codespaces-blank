@@ -66,7 +66,7 @@ export async function POST(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, positionId, marketValue, valuationSource } = await req.json();
+    const { orgId, positionId, marketValue, valuationSource } = ((await req.json()) ?? {});
     if (!orgId || !positionId || typeof marketValue !== "number") return NextResponse.json({ error: "orgId, positionId, and a numeric marketValue are required." }, { status: 400 });
 
     await ensureOrgIndexes();

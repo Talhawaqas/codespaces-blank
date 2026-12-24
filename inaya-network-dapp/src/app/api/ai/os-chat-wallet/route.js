@@ -16,6 +16,7 @@ import { GoogleGenAI } from "@google/genai";
 import { buildOsContext, runOsTool, getOsToolDeclarations, osSystemInstruction } from "../../../../lib/ai-os-router.js";
 import { runGroqToolLoop, isGroqConfigured } from "../../../../lib/groqFallback.js";
 import { guardAiInput, guardAiOutput } from "../../../../lib/aiSecurity/routeGuard.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const MAX_TOOL_ROUNDS = 5;
 const CALL_TIMEOUT_MS = 15_000;
@@ -98,7 +99,7 @@ async function runGeminiLoop(ai, contents, systemInstruction, toolDeclarations, 
 
 export async function POST(req) {
   try {
-    const { walletAddress, messages } = await req.json();
+    const { walletAddress, messages } = ((await req.json()) ?? {});
     if (!walletAddress) return NextResponse.json({ error: "walletAddress is required." }, { status: 400 });
     if (!Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: "messages array is required." }, { status: 400 });
@@ -155,6 +156,7 @@ export async function POST(req) {
     const out = await guardAiOutput({ actorKey: guard.actorKey, surface: "os-chat-wallet", security: guard.security, text: finalText });
     return NextResponse.json({ reply: out.text, security: out.security });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("os-chat-wallet failed:", err);
     return NextResponse.json({ error: "AI service temporarily unavailable." }, { status: 502 });
   }

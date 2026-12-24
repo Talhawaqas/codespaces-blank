@@ -19,13 +19,14 @@ import { NextResponse } from "next/server";
 import { ethers } from "ethers";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth } from "../../../../lib/metadata-auth";
+import { badInput } from "../../../../lib/badInput.js";
 
 const RPC_URL = process.env.BSC_TESTNET_RPC_URL || "https://data-seed-prebsc-1-s1.binance.org:8545";
 const OWNER_OF_ABI = ["function ownerOf(uint256 tokenId) view returns (address)"];
 
 export async function POST(req) {
   try {
-    const { chainId, contractAddress, tokenId, name, imageCid, metadataCid, address, message, signature, timestamp } = await req.json();
+    const { chainId, contractAddress, tokenId, name, imageCid, metadataCid, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!chainId || !contractAddress || tokenId === undefined || tokenId === null) {
       return NextResponse.json({ error: "chainId, contractAddress, and tokenId are required." }, { status: 400 });
     }
@@ -58,6 +59,7 @@ export async function POST(req) {
     const record = await db.collection("nft_backups").findOne({ resourceId });
     return NextResponse.json(record);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("nft/backup POST failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

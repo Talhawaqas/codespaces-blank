@@ -12,12 +12,13 @@
 import { NextResponse } from "next/server";
 import { ensureWatcherIndexes } from "../../../../lib/watcherPioneer.js";
 import { verifySocialLogin, linkLoginToWallet } from "../../../../lib/watcherSocial.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
     let login;
     try { login = await verifySocialLogin({ provider: body.provider, idToken: body.idToken }); }
     catch (authErr) { return NextResponse.json({ error: authErr.message }, { status: 401 }); }
@@ -31,6 +32,7 @@ export async function POST(req) {
       return NextResponse.json({ error: linkErr.message }, { status: linkErr.status || 400 });
     }
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("watcher/link failed:", err);
     return NextResponse.json({ error: "Could not link. Please try again." }, { status: 500 });
   }

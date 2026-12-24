@@ -6,12 +6,13 @@
 
 import { NextResponse } from "next/server";
 import { validateActivityPingInput, recordActivityPing } from "../../../../lib/activity.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
 
     let clean;
     try {
@@ -23,6 +24,7 @@ export async function POST(req) {
     await recordActivityPing(clean);
     return NextResponse.json({ recorded: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("activity/ping failed:", err);
     return NextResponse.json({ recorded: false });
   }

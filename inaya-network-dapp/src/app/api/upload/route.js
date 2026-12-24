@@ -6,6 +6,7 @@ import { getRawSessionToken, getSession } from '@/lib/orgs';
 import { randomBytes } from 'node:crypto';
 import { getProvider, listAvailableProviders, workspaceProviderOrder } from '@/lib/pinningProviders/index.js';
 import { realStorageAllowed } from '@/lib/pinningProviders/testGuard.js';
+import { badInput } from "../../../lib/badInput.js";
 
 // Backup & Recovery Mechanism (docs/backup-redundancy-architecture.md) — best-effort fan-out to a
 // second pinning provider after THIS route's own primary Pinata pin succeeds, bounded by a soft
@@ -120,7 +121,7 @@ async function replicateShardBestEffort({ fileHash, shardId, content, primaryPro
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    const body = ((await request.json()) ?? {});
     const { encryptedShard, filename, elementTag, walletAddress, selectedTier, fileHash, shardId } = body;
 
     // Two legitimate, unrelated callers share this one route: the wallet-connected PAYG/B2B
@@ -197,6 +198,7 @@ export async function POST(request) {
 
     return NextResponse.json({ IpfsHash: pinned.cid });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

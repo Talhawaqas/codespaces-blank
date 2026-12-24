@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
 import { listLeads, createLead, updateLead } from "../../../../lib/salesLeads.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export async function GET(req) {
   try {
     return NextResponse.json(await listLeads({ batch: url.searchParams.get("batch"), status: url.searchParams.get("status") }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/leads GET failed:", err);
     return NextResponse.json({ error: "Could not load leads." }, { status: 500 });
   }
@@ -25,7 +27,7 @@ export async function GET(req) {
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   let body = {};
-  try { body = await req.json(); } catch { body = {}; }
+  try { body = ((await req.json()) ?? {}); } catch { body = {}; }
   try {
     const result = body.action === "create"
       ? await createLead(body.lead || {})
@@ -35,6 +37,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/leads POST failed:", err);
     return NextResponse.json({ error: "Could not save the lead." }, { status: 500 });
   }

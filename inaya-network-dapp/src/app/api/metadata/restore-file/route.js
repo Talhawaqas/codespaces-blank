@@ -9,10 +9,11 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth, verifyOnChainFileOwner } from "../../../../lib/metadata-auth";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { fileHash, address, message, signature, timestamp } = await req.json();
+    const { fileHash, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!fileHash) {
       return NextResponse.json({ error: "fileHash is required." }, { status: 400 });
     }
@@ -32,6 +33,7 @@ export async function POST(req) {
 
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("metadata/restore-file failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

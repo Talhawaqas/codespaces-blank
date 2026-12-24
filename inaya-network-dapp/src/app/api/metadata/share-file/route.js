@@ -13,10 +13,11 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth, verifyOnChainFileOwner } from "../../../../lib/metadata-auth";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { fileHash, granteeAddress, wrappedVaultKey, address, message, signature, timestamp } = await req.json();
+    const { fileHash, granteeAddress, wrappedVaultKey, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!fileHash || !granteeAddress || !wrappedVaultKey) {
       return NextResponse.json({ error: "fileHash, granteeAddress, and wrappedVaultKey are all required." }, { status: 400 });
     }
@@ -42,6 +43,7 @@ export async function POST(req) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("metadata/share-file failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

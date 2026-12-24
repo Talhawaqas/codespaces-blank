@@ -68,7 +68,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, departmentId, direction, amount, currency, method, paymentDate, relatedInvoiceId, relatedExpenseId, relatedPurchaseOrderId } = await req.json();
+    const { orgId, departmentId, direction, amount, currency, method, paymentDate, relatedInvoiceId, relatedExpenseId, relatedPurchaseOrderId } = ((await req.json()) ?? {});
     if (!orgId || !departmentId || !DIRECTIONS.includes(direction)) {
       return NextResponse.json({ error: "orgId, departmentId, and a valid direction (INCOMING|OUTGOING) are required." }, { status: 400 });
     }

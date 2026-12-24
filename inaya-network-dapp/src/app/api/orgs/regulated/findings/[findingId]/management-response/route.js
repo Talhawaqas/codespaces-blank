@@ -15,7 +15,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { findingId } = await params;
-    const { orgId, response } = await req.json();
+    const { orgId, response } = ((await req.json()) ?? {});
     if (!orgId || !response) return NextResponse.json({ error: "orgId and response are required." }, { status: 400 });
 
     await ensureOrgIndexes();

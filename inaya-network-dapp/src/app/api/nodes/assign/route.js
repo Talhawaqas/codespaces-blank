@@ -20,6 +20,7 @@ import clientPromise from '../../../../lib/mongodb.js';
 import { NextResponse } from 'next/server';
 import { verifyMetadataAuth } from '../../../../lib/metadata-auth.js';
 import { checkRateLimit } from '../../../../lib/rateLimit.js';
+import { badInput } from "../../../../lib/badInput.js";
 
 const MAX_ASSIGN_GB = 1000; // a single reservation can never claim more than this
 
@@ -34,7 +35,7 @@ function tierRank(tier) {
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    const body = ((await request.json()) ?? {});
     const {
       requiredCapacityGB = 1,
       minTier = 'Entry',           // 'Entry' | 'Mid' | 'Enterprise'
@@ -118,6 +119,7 @@ export async function POST(request) {
       isFallback: false
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error('Node assignment failed:', err);
     return NextResponse.json({ error: 'Assignment pipeline error.' }, { status: 500 });
   }

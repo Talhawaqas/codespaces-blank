@@ -48,7 +48,7 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
-    const { orgId, filename, fileHash, sizeBytes, cidAlpha, cidBeta, chunkedUploadToken = null } = await req.json();
+    const { orgId, filename, fileHash, sizeBytes, cidAlpha, cidBeta, chunkedUploadToken = null } = ((await req.json()) ?? {});
     if (!orgId || !filename || !fileHash || !cidAlpha || !cidBeta) {
       return NextResponse.json({ error: "orgId, filename, fileHash, cidAlpha, and cidBeta are required." }, { status: 400 });
     }

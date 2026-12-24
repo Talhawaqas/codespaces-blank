@@ -23,7 +23,7 @@ const ORDER = "racwdl"; // the order Azure expects permission letters in
 
 export async function POST(req) {
   try {
-    const { orgId, accessKeyId, container, blob = null, permissions, expiresInMinutes = 60 } = await req.json();
+    const { orgId, accessKeyId, container, blob = null, permissions, expiresInMinutes = 60 } = ((await req.json()) ?? {});
     if (!orgId || !accessKeyId || !container || !permissions) {
       return NextResponse.json({ error: "orgId, accessKeyId, container and permissions are required." }, { status: 400 });
     }

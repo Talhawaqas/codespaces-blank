@@ -17,7 +17,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { mfaPendingToken, code } = await req.json();
+    const { mfaPendingToken, code } = ((await req.json()) ?? {});
     if (!mfaPendingToken || !code) return NextResponse.json({ error: "mfaPendingToken and code are required." }, { status: 400 });
 
     const result = await verifyMfaPending({ token: mfaPendingToken, code });

@@ -32,7 +32,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    let { token } = await req.json();
+    let { token } = ((await req.json()) ?? {});
     token = String(token || "").trim();
 
     // Tolerate the user pasting the full emailed link rather than just the token.

@@ -16,11 +16,12 @@
 import { NextResponse } from "next/server";
 import { createDiditSession, DiditOutOfCreditsError } from "../../../../lib/didit.js";
 import { getReferralCollections, ensureReferralIndexes, normalizeEmail, isValidEmail, isDiditSessionStillUsable } from "../../../../lib/referrals.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = 'force-dynamic';
 export async function POST(req) {
   try {
-    const { email: rawEmail } = await req.json();
+    const { email: rawEmail } = ((await req.json()) ?? {});
     const email = normalizeEmail(rawEmail);
     if (!email || !isValidEmail(email)) {
       return NextResponse.json({ error: "A valid email is required." }, { status: 400 });
@@ -63,6 +64,7 @@ export async function POST(req) {
 
     return NextResponse.json({ status: "pending", url: session.url });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof DiditOutOfCreditsError) return NextResponse.json({ error: err.message }, { status: 503 });
     console.error("referrals/activate failed:", err);
     return NextResponse.json({ error: "Could not start verification. Please try again." }, { status: 500 });

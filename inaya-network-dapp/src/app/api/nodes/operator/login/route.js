@@ -10,10 +10,11 @@
 
 import { NextResponse } from "next/server";
 import { loginWithWalletSignature, NODE_SESSION_COOKIE, NODE_SESSION_COOKIE_OPTIONS } from "../../../../../lib/nodeOperatorAuth.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { walletAddress, message, signature, timestamp } = await req.json();
+    const { walletAddress, message, signature, timestamp } = ((await req.json()) ?? {});
     const result = await loginWithWalletSignature({ walletAddress, message, signature, timestamp });
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
 
@@ -21,6 +22,7 @@ export async function POST(req) {
     res.cookies.set(NODE_SESSION_COOKIE, result.sessionToken, NODE_SESSION_COOKIE_OPTIONS);
     return res;
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("nodes/operator/login POST failed:", err);
     return NextResponse.json({ error: "Could not sign in." }, { status: 500 });
   }

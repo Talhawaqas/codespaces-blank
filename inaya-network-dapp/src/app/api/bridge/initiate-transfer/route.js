@@ -10,10 +10,11 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { recordTransferInitiated, validateTransferInput } from "@/lib/bridge";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    const body = ((await request.json()) ?? {});
     const { messageHash, sourceChainId, destChainId, amount, userAddress, sourceTxHash, kind, message } = body;
 
     if (!messageHash || typeof messageHash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(messageHash)) {
@@ -28,6 +29,7 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, messageHash });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
   }
 }

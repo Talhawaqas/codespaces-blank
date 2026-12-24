@@ -123,7 +123,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, projectId, title: rawTitle, description, priority: rawPriority, assigneeEmail: rawAssignee, dueDate, parentTaskId, recurrence: rawRecurrence } = await req.json();
+    const { orgId, projectId, title: rawTitle, description, priority: rawPriority, assigneeEmail: rawAssignee, dueDate, parentTaskId, recurrence: rawRecurrence } = ((await req.json()) ?? {});
     const title = String(rawTitle || "").trim();
     if (!orgId || !projectId) return NextResponse.json({ error: "orgId and projectId are required." }, { status: 400 });
     if (!title) return NextResponse.json({ error: "Task title is required." }, { status: 400 });

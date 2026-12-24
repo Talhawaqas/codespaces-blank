@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import clientPromise from '../../../../lib/mongodb';
 import { computeUptimeScoreBps, HEARTBEAT_LOG_SIZE } from '../../../../lib/nodeReputation.js';
 import { verifyNodeAuth } from '../../../../lib/nodeAuth.js';
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(request) {
   try {
@@ -9,7 +10,7 @@ export async function POST(request) {
       nodeId, operatorWallet, usedCapacityGB, totalCapacityGB, shardsStored,
       daemonVersion, uptimeSeconds, restartCount, lastErrorAt, lastErrorMessage,
       message, signature, timestamp,
-    } = await request.json();
+    } = ((await request.json()) ?? {});
     if (!nodeId || !operatorWallet) {
       return NextResponse.json({ success: false, error: 'nodeId and operatorWallet are required.' }, { status: 400 });
     }
@@ -83,6 +84,7 @@ export async function POST(request) {
       pendingAssignment: pendingShard ? { shardId: pendingShard.shardId, sizeGB: pendingShard.sizeGB } : null,
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error('Heartbeat error:', err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

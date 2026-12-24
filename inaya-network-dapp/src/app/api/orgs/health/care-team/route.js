@@ -9,7 +9,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, patientId, memberEmail, role } = await req.json();
+    const { orgId, patientId, memberEmail, role } = ((await req.json()) ?? {});
     if (!orgId || !patientId || !memberEmail) return NextResponse.json({ error: "orgId, patientId, and memberEmail are required." }, { status: 400 });
 
     await ensureOrgIndexes();

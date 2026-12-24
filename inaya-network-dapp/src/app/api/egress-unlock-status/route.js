@@ -44,7 +44,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   const email = req.cookies.get("inaya_customer_email")?.value;
-  const { fileHash } = await req.json().catch(() => ({}));
+  const { fileHash } = ((await req.json().catch(() => ({}))) ?? {});
 
   if (!email || !fileHash) {
     return NextResponse.json({ error: "No inaya_customer_email cookie set, or fileHash is missing" }, { status: 401 });

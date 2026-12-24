@@ -11,7 +11,7 @@ import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, name, requiredRTOMinutes, requiredRPOMinutes, criticalAssetCategories, testFrequency } = await req.json();
+    const { orgId, name, requiredRTOMinutes, requiredRPOMinutes, criticalAssetCategories, testFrequency } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     await ensureOrgIndexes();

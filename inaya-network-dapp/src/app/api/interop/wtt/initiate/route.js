@@ -12,10 +12,11 @@ import { randomUUID } from "node:crypto";
 import { ethers } from "ethers";
 import { recordInteropTransferInitiated, getInteropTransferCollections } from "@/lib/interopTransfers";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(request) {
   try {
-    const body = await request.json();
+    const body = ((await request.json()) ?? {});
     const { sourceChain, destChain, sourceTxHash, userAddress, amount } = body;
     if (!sourceTxHash || typeof sourceTxHash !== "string") {
       return NextResponse.json({ success: false, error: "sourceTxHash is required" }, { status: 400 });
@@ -41,6 +42,7 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, transferId });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }

@@ -8,6 +8,7 @@
 import Stripe from "stripe";
 import { NextResponse } from "next/server";
 import { CORPORATE_RESERVE_TIERS } from "../../../lib/dappPricing.js";
+import { badInput } from "../../../lib/badInput.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -18,7 +19,7 @@ const TIER_PRICES_USD = Object.fromEntries(
 
 export async function POST(req) {
   try {
-    const { tier } = await req.json();
+    const { tier } = ((await req.json()) ?? {});
     const amount = TIER_PRICES_USD[tier];
 
     if (!amount) {
@@ -51,6 +52,7 @@ export async function POST(req) {
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("create-checkout-session error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

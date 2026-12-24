@@ -56,7 +56,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { documentId } = params;
-    const { orgId, email: rawEmail, level } = await req.json();
+    const { orgId, email: rawEmail, level } = ((await req.json()) ?? {});
     const email = normalizeEmail(rawEmail);
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!email || !isValidEmail(email)) return NextResponse.json({ error: "A valid email is required." }, { status: 400 });
@@ -110,7 +110,7 @@ export async function DELETE(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { documentId } = params;
-    const { orgId, email: rawEmail } = await req.json();
+    const { orgId, email: rawEmail } = ((await req.json()) ?? {});
     const email = normalizeEmail(rawEmail);
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!email) return NextResponse.json({ error: "email is required." }, { status: 400 });

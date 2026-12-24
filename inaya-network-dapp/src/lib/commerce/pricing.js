@@ -69,7 +69,7 @@ export const roleCovers = (role, needed) => (RANK[role] || 0) >= (RANK[needed] |
  *          priceListId?, warehouseId } -> { lines, totals, approvals, currency, taxMode } or { error, status }. */
 export async function priceCart({ orgId, membership, input, session = null }) {
   const settings = await getSettings(orgId);
-  const lines = Array.isArray(input?.lines) ? input.lines : [];
+  const lines = Array.isArray(input?.lines) ? input.lines.map((l) => (l && typeof l === "object" ? l : {})) : [];
   if (!lines.length) return fail("The cart is empty.");
   if (lines.length > 500) return fail("A sale can have at most 500 lines.");
   const { getOrgCollections } = await import("../orgs.js"); const { products } = await getOrgCollections();

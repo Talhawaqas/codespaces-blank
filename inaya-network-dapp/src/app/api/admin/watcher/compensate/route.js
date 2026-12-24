@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../../lib/admin-auth.js";
 import { ensureWatcherIndexes, grantCompensationPoints, listCompensationGrants } from "../../../../../lib/watcherPioneer.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export async function GET(req) {
     const grants = await listCompensationGrants();
     return NextResponse.json({ grants });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/watcher/compensate GET failed:", err);
     return NextResponse.json({ error: "Could not load compensation history." }, { status: 500 });
   }
@@ -35,11 +37,12 @@ export async function POST(req) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    const { walletAddress, points, reason, grantedBy } = await req.json();
+    const { walletAddress, points, reason, grantedBy } = ((await req.json()) ?? {});
     await ensureWatcherIndexes();
     const result = await grantCompensationPoints({ walletAddress, points, reason, grantedBy });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     return NextResponse.json({ error: err.message || "Could not grant compensation." }, { status: 400 });
   }
 }

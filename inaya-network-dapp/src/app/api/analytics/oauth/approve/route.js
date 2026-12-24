@@ -10,7 +10,7 @@ export async function POST(req) {
   try {
     const s = await getSession(getRawSessionToken(req));
     if (!s) return json({ error: "login_required", error_description: "Sign in first." }, 401);
-    let b = {}; try { b = await req.json(); } catch { b = {}; }
+    let b = {}; try { b = ((await req.json()) ?? {}); } catch { b = {}; }
     return json(await approve({ email: s.email, orgId: String(b.orgId || ""), params: b.params || {} }));
   } catch (err) { return handle(err, "approve"); }
 }

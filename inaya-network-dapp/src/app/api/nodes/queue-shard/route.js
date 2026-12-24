@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import clientPromise from '../../../../lib/mongodb.js';
 import { verifyMetadataAuth } from '../../../../lib/metadata-auth.js';
 import { checkRateLimit } from '../../../../lib/rateLimit.js';
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(request) {
   try {
-    const { shardId, sizeGB, address, message, signature, timestamp } = await request.json();
+    const { shardId, sizeGB, address, message, signature, timestamp } = ((await request.json()) ?? {});
     if (!shardId || typeof shardId !== 'string' || shardId.length > 200 || typeof sizeGB !== 'number' || !Number.isFinite(sizeGB) || sizeGB <= 0 || sizeGB > 1000) {
       return NextResponse.json(
         { success: false, error: 'shardId and sizeGB (number) are required.' },
@@ -35,6 +36,7 @@ export async function POST(request) {
     await shardQueue.insertOne(shard);
     return NextResponse.json({ success: true, shard });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error('Queue shard error:', err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

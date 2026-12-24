@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth";
 import { listBillingRequests, activatePkRequest, declinePkRequest } from "../../../../lib/billingRequests.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export async function GET(req) {
   try {
     return NextResponse.json({ requests: await listBillingRequests() });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/billing-requests GET failed:", err);
     return NextResponse.json({ error: "Could not load requests." }, { status: 500 });
   }
@@ -24,7 +26,7 @@ export async function GET(req) {
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   let body = {};
-  try { body = await req.json(); } catch { body = {}; }
+  try { body = ((await req.json()) ?? {}); } catch { body = {}; }
   try {
     const result = body.action === "activate"
       ? await activatePkRequest({ requestId: body.requestId, months: body.months, paymentReference: body.paymentReference })
@@ -34,6 +36,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/billing-requests POST failed:", err);
     return NextResponse.json({ error: "Could not update the request." }, { status: 500 });
   }

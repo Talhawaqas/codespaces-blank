@@ -13,10 +13,11 @@ import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } fr
 import { getOrgProfile } from "../../../../lib/industry-config.js";
 import { isVoiceEnabledForOrg, mintVoiceToken, logVoiceSessionStart, logVoiceSessionEnd } from "../../../../lib/ai-voice-session.js";
 import { checkRateLimit, trackConcurrentSession } from "../../../../lib/voice-rate-limit.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { orgId, currentView } = await req.json();
+    const { orgId, currentView } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -65,6 +66,7 @@ export async function POST(req) {
       sessionId,
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("voice-session POST failed:", err);
     return NextResponse.json({ error: "Could not start a voice session." }, { status: 500 });
   }

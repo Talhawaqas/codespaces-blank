@@ -18,12 +18,13 @@
 
 import { NextResponse } from "next/server";
 import { ensureSecurityIndexes, recordSecurityEvent, getRecentSecurityEvents } from "../../../../lib/security.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
     await ensureSecurityIndexes();
 
     let event;
@@ -35,6 +36,7 @@ export async function POST(req) {
 
     return NextResponse.json({ recorded: true, event });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("security/events POST failed:", err);
     return NextResponse.json({ error: "Could not record event." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function GET(req) {
     const events = await getRecentSecurityEvents(identityId, limit);
     return NextResponse.json({ events });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("security/events GET failed:", err);
     return NextResponse.json({ error: "Could not load events." }, { status: 500 });
   }

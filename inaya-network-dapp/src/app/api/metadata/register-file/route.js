@@ -16,10 +16,11 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth, verifyOnChainFileOwner } from "../../../../lib/metadata-auth";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { fileHash, filename, folderId = null, fileSizeBytes, address, message, signature, timestamp } = await req.json();
+    const { fileHash, filename, folderId = null, fileSizeBytes, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!fileHash || !filename) {
       return NextResponse.json({ error: "fileHash and filename are required." }, { status: 400 });
     }
@@ -49,6 +50,7 @@ export async function POST(req) {
     const record = await db.collection("metadata_files").findOne({ fileHash });
     return NextResponse.json(record);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("metadata/register-file failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

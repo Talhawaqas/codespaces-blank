@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../../lib/admin-auth";
 import { dryRun, approveStage, sendBatch, setPaused, suppressCompany, STAGES } from "../../../../../lib/freePlanCampaign.js";
 import { adminActorName } from "../../../../../lib/licensing/config.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -20,6 +21,7 @@ export async function GET(req) {
     const { recipients, ...rest } = d; // the full list stays server-side; the sample is enough to review
     return NextResponse.json({ ...rest, stages: STAGES }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("free-plan campaign dry run failed:", err?.message);
     return NextResponse.json({ error: "Could not run the dry run." }, { status: 500 });
   }
@@ -27,7 +29,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  let b; try { b = await req.json(); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
+  let b; try { b = ((await req.json()) ?? {}); } catch { return NextResponse.json({ error: "Body must be JSON." }, { status: 400 }); }
   const actor = adminActorName();
   let r;
   if (b.action === "approve") r = await approveStage({ stage: b.stage, expectedCount: b.expectedCount, actor });

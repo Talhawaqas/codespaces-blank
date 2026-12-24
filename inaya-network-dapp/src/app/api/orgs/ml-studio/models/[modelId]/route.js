@@ -23,7 +23,7 @@ export async function GET(req, ctx) {
 export async function PATCH(req, ctx) {
   try {
     const { modelId } = await ctx.params;
-    const { orgId, status } = await req.json();
+    const { orgId, status } = ((await req.json()) ?? {});
     if (!orgId || !status) return NextResponse.json({ error: "orgId and status are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId, { requireManage: true }); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

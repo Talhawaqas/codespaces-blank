@@ -6,6 +6,7 @@
 
 import { NextResponse } from "next/server";
 import { ensureLearnIndexes, getLearnCollections, validateProgressInput, normalizeWallet, LEARN_STATUSES } from "../../../../lib/learn.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export async function GET(req) {
 
     return NextResponse.json({ items });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("learn/progress GET failed:", err);
     return NextResponse.json({ error: "Could not load learning progress." }, { status: 500 });
   }
@@ -36,7 +38,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = ((await req.json()) ?? {});
 
     let clean;
     try {
@@ -57,6 +59,7 @@ export async function POST(req) {
 
     return NextResponse.json({ synced: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("learn/progress POST failed:", err);
     return NextResponse.json({ error: "Could not sync progress." }, { status: 500 });
   }

@@ -21,10 +21,11 @@ import { createSession, SESSION_TTL_MS, SESSION_COOKIE } from "../../../../../li
 import { verifyGoogleIdToken } from "../../../../../lib/googleAuth.js";
 import { isMfaEnrolled, issueMfaPendingToken } from "../../../../../lib/mfa.js";
 import { ssoRequiredFor } from "../../../../../lib/workforceSso.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { idToken } = await req.json();
+    const { idToken } = ((await req.json()) ?? {});
     const { email } = await verifyGoogleIdToken(idToken);
     // Enterprise SSO enforcement (src/lib/workforceSso.js).
     const ssoOnly = await ssoRequiredFor(email);
@@ -49,6 +50,7 @@ export async function POST(req) {
     });
     return response;
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/login/google failed:", err.message);
     return NextResponse.json({ error: "Could not verify Google sign-in." }, { status: 401 });
   }

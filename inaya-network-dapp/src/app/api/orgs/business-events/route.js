@@ -43,7 +43,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, subjectType, subjectId, relationships } = await req.json();
+    const { orgId, subjectType, subjectId, relationships } = ((await req.json()) ?? {});
     if (!orgId || !subjectType || !subjectId) return NextResponse.json({ error: "orgId, subjectType and subjectId are required." }, { status: 400 });
 
     await ensureOrgIndexes();

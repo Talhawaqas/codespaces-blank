@@ -18,10 +18,11 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth } from "../../../../lib/metadata-auth";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
-    const { publicKey, address, message, signature, timestamp } = await req.json();
+    const { publicKey, address, message, signature, timestamp } = ((await req.json()) ?? {});
     if (!publicKey) {
       return NextResponse.json({ error: "publicKey is required." }, { status: 400 });
     }
@@ -37,6 +38,7 @@ export async function POST(req) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("metadata/register-encryption-key failed:", err);
     return NextResponse.json({ error: err.message }, { status: 403 });
   }

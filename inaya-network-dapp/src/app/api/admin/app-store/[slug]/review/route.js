@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../../../lib/admin-auth.js";
 import { reviewAppListing } from "../../../../../../lib/appStoreListings";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -18,10 +19,11 @@ export async function POST(req, { params }) {
   }
   try {
     const { slug } = params;
-    const { decision, note } = await req.json();
+    const { decision, note } = ((await req.json()) ?? {});
     const listing = await reviewAppListing({ slug, decision, note });
     return NextResponse.json({ listing });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("admin/app-store review POST failed:", err);
     return NextResponse.json({ error: err.message }, { status: 400 });
   }

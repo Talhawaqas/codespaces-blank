@@ -28,7 +28,7 @@ export async function GET(req) {
 
 export async function PATCH(req) {
   try {
-    const { orgId, ruleType, enabled } = await req.json();
+    const { orgId, ruleType, enabled } = ((await req.json()) ?? {});
     if (!orgId || !ruleType || typeof enabled !== "boolean") return NextResponse.json({ error: "orgId, ruleType, and a boolean enabled are required." }, { status: 400 });
 
     await ensureOrgIndexes();

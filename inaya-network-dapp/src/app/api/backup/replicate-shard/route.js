@@ -13,16 +13,18 @@
 
 import { NextResponse } from "next/server";
 import { replicateShard } from "../../../../lib/backupEngine";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(request) {
   try {
-    const { fileHash, shardId, content, primaryProvider, primaryCid } = await request.json();
+    const { fileHash, shardId, content, primaryProvider, primaryCid } = ((await request.json()) ?? {});
     if (!fileHash || !shardId || !content || !primaryProvider || !primaryCid) {
       return NextResponse.json({ error: "fileHash, shardId, content, primaryProvider, and primaryCid are all required." }, { status: 400 });
     }
     const result = await replicateShard({ fileHash, shardId, content, primaryProvider, primaryCid });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("backup/replicate-shard failed:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

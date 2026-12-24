@@ -43,7 +43,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, key, dataClassification, allowedRegions, preferredClusters, replicationRequirement } = await req.json();
+    const { orgId, key, dataClassification, allowedRegions, preferredClusters, replicationRequirement } = ((await req.json()) ?? {});
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     await ensureOrgIndexes();
