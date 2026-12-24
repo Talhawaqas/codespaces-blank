@@ -28,7 +28,7 @@ suite([], { more() {
   });
   test("a module that isn't in this version takes its rules, switches and blocked line with it", () => {
     for (const map of [ROUTE_MODULE, JOB_MODULE, FLAG_MODULE]) for (const v of Object.values(map)) assert.ok(nav.has(v) || v === BASE || v === NETWORK, v);
-    const code = nav.has("inayaCode"); assert.equal(WORKFLOWS.some((w) => w.key === "code.token_ending"), code); assert.equal("FEATURE_INAYA_CODE" in FLAG_MODULE, code); assert.equal("inayaCode" in BLOCKED, code); assert.equal(EXTERNAL.some((e) => e.name === "Code server"), code);
+    const code = nav.has("inayaCode"); assert.equal(WORKFLOWS.some((w) => w.key === "code.token_ending"), code); assert.equal("FEATURE_INAYA_CODE" in FLAG_MODULE, code); assert.equal("inayaCode" in BLOCKED, code); assert.equal(EXTERNAL.some((e) => e.name === "Code storage"), code);
   });
   test("coverage counts tested rules only, keeps blocked modules in the total, and the document is up to date", () => {
     const tests = testsByRule(); assert.deepEqual(WORKFLOWS.filter((w) => !tests[w.key].length).map((w) => w.key), [], "rules without a test");
