@@ -40,7 +40,7 @@ async function applyRule({ ticket, settings, rule, late, evaluation }) {
   const breach = rule.pct >= 100;
   const label = rule.target === "first_response" ? "first response" : "resolution";
   const emails = await recipientsFor(orgId, ticket, rule, team);
-  await notifyStaff({ orgId, emails: emails.length ? emails : null, title: breach ? `SLA breached on ${ticket.number} (${label})` : `SLA ${rule.pct}% consumed on ${ticket.number} (${label})`, body: ticket.subject, ticket, dedupeKey: `support:sla:${key}`, severity: breach ? "critical" : "warning", type: "sla" });
+  await notifyStaff({ orgId, emails: emails.length ? emails : null, title: breach ? `SLA breached on ${ticket.number} (${label})` : `SLA ${rule.pct}% consumed on ${ticket.number} (${label})`, body: ticket.subject, ticket, dedupeKey: `support:sla:${key}`, severity: breach ? "critical" : "warning", type: "sla", deskMail: true });
   if (breach) await supportTickets.updateOne({ _id: ticket._id }, { $set: { [`sla.breached.${rule.target}`]: true, slaState: "BREACHED" } });
   await audit({ orgId, ticketId: ticket._id, action: breach ? "TICKET_SLA_BREACHED" : "TICKET_SLA_THRESHOLD", actorEmail: "system", metadata: { number: ticket.number, target: rule.target, pct: rule.pct, late: !!late, actual: rule.target === "first_response" ? evaluation.firstPct : evaluation.resolutionPct } });
   await emit({ orgId, type: breach ? "ticket.sla_breached" : "ticket.sla_at_risk", ticket, actor: "system", data: { target: rule.target, pct: rule.pct, late: !!late } });

@@ -167,16 +167,17 @@ export async function createTicket({ orgId, settings, actor, requester, subject,
   for (const invId of linkedInvoiceIds) link({ orgId, ticketId: doc._id, type: "REFERENCES", targetType: "INVOICE", targetId: invId, note: "linked invoice" });
   if (contact) link({ orgId, ticketId: doc._id, type: "SOURCED_FROM", targetType: "CRM_CONTACT", targetId: contact._id, note: "requester" });
 
-  // notifications: staff first (they act), then the customer's confirmation
-  if (assignee) await notifyStaff({ orgId, emails: [assignee], title: `New ticket ${number} assigned to you`, body: subj, ticket: doc, dedupeKey: `support:assigned:${doc._id}:create` });
-  else await notifyStaff({ orgId, emails: queue?.eligibleAgents?.length ? queue.eligibleAgents : null, title: `New ticket ${number} in ${queue?.name || "queue"}`, body: subj, ticket: doc, dedupeKey: `support:new:${doc._id}` });
+  // notifications: staff first (they act), then the customer's confirmation. In-app requests already email the support mailbox themselves (lib/help.js).
+  const deskMail = actor?.type !== "agent" && !(doc.tags || []).some((x) => x === "inaya-app" || x === "enterprise-onboarding") && desc;
+  if (assignee) await notifyStaff({ orgId, emails: [assignee], title: `New ticket ${number} assigned to you`, body: subj, ticket: doc, dedupeKey: `support:assigned:${doc._id}:create`, deskMail });
+  else await notifyStaff({ orgId, emails: queue?.eligibleAgents?.length ? queue.eligibleAgents : null, title: `New ticket ${number} in ${queue?.name || "queue"}`, body: subj, ticket: doc, dedupeKey: `support:new:${doc._id}`, deskMail });
   if (actor?.type !== "agent") await notifyCustomer({ orgId, settings, to: { email: reqEmail, portalUserId: requester?.portalUserId }, type: "ticket_created", ticket: doc, title: `We received your request ${number}`, body: subj, dedupeKey: `support:created:${doc._id}`, email: settings.portalSlug || settings.email?.supportAddress ? { subject: `[${number}] We received your request`, ...emailBody({ heading: `We received your request ${number}`, message: `Thank you for contacting us. We will reply as soon as we can.\n\nSubject: ${subj}`, linkUrl: portalUrl(settings, `?ticket=${doc._id}`) }), headers: { "Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All" } } : null });
   return { ticket: doc, event: ev };
 }
 
 // --------------------------------------------------------------------------- transitions
 /** Changes status. `actor` = { type, email }. Returns { ticket } or { error }. */
-export async function transition({ orgId, settings, ticketId, to, actor, reason = null, allowReopen = false }) {
+export async function transition({ orgId, settings, ticketId, to, actor, reason = null, allowReopen = false, withReply = false }) {
   if (!STATUSES.includes(to)) return fail("Unknown status.");
   const res = await mutate({ orgId, ticketId, fn: async (t) => {
     if (t.status === to) return null;
@@ -199,7 +200,7 @@ export async function transition({ orgId, settings, ticketId, to, actor, reason 
   if (to === "SOLVED" || to === "CLOSED") link({ orgId, ticketId: ticket._id, type: "PROVEN_BY", targetType: "SUPPORT_RESOLUTION", targetId: ticket._id, note: `${to.toLowerCase()} by ${actor?.type || "system"}` });
   if (actor?.type !== "customer" && !previous.requester?.unverified) {
     if (to === "SOLVED") await notifyCustomer({ orgId, settings, to: { email: ticket.requester.email, portalUserId: ticket.requester.portalUserId }, type: "ticket_solved", ticket, title: `Your request ${ticket.number} was solved`, body: "If it isn't fully resolved, reply to reopen it. We would also value your feedback.", dedupeKey: `support:solved:${ticket._id}:${ticket.solvedAt}`, email: { subject: `[${ticket.number}] Your request was solved`, ...emailBody({ heading: `Your request ${ticket.number} was solved`, message: "If it isn't fully resolved, just reply and we will reopen it. You can also rate the help you received in the portal.", linkUrl: portalUrl(settings, `?ticket=${ticket._id}`) }) } });
-    else if (to === "WAITING_FOR_CUSTOMER") await notifyCustomer({ orgId, settings, to: { email: ticket.requester.email, portalUserId: ticket.requester.portalUserId }, type: "ticket_reply_requested", ticket, title: `We need a reply on ${ticket.number}`, body: "The support team is waiting for your answer.", dedupeKey: `support:waiting:${ticket._id}:${ticket.version}`, email: { subject: `[${ticket.number}] We need your reply`, ...emailBody({ heading: `We need your reply on ${ticket.number}`, message: "The support team is waiting for more information from you.", linkUrl: portalUrl(settings, `?ticket=${ticket._id}`) }) } });
+    else if (to === "WAITING_FOR_CUSTOMER" && !withReply) await notifyCustomer({ orgId, settings, to: { email: ticket.requester.email, portalUserId: ticket.requester.portalUserId }, type: "ticket_reply_requested", ticket, title: `We need a reply on ${ticket.number}`, body: "The support team is waiting for your answer.", dedupeKey: `support:waiting:${ticket._id}:${ticket.version}`, email: { subject: `[${ticket.number}] We need your reply`, ...emailBody({ heading: `We need your reply on ${ticket.number}`, message: "The support team is waiting for more information from you.", linkUrl: portalUrl(settings, `?ticket=${ticket._id}`) }) } });
   }
   return { ticket };
 }

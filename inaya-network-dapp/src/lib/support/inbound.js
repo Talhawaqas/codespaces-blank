@@ -75,7 +75,7 @@ async function quarantine({ orgId, inboundId, reason, message, ticket = null }) 
   await supportInbound.updateOne({ _id: inboundId }, { $set: { status: "QUARANTINED", reason, ticketId: ticket?._id || null, held: { fromEmail: parseAddress(message.from).email, fromName: parseAddress(message.from).name, subject: toPlainText(message.subject, 200), text: toPlainText(message.text || message.html || "", 20000), attachmentsHeld: (message.attachments || []).length, receivedAt: message.receivedAt || nowIso() }, updatedAt: nowIso() } });
   await audit({ orgId, ticketId: ticket?._id || null, action: "EMAIL_QUARANTINED", actorEmail: parseAddress(message.from).email, metadata: { reason, ticket: ticket?.number || null } });
   await emit({ orgId, type: "email.quarantined", ticket, data: { reason }, actor: parseAddress(message.from).email });
-  await notifyStaff({ orgId, emails: null, title: "An inbound email needs review", body: `Reason: ${reason}. From: ${parseAddress(message.from).email}`, dedupeKey: `support:quarantine:${inboundId}`, severity: "warning" });
+  await notifyStaff({ orgId, emails: null, title: "An inbound email needs review", body: `Reason: ${reason}. From: ${parseAddress(message.from).email}`, dedupeKey: `support:quarantine:${inboundId}`, severity: "warning", deskMail: true });
   return { status: "QUARANTINED", reason };
 }
 
