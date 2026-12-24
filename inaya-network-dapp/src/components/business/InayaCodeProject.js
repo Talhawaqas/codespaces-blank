@@ -4,7 +4,7 @@
 // The encrypted parts are downloaded and opened here, on the person's own device. The server is never asked a question
 // about the content: it can't answer one.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getObject, readHead } from "../../lib/code/private/client.js";
+import { getObject, goBack, openVersion, readHead } from "../../lib/code/private/client.js";
 import { GitObjects, diffLines, hunks, isBinary, lfsPointer, textOf } from "../../lib/code/private/gitread.js";
 import { remember, seen } from "../../lib/code/private/device.js";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
@@ -19,6 +19,7 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
   const [tab, setTab] = useState("files");
   const [file, setFile] = useState(null);
   const [commit, setCommit] = useState(null);
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -32,7 +33,7 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
       } catch (e) { if (live) setState({ error: e.message }); }
     })();
     return () => { live = false; };
-  }, [call, ring, vaultId, project.id]);
+  }, [call, ring, vaultId, project.id, again]);
 
   const { git, refs } = state; const tip = useMemo(() => (git && ref ? git.commit(refs[ref]) : null), [git, refs, ref]);
   const names = refs ? Object.keys(refs).sort() : []; const short = (r) => r.replace(/^refs\/(heads|tags)\//, "");
@@ -44,7 +45,7 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
         <button type="button" className={ghost} onClick={onClone}>Work on this project</button>
       </div>
       {state.note && <p className={muted} role="status">{state.note}</p>}
-      {state.error && <p className={danger} role="alert">{state.error}</p>}
+      {state.error && <p className={danger} role="alert">{state.error}{canDelete && !git && !project.archived && " If this version was damaged, you can go back to an earlier one below."}</p>}
       {state.empty && <div className={panel}><p>Nothing here yet.</p><p className={muted}>Send your first version from the Inaya Code app: choose &quot;Get on this computer&quot;, add your files, then &quot;Save and send&quot;.</p></div>}
       {tip && (
         <>
@@ -60,8 +61,32 @@ export default function InayaCodeProject({ call, ring, vaultId, project, onBack,
                     : <Search git={git} tip={tip} onOpen={setFile} />}
         </>
       )}
+      {canDelete && !project.archived && !state.empty && <Versions call={call} ring={ring} repoId={project.id} onDone={() => { setState({ note: "Getting the encrypted project..." }); setFile(null); setCommit(null); setAgain((n) => n + 1); }} />}
       {canDelete && <Delete name={project.name} onDelete={onDelete} />}
     </div>
+  );
+}
+
+/** Earlier versions, for the owner and admins. Going back saves the old version again as the newest, so it can be undone too. */
+function Versions({ call, ring, repoId, onDone }) {
+  const [list, setList] = useState(null); const [info, setInfo] = useState({}); const [n, setN] = useState(10); const [pick, setPick] = useState(null); const [note, setNote] = useState(""); const [bad, setBad] = useState(""); const [busy, setBusy] = useState(false);
+  const exact = (t) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+  // Which versions are good is checked here, on this device: the server can't tell.
+  useEffect(() => { let live = true; (async () => { for (const v of (list || []).slice(0, n)) { if (!live) return; let r; try { const m = await openVersion(call, ring, repoId, v.gen); r = { branches: Object.keys(m.refs).filter((x) => x.startsWith("refs/heads/")).length }; } catch { r = { broken: true }; } if (live) setInfo((x) => ({ ...x, [v.gen]: r })); } })(); return () => { live = false; }; }, [list, n, call, ring, repoId]);
+  const load = async () => { setBad(""); try { setList((await call("versions", { repoId })).versions); } catch (e) { setBad(e.message); } };
+  const go = async () => { setBusy(true); setBad(""); setNote(""); try { await goBack(call, ring, repoId, pick); setPick(null); setNote("Done. The project is back to that version."); onDone(); await load(); } catch (e) { setBad(e.message); } setBusy(false); };
+  return (
+    <details className={panel} onToggle={(e) => { if (e.currentTarget.open && !list) load(); }}><summary className="text-sm cursor-pointer">Earlier versions</summary>
+      <div className="space-y-2 pt-2">
+        <p className="text-sm">If something was overwritten or removed by mistake, you can go back. Versions from the last 30 days are kept. In a very busy project some may be removed sooner. They don&apos;t count towards your storage.</p>
+        {!list && !bad && <p className={muted} role="status">Loading...</p>}
+        {list?.length === 0 && <p className={muted}>No earlier versions yet.</p>}
+        {list?.length > 0 && <ul className="divide-y divide-[var(--inaya-overlay-10)] max-h-80 overflow-y-auto">{list.slice(0, n).map((v) => <li key={v.gen} className="py-2 flex flex-wrap gap-2 items-center justify-between"><span className="text-sm">In use until {exact(v.until)}<span className={`${muted} block`}>{!info[v.gen] ? "Checking..." : info[v.gen].broken ? "Damaged: this one can't be opened" : `Good, ${info[v.gen].branches} ${info[v.gen].branches === 1 ? "branch" : "branches"}`}{v.savedAt && `, saved ${exact(v.savedAt)}`}</span></span>{!info[v.gen] || info[v.gen].broken ? null : pick === v.gen ? <span className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy} onClick={go}>{busy ? "Going back..." : "Yes, go back"}</button><button type="button" className={ghost} disabled={busy} onClick={() => setPick(null)}>Cancel</button></span> : <button type="button" className={ghost} disabled={busy} onClick={() => { setPick(v.gen); setNote(""); }}>Go back to this version</button>}</li>)}</ul>}
+        {list?.length > n && <button type="button" className={ghost} onClick={() => setN(n + 20)}>Show older versions</button>}
+        {pick !== null && <p className="text-sm">All branches will be as they were then. Newer work stays in this list, so you can return to it. Tell your team first: they should get the project again before they continue.</p>}
+        {note && <p className="text-sm" role="status">{note}</p>}{bad && <p className={danger} role="alert">{bad}</p>}
+      </div>
+    </details>
   );
 }
 
@@ -72,7 +97,7 @@ function Delete({ name, onDelete }) {
   return (
     <details className={panel}><summary className="text-sm cursor-pointer">Delete this project</summary>
       <form className="space-y-2 pt-2" onSubmit={go}>
-        <p className="text-sm">This removes every file of the project from our storage and destroys the project&apos;s key, so any copy left somewhere can&apos;t be opened again. <b>Nobody can bring it back, and that includes us.</b> Copies people already have on their own computers stay there. The key also disappears from our database backups within 14 days.</p>
+        <p className="text-sm">This removes every file of the project, earlier versions included, from our storage and destroys the project&apos;s key, so any copy left somewhere can&apos;t be opened again. <b>Nobody can bring it back, and that includes us.</b> Copies people already have on their own computers stay there. The key also disappears from our database backups within 14 days.</p>
         <label className="block text-sm">Type <b className="break-all">{name}</b> to confirm<input className={`${field} w-full mt-1`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} /></label>
         <button className="px-4 py-2 min-h-[40px] rounded-lg bg-red-700 text-white text-sm font-medium disabled:opacity-50" disabled={busy || typed.trim() !== name}>{busy ? "Deleting..." : "Delete for good"}</button>
         {bad && <p className={danger} role="alert">{bad}</p>}

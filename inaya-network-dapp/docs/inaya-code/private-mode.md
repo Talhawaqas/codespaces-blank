@@ -1,6 +1,6 @@
 # Inaya Code: Private mode (24 Dec 2026)
 
-Status: built and tested on the development branch. **Not released.** Switched off (`FEATURE_INAYA_CODE`). Private mode is
+Status: live since 24 December 2026 (`FEATURE_INAYA_CODE` switches it off). Private mode is
 the only mode: there is no "off" setting. It replaces the Forgejo server design for customers, so no code server is needed.
 
 ## The claim, and what must be true first
@@ -43,6 +43,19 @@ Where things are: `src/lib/code/private/` (core, client, server, store, gitread,
 part that only our server keeps, in the database and never next to the files. Neither half opens anything alone: we still
 can't read code, and when a project is deleted its part is gone, so a copy of the files left anywhere can't be opened, not even
 with the company key.
+
+## Earlier versions
+The server can't tell a good save from a harmful one, so nothing a save replaces is lost at once (`commit` in `server.js`).
+
+| | |
+|---|---|
+| Kept for 30 days | Every version that holds something the next one doesn't, and the last one before another device or person saved. Of the rest, those in use for two minutes, and at least one an hour |
+| When the room is used up | A project keeps up to 60 versions, 40 of them of the kind that lose something. Only versions over seven days old make room for those; otherwise the save is refused (`KEPT_FULL`). A save that only adds is never refused for this reason |
+| Going back | Owner or admin, on the website, also when the newest version can't be opened. The device opens the old record and saves it as the newest, so going back can be undone |
+| Storage | Not counted for the customer. At most the size of the plan, or 5 GB if that is more |
+| What to tell customers | Something removed from a project's history can stay in an earlier version for up to 30 days. Deleting the project removes all versions at once |
+
+The daily clean-up removes versions older than 30 days and counts the used storage again.
 
 ## Deletion: what we may say
 > Delete a project and it's removed from our storage straight away. Its key disappears from our backups within 14 days, and after that nobody can open any copy that was left behind.

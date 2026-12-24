@@ -97,6 +97,18 @@ export async function writeHead(call, ring, repoId, before, { head, refs, packs 
   return { gen, hash: await sha256Hex(sealed), manifest };
 }
 
+/** An earlier version's record, opened here. Throws if it can't be opened with this key. */
+export async function openVersion(call, ring, repoId, gen) {
+  const m = await openJson(ring, repoId, "manifest", gen, (await call("version.get", { repoId, gen })).manifest);
+  if (m.gen !== gen) throw new PrivateError("This version doesn't match its record. Contact your admin.", "ROLLED_BACK"); return m;
+}
+/** Goes back to an earlier version: its branches and files are saved again as the newest version, so this can be undone as well.
+ *  It also works when the newest version can't be opened (damaged, or saved by someone without the key). */
+export async function goBack(call, ring, repoId, gen) {
+  const m = await openVersion(call, ring, repoId, gen);
+  const now = await call("head", { repoId }); return writeHead(call, ring, repoId, { gen: now.gen, hash: await sha256Hex(now.manifest) }, { head: m.head, refs: m.refs, packs: m.packs });
+}
+
 /* ---------- objects (packs and big files) ---------- */
 async function retry(fn, tries = 4) { for (let n = 1; ; n++) { try { return await fn(); } catch (e) { if (n >= tries || e.fatal) throw e; await new Promise((r) => setTimeout(r, 400 * 2 ** n)); } } }
 async function pool(n, limit, job) { let next = 0; await Promise.all(Array.from({ length: Math.min(n, limit) }, async () => { while (next < n) await job(next++); })); }

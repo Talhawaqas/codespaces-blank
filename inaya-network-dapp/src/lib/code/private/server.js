@@ -27,6 +27,8 @@ export const MAX_OBJECT_BYTES = (Number(process.env.INAYA_CODE_MAX_FILE_GB) || 5
 const DEFAULT_LIMIT = () => (Number(process.env.INAYA_CODE_DEFAULT_LIMIT_GB) || 20) * 1024 ** 3;
 const PART = 8 * 1024 * 1024; const PART_MAX = PART + 16 + 37;
 const INVITE_DAYS = 7; const ORPHAN_MS = 2 * 86400_000; const MANIFEST_MAX = 1_500_000; const PACKS_MAX = 400;
+// Earlier versions a company can go back to (see `commit`).
+const DAY = 86400_000; const KEEP_DAYS = 30; const SURE_DAYS = 7; const MAX_KEPT = 60; const MAX_LOSING = 40; const KEPT_MIN_BYTES = 5 * 1024 ** 3;
 
 export class Refused extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code; } }
 const no = (status, message, code) => { throw new Refused(status, message, code); };
@@ -81,7 +83,7 @@ export async function handlePrivate(auth, body, deps) {
   let vault = await d.orgs.findOne({ _id }, { projection: { "code.vault": 1, "code.plan": 1, "code.orders": 1, name: 1 } }); const company = String(vault?.name || "").slice(0, 80); const paid = { plan: vault?.code?.plan || null, orders: vault?.code?.orders || [] }; vault = vault?.code?.vault || null;
   if (!vault && !["status", "setup"].includes(body.action)) no(409, "Switch on Inaya Code first.", "CODE_NOT_ENABLED");
   const c = {
-    d, body, me, email, orgId, _id, vault, member: m, manager: isManager(m), now: d.now().toISOString(),
+    d, body, me, email, orgId, _id, vault, member: m, manager: isManager(m), scope: auth.scope || null, from: auth.tokenId || `web:${me}`, now: d.now().toISOString(),
     company, paid, no, limit: planLimit(paid.plan, d.now()) || d.freeLimit || DEFAULT_LIMIT(), root: vault && `pcode/${vault.vaultId}`,
     needManager: () => c.manager || no(403, "Only the owner or an admin can do this."),
     /** Changes the vault only if nobody else changed it since it was read. */
@@ -198,19 +200,45 @@ const actions = {
     const r = c.repo(); if (!r.gen) return { gen: 0 };
     const h = (await json(c.d.store, r.head)) || no(502, "The project's record can't be read right now. Try again shortly."); return { gen: r.gen, manifest: h.manifest };
   },
+  /**
+   * Saves the next version. The server can't tell a good save from a harmful one, so nothing a save replaces is lost at once:
+   *  - a version that holds something the next one doesn't is always kept for 30 days;
+   *  - of the other versions, the last one before another device or person saved, the ones that were in use for two
+   *    minutes, and at least one an hour are kept too.
+   * When there is no more room, versions older than seven days go first. If that isn't enough the save is refused, so nobody
+   * can push out a recent version by saving many times. Kept versions don't count towards the customer's storage.
+   */
   async commit(c) {
     const r = c.repo(true); const { store } = c.d; const manifest = text(c.body.manifest, MANIFEST_MAX, "The project record"); if (!BOX.test(manifest)) no(400, "The project record is not encrypted.");
     const objects = Array.isArray(c.body.objects) && c.body.objects.length <= PACKS_MAX ? c.body.objects.map((o) => id32(o, "upload")) : no(400, "Too many pieces.");
     if (Number(c.body.expectGen) !== r.gen) no(409, "Someone else saved first.", "CONFLICT");
-    const prev = r.gen ? await json(store, r.head) : null; const had = new Set([...(prev?.objects || []), ...(r.prev ? (await json(store, r.prev))?.objects || [] : [])]);
-    for (const o of objects.filter((x) => !had.has(x))) if (!(await json(store, `${c.root}/${r.id}/o/${o}.json`))?.done) no(409, "An upload is missing. Send your changes again.", "UPLOAD_MISSING");
+    const cur = r.gen ? await objectsOf(store, r.head) : []; const before = r.prev ? await objectsOf(store, r.prev) : []; const had = new Set([...cur, ...before]);
+    const back = []; // pieces that only an earlier version still had, and that are in use again from now on
+    await Promise.all([...new Set(objects)].filter((x) => !had.has(x)).map(async (o) => { const x = await json(store, `${c.root}/${r.id}/o/${o}.json`); if (!x?.done) no(409, "An upload is missing. Send your changes again.", "UPLOAD_MISSING"); if (x.out) back.push({ id: o, size: x.size }); }));
+    const byManager = c.manager && !c.scope; // going back on the website must always work, also right after someone filled everything up
+    if (!byManager && back.length && (c.vault.usedBytes || 0) + sum(back) > c.limit) no(507, "Your company's code storage is full. You can still read your code.", "STORAGE_FULL");
+    const next = new Set(objects); const lost = cur.filter((o) => !next.has(o)); const { add, drop } = await planKept(c, r, lost, byManager);
     const gen = r.gen + 1; const key = `${c.root}/${r.id}/m/${gen}-${randomBytes(8).toString("hex")}.json`;
     await store.put(key, JSON.stringify({ gen, manifest, objects }));
-    const u = await c.d.orgs.updateOne({ _id: c._id, "code.vault.repos": { $elemMatch: { id: r.id, gen: r.gen, archived: { $ne: true } } } }, { $set: { "code.vault.repos.$.gen": gen, "code.vault.repos.$.head": key, "code.vault.repos.$.prev": r.head, "code.vault.repos.$.savedAt": c.now } });
+    const u = await c.d.orgs.updateOne({ _id: c._id, "code.vault.repos": { $elemMatch: { id: r.id, gen: r.gen, archived: { $ne: true } } } }, { $set: { "code.vault.repos.$.gen": gen, "code.vault.repos.$.head": key, "code.vault.repos.$.prev": r.head, "code.vault.repos.$.savedAt": c.now, "code.vault.repos.$.from": c.from }, ...(add ? { $push: { "code.vault.repos.$.kept": add } } : {}) });
     if (!u.matchedCount) { await store.remove([key]); no(409, "Someone else saved first.", "CONFLICT"); }
-    // Two saved versions are kept. Anything only an older one needed is removed.
-    if (r.prev) { const keep = new Set([...objects, ...(prev?.objects || [])]); await dropObjects(c, r.id, [...had].filter((o) => !keep.has(o))).then(() => store.remove([r.prev])).catch((e) => console.error("inaya-code cleanup failed:", e.message)); }
+    try {
+      await setOut(c, r.id, back.map((x) => x.id), false);
+      const kept = [...(r.kept || []), ...(add ? [add] : [])].filter((k) => !drop.includes(k));
+      await forget(c, r.id, { drop, prev: r.prev && !kept.some((k) => k.key === r.prev) ? r.prev : null, leaving: before, live: [...objects, ...cur], kept, spare: [key, r.head] });
+    } catch (e) { console.error("inaya-code cleanup failed:", e.message); } // the daily clean-up finishes it
     await c.log("code.private.saved", { project: r.id, gen }); return { gen };
+  },
+  /** The versions a project can go back to, newest first. Times only: what is in them is encrypted. */
+  async versions(c) {
+    c.needManager(); const r = c.repo(); const kept = r.kept || []; const list = kept.map(({ gen, savedAt, at }) => ({ gen, savedAt, until: at }));
+    if (r.prev && !kept.some((k) => k.key === r.prev)) list.push({ gen: r.gen - 1, savedAt: null, until: r.savedAt });
+    return { gen: r.gen, savedAt: r.savedAt || null, days: KEEP_DAYS, versions: list.sort((a, b) => b.gen - a.gen) };
+  },
+  /** One earlier version's encrypted record. The device opens it and saves it again as the newest one. */
+  async "version.get"(c) {
+    c.needManager(); const r = c.repo(); const gen = Number(c.body.gen); const key = (r.kept || []).find((k) => k.gen === gen)?.key || (gen === r.gen - 1 && r.prev) || no(404, "This version is no longer kept.", "NOT_FOUND");
+    const h = (await json(c.d.store, key)) || no(502, "This version can't be read right now. Try again shortly."); return { gen, manifest: h.manifest };
   },
 
   /* ---- encrypted objects ---- */
@@ -281,40 +309,97 @@ async function links(c, o, sign) {
 function partBytes(o, i) { return i < o.parts - 1 ? PART + 16 + (i ? 0 : 37) : o.size - (o.parts - 1) * (PART + 16) - (i ? 37 : 0); }
 /** Removes every file of a deleted project, checks that none is left, and only then forgets it. Safe to repeat. */
 async function emptyTrash({ d, root, _id }, { id: repoId, at: since }) {
-  const at = `${root}/${repoId}/`; const files = await d.store.list(at); const counted = new Set();
-  for (const f of files.filter((x) => /\/o\/[0-9a-f]{32}\.json$/.test(x.key))) { const o = await json(d.store, f.key).catch(() => null); if (o?.done) counted.add(f.key.slice(0, -5)); }
+  const at = `${root}/${repoId}/`; const files = await d.store.list(at); const counted = new Set(); const extra = new Set();
+  for (const f of files.filter((x) => /\/o\/[0-9a-f]{32}\.json$/.test(x.key))) { const o = await json(d.store, f.key).catch(() => null); if (o?.done) (o.out ? extra : counted).add(f.key.slice(0, -5)); }
   // Parts go before records: if this stops half way, the record of what was counted is still there for the next try.
-  const parts = files.filter((f) => /\/o\/[0-9a-f]{32}\/\d+$/.test(f.key)); const freed = parts.filter((f) => counted.has(f.key.replace(/\/\d+$/, ""))).reduce((n, f) => n + f.size, 0);
-  if (parts.length) { await d.store.remove(parts.map((f) => f.key)); if (freed) await d.orgs.updateOne({ _id }, { $inc: { "code.vault.usedBytes": -freed } }); }
+  const parts = files.filter((f) => /\/o\/[0-9a-f]{32}\/\d+$/.test(f.key)); const of = (set) => sum(parts.filter((f) => set.has(f.key.replace(/\/\d+$/, "")))); const freed = of(counted); const keptFreed = of(extra);
+  if (parts.length) { await d.store.remove(parts.map((f) => f.key)); if (freed || keptFreed) await d.orgs.updateOne({ _id }, { $inc: { "code.vault.usedBytes": -freed, "code.vault.keptBytes": -keptFreed } }); }
   const rest = files.filter((f) => !parts.includes(f)).map((f) => f.key); if (rest.length) await d.store.remove(rest);
   if ((await d.store.list(at)).length) return false;
   // An upload link handed out just before the deletion works for one more hour, so the project is looked at again after that.
   if (+d.now() - +new Date(since) > 2 * 3600_000) await d.orgs.updateOne({ _id }, { $pull: { "code.vault.trash": { id: repoId } } });
   return true;
 }
+const sum = (l) => l.reduce((n, x) => n + x.size, 0);
+/** The pieces a saved version needs. A record that is missing is an error, never "needs nothing": that would delete everything. */
+async function objectsOf(store, key) { const h = await json(store, key); if (!Array.isArray(h?.objects)) throw new Error("a project record is missing"); return h.objects; }
+
+/** Decides whether the version now in use is kept when the next one replaces it, and which older ones make room. */
+async function planKept(c, r, lost, byManager) {
+  const kept = r.kept || []; const now = +c.d.now(); const old = (k, days) => now - +new Date(k.at) > days * DAY; const drop = kept.filter((k) => old(k, KEEP_DAYS));
+  const last = kept.at(-1); if (!r.gen || !(lost.length || r.from !== c.from || !last || now - +new Date(r.savedAt) >= 120_000 || now - +new Date(last.at) >= 3600_000)) return { add: null, drop };
+  const add = { gen: r.gen, key: r.head, savedAt: r.savedAt || null, at: c.now, ...(lost.length ? { loses: true } : {}), ...(r.from !== c.from ? { turn: true } : {}) };
+  let left = kept.filter((k) => !drop.includes(k)); const put = (k) => { drop.push(k); left = left.filter((x) => x !== k); };
+  // Versions that hold something the next one doesn't: at most 40, and only ones more than seven days old make room. The other
+  // places stay free for ordinary saves, which are never refused: those versions are thinned out where they lie
+  // closest together. The last version before another device or person took over (`turn`) goes last: that is the one to go back to.
+  if (lost.length) while (left.filter((k) => k.loses).length >= MAX_LOSING) { if (old(left[0], SURE_DAYS)) put(left[0]); else if (byManager) break; else keptFull(); }
+  while (left.length >= MAX_KEPT) {
+    const t = (i) => (i < 0 ? 0 : i >= left.length ? now : +new Date(left[i].at)); const thin = left.map((k, i) => ({ k, gap: t(i + 1) - t(i - 1) })).filter((x) => !x.k.loses).sort((a, b) => !!a.k.turn - !!b.k.turn || a.gap - b.gap)[0];
+    if (!thin) break; put(thin.k);
+  }
+  if (lost.length && !byManager) {
+    const sizes = await Promise.all(lost.map((o) => json(c.d.store, `${c.root}/${r.id}/o/${o}.json`))); const room = Math.max(c.limit, KEPT_MIN_BYTES); let used = (c.vault.keptBytes || 0) + sum(sizes.map((x) => ({ size: x?.size || 0 })));
+    // Oldest first and never out of order: a version that loses nothing relies on the pieces of the ones after it.
+    while (used > room && left.length && old(left[0], SURE_DAYS)) { const k = left[0]; if (k.loses) { const later = new Set((await Promise.all([r.head, r.prev, ...left.slice(1).filter((x) => x.loses).map((x) => x.key)].filter(Boolean).map((x) => objectsOf(c.d.store, x)))).flat()); for (const o of new Set(await objectsOf(c.d.store, k.key))) if (!later.has(o)) used -= (await json(c.d.store, `${c.root}/${r.id}/o/${o}.json`))?.size || 0; } put(k); }
+    if (used > room) keptFull();
+  }
+  return { add, drop };
+}
+const keptFull = () => no(409, "Too much of this project was replaced in the last few days, so this save was stopped to protect the earlier versions. Ask the owner or an admin to look at it.", "KEPT_FULL");
+
+/** Marks pieces as "only an earlier version needs this" (not counted for the customer), or as in use again. */
+async function setOut({ d, root, _id }, repoId, ids, out) {
+  let bytes = 0; for (const o of ids) { const at = `${root}/${repoId}/o/${o}.json`; const x = await json(d.store, at); if (!x?.done || !!x.out === out) continue; const { out: _, ...rest } = x; await d.store.put(at, JSON.stringify(out ? { ...rest, out } : rest)); bytes += x.size; }
+  if (bytes) await d.orgs.updateOne({ _id }, { $inc: { "code.vault.usedBytes": out ? -bytes : bytes, "code.vault.keptBytes": out ? bytes : -bytes } });
+}
+/** Lets go of earlier versions: `drop` (kept ones) and `prev` (one that wasn't kept). A piece is removed only if no version needs it. */
+async function forget(c, repoId, { drop, prev, leaving = [], live, kept, spare }) {
+  const { d, _id } = c; for (const k of drop) await d.orgs.updateOne({ _id, "code.vault.repos.id": repoId }, { $pull: { "code.vault.repos.$.kept": { gen: k.gen } } });
+  const now = new Set(live); const maybe = new Set(leaving.filter((o) => !now.has(o))); for (const k of drop.filter((x) => x.loses)) for (const o of (await json(d.store, k.key))?.objects || []) if (!now.has(o)) maybe.add(o);
+  if (maybe.size) {
+    const needed = new Set((await Promise.all(kept.filter((k) => k.loses).map((k) => objectsOf(d.store, k.key)))).flat());
+    await setOut(c, repoId, [...maybe].filter((o) => needed.has(o)), true); await dropObjects(c, repoId, [...maybe].filter((o) => !needed.has(o)));
+  }
+  const files = [...drop.map((k) => k.key).filter((k) => !spare.includes(k)), ...(prev ? [prev] : [])]; if (files.length) await d.store.remove(files);
+}
 async function dropObjects({ d, root, _id }, repoId, ids) {
-  let freed = 0; const keys = [];
-  for (const o of ids) { const files = await d.store.list(`${root}/${repoId}/o/${o}/`); freed += files.reduce((n, f) => n + f.size, 0); keys.push(...files.map((f) => f.key), `${root}/${repoId}/o/${o}.json`); }
-  if (keys.length) { await d.store.remove(keys); await d.orgs.updateOne({ _id }, { $inc: { "code.vault.usedBytes": -freed } }); }
+  let used = 0; let kept = 0; const keys = [];
+  for (const o of ids) { const at = `${root}/${repoId}/o/${o}`; const [files, x] = await Promise.all([d.store.list(`${at}/`), json(d.store, `${at}.json`)]); const n = sum(files); if (x?.out) kept += n; else if (x?.done) used += n; keys.push(...files.map((f) => f.key), `${at}.json`); }
+  if (keys.length) { await d.store.remove(keys); if (used || kept) await d.orgs.updateOne({ _id }, { $inc: { "code.vault.usedBytes": -used, "code.vault.keptBytes": -kept } }); }
 }
 
-/** Removes uploads that were never used: started or finished more than two days ago and in neither saved version. */
+/** Every day: removes uploads that were never used (started or finished more than two days ago and in no version), versions
+ *  older than 30 days, and what is left of deleted projects. Then counts the storage again, so the number is always right. */
 export async function sweepPrivate(deps) {
   const d = deps || (await defaultDeps()); if (!d.store) return { skipped: "not configured" }; let removed = 0;
   for (const org of await d.orgs.find({ "code.vault.vaultId": { $exists: true } }, { projection: { "code.vault": 1 } }).limit(500).toArray()) {
-    const v = org.code.vault; const root = `pcode/${v.vaultId}`;
-    for (const t of v.trash || []) if (await emptyTrash({ d, root, _id: org._id }, t).catch((e) => { console.error("inaya-code delete still waiting:", e.message); return false; })) removed++;
-    for (const r of v.repos) {
-      const files = await d.store.list(`${root}/${r.id}/`); const old = Date.now() - ORPHAN_MS; const used = new Set();
-      for (const k of [r.head, r.prev]) if (k) for (const o of (await json(d.store, k))?.objects || []) used.add(o);
-      for (const f of files.filter((x) => /\/l\/[0-9a-f]{64}$/.test(x.key))) used.add(await d.store.get(f.key));
-      const records = files.map((f) => ({ f, m: f.key.match(/\/o\/([0-9a-f]{32})\.json$/) })).filter((x) => x.m && x.f.at < old && !used.has(x.m[1]));
-      const done = []; const open = [];
-      for (const { m } of records) ((await json(d.store, `${root}/${r.id}/o/${m[1]}.json`))?.done ? done : open).push(m[1]);
-      if (done.length) await dropObjects({ d, root, _id: org._id }, r.id, done);
-      for (const o of open) await d.store.remove([...files.filter((f) => f.key.startsWith(`${root}/${r.id}/o/${o}/`)).map((f) => f.key), `${root}/${r.id}/o/${o}.json`]);
-      removed += done.length + open.length;
-    }
+    const v = org.code.vault; const root = `pcode/${v.vaultId}`; const c = { d, root, _id: org._id };
+    for (const t of v.trash || []) if (await emptyTrash(c, t).catch((e) => { console.error("inaya-code delete still waiting:", e.message); return false; })) removed++;
+    for (const r of v.repos) try { removed += await sweepRepo(c, r); } catch (e) { console.error("inaya-code clean-up skipped a project:", e.message); }
+    await recount(c).catch((e) => console.error("inaya-code recount failed:", e.message));
   }
   return { removed };
+}
+async function inUse(d, root, r, files) {
+  const live = new Set((await Promise.all([r.head, r.prev].filter(Boolean).map((k) => objectsOf(d.store, k)))).flat());
+  for (const f of files.filter((x) => /\/l\/[0-9a-f]{64}$/.test(x.key))) live.add(await d.store.get(f.key)); return live;
+}
+async function sweepRepo(c, r) {
+  const { d, root } = c; const drop = (r.kept || []).filter((k) => +d.now() - +new Date(k.at) > KEEP_DAYS * DAY); const kept = (r.kept || []).filter((k) => !drop.includes(k));
+  const files = await d.store.list(`${root}/${r.id}/`); const live = await inUse(d, root, r, files);
+  if (drop.length) await forget(c, r.id, { drop, prev: null, live: [...live], kept, spare: [r.head, r.prev] });
+  const old = Date.now() - ORPHAN_MS; const used = new Set([...live, ...(await Promise.all(kept.filter((k) => k.loses).map((k) => objectsOf(d.store, k.key)))).flat()]);
+  const records = files.map((f) => ({ f, m: f.key.match(/\/o\/([0-9a-f]{32})\.json$/) })).filter((x) => x.m && x.f.at < old && !used.has(x.m[1])).map((x) => x.m[1]);
+  if (records.length) await dropObjects(c, r.id, records); return records.length;
+}
+async function recount({ d, root, _id }) {
+  const v = (await d.orgs.findOne({ _id }, { projection: { "code.vault": 1 } })).code.vault; let used = 0; let kept = 0;
+  for (const r of v.repos) {
+    const files = await d.store.list(`${root}/${r.id}/`); const live = await inUse(d, root, r, files); const by = new Map(); for (const f of files) { const m = f.key.match(/\/o\/([0-9a-f]{32})\/\d+$/); if (m) by.set(m[1], (by.get(m[1]) || 0) + f.size); }
+    for (const [o, n] of by) { if (live.has(o)) { used += n; continue; } const x = await json(d.store, `${root}/${r.id}/o/${o}.json`); if (x?.out) kept += n; else if (x?.done) used += n; }
+  }
+  for (const t of v.trash || []) if ((await d.store.list(`${root}/${t.id}/`)).length) return; // still being removed; counted tomorrow
+  if (used === (v.usedBytes || 0) && kept === (v.keptBytes || 0)) return;
+  await d.orgs.updateOne({ _id, "code.vault.usedBytes": v.usedBytes, "code.vault.rev": v.rev }, { $set: { "code.vault.usedBytes": used, "code.vault.keptBytes": kept } }); // not if something was saved meanwhile
 }

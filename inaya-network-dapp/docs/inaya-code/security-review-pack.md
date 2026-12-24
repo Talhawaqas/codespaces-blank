@@ -11,7 +11,7 @@ names, branches or commit messages, without the customer's device, backup file o
 |---|---|
 | Reads all of our database, storage and logs | Learns names of companies and users, sizes, times. No content |
 | Runs a dishonest server that answers wrongly | Old versions, swapped, cut or changed data, and keys made by the server are noticed and refused |
-| Steals an access code (`inc_...`) | Can fetch encrypted data and, with a write code, disturb saving. Can't open anything without the backup file |
+| Steals an access code (`inc_...`) | Can fetch encrypted data and, with a write code, save a damaged version over the project. Can't open anything without the backup file. Earlier versions are kept for 30 days (at least 7) and can't be pushed out by saving often, so the owner or an admin can go back |
 | Steals a backup file | Must guess the password (PBKDF2, 600,000 rounds, at least 10 characters) |
 | Former member | No access to anything new after the company key is changed |
 Not covered: a hacked customer device; a member who shares code on purpose; a website changed by us or by an attacker of our site (see the first limit in `private-mode.md`).
