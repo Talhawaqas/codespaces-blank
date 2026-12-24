@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { recordCapTableSnapshot, listCapTableSnapshots } from "../../../../../../../lib/cap-table.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(s) {
   return { id: s._id.toString(), version: s.version, asOfDate: s.asOfDate, source: s.source, rows: s.rows, totalFullyDilutedShares: s.totalFullyDilutedShares, recordedByEmail: s.recordedByEmail, approvedByEmail: s.approvedByEmail, approvedAt: s.approvedAt };
@@ -30,6 +31,7 @@ export async function GET(req, { params }) {
     const snapshots = await listCapTableSnapshots(orgId, portfolioCompanyId);
     return NextResponse.json({ snapshots: snapshots.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/cap-table GET failed:", err);
     return NextResponse.json({ error: "Could not fetch cap-table snapshots." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ snapshot: serialize(result.snapshot) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/cap-table POST failed:", err);
     return NextResponse.json({ error: "Could not record cap-table snapshot." }, { status: 500 });
   }

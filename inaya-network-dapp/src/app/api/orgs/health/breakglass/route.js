@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { grantBreakGlassAccess, listUnreviewedBreakGlassGrants, reviewBreakGlassGrant } from "../../../../../lib/health-breakglass.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -24,6 +25,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/breakglass POST failed:", err);
     return NextResponse.json({ error: "Could not grant emergency access." }, { status: 500 });
   }
@@ -45,6 +47,7 @@ export async function GET(req) {
     const grants = await listUnreviewedBreakGlassGrants(orgId);
     return NextResponse.json({ grants: grants.map((g) => ({ id: g._id.toString(), patientId: g.patientId.toString(), email: g.email, reason: g.reason, expiresAt: g.expiresAt, createdAt: g.createdAt })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/breakglass GET failed:", err);
     return NextResponse.json({ error: "Could not fetch emergency access grants." }, { status: 500 });
   }
@@ -66,6 +69,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ reviewed: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/breakglass PATCH failed:", err);
     return NextResponse.json({ error: "Could not review emergency access grant." }, { status: 500 });
   }

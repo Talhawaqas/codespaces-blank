@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { receivePurchaseOrder } from "../../../../../../../lib/purchase-order-workflow.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -28,6 +29,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ status: result.po.status, updatedAt: result.po.updatedAt, items: result.po.items });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders/[orderId]/receive failed:", err);
     return NextResponse.json({ error: "Could not record receipt of this purchase order." }, { status: 500 });
   }

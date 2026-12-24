@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeWarehouse(w) {
   return {
@@ -43,6 +44,7 @@ export async function GET(req) {
 
     return NextResponse.json({ warehouses: list.map(serializeWarehouse) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/warehouses GET failed:", err);
     return NextResponse.json({ error: "Could not fetch warehouses." }, { status: 500 });
   }
@@ -80,6 +82,7 @@ export async function POST(req) {
 
     return NextResponse.json(serializeWarehouse({ _id: result.insertedId, orgId: orgObjectId, departmentId: departmentObjectId, name, location, createdByEmail: auth.session.email, createdAt: now }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/warehouses POST failed:", err);
     return NextResponse.json({ error: "Could not create the warehouse." }, { status: 500 });
   }

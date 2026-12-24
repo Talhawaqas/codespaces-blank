@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createDeal, transitionDeal, listDeals } from "../../../../../lib/deal-pipeline.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(d) {
   return {
@@ -36,6 +37,7 @@ export async function GET(req) {
     const deals = await listDeals(orgId, { fundId: searchParams.get("fundId") || undefined, stage: searchParams.get("stage") || undefined });
     return NextResponse.json({ deals: deals.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals GET failed:", err);
     return NextResponse.json({ error: "Could not fetch deals." }, { status: 500 });
   }
@@ -58,6 +60,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ deal: serialize(result.deal) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals POST failed:", err);
     return NextResponse.json({ error: "Could not create deal." }, { status: 500 });
   }
@@ -79,6 +82,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ deal: serialize(result.deal) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/deals PATCH failed:", err);
     return NextResponse.json({ error: "Could not update deal." }, { status: 500 });
   }

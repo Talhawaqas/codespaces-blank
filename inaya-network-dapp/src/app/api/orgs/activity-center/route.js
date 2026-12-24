@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { requireMembership, getOrgCollections, toObjectId } from "../../../../lib/orgs.js";
 import { generateWhatChanged } from "../../../../lib/activityCenter.js";
 import { requirePlanFeature } from "../../../../lib/planGates.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -33,6 +34,7 @@ export async function GET(req) {
     });
     return NextResponse.json(digest);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/activity-center failed:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

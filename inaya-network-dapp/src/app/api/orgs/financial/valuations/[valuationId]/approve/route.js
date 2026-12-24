@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { approveValuation } from "../../../../../../../lib/valuation-management.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(v) {
   return { id: v._id.toString(), reviewerEmail: v.reviewerEmail, approvedAt: v.approvedAt };
@@ -28,6 +29,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ valuation: serialize(result.valuation) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/valuations/[valuationId]/approve PATCH failed:", err);
     return NextResponse.json({ error: "Could not approve valuation." }, { status: 500 });
   }

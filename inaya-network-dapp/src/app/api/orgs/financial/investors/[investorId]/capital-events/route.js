@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { recordCapitalEvent, getCapitalAccountSummary } from "../../../../../../../lib/financial-investors.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serializeEvent(e) {
   return { id: e._id.toString(), type: e.type, amount: e.amount, currency: e.currency, eventDate: e.eventDate };
@@ -31,6 +32,7 @@ export async function GET(req, { params }) {
     const summary = await getCapitalAccountSummary(orgId, investorId, fundId);
     return NextResponse.json({ events: summary.events.map(serializeEvent), totals: summary.totals, netAssetContributed: summary.netAssetContributed });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/investors/[investorId]/capital-events GET failed:", err);
     return NextResponse.json({ error: "Could not fetch capital account." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ capitalEvent: serializeEvent(result.capitalEvent) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/investors/[investorId]/capital-events POST failed:", err);
     return NextResponse.json({ error: "Could not record capital event." }, { status: 500 });
   }

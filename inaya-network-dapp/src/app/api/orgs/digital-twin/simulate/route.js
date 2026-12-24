@@ -16,6 +16,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { simulateDigitalTwinScenario, listDigitalTwinSimulations, getDigitalTwinSimulation, SCENARIO_TYPES } from "../../../../../lib/digitalTwinSimulate.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -38,6 +39,7 @@ export async function GET(req) {
     const history = await listDigitalTwinSimulations({ orgId, limit });
     return NextResponse.json({ history });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/digital-twin/simulate GET failed:", err);
     return NextResponse.json({ error: "Could not fetch simulation history." }, { status: 500 });
   }
@@ -58,6 +60,7 @@ export async function POST(req) {
 
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/digital-twin/simulate POST failed:", err);
     return NextResponse.json({ error: "Could not run this simulation." }, { status: 500 });
   }

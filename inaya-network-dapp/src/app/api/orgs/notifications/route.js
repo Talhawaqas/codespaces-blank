@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { requireMembership } from "../../../../lib/orgs.js";
 import { listNotificationsFor } from "../../../../lib/notifications.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -25,6 +26,7 @@ export async function GET(req) {
     const notifications = await listNotificationsFor({ scope: "org", orgId, email: auth.session.email, unreadOnly });
     return NextResponse.json({ notifications });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/notifications failed:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

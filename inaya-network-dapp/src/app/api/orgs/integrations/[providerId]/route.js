@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getIntegrationHealth, disableIntegration, retrySync } from "../../../../../lib/integrations.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -21,6 +22,7 @@ export async function GET(req, { params }) {
     const health = await getIntegrationHealth(orgId, providerId);
     return NextResponse.json(health);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/integrations/[providerId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch integration health." }, { status: 500 });
   }
@@ -44,6 +46,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ connection: result.connection });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/integrations/[providerId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update integration." }, { status: 500 });
   }

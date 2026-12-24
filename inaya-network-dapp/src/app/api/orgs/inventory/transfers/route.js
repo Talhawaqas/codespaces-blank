@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId, getOrgCollections } from "../../../../../lib/orgs.js";
 import { transferStock } from "../../../../../lib/inventory.js";
 import { allowedLocation, denyLocation } from "../../../../../lib/workforce/scope.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -40,6 +41,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ transferId: result.transferId, newSourceQuantity: result.from.newQuantity, newDestQuantity: result.to.newQuantity });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/transfers POST failed:", err);
     return NextResponse.json({ error: "Could not transfer inventory." }, { status: 500 });
   }

@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { computeTrustHealthSnapshot } from "../../../../lib/trustHealth.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -28,6 +29,7 @@ export async function GET(req) {
     });
     return NextResponse.json(snapshot);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/trust-health failed:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

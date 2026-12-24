@@ -16,6 +16,7 @@ import { NextResponse } from "next/server";
 import { normalizeAddress } from "../../../../../lib/documentAutomation/settings.js";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const CONTACT_TYPES = ["LEAD", "CUSTOMER"];
 
@@ -70,6 +71,7 @@ export async function GET(req) {
 
     return NextResponse.json({ contacts: list.map(serializeContact) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/contacts GET failed:", err);
     return NextResponse.json({ error: "Could not fetch contacts." }, { status: 500 });
   }
@@ -118,6 +120,7 @@ export async function POST(req) {
       email, phone, company, notes, taxId, paymentTerms, billingAddress: billing.value, shippingAddress: shipping.value, createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/contacts POST failed:", err);
     return NextResponse.json({ error: "Could not create the contact." }, { status: 500 });
   }

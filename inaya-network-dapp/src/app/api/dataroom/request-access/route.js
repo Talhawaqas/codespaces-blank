@@ -1,8 +1,8 @@
 // app/api/dataroom/request-access/route.js
 //
 // POST /api/dataroom/request-access — { name, email } → sends a
-// verification magic link (or returns it directly if RESEND_API_KEY
-// isn't configured, same fallback convention as orgs/login/request).
+// verification magic link. The link is returned only in local development:
+// in production it goes to the inbox alone, or anyone could verify an email they don't own.
 // Always returns a generic { sent: true } so this can't be used to
 // enumerate which emails have already requested access.
 
@@ -29,7 +29,7 @@ export async function POST(req) {
     const verifyUrl = `${origin}/dataroom?token=${token}`;
     const emailResult = await sendMagicLinkEmail({ to: clean.email, url: verifyUrl, purpose: "dataroom_verify" });
 
-    return NextResponse.json({ sent: true, ...(emailResult.sent ? {} : { verifyUrl }) });
+    return NextResponse.json({ sent: true, ...(emailResult.sent || process.env.NODE_ENV === "production" ? {} : { verifyUrl }) });
   } catch (err) {
     console.error("dataroom/request-access failed:", err);
     return NextResponse.json({ error: "Could not send a verification link. Please try again." }, { status: 500 });

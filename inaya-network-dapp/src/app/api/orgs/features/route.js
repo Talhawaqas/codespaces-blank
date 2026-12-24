@@ -11,6 +11,7 @@ import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } fr
 import { maySwitchOn } from "../../../../lib/erx/levels.js";
 import { FEATURES, listOrgFeatures, setOrgFeature } from "../../../../lib/featureFlags.js";
 import { logOrgActivity } from "../../../../lib/org-activity-log.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const PAID_ADDONS = new Set(["FEATURE_COMMERCE", "FEATURE_MANAGE_ORDERS", "FEATURE_INAYA_CONNECT", "FEATURE_POWER_BI", "FEATURE_AI_GATEWAY", "FEATURE_PAYROLL_TAX_PROVIDERS", "FEATURE_QUALITY_ATP"]);
@@ -26,7 +27,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId);
     if (auth.error) return json({ error: auth.error }, auth.status);
     return json({ features: await listOrgFeatures(orgId) });
-  } catch (err) { console.error("orgs/features GET failed:", err?.name); return json({ error: "Could not load features." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/features GET failed:", err?.name); return json({ error: "Could not load features." }, 500); }
 }
 
 export async function PATCH(req) {
@@ -44,5 +45,5 @@ export async function PATCH(req) {
     if (r.error) return json({ error: r.error }, r.status);
     try { await logOrgActivity({ orgId: body.orgId, recordType: "ORG_FEATURE", recordId: body.orgId, actorEmail: auth.session.email, action: body.enabled ? "ENABLED" : "DISABLED", previousState: null, newState: null, metadata: { feature: body.name } }); } catch { /* best effort */ }
     return json({ ...r, features: await listOrgFeatures(body.orgId) });
-  } catch (err) { console.error("orgs/features PATCH failed:", err?.name); return json({ error: "Could not change the feature." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/features PATCH failed:", err?.name); return json({ error: "Could not change the feature." }, 500); }
 }

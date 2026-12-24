@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { slidingWindowCheck } from "../../../../../lib/rateLimit.js";
 import { orgMetrics, record, CLIENT_METRICS } from "../../../../../lib/metrics/metrics.js";
+import { badInput } from "../../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 async function handle(req, ctx) {
@@ -19,6 +20,6 @@ async function handle(req, ctx) {
     }
     if (!path.length && req.method === "GET") return json(await orgMetrics({ orgId, membership: auth.membership, days: url.searchParams.get("days") }));
     return json({ error: "Not found." }, 404);
-  } catch (err) { if (err?.status === 403) return json({ error: err.message }, 403); console.error("orgs/metrics failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; if (err?.status === 403) return json({ error: err.message }, 403); console.error("orgs/metrics failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong." }, 500); }
 }
 export const GET = handle, POST = handle;

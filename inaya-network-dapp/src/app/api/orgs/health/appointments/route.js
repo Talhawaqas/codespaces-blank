@@ -8,6 +8,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { scheduleAppointment, updateAppointmentStatus, listAppointmentsForPatient } from "../../../../../lib/health-scheduling.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(a) {
   return { id: a._id.toString(), type: a.type, startAt: a.startAt, endAt: a.endAt, status: a.status, location: a.location };
@@ -34,6 +35,7 @@ export async function GET(req) {
     const appointments = await listAppointmentsForPatient(orgId, patientId);
     return NextResponse.json({ appointments: appointments.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/appointments GET failed:", err);
     return NextResponse.json({ error: "Could not fetch appointments." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ appointment: serialize(result.appointment) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/appointments POST failed:", err);
     return NextResponse.json({ error: "Could not schedule appointment." }, { status: 500 });
   }
@@ -76,6 +79,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ appointment: serialize(result.appointment) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/appointments PATCH failed:", err);
     return NextResponse.json({ error: "Could not update appointment." }, { status: 500 });
   }

@@ -17,6 +17,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.
 import { requireDocumentAccess, createDocumentShare, resolveExpiresAt, SHARE_EXPIRATION_PRESETS } from "../../../../../../lib/document-permissions.js";
 import { logDocumentActivity } from "../../../../../../lib/document-workflow.js";
 import { getOrgCollections, toObjectId } from "../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -64,6 +65,7 @@ export async function POST(req, { params }) {
     const origin = new URL(req.url).origin;
     return NextResponse.json({ shareUrl: `${origin}/business/share/${token}`, expiresAt, maxUses: maxUses ?? null });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/shares POST failed:", err);
     return NextResponse.json({ error: "Could not create the share link." }, { status: 500 });
   }
@@ -103,6 +105,7 @@ export async function GET(req, { params }) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/shares GET failed:", err);
     return NextResponse.json({ error: "Could not fetch shares." }, { status: 500 });
   }

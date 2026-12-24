@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, getOrgCollections, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
 import { checkUploadAgainstPlan } from "../../../../../lib/orgPlans.js";
 import { ChunkedError, startUpload, readUploadToken, signPieces, signManifests, deletePrefix, prefixFor } from "../../../../../lib/chunkedStorage.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,7 @@ export async function POST(req) {
     }
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof ChunkedError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("orgs/uploads/chunked failed:", err?.name, String(err?.message || "").slice(0, 200));
     return NextResponse.json({ error: "The upload could not continue. Try again." }, { status: 500 });

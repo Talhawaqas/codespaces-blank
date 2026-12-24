@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { recordDeposit, recordWithdrawal, getMatterTrustBalance, listTransactionHistory } from "../../../../../lib/trust-accounting.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(e) {
   return { id: e._id.toString(), type: e.type, amount: e.amount, source: e.source, reconciled: e.reconciled, createdAt: e.createdAt };
@@ -28,6 +29,7 @@ export async function GET(req) {
     const [history, balance] = await Promise.all([listTransactionHistory(orgId, matterId), getMatterTrustBalance(orgId, matterId)]);
     return NextResponse.json({ transactions: history.map(serialize), balance });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/trust-accounting GET failed:", err);
     return NextResponse.json({ error: "Could not fetch trust accounting history." }, { status: 500 });
   }
@@ -52,6 +54,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ entry: serialize(result.entry) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/trust-accounting POST failed:", err);
     return NextResponse.json({ error: "Could not record trust transaction." }, { status: 500 });
   }

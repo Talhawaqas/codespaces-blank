@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { setThreshold, listThresholds, evaluateThresholds } from "../../../../../lib/portfolio-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -27,6 +28,7 @@ export async function GET(req) {
     const thresholds = await listThresholds(orgId, fundId);
     return NextResponse.json({ thresholds: thresholds.map((t) => ({ metric: t.metric, limitValue: t.limitValue })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/thresholds GET failed:", err);
     return NextResponse.json({ error: "Could not fetch thresholds." }, { status: 500 });
   }
@@ -49,6 +51,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/thresholds POST failed:", err);
     return NextResponse.json({ error: "Could not set threshold." }, { status: 500 });
   }
@@ -69,6 +72,7 @@ export async function PATCH(req) {
     const result = await evaluateThresholds({ orgId, fundId, portfolioId, actorEmail: auth.session.email, membership: auth.membership });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/thresholds PATCH failed:", err);
     return NextResponse.json({ error: "Could not evaluate thresholds." }, { status: 500 });
   }

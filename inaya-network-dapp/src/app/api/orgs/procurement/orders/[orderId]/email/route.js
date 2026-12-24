@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../../lib/orgs.js";
 import { sendEmail } from "../../../../../../../lib/email.js";
 import { computePoTotals } from "../../../../../../../lib/purchase-order-totals.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -53,6 +54,7 @@ export async function POST(req, { params }) {
     const result = await sendEmail({ to: recipient, subject: `Purchase Order from ${org?.name || "Inaya"}`, html, text: `Purchase order, total ${currency} ${total.toFixed(2)}, status ${po.status}.` });
     return NextResponse.json({ sent: result.sent, to: recipient, reason: result.reason || null });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders/[orderId]/email POST failed:", err);
     return NextResponse.json({ error: "Could not email the purchase order." }, { status: 500 });
   }

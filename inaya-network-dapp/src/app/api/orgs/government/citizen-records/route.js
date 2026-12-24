@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createCitizenRecord, listCitizenRecords } from "../../../../../lib/citizen-records.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/government/citizen-records GET failed:", err);
     return NextResponse.json({ error: "Could not fetch citizen records." }, { status: 500 });
   }
@@ -46,6 +48,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ record: result.record });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/government/citizen-records POST failed:", err);
     return NextResponse.json({ error: "Could not create citizen record." }, { status: 500 });
   }

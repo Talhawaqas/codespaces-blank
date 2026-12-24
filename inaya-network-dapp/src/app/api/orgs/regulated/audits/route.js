@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAudit } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createAuditPlan, listAuditPlans } from "../../../../../lib/internal-audit.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(p) {
   return {
@@ -32,6 +33,7 @@ export async function GET(req) {
     const plans = await listAuditPlans(orgId, { status: searchParams.get("status") || undefined });
     return NextResponse.json({ auditPlans: plans.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/audits GET failed:", err);
     return NextResponse.json({ error: "Could not fetch audit plans." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ auditPlan: serialize(result.auditPlan) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/audits POST failed:", err);
     return NextResponse.json({ error: "Could not create audit plan." }, { status: 500 });
   }

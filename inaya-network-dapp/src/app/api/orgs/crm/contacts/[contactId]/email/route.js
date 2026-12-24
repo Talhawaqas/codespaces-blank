@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { sendContactEmail } from "../../../../../../../lib/crm-activity.js";
 import { loadContact, serializeActivity } from "../_contact.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -17,6 +18,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ sent: result.sent, reason: result.reason, activity: serializeActivity(result.activity) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("crm/contacts/[contactId]/email failed:", err);
     return NextResponse.json({ error: "Could not send the email." }, { status: 500 });
   }

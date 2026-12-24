@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { planMigration, listMigrations } from "../../../../lib/migration.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(m) {
   return { id: m._id.toString(), recordType: m.recordType, source: m.source, destination: m.destination, status: m.status, recordsTotal: m.recordsTotal, failures: m.failures, reconciliation: m.reconciliation, plannedByEmail: m.plannedByEmail, approvedByEmail: m.approvedByEmail, completedAt: m.completedAt, createdAt: m.createdAt };
@@ -23,6 +24,7 @@ export async function GET(req) {
     const migrations = await listMigrations(orgId, { status: searchParams.get("status") || undefined });
     return NextResponse.json({ migrations: migrations.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/migrations GET failed:", err);
     return NextResponse.json({ error: "Could not fetch migration runs." }, { status: 500 });
   }
@@ -42,6 +44,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ migration: serialize(result.migration) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/migrations POST failed:", err);
     return NextResponse.json({ error: "Could not plan the migration." }, { status: 500 });
   }

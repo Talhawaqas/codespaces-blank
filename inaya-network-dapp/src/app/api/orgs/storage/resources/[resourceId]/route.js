@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { getStorageResource, expandStorageResourceCapacity, deleteStorageResource } from "../../../../../../lib/storageResources.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -21,6 +22,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/resources/[resourceId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch storage resource." }, { status: 500 });
   }
@@ -43,6 +45,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/resources/[resourceId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update storage resource." }, { status: 500 });
   }
@@ -64,6 +67,7 @@ export async function DELETE(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/resources/[resourceId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete storage resource." }, { status: 500 });
   }

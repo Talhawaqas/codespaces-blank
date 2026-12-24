@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createEntryDraft, listEntries } from "../../../../../lib/policy-knowledge-base.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/government/policy-kb GET failed:", err);
     return NextResponse.json({ error: "Could not fetch policy knowledge base entries." }, { status: 500 });
   }
@@ -46,6 +48,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ entry: result.entry });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/government/policy-kb POST failed:", err);
     return NextResponse.json({ error: "Could not create the entry." }, { status: 500 });
   }

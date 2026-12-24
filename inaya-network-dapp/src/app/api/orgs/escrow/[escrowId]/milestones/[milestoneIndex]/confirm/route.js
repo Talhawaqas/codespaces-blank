@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessEscrow } from "../../../../../../../../lib/orgs.js";
 import { confirmMilestone } from "../../../../../../../../lib/escrow-workflow.js";
+import { badInput } from "../../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -23,6 +24,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ status: result.escrow.status });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/escrow milestone confirm POST failed:", err);
     return NextResponse.json({ error: "Could not confirm the milestone." }, { status: 500 });
   }

@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { generateRegulatedExportPackage, listRegulatedExportPackages } from "../../../../lib/regulated-export-package.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(p) {
   return { id: p._id.toString(), requestId: p.requestId.toString(), manifest: p.manifest, hash: p.hash, chainVerificationResult: p.chainVerificationResult, authorization: p.authorization, createdAt: p.createdAt };
@@ -23,6 +24,7 @@ export async function GET(req) {
     const packages = await listRegulatedExportPackages(orgId, { requestId: searchParams.get("requestId") || undefined });
     return NextResponse.json({ packages: packages.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated-export-packages GET failed:", err);
     return NextResponse.json({ error: "Could not fetch export packages." }, { status: 500 });
   }
@@ -42,6 +44,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ package: serialize(result.package) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated-export-packages POST failed:", err);
     return NextResponse.json({ error: "Could not generate the export package." }, { status: 500 });
   }

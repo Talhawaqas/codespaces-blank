@@ -17,6 +17,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageOrg } from "../../../../../lib/orgs.js";
 import { issueS3Credential, listS3Credentials, ensureS3CompatIndexes } from "../../../../../lib/s3-compat/credentials.js";
 import { getOrgCollections } from "../../../../../lib/orgs.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -48,6 +49,7 @@ export async function POST(req) {
       note: "Use this endpoint with any S3-compatible tool: --endpoint-url pointed at this host's /api/s3 path.",
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/credentials POST failed:", err);
     return NextResponse.json({ error: "Could not create the S3-compatible credential." }, { status: 500 });
   }
@@ -66,6 +68,7 @@ export async function GET(req) {
     const result = await listS3Credentials({ type: "org", orgId });
     return NextResponse.json({ credentials: result });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/credentials GET failed:", err);
     return NextResponse.json({ error: "Could not list S3-compatible credentials." }, { status: 500 });
   }

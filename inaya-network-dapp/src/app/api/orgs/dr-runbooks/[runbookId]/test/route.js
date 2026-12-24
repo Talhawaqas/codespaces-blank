@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { recordDrTest, listDrTests } from "../../../../../../lib/disaster-recovery.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serialize(t) {
   return { id: t._id.toString(), result: t.result, findings: t.findings, remediation: t.remediation, retestRequired: t.retestRequired, testedByEmail: t.testedByEmail, testedAt: t.testedAt };
@@ -25,6 +26,7 @@ export async function GET(req, { params }) {
     const tests = await listDrTests(orgId, { runbookId });
     return NextResponse.json({ tests: tests.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/dr-runbooks/[runbookId]/test GET failed:", err);
     return NextResponse.json({ error: "Could not fetch DR test history." }, { status: 500 });
   }
@@ -46,6 +48,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ test: serialize(result.test) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/dr-runbooks/[runbookId]/test POST failed:", err);
     return NextResponse.json({ error: "Could not record DR test." }, { status: 500 });
   }

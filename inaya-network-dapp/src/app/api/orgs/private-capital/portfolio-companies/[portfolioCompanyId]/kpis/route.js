@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { defineKpi, listKpiDefinitions, listKpiValues } from "../../../../../../../lib/portfolio-kpis.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -30,6 +31,7 @@ export async function GET(req, { params }) {
     })));
     return NextResponse.json({ kpis });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/kpis GET failed:", err);
     return NextResponse.json({ error: "Could not fetch KPIs." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ kpiDefinition: { id: result.kpiDefinition._id.toString(), key: result.kpiDefinition.key, label: result.kpiDefinition.label, unit: result.kpiDefinition.unit } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies/[id]/kpis POST failed:", err);
     return NextResponse.json({ error: "Could not define KPI." }, { status: 500 });
   }

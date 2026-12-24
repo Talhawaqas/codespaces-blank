@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { requestException, listExceptions } from "../../../../../lib/compliance-exceptions.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(e) {
   return {
@@ -32,6 +33,7 @@ export async function GET(req) {
     const exceptions = await listExceptions(orgId, { status: searchParams.get("status") || undefined });
     return NextResponse.json({ exceptions: exceptions.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/exceptions GET failed:", err);
     return NextResponse.json({ error: "Could not fetch exceptions." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ exception: serialize(result.exception) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/exceptions POST failed:", err);
     return NextResponse.json({ error: "Could not request exception." }, { status: 500 });
   }

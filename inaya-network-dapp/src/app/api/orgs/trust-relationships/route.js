@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { proposeTrustRelationship, listTrustRelationships } from "../../../../lib/org-trust.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -22,6 +23,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/trust-relationships POST failed:", err);
     return NextResponse.json({ error: "Could not propose the trust relationship." }, { status: 500 });
   }
@@ -39,6 +41,7 @@ export async function GET(req) {
     const result = await listTrustRelationships({ orgId });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/trust-relationships GET failed:", err);
     return NextResponse.json({ error: "Could not list trust relationships." }, { status: 500 });
   }

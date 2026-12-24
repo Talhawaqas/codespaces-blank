@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessHR, isSelfEmployeeRecord, toObjectId } from "../../../../../lib/orgs.js";
 import { LEAVE_STATES } from "../../../../../lib/leave-workflow.js";
 import { notifyApprovalNeeded } from "../../../../../lib/business-notify.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeLeaveRequest(r) {
   return {
@@ -62,6 +63,7 @@ export async function GET(req) {
 
     return NextResponse.json({ leaveRequests: list.map(serializeLeaveRequest) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/leave-requests GET failed:", err);
     return NextResponse.json({ error: "Could not fetch leave requests." }, { status: 500 });
   }
@@ -106,6 +108,7 @@ export async function POST(req) {
       reason, status: "PENDING", createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/leave-requests POST failed:", err);
     return NextResponse.json({ error: "Could not create the leave request." }, { status: 500 });
   }

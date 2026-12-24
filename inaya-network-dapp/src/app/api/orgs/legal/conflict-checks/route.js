@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { searchConflicts, recordConflictCheck } from "../../../../../lib/legal-conflict-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
     const { matches } = await searchConflicts({ orgId, names });
     return NextResponse.json({ matches });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/conflict-checks GET failed:", err);
     return NextResponse.json({ error: "Could not run conflict search." }, { status: 500 });
   }
@@ -45,6 +47,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ conflictCheck: { id: result.conflictCheck._id.toString(), status: result.conflictCheck.status } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/conflict-checks POST failed:", err);
     return NextResponse.json({ error: "Could not record conflict check." }, { status: 500 });
   }

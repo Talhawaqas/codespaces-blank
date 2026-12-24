@@ -5,6 +5,7 @@
 import { NextResponse, after } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { ExportError, listExports, processExportJob, requestExport } from "../../../../lib/licensing/exports.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -23,6 +24,7 @@ export async function GET(req) {
     const g = await guard(req); if (g.res) return g.res;
     return NextResponse.json({ exports: await listExports(g.orgId) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/exports GET failed:", err?.message);
     return NextResponse.json({ error: "Could not load exports." }, { status: 500 });
   }
@@ -36,6 +38,7 @@ export async function POST(req) {
     if (!existing) after(() => processExportJob(job.id).catch((e) => console.error("export build failed:", e?.message)));
     return NextResponse.json({ export: job, existing: !!existing }, { status: existing ? 200 : 202 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof ExportError) return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
     console.error("orgs/exports POST failed:", err?.message);
     return NextResponse.json({ error: "Could not start the export." }, { status: 500 });

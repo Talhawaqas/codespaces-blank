@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canManageFinance, toObjectId } from "../../../../../../../lib/orgs.js";
 import { logOrgActivity } from "../../../../../../../lib/org-activity-log.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -46,6 +47,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ status: "APPROVED" });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/payments/[paymentId]/approve failed:", err);
     return NextResponse.json({ error: "Could not approve the payment." }, { status: 500 });
   }

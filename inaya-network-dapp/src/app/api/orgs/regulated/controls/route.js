@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createControl, listControls } from "../../../../../lib/compliance-controls.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(c) {
   return {
@@ -33,6 +34,7 @@ export async function GET(req) {
     const controls = await listControls(orgId, { status: searchParams.get("status") || undefined, framework: searchParams.get("framework") || undefined });
     return NextResponse.json({ controls: controls.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/controls GET failed:", err);
     return NextResponse.json({ error: "Could not fetch controls." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ control: serialize(result.control) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/controls POST failed:", err);
     return NextResponse.json({ error: "Could not create control." }, { status: 500 });
   }

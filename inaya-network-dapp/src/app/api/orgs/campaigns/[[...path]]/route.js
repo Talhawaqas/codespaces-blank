@@ -18,6 +18,7 @@ import * as G from "../../../../../lib/engagement/segments.js";
 import * as Q from "../../../../../lib/engagement/sequences.js";
 import * as S from "../../../../../lib/engagement/suppression.js";
 import { senderStatus, monthlyUsage } from "../../../../../lib/engagement/sender.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -91,6 +92,7 @@ async function handle(req, ctx) {
     }
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("campaigns route failed:", err?.message);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }

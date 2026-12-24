@@ -21,6 +21,7 @@ import { notifyTaskAssigned } from "../../../../lib/business-notify.js";
 import { filterVisibleRecords } from "../../../../lib/record-grants.js";
 import { pastDue } from "../../../../lib/calendar-day.js";
 import { companyTimeZone } from "../../../../lib/company-day.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -114,6 +115,7 @@ export async function GET(req) {
 
     return NextResponse.json({ tasks: list.map((t) => serializeTask(t, deptNameById, projNameById)) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/tasks GET failed:", err);
     return NextResponse.json({ error: "Could not fetch tasks." }, { status: 500 });
   }
@@ -188,6 +190,7 @@ export async function POST(req) {
 
     return NextResponse.json(serializeTask(doc));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/tasks POST failed:", err);
     return NextResponse.json({ error: "Could not create the task." }, { status: 500 });
   }

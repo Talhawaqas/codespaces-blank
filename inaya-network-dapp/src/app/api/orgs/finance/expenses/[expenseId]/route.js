@@ -5,6 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessFinance, toObjectId } from "../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serializeExpense(e) {
   return {
@@ -37,6 +38,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeExpense(result.expense));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/expenses/[expenseId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the expense." }, { status: 500 });
   }
@@ -66,6 +68,7 @@ export async function PATCH(req, { params }) {
     const updated = await expenses.findOne({ _id: expense._id });
     return NextResponse.json(serializeExpense(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/expenses/[expenseId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the expense." }, { status: 500 });
   }
@@ -82,6 +85,7 @@ export async function DELETE(req, { params }) {
     await result.expenses.updateOne({ _id: result.expense._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/expenses/[expenseId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the expense." }, { status: 500 });
   }

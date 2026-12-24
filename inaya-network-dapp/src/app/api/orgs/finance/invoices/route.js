@@ -13,6 +13,7 @@ import { INVOICE_STATES } from "../../../../../lib/invoice-workflow.js";
 import { isSupportedCurrency } from "../../../../../lib/currency.js";
 import { parseInvoiceExtras, validateInvoiceLines, computeInvoiceTotals } from "../../../../../lib/documentAutomation/invoiceTerms.js";
 import { getDocumentSettings } from "../../../../../lib/documentAutomation/settings.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function computeTotal(lineItems) {
   return lineItems.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unitPrice), 0);
@@ -65,6 +66,7 @@ export async function GET(req) {
 
     return NextResponse.json({ invoices: list.map(serializeInvoice) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices GET failed:", err);
     return NextResponse.json({ error: "Could not fetch invoices." }, { status: 500 });
   }
@@ -127,6 +129,7 @@ export async function POST(req) {
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices POST failed:", err);
     return NextResponse.json({ error: "Could not create the invoice." }, { status: 500 });
   }

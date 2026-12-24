@@ -12,6 +12,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { logOrgActivity } from "../../../../../lib/org-activity-log.js";
 import { isSupportedCurrency } from "../../../../../lib/currency.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const DIRECTIONS = ["INCOMING", "OUTGOING"];
 
@@ -59,6 +60,7 @@ export async function GET(req) {
 
     return NextResponse.json({ payments: list.map(serializePayment) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/payments GET failed:", err);
     return NextResponse.json({ error: "Could not fetch payments." }, { status: 500 });
   }
@@ -129,6 +131,7 @@ export async function POST(req) {
       amount, currency: paymentCurrency, method, paymentDate: paymentDate || now, status: "RECORDED", createdByEmail: auth.session.email, createdAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/payments POST failed:", err);
     return NextResponse.json({ error: "Could not record the payment." }, { status: 500 });
   }

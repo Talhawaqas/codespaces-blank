@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { listAnalyzers, createAnalyzer } from "../../../../../lib/docIntelligence/analyzers.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const analyzers = await listAnalyzers({ orgId, status: url.searchParams.get("status") || null });
     return NextResponse.json({ analyzers });
-  } catch (err) { console.error("doc-intelligence analyzers list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence analyzers list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
 export async function POST(req) {
@@ -27,5 +28,5 @@ export async function POST(req) {
     const r = await createAnalyzer({ orgId, name, description, method, fieldSchema, classificationLabels, actorEmail: auth.session.email });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("doc-intelligence analyzer create failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence analyzer create failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

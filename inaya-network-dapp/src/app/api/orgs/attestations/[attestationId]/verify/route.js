@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAttestations } from "../../../../../../lib/orgs.js";
 import { verifyAttestation } from "../../../../../../lib/financial-attestation.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -26,6 +27,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/attestations/[attestationId]/verify GET failed:", err);
     return NextResponse.json({ error: "Could not verify the attestation." }, { status: 500 });
   }

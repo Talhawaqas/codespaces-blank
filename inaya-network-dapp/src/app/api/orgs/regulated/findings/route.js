@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance, canAccessAudit } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { listFindings } from "../../../../../lib/control-testing.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(f) {
   return {
@@ -37,6 +38,7 @@ export async function GET(req) {
     });
     return NextResponse.json({ findings: findings.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/findings GET failed:", err);
     return NextResponse.json({ error: "Could not fetch findings." }, { status: 500 });
   }

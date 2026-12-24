@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createCounterparty, listCounterparties } from "../../../../../lib/financial-counterparties.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(c) {
   return {
@@ -31,6 +32,7 @@ export async function GET(req) {
     const counterparties = await listCounterparties(orgId, { type: searchParams.get("type") || undefined, onboardingStatus: searchParams.get("onboardingStatus") || undefined });
     return NextResponse.json({ counterparties: counterparties.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/counterparties GET failed:", err);
     return NextResponse.json({ error: "Could not fetch counterparties." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ counterparty: serialize(result.counterparty) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/counterparties POST failed:", err);
     return NextResponse.json({ error: "Could not add counterparty." }, { status: 500 });
   }

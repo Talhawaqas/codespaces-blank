@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { listFrameworks, getOrgEnabledFrameworks, setOrgEnabledFrameworks, REFERENCE_DISCLAIMER } from "../../../../../lib/compliance-frameworks.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
     const [frameworks, enabledFrameworkIds] = await Promise.all([listFrameworks(), getOrgEnabledFrameworks(orgId)]);
     return NextResponse.json({ frameworks, enabledFrameworkIds, disclaimer: REFERENCE_DISCLAIMER });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/frameworks GET failed:", err);
     return NextResponse.json({ error: "Could not fetch frameworks." }, { status: 500 });
   }
@@ -45,6 +47,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/frameworks PATCH failed:", err);
     return NextResponse.json({ error: "Could not update enabled frameworks." }, { status: 500 });
   }

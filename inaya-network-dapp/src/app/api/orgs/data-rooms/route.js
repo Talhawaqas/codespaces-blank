@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createDataRoom, listDataRooms } from "../../../../lib/external-data-room.js";
 import { createRoomFromTemplate } from "../../../../lib/dataRoomTemplates.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(r) {
   return {
@@ -29,6 +30,7 @@ export async function GET(req) {
     const rooms = await listDataRooms(orgId, { roomType: searchParams.get("roomType") || undefined });
     return NextResponse.json({ rooms: rooms.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-rooms GET failed:", err);
     return NextResponse.json({ error: "Could not fetch data rooms." }, { status: 500 });
   }
@@ -51,6 +53,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ room: serialize(result.room) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-rooms POST failed:", err);
     return NextResponse.json({ error: "Could not create the data room." }, { status: 500 });
   }

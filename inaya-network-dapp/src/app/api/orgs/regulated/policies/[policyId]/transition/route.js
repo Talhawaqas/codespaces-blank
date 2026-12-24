@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { updatePolicyDraft, transitionPolicy, publishPolicy, recordAcknowledgement } from "../../../../../../../lib/compliance-policies.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(p) {
   return {
@@ -48,6 +49,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ policy: serialize(result.policy) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/policies/[policyId]/transition PATCH failed:", err);
     return NextResponse.json({ error: "Could not update policy." }, { status: 500 });
   }

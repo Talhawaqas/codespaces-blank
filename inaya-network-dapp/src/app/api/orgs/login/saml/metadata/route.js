@@ -2,6 +2,7 @@
 // SAML SSO (entity id and reply address; public, no secrets). Identity providers can import it instead of typing the values.
 import { NextResponse } from "next/server";
 import { samlMetadata } from "../../../../../../lib/workforceSso.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -12,5 +13,5 @@ export async function GET(req) {
     const xml = await samlMetadata(orgId);
     if (!xml) return NextResponse.json({ error: "This company does not use SAML single sign-on." }, { status: 404 });
     return new NextResponse(xml, { headers: { "Content-Type": "application/samlmetadata+xml; charset=utf-8", "Cache-Control": "public, max-age=300" } });
-  } catch (err) { console.error("saml metadata failed:", err?.name); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("saml metadata failed:", err?.name); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
 }

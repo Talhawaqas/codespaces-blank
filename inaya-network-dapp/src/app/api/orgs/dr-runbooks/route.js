@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createRunbook, updateRunbook, listRunbooks, listRunbooksNeedingAttention } from "../../../../lib/disaster-recovery.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(r) {
   return {
@@ -29,6 +30,7 @@ export async function GET(req) {
     const attentionByRunbookId = new Map(needingAttention.map((a) => [a.runbook._id.toString(), a.reason]));
     return NextResponse.json({ runbooks: runbooks.map((r) => ({ ...serialize(r), attentionReason: attentionByRunbookId.get(r._id.toString()) || null })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/dr-runbooks GET failed:", err);
     return NextResponse.json({ error: "Could not fetch DR runbooks." }, { status: 500 });
   }
@@ -48,6 +50,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ runbook: serialize(result.runbook) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/dr-runbooks POST failed:", err);
     return NextResponse.json({ error: "Could not create DR runbook." }, { status: 500 });
   }
@@ -66,6 +69,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ runbook: serialize(result.runbook) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/dr-runbooks PATCH failed:", err);
     return NextResponse.json({ error: "Could not update DR runbook." }, { status: 500 });
   }

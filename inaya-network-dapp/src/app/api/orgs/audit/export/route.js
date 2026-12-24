@@ -13,6 +13,7 @@
 import { NextResponse } from "next/server";
 import { requireMembership, canManageOrg, ensureOrgIndexes, getOrgCollections, toObjectId } from "../../../../../lib/orgs.js";
 import { requirePlanFeature } from "../../../../../lib/planGates.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,7 @@ export async function GET(req) {
 
     return NextResponse.json({ orgId, count: rows.length, entries: rows });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/audit/export GET failed:", err);
     return NextResponse.json({ error: "Could not export the audit trail." }, { status: 500 });
   }

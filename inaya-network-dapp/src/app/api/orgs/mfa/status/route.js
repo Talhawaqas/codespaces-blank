@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { getRawSessionToken, getSession } from "../../../../../lib/orgs.js";
 import { getMfaStatus } from "../../../../../lib/mfa.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -16,6 +17,7 @@ export async function GET(req) {
     const status = await getMfaStatus(session.email);
     return NextResponse.json(status);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/mfa/status GET failed:", err);
     return NextResponse.json({ error: "Could not load MFA status." }, { status: 500 });
   }

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { amendPolicy } from "../../../../../../../lib/compliance-policies.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(p) {
   return { id: p._id.toString(), key: p.key, version: p.version, title: p.title, body: p.body, status: p.status, supersedes: p.supersedes?.toString() || null };
@@ -30,6 +31,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ policy: serialize(result.policy) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/policies/[policyId]/amend POST failed:", err);
     return NextResponse.json({ error: "Could not amend policy." }, { status: 500 });
   }

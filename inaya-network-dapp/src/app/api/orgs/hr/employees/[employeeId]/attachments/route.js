@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessHR, isSelfEmployeeRecord, toObjectId } from "../../../../../../../lib/orgs.js";
 import { createAttachment, attachmentStorage, listAttachmentsForRecord, serializeAttachment } from "../../../../../../../lib/attachments.js";
 import { ChunkedError } from "../../../../../../../lib/chunkedStorage.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 async function loadEmployee(req, orgId, employeeId) {
   await ensureOrgIndexes();
@@ -40,6 +41,7 @@ export async function GET(req, { params }) {
     const list = await listAttachmentsForRecord({ orgId, relatedRecordType: "EMPLOYEE", relatedRecordId: params.employeeId });
     return NextResponse.json({ attachments: list.map(serializeAttachment) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId]/attachments GET failed:", err);
     return NextResponse.json({ error: "Could not fetch documents." }, { status: 500 });
   }
@@ -63,6 +65,7 @@ export async function POST(req, { params }) {
     });
     return NextResponse.json(serializeAttachment(attachment));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof ChunkedError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("orgs/hr/employees/[employeeId]/attachments POST failed:", err);
     return NextResponse.json({ error: "Could not upload the document." }, { status: 500 });

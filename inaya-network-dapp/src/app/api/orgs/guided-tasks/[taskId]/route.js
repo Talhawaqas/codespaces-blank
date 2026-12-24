@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getGuidedTask, pauseGuidedTask, resumeGuidedTask, cancelGuidedTask, restartGuidedTask } from "../../../../../lib/guided-tasks.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const ACTIONS = {
   pause: pauseGuidedTask,
@@ -33,6 +34,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/guided-tasks/[taskId] GET failed:", err);
     return NextResponse.json({ error: "Could not load the guided task." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/guided-tasks/[taskId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the guided task." }, { status: 500 });
   }

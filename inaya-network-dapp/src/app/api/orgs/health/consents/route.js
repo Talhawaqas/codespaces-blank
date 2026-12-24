@@ -8,6 +8,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { recordConsent, withdrawConsent, listConsentsForPatient } from "../../../../../lib/health-consent-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(c) {
   return { id: c._id.toString(), type: c.type, purpose: c.purpose, status: c.status, effectiveDate: c.effectiveDate, expiryDate: c.expiryDate };
@@ -35,6 +36,7 @@ export async function GET(req) {
     const consents = await listConsentsForPatient(orgId, patientId);
     return NextResponse.json({ consents: consents.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/consents GET failed:", err);
     return NextResponse.json({ error: "Could not fetch consents." }, { status: 500 });
   }
@@ -57,6 +59,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ consent: serialize(result.consent) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/consents POST failed:", err);
     return NextResponse.json({ error: "Could not record consent." }, { status: 500 });
   }
@@ -78,6 +81,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ consent: serialize(result.consent) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/consents PATCH failed:", err);
     return NextResponse.json({ error: "Could not withdraw consent." }, { status: 500 });
   }

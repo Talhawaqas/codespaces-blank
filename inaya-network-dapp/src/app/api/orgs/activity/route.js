@@ -12,6 +12,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../lib/document-permissions.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -45,6 +46,7 @@ export async function GET(req) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/activity failed:", err);
     return NextResponse.json({ error: "Could not load activity." }, { status: 500 });
   }

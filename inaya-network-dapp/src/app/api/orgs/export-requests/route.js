@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { requestExport, decideExport, listExportRequests } from "../../../../lib/export-center.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(r) {
   return { id: r._id.toString(), reason: r.reason, format: r.format, status: r.status, packageUrl: r.packageUrl, expiresAt: r.expiresAt, createdAt: r.createdAt };
@@ -25,6 +26,7 @@ export async function GET(req) {
     const requests = await listExportRequests(orgId, { status });
     return NextResponse.json({ requests: requests.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/export-requests GET failed:", err);
     return NextResponse.json({ error: "Could not fetch export requests." }, { status: 500 });
   }
@@ -42,6 +44,7 @@ export async function POST(req) {
     const result = await requestExport({ orgId, reason, scope, format, actorEmail: auth.session.email });
     return NextResponse.json({ request: serialize(result.request) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/export-requests POST failed:", err);
     return NextResponse.json({ error: "Could not submit export request." }, { status: 500 });
   }
@@ -60,6 +63,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.request) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/export-requests PATCH failed:", err);
     return NextResponse.json({ error: "Could not decide export request." }, { status: 500 });
   }

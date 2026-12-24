@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessHR, isSelfEmployeeRecord, toObjectId } from "../../../../../../../lib/orgs.js";
 import { getLeaveBalance } from "../../../../../../../lib/leave-workflow.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -31,6 +32,7 @@ export async function GET(req, { params }) {
     if (!balance) return NextResponse.json({ error: "Employee not found." }, { status: 404 });
     return NextResponse.json(balance);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId]/leave-balance failed:", err);
     return NextResponse.json({ error: "Could not fetch leave balance." }, { status: 500 });
   }

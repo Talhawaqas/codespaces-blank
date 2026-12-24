@@ -25,6 +25,7 @@ import * as A from "../../../../../lib/ops/activity.js";
 import * as P from "../../../../../lib/ops/pm.js";
 import * as Q from "../../../../../lib/ops/cheques.js";
 import * as R from "../../../../../lib/ops/registers.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -73,7 +74,7 @@ export async function GET(req, { params }) {
     if (path === "cheques/report") return out(await Q.chequeReport(b));
     if (seg[0] === "cheques" && seg[2] === "reconcile") return out(await Q.reconcileCheque({ ...b, actorEmail: c.actorEmail, id: seg[1], suggestOnly: true }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("ops GET failed:", path, e?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("ops GET failed:", path, e?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
 }
 
 export async function POST(req, { params }) {
@@ -142,7 +143,7 @@ export async function POST(req, { params }) {
       if (sub === "reconcile") return out(await Q.reconcileCheque({ ...b, id, bankTransactionId: body.bankTransactionId }));
     }
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("ops POST failed:", path, e?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("ops POST failed:", path, e?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
 }
 
 export async function PATCH(req, { params }) {
@@ -152,5 +153,5 @@ export async function PATCH(req, { params }) {
     const c = await ctx(req, body.orgId); if (c.error) return c.error;
     if (seg[0] === "jobs" && seg[1]) return out(await J.updateJob({ orgId: body.orgId, membership: c.membership, actorEmail: c.actorEmail, jobId: seg[1], input: body }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("ops PATCH failed:", e?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("ops PATCH failed:", e?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
 }

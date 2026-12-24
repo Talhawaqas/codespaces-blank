@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessFinance, toObjectId } from "../../../../../../../lib/orgs.js";
 import { getDocumentSettings } from "../../../../../../../lib/documentAutomation/settings.js";
 import { buildUblInvoice, partiesFrom } from "../../../../../../../lib/einvoice/ubl.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -45,6 +46,7 @@ export async function GET(req, { params }) {
     const filename = `${String(invoice.invoiceNumber).replace(/[^A-Za-z0-9._-]/g, "_")}-ubl.xml`;
     return new NextResponse(result.xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}"` } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/invoices/[invoiceId]/einvoice GET failed:", err);
     return NextResponse.json({ error: "Could not build the e-invoice." }, { status: 500 });
   }

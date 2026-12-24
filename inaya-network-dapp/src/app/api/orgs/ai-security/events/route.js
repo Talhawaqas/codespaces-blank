@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAiSecurity } from "../../../../../lib/orgs.js";
 import { listAiSecurityEvents } from "../../../../../lib/aiSecurity/events.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -23,6 +24,7 @@ export async function GET(req) {
     const events = await listAiSecurityEvents({ orgId, limit, category, decision });
     return NextResponse.json({ events });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ai-security/events GET failed:", err);
     return NextResponse.json({ error: "Could not list AI security events." }, { status: 500 });
   }

@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { reviewRequest } from "../../../../../../../lib/due-diligence.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(r) {
   return { id: r._id.toString(), status: r.status, reviewerEmail: r.reviewerEmail, risk: r.risk, conclusion: r.conclusion };
@@ -29,6 +30,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.request) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/diligence/[requestId]/review PATCH failed:", err);
     return NextResponse.json({ error: "Could not review diligence request." }, { status: 500 });
   }

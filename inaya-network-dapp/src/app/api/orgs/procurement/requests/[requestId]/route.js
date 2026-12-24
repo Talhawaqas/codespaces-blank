@@ -6,6 +6,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serializeRequest(r) {
   return {
@@ -38,6 +39,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeRequest(result.request));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/requests/[requestId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the purchase request." }, { status: 500 });
   }
@@ -73,6 +75,7 @@ export async function PATCH(req, { params }) {
     const updated = await purchaseRequests.findOne({ _id: request._id });
     return NextResponse.json(serializeRequest(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/requests/[requestId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the purchase request." }, { status: 500 });
   }
@@ -88,6 +91,7 @@ export async function DELETE(req, { params }) {
     await result.purchaseRequests.updateOne({ _id: result.request._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/requests/[requestId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the purchase request." }, { status: 500 });
   }

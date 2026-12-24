@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { reviseThesis } from "../../../../../../../lib/investment-thesis.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(t) {
   return { id: t._id.toString(), key: t.key, version: t.version, status: t.status, supersedes: t.supersedes?.toString() || null };
@@ -30,6 +31,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ thesis: serialize(result.thesis) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/theses/[thesisId]/revise POST failed:", err);
     return NextResponse.json({ error: "Could not revise thesis." }, { status: 500 });
   }

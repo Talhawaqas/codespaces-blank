@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageOrg, canAccessDepartment } from "../../../../../../lib/orgs.js";
 import { getResult, resultView } from "../../../../../../lib/docIntelligence/analyze.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,5 @@ export async function GET(req, ctx) {
     if (!result) return NextResponse.json({ error: "Result not found." }, { status: 404 });
     if (result.departmentId ? !canAccessDepartment(auth.membership, result.departmentId) : !canManageOrg(auth.membership)) return NextResponse.json({ error: "You don't have access to this result." }, { status: 403 });
     return NextResponse.json({ result: resultView(result, { full: true }) });
-  } catch (err) { console.error("doc-intelligence result read failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence result read failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, getOrgCollections, toObjectId } from "../../../../lib/orgs.js";
 import { generateBusinessBrief } from "../../../../lib/business-brief.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export async function GET(req) {
     if (brief.error) return NextResponse.json(brief, { status: 400 });
     return NextResponse.json(brief);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/brief GET failed:", err);
     return NextResponse.json({ error: "Could not generate the business brief." }, { status: 500 });
   }

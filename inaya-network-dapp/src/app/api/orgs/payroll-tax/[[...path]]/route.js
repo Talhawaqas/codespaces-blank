@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import * as G from "../../../../../lib/payrollTax/gateway.js";
 import * as V from "../../../../../lib/payrollTax/vat.js";
+import { badInput } from "../../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -43,6 +44,6 @@ async function handle(req, ctx) {
       if (a === "vat" && b === "drafts" && c && d === "check-status") return out(await V.checkFilingStatus({ ...base, draftId: c }));
     }
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("payroll-tax failed:", e?.message?.slice(0, 160)); return json({ error: "Request failed." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("payroll-tax failed:", e?.message?.slice(0, 160)); return json({ error: "Request failed." }, 500); }
 }
 export const GET = handle; export const POST = handle;

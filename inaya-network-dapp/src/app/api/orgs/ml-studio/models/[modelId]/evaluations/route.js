@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { listEvaluations, recordEvaluation } from "../../../../../../../lib/mlStudio/evaluations.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export async function GET(req, ctx) {
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const r = await listEvaluations({ orgId, modelId, limit: Number(url.searchParams.get("limit") || 20) });
     return NextResponse.json(r);
-  } catch (err) { console.error("ml-studio evaluations list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio evaluations list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
 export async function POST(req, ctx) {
@@ -28,5 +29,5 @@ export async function POST(req, ctx) {
     const r = await recordEvaluation({ orgId, membership: auth.membership, actorEmail: auth.session.email, modelId, metrics, notes });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("ml-studio evaluation record failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio evaluation record failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

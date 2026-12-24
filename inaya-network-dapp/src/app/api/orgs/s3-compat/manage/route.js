@@ -29,6 +29,7 @@ import { computeS3BucketAnalytics } from "../../../../../lib/s3-compat/analytics
 import { analyzeS3CredentialPolicies } from "../../../../../lib/s3-compat/policyAnalyzer.js";
 import { runBatchOperation } from "../../../../../lib/s3-compat/batchOperations.js";
 import * as store from "../../../../../lib/s3-compat/store.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -93,6 +94,7 @@ export async function GET(req) {
     }
     return NextResponse.json({ error: "Unrecognized action." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/manage GET failed:", err);
     return NextResponse.json({ error: err.message || "An internal error occurred." }, { status: 500 });
   }
@@ -155,6 +157,7 @@ export async function POST(req) {
     }
     return NextResponse.json({ error: "Unrecognized action." }, { status: 400 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err?.reason === "LegalHold" || err?.reason === "ObjectLocked") return NextResponse.json({ error: err.message }, { status: 409 });
     console.error("orgs/s3-compat/manage POST failed:", err);
     return NextResponse.json({ error: err.message || "An internal error occurred." }, { status: 500 });

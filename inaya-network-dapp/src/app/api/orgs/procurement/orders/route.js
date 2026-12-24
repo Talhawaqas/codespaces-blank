@@ -15,6 +15,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { PURCHASE_ORDER_STATES, createPurchaseOrder } from "../../../../../lib/purchase-order-workflow.js";
 import { computePoTotals } from "../../../../../lib/purchase-order-totals.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeOrder(po) {
   return {
@@ -66,6 +67,7 @@ export async function GET(req) {
 
     return NextResponse.json({ orders: list.map(serializeOrder) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders GET failed:", err);
     return NextResponse.json({ error: "Could not fetch purchase orders." }, { status: 500 });
   }
@@ -84,6 +86,7 @@ export async function POST(req) {
     if (r.error) return NextResponse.json({ error: r.error, ...(r.code ? { code: r.code } : {}), ...(r.existingId ? { existingId: r.existingId } : {}) }, { status: r.status || 400 });
     return NextResponse.json({ ...serializeOrder(r.po), warnings: r.warnings });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/orders POST failed:", err);
     return NextResponse.json({ error: "Could not create the purchase order." }, { status: 500 });
   }

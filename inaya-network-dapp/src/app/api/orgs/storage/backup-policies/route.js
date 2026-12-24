@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { createBackupPolicy, listBackupPolicies } from "../../../../../lib/storageBackupPolicies.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/backup-policies GET failed:", err);
     return NextResponse.json({ error: "Could not list backup policies." }, { status: 500 });
   }
@@ -38,6 +40,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ policy: { ...result.policy, _id: result.policy._id.toString() } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/backup-policies POST failed:", err);
     return NextResponse.json({ error: "Could not create backup policy." }, { status: 500 });
   }

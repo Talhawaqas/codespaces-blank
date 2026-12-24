@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { addBusinessEventRelationship } from "../../../../../../lib/businessEvents.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -23,6 +24,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/business-events/[eventId]/relationships POST failed:", err);
     return NextResponse.json({ error: "Could not attach evidence to this event." }, { status: 500 });
   }

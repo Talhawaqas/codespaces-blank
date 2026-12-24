@@ -726,7 +726,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
     try {
       if (mode === "create") {
         const data = await api("/api/orgs/create", { method: "POST", body: JSON.stringify({ orgName, ownerEmail: email, vertical, ...(refCode ? { referralCode: refCode } : {}) }) });
-        setMessage(data.emailSent ? "Company created — check your email for a sign-in link." : "Company created.");
+        setMessage(data.emailSent ? "Company created — check your email for a sign-in link." : data.loginUrl ? "Company created." : "Company created, but we couldn't send the sign-in email. Wait a minute, then choose Sign in and enter your email.");
         if (data.loginUrl) setFallbackUrl(data.loginUrl);
       } else {
         const data = await api("/api/orgs/login/request", { method: "POST", body: JSON.stringify({ email }) });
@@ -3484,7 +3484,7 @@ function TeamView({ orgId, email }) {
         {error && <p className="text-red-400 text-xs mt-3">{error}</p>}
         {inviteResult && (
           <div className="mt-3 bg-black/20 border border-[var(--inaya-overlay-10)] rounded-lg p-3">
-            <p className="text-slate-400 text-xs mb-1">{inviteResult.emailSent ? "Invite emailed." : "Share this invite link:"}</p>
+            <p className="text-slate-400 text-xs mb-1">{inviteResult.emailSent ? "Invite emailed. They join by opening the link in that email. If they can't find it, send them this page and ask them to sign in with the email you invited:" : "We couldn't send the email. Send them this page and ask them to sign in with the email you invited:"}</p>
             <a href={inviteResult.inviteUrl} className="text-[#00f2fe] underline text-[12px] break-all">{inviteResult.inviteUrl}</a>
           </div>
         )}

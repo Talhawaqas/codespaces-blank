@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { transitionFinding } from "../../../../../../../lib/control-testing.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(f) {
   return {
@@ -33,6 +34,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ finding: serialize(result.finding) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/findings/[findingId]/transition PATCH failed:", err);
     return NextResponse.json({ error: "Could not update finding." }, { status: 500 });
   }

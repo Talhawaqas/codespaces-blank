@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { transitionAuditPlan } from "../../../../../../../lib/internal-audit.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(p) {
   return { id: p._id.toString(), name: p.name, status: p.status, findingIds: (p.findingIds || []).map((id) => id.toString()), auditReport: p.auditReport };
@@ -28,6 +29,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ auditPlan: serialize(result.auditPlan) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/audits/[auditId]/transition PATCH failed:", err);
     return NextResponse.json({ error: "Could not update audit plan." }, { status: 500 });
   }

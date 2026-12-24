@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { transitionThesis } from "../../../../../../../lib/investment-thesis.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(t) {
   return { id: t._id.toString(), key: t.key, version: t.version, status: t.status };
@@ -28,6 +29,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ thesis: serialize(result.thesis) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/theses/[thesisId]/transition PATCH failed:", err);
     return NextResponse.json({ error: "Could not update thesis." }, { status: 500 });
   }

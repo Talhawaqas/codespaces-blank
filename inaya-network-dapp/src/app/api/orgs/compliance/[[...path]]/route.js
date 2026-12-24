@@ -21,6 +21,7 @@ import { collectAll } from "../../../../../lib/compliance/collectors.js";
 import { buildPackage, OscalError } from "../../../../../lib/compliance/oscal.js";
 import { KeyError } from "../../../../../lib/keys/providers.js";
 import * as KS from "../../../../../lib/keys/service.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -60,6 +61,7 @@ async function handle(req, ctx) {
     if (a === "crypto" && method === "GET") { if (!IMPL.canRead(membership)) return json({ error: "Only compliance staff, administrators and auditors can see the cryptography inventory." }, 403); const P = await import("../../../../../lib/crypto/policy.js"); return json({ ...(await P.inventory()), selfTest: P.selfTest(), selfTestNoble: await P.selfTestNoble() }); }
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof IMPL.ComplianceError || err instanceof GOV.GovProfileError || err instanceof OscalError) return json({ error: err.message }, err.status);
     if (err instanceof KeyError) return json({ error: err.message, code: err.code }, err.status);
     console.error("orgs/compliance failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Please try again." }, 500);

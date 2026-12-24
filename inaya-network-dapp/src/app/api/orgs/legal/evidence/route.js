@@ -9,6 +9,7 @@ import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { acquireEvidence, transferEvidence, listEvidenceForMatter } from "../../../../../lib/legal-evidence.js";
 import { listCustodyEvents } from "../../../../../lib/legal-custody.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(e) {
   return { id: e._id.toString(), source: e.source, custodian: e.custodian, description: e.description, createdAt: e.createdAt };
@@ -41,6 +42,7 @@ export async function GET(req) {
     const evidence = await listEvidenceForMatter(orgId, matterId);
     return NextResponse.json({ evidence: evidence.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/evidence GET failed:", err);
     return NextResponse.json({ error: "Could not fetch evidence." }, { status: 500 });
   }
@@ -62,6 +64,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ evidence: serialize(result.evidence) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/evidence POST failed:", err);
     return NextResponse.json({ error: "Could not acquire evidence." }, { status: 500 });
   }
@@ -83,6 +86,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ transferred: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/evidence PATCH failed:", err);
     return NextResponse.json({ error: "Could not transfer evidence." }, { status: 500 });
   }

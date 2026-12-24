@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { transitionProductionOrder, serializeProductionOrder, productionNames as names } from "../../../../../../../lib/production.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -21,6 +22,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeProductionOrder(result.order, await names(body.orgId, [result.order])));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/production transition failed:", err);
     return NextResponse.json({ error: "Could not update the production order." }, { status: 500 });
   }

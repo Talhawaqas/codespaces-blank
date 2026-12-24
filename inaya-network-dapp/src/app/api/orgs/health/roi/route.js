@@ -8,6 +8,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { requestReleaseOfInformation, authorizeReleaseOfInformation, reviewReleaseOfInformation, listRoiRequestsForPatient } from "../../../../../lib/health-roi-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(r) {
   return { id: r._id.toString(), status: r.status, purpose: r.purpose, recipient: r.recipient, createdAt: r.createdAt };
@@ -34,6 +35,7 @@ export async function GET(req) {
     const requests = await listRoiRequestsForPatient(orgId, patientId);
     return NextResponse.json({ requests: requests.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/roi GET failed:", err);
     return NextResponse.json({ error: "Could not fetch release requests." }, { status: 500 });
   }
@@ -55,6 +57,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.roiRequest) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/roi POST failed:", err);
     return NextResponse.json({ error: "Could not submit release request." }, { status: 500 });
   }
@@ -83,6 +86,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.roiRequest) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/roi PATCH failed:", err);
     return NextResponse.json({ error: "Could not update release request." }, { status: 500 });
   }

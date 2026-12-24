@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { updateDataRoomTemplate } from "../../../../../lib/dataRoomTemplates.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -23,6 +24,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ template: result.template });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-room-templates/[templateId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update this template." }, { status: 500 });
   }

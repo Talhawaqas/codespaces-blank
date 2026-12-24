@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createSpv, listSpvs } from "../../../../../lib/spv-management.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(s) {
   return { id: s._id.toString(), fundId: s.fundId.toString(), underlyingAsset: s.underlyingAsset, managementFeeBps: s.managementFeeBps, carryBps: s.carryBps, expenses: s.expenses, legalDocumentIds: (s.legalDocumentIds || []).map((id) => id.toString()) };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const spvs = await listSpvs(orgId);
     return NextResponse.json({ spvs: spvs.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/spvs GET failed:", err);
     return NextResponse.json({ error: "Could not fetch SPVs." }, { status: 500 });
   }
@@ -51,6 +53,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ spv: serialize(result.spv), fund: { id: result.fund._id.toString(), legalName: result.fund.legalName } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/spvs POST failed:", err);
     return NextResponse.json({ error: "Could not register SPV." }, { status: 500 });
   }

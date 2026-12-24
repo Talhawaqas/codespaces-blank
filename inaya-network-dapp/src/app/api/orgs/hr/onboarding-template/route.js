@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessHR, canManageHR } from "../../../../../lib/orgs.js";
 import { getOnboardingTemplate, setOnboardingTemplate } from "../../../../../lib/hr-structure.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req) {
     if (!canAccessHR(auth.membership)) return NextResponse.json({ error: "Only HR can view the onboarding template." }, { status: 403 });
     return NextResponse.json(await getOnboardingTemplate(orgId));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/onboarding-template GET failed:", err);
     return NextResponse.json({ error: "Could not load the onboarding template." }, { status: 500 });
   }
@@ -37,6 +39,7 @@ export async function PUT(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/onboarding-template PUT failed:", err);
     return NextResponse.json({ error: "Could not save the onboarding template." }, { status: 500 });
   }

@@ -6,6 +6,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.
 import { requireVertical } from "../../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../../lib/document-permissions.js";
 import { listFundTeam } from "../../../../../../lib/fund-registry.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serialize(f) {
   return {
@@ -40,6 +41,7 @@ export async function GET(req, { params }) {
     const team = await listFundTeam(orgId, fundId);
     return NextResponse.json({ fund: serialize(fund), team: team.map((t) => ({ email: t.email, role: t.role, assignedAt: t.assignedAt })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/funds/[fundId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch fund." }, { status: 500 });
   }

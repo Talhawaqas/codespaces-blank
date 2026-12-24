@@ -23,6 +23,7 @@ import { getAccessibleScope } from "../../../../lib/document-permissions.js";
 import { isLowStock } from "../../../../lib/inventory.js";
 import { pastDue, invoiceOverdue } from "../../../../lib/calendar-day.js";
 import { companyTimeZone } from "../../../../lib/company-day.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -175,6 +176,7 @@ export async function GET(req) {
       hrSummary,
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/dashboard failed:", err);
     return NextResponse.json({ error: "Could not load the dashboard." }, { status: 500 });
   }

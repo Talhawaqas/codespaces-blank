@@ -13,6 +13,7 @@ import { requireFeature } from "../../../../../lib/featureFlags.js";
 import { getClientIp } from "../../../../../lib/rateLimit.js";
 import * as O from "../../../../../lib/integrations/office.js";
 import { revokeShare, ShareError } from "../../../../../lib/sharing/shares.js";
+import { badInput } from "../../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 
@@ -38,6 +39,7 @@ async function handle(req, ctx) {
     }
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof O.OfficeError || err instanceof ShareError) return json({ error: err.message, ...(err.code ? { code: err.code } : {}), ...(err.latestVersionId ? { latestVersionId: err.latestVersionId } : {}), ...(err.lockedBy ? { lockedBy: err.lockedBy, expiresAt: err.expiresAt } : {}) }, err.status);
     if (err?.name === "LockError" || typeof err?.status === "number") return json({ error: err.message, ...(err.lockedBy ? { lockedBy: err.lockedBy } : {}) }, err.status);
     console.error("orgs/office failed:", err?.name, String(err?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Please try again." }, 500);

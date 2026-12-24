@@ -9,6 +9,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { EXPENSE_STATES } from "../../../../../lib/expense-workflow.js";
 import { isSupportedCurrency } from "../../../../../lib/currency.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeExpense(e) {
   return {
@@ -46,6 +47,7 @@ export async function GET(req) {
 
     return NextResponse.json({ expenses: list.map(serializeExpense) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/expenses GET failed:", err);
     return NextResponse.json({ error: "Could not fetch expenses." }, { status: 500 });
   }
@@ -89,6 +91,7 @@ export async function POST(req) {
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/finance/expenses POST failed:", err);
     return NextResponse.json({ error: "Could not create the expense." }, { status: 500 });
   }

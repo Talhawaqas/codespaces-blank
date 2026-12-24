@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import * as S from "../../../../lib/customization/studio.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -25,6 +26,7 @@ async function run(req, fn) {
     if (auth.error) return json({ error: auth.error }, auth.status);
     return json(await fn({ orgId, membership: auth.membership, actorEmail: auth.session.email, body, url }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof S.StudioError || err?.status) return json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status || 400);
     console.error("customization route failed:", err?.name, String(err?.message || "").slice(0, 200));
     return json({ error: "Something went wrong." }, 500);

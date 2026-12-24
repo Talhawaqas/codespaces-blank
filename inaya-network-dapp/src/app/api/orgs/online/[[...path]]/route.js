@@ -18,6 +18,7 @@ import * as CH from "../../../../../lib/online/channels.js";
 import { listPayments } from "../../../../../lib/online/payments.js";
 import { commerceAccess } from "../../../../../lib/commerce/store.js";
 import { transitionSalesOrder } from "../../../../../lib/sales-orders.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -55,7 +56,7 @@ export async function GET(req, { params }) {
     if (path === "sync-log") return out(await CH.syncLog({ ...b, channelId: qs.get("channelId") || null, failedOnly: qs.get("failed") === "1" }));
     if (path === "conflicts") return out(await CH.listConflicts(b));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("online GET failed:", e); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("online GET failed:", e); return json({ error: "Something went wrong." }, 500); }
 }
 
 export async function POST(req, { params }) {
@@ -104,7 +105,7 @@ export async function POST(req, { params }) {
     if (seg[0] === "sync-log" && seg[1] && seg[2] === "dismiss") return out(await CH.dismissFailure({ ...b, logId: seg[1] }));
     if (seg[0] === "conflicts" && seg[1] && seg[2] === "resolve") return out(await CH.resolveConflict({ ...b, id: seg[1], keep: body.keep }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("online POST failed:", e); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("online POST failed:", e); return json({ error: "Something went wrong." }, 500); }
 }
 
 export async function PUT(req, { params }) {
@@ -118,7 +119,7 @@ export async function PUT(req, { params }) {
     if (seg[0] === "listings" && seg[1]) return out(await ST.saveListing({ ...b, id: seg[1], input: body }));
     if (seg[0] === "channels" && seg[1]) return out(await CH.updateChannel({ ...b, id: seg[1], input: body }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("online PUT failed:", e); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("online PUT failed:", e); return json({ error: "Something went wrong." }, 500); }
 }
 
 export async function DELETE(req, { params }) {
@@ -127,5 +128,5 @@ export async function DELETE(req, { params }) {
     const qs = new URL(req.url).searchParams; const orgId = qs.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     if (seg[0] === "channels" && seg[1]) return out(await CH.disconnectChannel({ orgId, membership: c.membership, actorEmail: c.actorEmail, id: seg[1] }));
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("online DELETE failed:", e); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("online DELETE failed:", e); return json({ error: "Something went wrong." }, 500); }
 }

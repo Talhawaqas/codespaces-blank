@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../lib/orgs.js";
 import { canAccessRecord } from "../../../../../../lib/record-grants.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serializeDeal(d) {
   return {
@@ -42,6 +43,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeDeal(result.deal));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/deals/[dealId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the deal." }, { status: 500 });
   }
@@ -72,6 +74,7 @@ export async function PATCH(req, { params }) {
     const updated = await crmDeals.findOne({ _id: deal._id });
     return NextResponse.json(serializeDeal(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/deals/[dealId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the deal." }, { status: 500 });
   }
@@ -87,6 +90,7 @@ export async function DELETE(req, { params }) {
     await result.crmDeals.updateOne({ _id: result.deal._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/deals/[dealId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the deal." }, { status: 500 });
   }

@@ -11,6 +11,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, normalizeEmail, toObjectId } from "../../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -40,6 +41,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ departmentId, memberEmail, isManager: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/departments/[departmentId]/manager POST failed:", err);
     return NextResponse.json({ error: "Could not assign the department manager." }, { status: 500 });
   }
@@ -70,6 +72,7 @@ export async function DELETE(req, { params }) {
 
     return NextResponse.json({ departmentId, memberEmail, isManager: false });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/departments/[departmentId]/manager DELETE failed:", err);
     return NextResponse.json({ error: "Could not remove the department manager." }, { status: 500 });
   }

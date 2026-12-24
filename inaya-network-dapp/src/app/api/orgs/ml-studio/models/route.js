@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { listModels, registerModel } from "../../../../../lib/mlStudio/models.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -16,7 +17,7 @@ export async function GET(req) {
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const r = await listModels({ orgId, modelName: url.searchParams.get("modelName") || null, status: url.searchParams.get("status") || null });
     return NextResponse.json(r);
-  } catch (err) { console.error("ml-studio models list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio models list failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
 export async function POST(req) {
@@ -34,5 +35,5 @@ export async function POST(req) {
     const r = await registerModel({ orgId, membership: auth.membership, actorEmail: auth.session.email, modelName: form.get("modelName"), version: form.get("version"), framework: form.get("framework") || null, description: form.get("description") || "", datasetCatalogIds, artifactBuffer: Buffer.from(await f.arrayBuffer()), artifactFilename: f.name, artifactContentType: f.type || "application/octet-stream" });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("ml-studio model register failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio model register failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

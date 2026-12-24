@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import * as W from "../../../../lib/workforceSso.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
@@ -16,6 +17,7 @@ async function run(req, fn) {
     await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error }, auth.status);
     return json(await fn({ orgId, membership: auth.membership, actorEmail: auth.session.email, body }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof W.SsoError) return json({ error: err.message }, err.status);
     console.error("orgs/sso failed:", err?.name); return json({ error: "Something went wrong." }, 500);
   }

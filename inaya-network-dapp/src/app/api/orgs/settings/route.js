@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { getOrgProfile, updateOrgProfile, renameOrg } from "../../../../lib/industry-config.js";
 import { getOrgClassificationLevels } from "../../../../lib/classification.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
       classificationLevels: classificationLevels.map((l) => ({ key: l.key, label: l.label, restricted: l.restricted })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/settings GET failed:", err);
     return NextResponse.json({ error: "Could not fetch organization settings." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ profile: { vertical: result.org.vertical, industry: result.org.industry, aiPolicy: result.org.aiPolicy } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/settings PATCH failed:", err);
     return NextResponse.json({ error: "Could not update organization settings." }, { status: 500 });
   }

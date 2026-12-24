@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createDiscoveryRequest, addCollectedDocuments, tagDocument, produceDiscovery } from "../../../../../lib/legal-discovery-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(d) {
   return { id: d._id.toString(), status: d.status, requestingParty: d.requestingParty, respondingParty: d.respondingParty, documentCount: d.documentIds?.length || 0, productionCount: d.productionSet?.length || 0 };
@@ -27,6 +28,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ discovery: serialize(result.discovery) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/discovery POST failed:", err);
     return NextResponse.json({ error: "Could not create discovery request." }, { status: 500 });
   }
@@ -61,6 +63,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ discovery: serialize(result.discovery) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/discovery PATCH failed:", err);
     return NextResponse.json({ error: "Could not update discovery request." }, { status: 500 });
   }

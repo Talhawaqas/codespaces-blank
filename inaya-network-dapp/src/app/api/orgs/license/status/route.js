@@ -9,6 +9,7 @@ import { getLicense, publicLicenseView } from "../../../../../lib/licensing/serv
 import { STATE_LABELS } from "../../../../../lib/licensing/state.js";
 import { formatDeadline, remaining } from "../../../../../lib/licensing/dates.js";
 import { companyAccess, FREE_ACCESS_ENDED_STATE } from "../../../../../lib/licensing/gate.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export async function GET(req) {
     const deadline = v.state === "grace_period" ? v.graceEndsAt : v.state === "active" ? v.paymentDueAt : v.deadline;
     return NextResponse.json({ license: { ...base, deadline, deadlineText: deadline ? formatDeadline(deadline) : null, remaining: deadline ? remaining(deadline, now).label : null, remainingMs: deadline ? remaining(deadline, now).ms : null, cancelling: v.cancelling } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/license/status failed:", err?.message);
     return NextResponse.json({ error: "Could not read the license." }, { status: 500 });
   }

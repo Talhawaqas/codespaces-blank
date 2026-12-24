@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createEntity, listEntities } from "../../../../../lib/financial-entities.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(e) {
   return { id: e._id.toString(), type: e.type, name: e.name, parentEntityId: e.parentEntityId?.toString() || null, details: e.details, status: e.status };
@@ -28,6 +29,7 @@ export async function GET(req) {
     const entities = await listEntities(orgId, { type: searchParams.get("type") || undefined });
     return NextResponse.json({ entities: entities.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/entities GET failed:", err);
     return NextResponse.json({ error: "Could not fetch entities." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ entity: serialize(result.entity) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/entities POST failed:", err);
     return NextResponse.json({ error: "Could not create entity." }, { status: 500 });
   }

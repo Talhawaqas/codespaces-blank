@@ -9,6 +9,7 @@ import { ObjectId } from "mongodb";
 import { getOrgCollections, toObjectId } from "../../../../../../../lib/orgs.js";
 import { scheduleMeeting } from "../../../../../../../lib/crm-activity.js";
 import { loadContact, serializeActivity } from "../_contact.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -27,6 +28,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ activity: serializeActivity(result.activity), deliveries: result.deliveries });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("crm/contacts/[contactId]/meetings POST failed:", err);
     return NextResponse.json({ error: "Could not schedule the meeting." }, { status: 500 });
   }
@@ -46,6 +48,7 @@ export async function GET(req, { params }) {
     if (!meeting?.ics) return NextResponse.json({ error: "Meeting not found." }, { status: 404 });
     return new NextResponse(meeting.ics, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": 'attachment; filename="invite.ics"' } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("crm/contacts/[contactId]/meetings GET failed:", err);
     return NextResponse.json({ error: "Could not download the invite." }, { status: 500 });
   }

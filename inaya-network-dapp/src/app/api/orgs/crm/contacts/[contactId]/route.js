@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { normalizeAddress } from "../../../../../../lib/documentAutomation/settings.js";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../lib/orgs.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 const CONTACT_TYPES = ["LEAD", "CUSTOMER"];
 
@@ -46,6 +47,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeContact(result.contact));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/contacts/[contactId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the contact." }, { status: 500 });
   }
@@ -89,6 +91,7 @@ export async function PATCH(req, { params }) {
     const updated = await crmContacts.findOne({ _id: contact._id });
     return NextResponse.json(serializeContact(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/contacts/[contactId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the contact." }, { status: 500 });
   }
@@ -106,6 +109,7 @@ export async function DELETE(req, { params }) {
     await result.crmContacts.updateOne({ _id: result.contact._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/contacts/[contactId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the contact." }, { status: 500 });
   }

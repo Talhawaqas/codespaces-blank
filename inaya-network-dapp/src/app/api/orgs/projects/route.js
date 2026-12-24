@@ -9,6 +9,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../lib/orgs.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -31,6 +32,7 @@ export async function GET(req) {
       projects: list.map((p) => ({ id: p._id.toString(), name: p.name, createdAt: p.createdAt })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/projects GET failed:", err);
     return NextResponse.json({ error: "Could not fetch projects." }, { status: 500 });
   }
@@ -68,6 +70,7 @@ export async function POST(req) {
 
     return NextResponse.json({ id: result.insertedId.toString(), name, createdAt: now });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/projects POST failed:", err);
     return NextResponse.json({ error: "Could not create the project." }, { status: 500 });
   }

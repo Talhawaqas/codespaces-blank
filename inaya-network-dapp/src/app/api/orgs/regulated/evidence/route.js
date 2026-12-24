@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { submitEvidence, listEvidence } from "../../../../../lib/compliance-evidence.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(e) {
   return {
@@ -32,6 +33,7 @@ export async function GET(req) {
     const evidence = await listEvidence(orgId, { controlId: searchParams.get("controlId") || undefined, reviewStatus: searchParams.get("reviewStatus") || undefined });
     return NextResponse.json({ evidence: evidence.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/evidence GET failed:", err);
     return NextResponse.json({ error: "Could not fetch evidence." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ evidence: serialize(result.evidence) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/evidence POST failed:", err);
     return NextResponse.json({ error: "Could not submit evidence." }, { status: 500 });
   }

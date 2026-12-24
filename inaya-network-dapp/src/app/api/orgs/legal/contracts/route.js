@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createContract, transitionContract, listContractsForMatter } from "../../../../../lib/contract-lifecycle-workflow.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(c) {
   return { id: c._id.toString(), name: c.name, counterparty: c.counterparty, status: c.status, expirationDate: c.expirationDate };
@@ -29,6 +30,7 @@ export async function GET(req) {
     const contracts = await listContractsForMatter(orgId, matterId);
     return NextResponse.json({ contracts: contracts.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/contracts GET failed:", err);
     return NextResponse.json({ error: "Could not fetch contracts." }, { status: 500 });
   }
@@ -50,6 +52,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ contract: serialize(result.contract) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/contracts POST failed:", err);
     return NextResponse.json({ error: "Could not create contract." }, { status: 500 });
   }
@@ -71,6 +74,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ contract: serialize(result.contract) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/contracts PATCH failed:", err);
     return NextResponse.json({ error: "Could not update contract." }, { status: 500 });
   }

@@ -20,6 +20,7 @@ import * as B from "../../../../../lib/engagement/booking.js";
 import * as F from "../../../../../lib/engagement/feeds.js";
 import { appointmentDashboard } from "../../../../../lib/engagement/stats.js";
 import { isConfigured as smsConfigured } from "../../../../../lib/smsProviders/twilio.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -90,6 +91,7 @@ async function handle(req, ctx) {
     void d;
     return json({ error: "Not found." }, 404);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("appointments route failed:", err?.message);
     return json({ error: "Something went wrong. Please try again." }, 500);
   }

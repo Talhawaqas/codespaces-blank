@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { buildDashboard, DashError } from "../../../../lib/admin/dashboard.js";
 import { requirePlanFeature } from "../../../../lib/planGates.js";
+import { badInput } from "../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export async function GET(req) {
   try {
@@ -12,6 +13,7 @@ export async function GET(req) {
     { const g = await requirePlanFeature(orgId, "adminDashboard"); if (g) return NextResponse.json(g, { status: g.status }); }
     return NextResponse.json(await buildDashboard({ orgId, membership: auth.membership }), { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err instanceof DashError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("admin-dashboard failed:", err?.name, String(err?.message || "").slice(0, 200)); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }

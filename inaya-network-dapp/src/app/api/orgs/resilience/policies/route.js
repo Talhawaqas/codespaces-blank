@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { createPolicy, listPolicies } from "../../../../../lib/resilience-policy.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -21,6 +22,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/resilience/policies POST failed:", err);
     return NextResponse.json({ error: "Could not create the resilience policy." }, { status: 500 });
   }
@@ -38,6 +40,7 @@ export async function GET(req) {
     const result = await listPolicies({ orgId });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/resilience/policies GET failed:", err);
     return NextResponse.json({ error: "Could not list resilience policies." }, { status: 500 });
   }

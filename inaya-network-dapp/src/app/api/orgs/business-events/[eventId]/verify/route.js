@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { verifyBusinessEventPassport } from "../../../../../../lib/businessEventPassport.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req) {
   try {
@@ -23,6 +24,7 @@ export async function POST(req) {
     const result = await verifyBusinessEventPassport(passport);
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/business-events/[eventId]/verify POST failed:", err);
     return NextResponse.json({ error: "Could not verify this passport." }, { status: 500 });
   }

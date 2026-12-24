@@ -13,6 +13,7 @@ import * as C from "../../../../../lib/connect/core.js";
 import * as N from "../../../../../lib/connect/connection.js";
 import * as I from "../../../../../lib/connect/inbox.js";
 import * as P from "../../../../../lib/connect/process.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -46,7 +47,7 @@ export async function GET(req, { params }) {
     if (path === "events") return out(await I.events({ ...b, type: q("type") }));
     if (path === "links") { const d = await C.connectAccess({ ...b, need: "admin" }); if (d) return out(d); return json({ links: await P.listLinks({ orgId }) }); }
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("connect GET failed:", e?.message); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("connect GET failed:", e?.message); return json({ error: "Something went wrong." }, 500); }
 }
 
 export async function POST(req, { params }) {
@@ -69,5 +70,5 @@ export async function POST(req, { params }) {
     if (path === "links") { const d = await C.connectAccess({ ...b, need: "member" }); if (d) return out(d); return out(await P.createLinkCode({ orgId, membership: c.membership, email: c.actorEmail })); }
     if (path === "links/remove") { const email = String(body.email || "").toLowerCase(); const d = await C.connectAccess({ ...b, need: email === c.actorEmail ? "member" : "admin" }); if (d) return out(d); return out(await P.unlink({ orgId, email, actorEmail: c.actorEmail })); }
     return json({ error: "Not found." }, 404);
-  } catch (e) { console.error("connect POST failed:", e?.message); return json({ error: "Something went wrong." }, 500); }
+  } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("connect POST failed:", e?.message); return json({ error: "Something went wrong." }, 500); }
 }

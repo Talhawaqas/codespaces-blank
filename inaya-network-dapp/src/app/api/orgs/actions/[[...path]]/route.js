@@ -16,6 +16,7 @@ import { slidingWindowCheck } from "../../../../../lib/rateLimit.js";
 import * as E from "../../../../../lib/erx/engine.js";
 import * as I from "../../../../../lib/erx/inbox.js";
 import * as P from "../../../../../lib/erx/policies.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -44,7 +45,7 @@ export async function GET(req, { params }) {
     if (path === "measures") return out(await I.metrics({ orgId, membership, days: qs.get("days") }), c);
     if (seg.length === 1) return out(await I.detail({ orgId, membership, proposalId: seg[0] }), c);
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error("orgs/actions GET failed:", err?.name || "error", err?.message); return json({ error: "Could not load actions." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/actions GET failed:", err?.name || "error", err?.message); return json({ error: "Could not load actions." }, 500); }
 }
 
 export async function POST(req, { params }) {
@@ -73,5 +74,5 @@ export async function POST(req, { params }) {
       if (seg[1] === "whatif") { const rl = await slidingWindowCheck({ action: "action-whatif", key: `${orgId}:${email}`, max: 20, windowMs: 60000 }); if (!rl.allowed) return json({ error: "Too many requests. Try again in a minute." }, 429); return out(await I.whatIf(x), c); }
       if (seg[1] === "explain") { const rl = await slidingWindowCheck({ action: "action-explain", key: `${orgId}:${email}`, max: 20, windowMs: 60000 }); if (!rl.allowed) return json({ error: "Too many requests. Try again in a minute." }, 429); return out(await I.explain({ ...x }), c); } }
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error("orgs/actions POST failed:", err?.name || "error", err?.message); return json({ error: "Could not do that. Nothing was changed, or it is being checked: open the action to see." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/actions POST failed:", err?.name || "error", err?.message); return json({ error: "Could not do that. Nothing was changed, or it is being checked: open the action to see." }, 500); }
 }

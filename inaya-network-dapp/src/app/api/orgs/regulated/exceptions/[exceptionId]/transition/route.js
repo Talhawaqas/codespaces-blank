@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { transitionException } from "../../../../../../../lib/compliance-exceptions.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(e) {
   return { id: e._id.toString(), status: e.status, riskAcceptedByEmail: e.riskAcceptedByEmail, expiresAt: e.expiresAt };
@@ -28,6 +29,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ exception: serialize(result.exception) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/exceptions/[exceptionId]/transition PATCH failed:", err);
     return NextResponse.json({ error: "Could not update exception." }, { status: 500 });
   }

@@ -72,6 +72,12 @@ export default function SsoPanel({ orgId, canManage }) {
           <label className="block text-[12px]">Signing certificate (Base64) {cfg.samlCert && <span className="text-[var(--inaya-text-muted)]">(saved, valid until {new Date(cfg.samlCert.validTo).toLocaleDateString()}; paste a new one to replace it)</span>}<textarea className={input} rows={3} value={cert} onChange={(e) => setCert(e.target.value)} placeholder="-----BEGIN CERTIFICATE----- …" /></label>
         </>)}
         <label className="block text-[12px]">Staff email domains<input className={input} value={form.domains} onChange={(e) => setForm({ ...form, domains: e.target.value })} placeholder="example.com, example.co.uk" /></label>
+        {(cfg.domainProof || []).length > 0 && <div className="text-[12px] text-[var(--inaya-text-muted)] space-y-1">
+          {cfg.domainProof.every((d) => d.verified) ? <div className="text-emerald-400">Your email domains are confirmed.</div> : <>
+            <div>Show that these domains are yours before you switch SSO on. At your domain provider, add this TXT record, wait a few minutes, then save again:</div>
+            {cfg.domainProof.map((d) => <div key={d.domain}>{d.domain}: {d.verified ? <span className="text-emerald-400">confirmed</span> : <>name <Code>{d.host}</Code> value <Code>{d.value}</Code></>}</div>)}
+          </>}
+        </div>}
         <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked, enforce: e.target.checked ? form.enforce : false })} /> SSO is on</label>
         <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={form.enforce} disabled={!form.enabled} onChange={(e) => setForm({ ...form, enforce: e.target.checked })} /> Require SSO for these domains (turns off email links and Google sign-in for them; passkeys keep working)</label>
         {!saml && <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={form.requireVerifiedEmail} onChange={(e) => setForm({ ...form, requireVerifiedEmail: e.target.checked })} /> Refuse email addresses the provider says are not verified</label>}

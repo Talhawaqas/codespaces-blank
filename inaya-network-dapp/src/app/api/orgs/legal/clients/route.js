@@ -8,6 +8,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { createClient } from "../../../../../lib/legal-clients.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeClient(c) {
   return { id: c._id.toString(), name: c.name, personOrCompany: c.personOrCompany, status: c.status, createdAt: c.createdAt };
@@ -40,6 +41,7 @@ export async function GET(req) {
 
     return NextResponse.json({ clients: list.map(serializeClient) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/clients GET failed:", err);
     return NextResponse.json({ error: "Could not fetch clients." }, { status: 500 });
   }
@@ -64,6 +66,7 @@ export async function POST(req) {
 
     return NextResponse.json({ client: serializeClient(result.client) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/legal/clients POST failed:", err);
     return NextResponse.json({ error: "Could not create the client." }, { status: 500 });
   }

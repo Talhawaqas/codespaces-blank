@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessCompliance, canAccessAudit } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { getComplianceHealth } from "../../../../../lib/compliance-health.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -27,6 +28,7 @@ export async function GET(req) {
     const health = await getComplianceHealth(orgId);
     return NextResponse.json(health);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/dashboard GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the compliance dashboard." }, { status: 500 });
   }

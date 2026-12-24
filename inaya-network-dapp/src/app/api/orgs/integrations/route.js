@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { configureIntegration, getOrgIntegrations } from "../../../../lib/integrations.js";
 import { isOauthBackedProvider, requiresOrgOidcConfig } from "../../../../lib/integrationOauth.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(c) {
   return {
@@ -35,6 +36,7 @@ export async function GET(req) {
     const integrations = await getOrgIntegrations(orgId);
     return NextResponse.json({ integrations: integrations.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/integrations GET failed:", err);
     return NextResponse.json({ error: "Could not fetch integrations." }, { status: 500 });
   }
@@ -54,6 +56,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ connection: result.connection });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/integrations POST failed:", err);
     return NextResponse.json({ error: "Could not configure integration." }, { status: 500 });
   }

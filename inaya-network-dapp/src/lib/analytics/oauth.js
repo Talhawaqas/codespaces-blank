@@ -242,10 +242,11 @@ export async function sendEmailCode(rawEmail) {
 }
 export async function verifyEmailCode(rawEmail, code) {
   const email = normalizeEmail(rawEmail); const { pending } = await cols();
-  const row = await pending.findOne({ purpose: "pbi-email-code", email, usedAt: null });
-  if (!row || new Date(row.expiresAt).getTime() < Date.now() || row.attempts >= 5) fail(400, "invalid_grant", "The code has expired. Request a new one.");
-  if (row.tokenHash !== hashToken(`${email}:${String(code || "").trim()}`)) { await pending.updateOne({ _id: row._id }, { $inc: { attempts: 1 } }); fail(400, "invalid_grant", "That code is not right."); }
-  await pending.updateOne({ _id: row._id }, { $set: { usedAt: nowIso() } });
+  // counted before it is checked, so guesses sent at the same moment can't get past the five tries
+  const row = await pending.findOneAndUpdate({ purpose: "pbi-email-code", email, usedAt: null, attempts: { $lt: 5 }, expiresAt: { $gt: nowIso() } }, { $inc: { attempts: 1 } }, { returnDocument: "after" });
+  if (!row) fail(400, "invalid_grant", "The code has expired. Request a new one.");
+  if (row.tokenHash !== hashToken(`${email}:${String(code || "").trim()}`)) fail(400, "invalid_grant", "That code is not right.");
+  const used = await pending.updateOne({ _id: row._id, usedAt: null }, { $set: { usedAt: nowIso() } }); if (!used.modifiedCount) fail(400, "invalid_grant", "The code has expired. Request a new one.");
   const { isMfaEnrolled, issueMfaPendingToken } = await import("../mfa.js");
   if (await isMfaEnrolled(email)) return { mfaRequired: true, mfaPendingToken: await issueMfaPendingToken(email) };
   const { sessionToken } = await createSession(email);

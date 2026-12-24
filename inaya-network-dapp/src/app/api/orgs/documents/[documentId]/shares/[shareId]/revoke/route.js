@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../../lib/orgs.js";
 import { requireDocumentAccess, revokeDocumentShare } from "../../../../../../../../lib/document-permissions.js";
 import { logDocumentActivity } from "../../../../../../../../lib/document-workflow.js";
+import { badInput } from "../../../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -45,6 +46,7 @@ export async function POST(req, { params }) {
 
     return NextResponse.json({ revoked: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/documents/[documentId]/shares/[shareId]/revoke failed:", err);
     return NextResponse.json({ error: "Could not revoke the share." }, { status: 500 });
   }

@@ -12,6 +12,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { computeBusinessInsights } from "../../../../lib/business-insights.js";
 import { insightsToCsv } from "../../../../lib/insights-export.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -32,6 +33,7 @@ export async function GET(req) {
     }
     return NextResponse.json(insights);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err.message?.startsWith("Invalid date range")) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }

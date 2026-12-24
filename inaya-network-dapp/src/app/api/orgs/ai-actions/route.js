@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { listAiActionRequests } from "../../../../lib/ai-action-requests.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -33,6 +34,7 @@ export async function GET(req) {
       })),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ai-actions GET failed:", err);
     return NextResponse.json({ error: "Could not load AI action requests." }, { status: 500 });
   }

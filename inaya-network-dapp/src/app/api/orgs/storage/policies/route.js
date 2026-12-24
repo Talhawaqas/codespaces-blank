@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageStorage, canAccessStorage } from "../../../../../lib/orgs.js";
 import { createStoragePolicy, listStoragePolicies } from "../../../../../lib/storage-manager.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(p) {
   return {
@@ -34,6 +35,7 @@ export async function GET(req) {
     const policies = await listStoragePolicies(orgId);
     return NextResponse.json({ policies: policies.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/policies GET failed:", err);
     return NextResponse.json({ error: "Could not fetch storage policies." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ policyId: result.policyId.toString(), version: result.version });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/policies POST failed:", err);
     return NextResponse.json({ error: "Could not create the storage policy." }, { status: 500 });
   }

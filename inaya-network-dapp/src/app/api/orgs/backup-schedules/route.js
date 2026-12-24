@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createBackupSchedule, listBackupSchedules, getScheduleHealth } from "../../../../lib/cloudBackupScheduler.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(s) {
   return {
@@ -29,6 +30,7 @@ export async function GET(req) {
     const schedules = await listBackupSchedules(orgId);
     return NextResponse.json({ schedules: schedules.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/backup-schedules GET failed:", err);
     return NextResponse.json({ error: "Could not fetch backup schedules." }, { status: 500 });
   }
@@ -48,6 +50,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ schedule: serialize(result.schedule) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/backup-schedules POST failed:", err);
     return NextResponse.json({ error: "Could not create this backup schedule." }, { status: 500 });
   }

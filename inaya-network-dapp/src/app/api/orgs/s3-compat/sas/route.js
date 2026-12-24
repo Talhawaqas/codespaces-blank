@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageOrg } from "../../../../../lib/orgs.js";
 import { resolveS3Credential } from "../../../../../lib/s3-compat/credentials.js";
 import { signServiceSas, MAX_SAS_LIFETIME_MS } from "../../../../../lib/s3-compat/azureSas.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const BLOB_PERMISSIONS = new Set(["r", "a", "c", "w", "d"]);
 const CONTAINER_PERMISSIONS = new Set(["r", "a", "c", "w", "d", "l"]);
@@ -64,6 +65,7 @@ export async function POST(req) {
       note: "Works with AzCopy and Azure SDKs. The inaya-account parameter is required by this endpoint and must be kept in the URL.",
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/s3-compat/sas POST failed:", err);
     return NextResponse.json({ error: "Could not create the SAS URL." }, { status: 500 });
   }

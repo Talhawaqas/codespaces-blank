@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../../lib/orgs.js";
 import { computeSupplierScorecard } from "../../../../../../../lib/supplier-scorecard.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -23,6 +24,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/procurement/suppliers/[supplierId]/scorecard failed:", err);
     return NextResponse.json({ error: "Could not compute the supplier scorecard." }, { status: 500 });
   }

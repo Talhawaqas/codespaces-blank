@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { getPendingApprovalsTrend } from "../../../../lib/dashboard-trends.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -18,6 +19,7 @@ export async function GET(req) {
     const pendingApprovals = await getPendingApprovalsTrend(orgId);
     return NextResponse.json({ pendingApprovals });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/dashboard-trends GET failed:", err);
     return NextResponse.json({ error: "Could not fetch dashboard trends." }, { status: 500 });
   }

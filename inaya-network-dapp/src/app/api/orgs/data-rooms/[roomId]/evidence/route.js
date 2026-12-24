@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { exportDataRoomEvidence } from "../../../../../../lib/dataRoomEvidence.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -24,6 +25,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-rooms/[roomId]/evidence GET failed:", err);
     return NextResponse.json({ error: "Could not export evidence for this room." }, { status: 500 });
   }

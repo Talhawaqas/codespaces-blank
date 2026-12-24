@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { requireMembership } from "../../../../../../lib/orgs.js";
 import { markRead } from "../../../../../../lib/notifications.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -21,6 +22,7 @@ export async function POST(req, { params }) {
     await markRead({ scope: "org", orgId, email: auth.session.email, notificationId: params.id });
     return NextResponse.json({ ok: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/notifications/[id]/read failed:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

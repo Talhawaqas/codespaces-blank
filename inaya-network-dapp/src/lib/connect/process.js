@@ -67,8 +67,10 @@ async function tryCode(orgId, conv, text) {
   const m = /^\s*(\d{6})\s*$/.exec(text || ""); if (!m) return null;
   const c = await ccol(); const otp = await c.findOne({ orgId: oid(orgId), kind: K.otp, number: conv.number });
   if (!otp?.codeHash) return null;
-  if (otp.expiresAt < nowIso() || otp.attempts >= 5) { await c.deleteOne({ _id: otp._id }); await event({ orgId, type: "customer_verification", outcome: "expired_or_locked", contact: conv.number }); return { reply: "That code has expired. Ask your question again and we'll send a new one." }; }
-  if (otp.codeHash !== sha256(`${sid(orgId)}:${conv.number}:${m[1]}`)) { await c.updateOne({ _id: otp._id }, { $inc: { attempts: 1 } }); await event({ orgId, type: "customer_verification", outcome: "wrong_code", contact: conv.number }); return { reply: "That code isn't right. Please check the email and try again." }; }
+  // counted before it is checked, so several messages at the same moment can't get past the five tries
+  const tried = otp.expiresAt < nowIso() ? null : await c.findOneAndUpdate({ _id: otp._id, $or: [{ attempts: { $lt: 5 } }, { attempts: { $exists: false } }] }, { $inc: { attempts: 1 } });
+  if (!tried) { await c.deleteOne({ _id: otp._id }); await event({ orgId, type: "customer_verification", outcome: "expired_or_locked", contact: conv.number }); return { reply: "That code has expired. Ask your question again and we'll send a new one." }; }
+  if (otp.codeHash !== sha256(`${sid(orgId)}:${conv.number}:${m[1]}`)) { await event({ orgId, type: "customer_verification", outcome: "wrong_code", contact: conv.number }); return { reply: "That code isn't right. Please check the email and try again." }; }
   await c.deleteOne({ _id: otp._id });
   await c.updateOne({ _id: conv._id }, { $set: { verifiedContactId: otp.contactId, verifiedUntil: new Date(Date.now() + VERIFY_MIN * 60000).toISOString() } });
   await event({ orgId, type: "customer_verification", outcome: "verified", contact: conv.number });

@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getMigration, approveMigration, rejectMigration, executeMigration } from "../../../../../lib/migration.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(m) {
   return { id: m._id.toString(), recordType: m.recordType, source: m.source, destination: m.destination, status: m.status, recordsTotal: m.recordsTotal, failures: m.failures, reconciliation: m.reconciliation, plannedByEmail: m.plannedByEmail, approvedByEmail: m.approvedByEmail, completedAt: m.completedAt, createdAt: m.createdAt };
@@ -26,6 +27,7 @@ export async function GET(req, { params }) {
     if (!migration) return NextResponse.json({ error: "Migration run not found." }, { status: 404 });
     return NextResponse.json({ migration: serialize(migration) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/migrations/[migrationId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the migration run." }, { status: 500 });
   }
@@ -51,6 +53,7 @@ export async function PATCH(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ migration: serialize(result.migration) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/migrations/[migrationId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the migration run." }, { status: 500 });
   }

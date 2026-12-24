@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createThesis, updateThesisDraft, listTheses } from "../../../../../lib/investment-thesis.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(t) {
   return {
@@ -34,6 +35,7 @@ export async function GET(req) {
     const theses = await listTheses(orgId, { status: searchParams.get("status") || undefined, key: searchParams.get("key") || undefined });
     return NextResponse.json({ theses: theses.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/theses GET failed:", err);
     return NextResponse.json({ error: "Could not fetch theses." }, { status: 500 });
   }
@@ -56,6 +58,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ thesis: serialize(result.thesis) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/theses POST failed:", err);
     return NextResponse.json({ error: "Could not create thesis." }, { status: 500 });
   }
@@ -77,6 +80,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ thesis: serialize(result.thesis) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/financial/theses PATCH failed:", err);
     return NextResponse.json({ error: "Could not update thesis." }, { status: 500 });
   }

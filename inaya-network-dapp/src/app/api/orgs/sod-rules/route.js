@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { listSodRules, configureSodRule } from "../../../../lib/segregation-of-duties.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req) {
     const rules = await listSodRules(orgId);
     return NextResponse.json({ rules: rules.map((r) => ({ ruleType: r.ruleType, enabled: r.enabled, configuredAt: r.configuredAt || null })) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sod-rules GET failed:", err);
     return NextResponse.json({ error: "Could not fetch SoD rules." }, { status: 500 });
   }
@@ -37,6 +39,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/sod-rules PATCH failed:", err);
     return NextResponse.json({ error: "Could not configure SoD rule." }, { status: 500 });
   }

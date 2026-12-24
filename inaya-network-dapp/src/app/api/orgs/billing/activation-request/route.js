@@ -13,6 +13,7 @@ import { requestPkPlan, requestUsdPlan, cleanActivationContact, PAYMENT_METHODS 
 import { pricingRegion } from "../../../../../lib/pkPricing.js";
 import { currencyOfRegion } from "../../../../../lib/regionalPricing.js";
 import { fileActivationRequestsSoon } from "../../../../../lib/mailboxFiling.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const maxDuration = 60;
 
@@ -44,6 +45,7 @@ export async function POST(req) {
     after(() => fileActivationRequestsSoon().catch((err) => console.error("activation-request: filing failed:", err.message)));
     return NextResponse.json({ ...result, region });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/billing/activation-request failed:", err);
     return NextResponse.json({ error: "Could not record your request. Please try again." }, { status: 500 });
   }

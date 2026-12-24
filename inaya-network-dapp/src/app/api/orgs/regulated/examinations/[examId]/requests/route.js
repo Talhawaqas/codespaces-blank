@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAudit } from "../../../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../../../lib/industry-config.js";
 import { createEvidenceRequest, listExaminationRequests } from "../../../../../../../lib/regulatory-examination.js";
+import { badInput } from "../../../../../../../lib/badInput.js";
 
 function serialize(r) {
   return {
@@ -39,6 +40,7 @@ export async function GET(req, { params }) {
     });
     return NextResponse.json({ requests: requests.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations/[examId]/requests GET failed:", err);
     return NextResponse.json({ error: "Could not fetch requests." }, { status: 500 });
   }
@@ -63,6 +65,7 @@ export async function POST(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ request: serialize(result.request) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/regulated/examinations/[examId]/requests POST failed:", err);
     return NextResponse.json({ error: "Could not create evidence request." }, { status: 500 });
   }

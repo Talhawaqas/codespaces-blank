@@ -8,6 +8,7 @@ import { checkRateLimit } from "../../../../../lib/rateLimit.js";
 import { analyzeDocument } from "../../../../../lib/docIntelligence/analyze.js";
 import { MAX_DOC_BYTES } from "../../../../../lib/docIntelligence/common.js";
 import { requirePlanFeature } from "../../../../../lib/planGates.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -29,5 +30,5 @@ export async function POST(req) {
     const r = await analyzeDocument({ orgId, departmentId, analyzerId, filename: f.name, contentType: f.type || "application/octet-stream", buffer: Buffer.from(await f.arrayBuffer()), actor: auth.session.email });
     if (r.error) return NextResponse.json({ error: r.error, reasonCode: r.reasonCode }, { status: r.status || 400 });
     return NextResponse.json(r);
-  } catch (err) { console.error("doc-intelligence analyze failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("doc-intelligence analyze failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }

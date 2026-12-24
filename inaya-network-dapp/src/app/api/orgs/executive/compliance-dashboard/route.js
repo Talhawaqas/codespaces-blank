@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { getExecutiveComplianceDashboard } from "../../../../../lib/executive-compliance-dashboard.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -18,6 +19,7 @@ export async function GET(req) {
     const result = await getExecutiveComplianceDashboard(orgId);
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/executive/compliance-dashboard GET failed:", err);
     return NextResponse.json({ error: "Could not compute the compliance dashboard." }, { status: 500 });
   }

@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createBusinessEvent, listBusinessEvents } from "../../../../lib/businessEvents.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serializeEvent(e) {
   return {
@@ -34,6 +35,7 @@ export async function GET(req) {
     const events = await listBusinessEvents({ orgId, membership: auth.membership, status, subjectType });
     return NextResponse.json({ events: events.map(serializeEvent) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/business-events GET failed:", err);
     return NextResponse.json({ error: "Could not fetch business events." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req) {
 
     return NextResponse.json({ event: serializeEvent(result.event) }, { status: 201 });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/business-events POST failed:", err);
     return NextResponse.json({ error: "Could not create the business event." }, { status: 500 });
   }

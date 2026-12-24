@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { assignTraining, acknowledgeTraining, listTrainingFor, listAllTraining } from "../../../../lib/training.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(t) {
   return { id: t._id.toString(), policyKey: t.policyKey, title: t.title, memberEmail: t.memberEmail, dueDate: t.dueDate, acknowledgedAt: t.acknowledgedAt };
@@ -25,6 +26,7 @@ export async function GET(req) {
     const records = mine ? await listTrainingFor(orgId, auth.session.email) : await listAllTraining(orgId);
     return NextResponse.json({ training: records.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/training GET failed:", err);
     return NextResponse.json({ error: "Could not fetch training records." }, { status: 500 });
   }
@@ -43,6 +45,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ assigned: result.assigned.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/training POST failed:", err);
     return NextResponse.json({ error: "Could not assign training." }, { status: 500 });
   }
@@ -61,6 +64,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ training: serialize(result.training) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/training PATCH failed:", err);
     return NextResponse.json({ error: "Could not acknowledge training." }, { status: 500 });
   }

@@ -21,6 +21,7 @@
 import { NextResponse } from "next/server";
 import { consumeLoginToken } from "../../../../../lib/orgs.js";
 import { isMfaEnrolled, issueMfaPendingToken } from "../../../../../lib/mfa.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 // KNOWN GAP: inaya-mobile has no UI yet for the mfaRequired response shape
 // below — this route change is additive for the API, but a mobile member
@@ -57,6 +58,7 @@ export async function POST(req) {
 
     return NextResponse.json({ email: result.email, sessionToken: result.sessionToken });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/login/consume-token failed:", err);
     return NextResponse.json({ error: "Could not sign in. Please try again." }, { status: 500 });
   }

@@ -15,6 +15,7 @@ import { logOrgActivity } from "../../../../../lib/org-activity-log.js";
 import { validateRecurrence, recurrenceFieldsFor, setTaskDependencies, getTaskRelations } from "../../../../../lib/task-relations.js";
 import { notifyTaskAssigned } from "../../../../../lib/business-notify.js";
 import { canAccessRecord } from "../../../../../lib/record-grants.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 
@@ -68,6 +69,7 @@ export async function GET(req, { params }) {
 
     return NextResponse.json({ ...serializeTask(task), ...(await getTaskRelations(task)) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/tasks/[taskId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the task." }, { status: 500 });
   }
@@ -156,6 +158,7 @@ export async function PATCH(req, { params }) {
 
     return NextResponse.json(serializeTask(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/tasks/[taskId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the task." }, { status: 500 });
   }
@@ -201,6 +204,7 @@ export async function DELETE(req, { params }) {
 
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/tasks/[taskId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the task." }, { status: 500 });
   }

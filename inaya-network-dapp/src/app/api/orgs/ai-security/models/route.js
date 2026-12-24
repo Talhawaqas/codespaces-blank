@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAiSecurity } from "../../../../../lib/orgs.js";
 import { listApprovedModels } from "../../../../../lib/aiSecurity/modelRegistry.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req) {
     const models = await listApprovedModels();
     return NextResponse.json({ models });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ai-security/models GET failed:", err);
     return NextResponse.json({ error: "Could not fetch model registry." }, { status: 500 });
   }

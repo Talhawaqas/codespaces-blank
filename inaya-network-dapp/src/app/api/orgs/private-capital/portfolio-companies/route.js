@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinancialEntities } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createPortfolioCompany, updatePortfolioCompanyStatus, listPortfolioCompanies } from "../../../../../lib/portfolio-company.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(c) {
   return { id: c._id.toString(), fundId: c.fundId.toString(), name: c.name, dealId: c.dealId?.toString() || null, sector: c.sector, geography: c.geography, status: c.status };
@@ -30,6 +31,7 @@ export async function GET(req) {
     const companies = await listPortfolioCompanies(orgId, { fundId: searchParams.get("fundId") || undefined, status: searchParams.get("status") || undefined });
     return NextResponse.json({ portfolioCompanies: companies.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies GET failed:", err);
     return NextResponse.json({ error: "Could not fetch portfolio companies." }, { status: 500 });
   }
@@ -52,6 +54,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ portfolioCompany: serialize(result.portfolioCompany) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies POST failed:", err);
     return NextResponse.json({ error: "Could not create portfolio company." }, { status: 500 });
   }
@@ -73,6 +76,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ portfolioCompany: serialize(result.portfolioCompany) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/private-capital/portfolio-companies PATCH failed:", err);
     return NextResponse.json({ error: "Could not update portfolio company." }, { status: 500 });
   }

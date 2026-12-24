@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessHR, isDepartmentManager, isSelfEmployeeRecord, normalizeEmail, toObjectId } from "../../../../../../lib/orgs.js";
 import { setEmployeeManager } from "../../../../../../lib/hr-structure.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 function serializeEmployee(e) {
   return {
@@ -46,6 +47,7 @@ export async function GET(req, { params }) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeEmployee(result.employee));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId] GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the employee." }, { status: 500 });
   }
@@ -85,6 +87,7 @@ export async function PATCH(req, { params }) {
     const updated = await result.employees.findOne({ _id: result.employee._id });
     return NextResponse.json(serializeEmployee(updated));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId] PATCH failed:", err);
     return NextResponse.json({ error: "Could not update the employee." }, { status: 500 });
   }
@@ -103,6 +106,7 @@ export async function DELETE(req, { params }) {
     await result.employees.updateOne({ _id: result.employee._id }, { $set: { deletedAt: new Date().toISOString() } });
     return NextResponse.json({ deleted: true });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/hr/employees/[employeeId] DELETE failed:", err);
     return NextResponse.json({ error: "Could not delete the employee." }, { status: 500 });
   }

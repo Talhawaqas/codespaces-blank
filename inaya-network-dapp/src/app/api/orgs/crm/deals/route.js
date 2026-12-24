@@ -15,6 +15,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepart
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { DEAL_STAGES } from "../../../../../lib/deal-workflow.js";
 import { filterVisibleRecords } from "../../../../../lib/record-grants.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serializeDeal(d) {
   return {
@@ -65,6 +66,7 @@ export async function GET(req) {
 
     return NextResponse.json({ deals: list.map(serializeDeal) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/deals GET failed:", err);
     return NextResponse.json({ error: "Could not fetch deals." }, { status: 500 });
   }
@@ -116,6 +118,7 @@ export async function POST(req) {
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
     }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/deals POST failed:", err);
     return NextResponse.json({ error: "Could not create the deal." }, { status: 500 });
   }

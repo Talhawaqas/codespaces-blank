@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canManageAiSecurity } from "../../../../../lib/orgs.js";
 import { analyzeOrg } from "../../../../../lib/aiSecurity/anomaly.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -20,6 +21,7 @@ export async function GET(req) {
     const windowMinutes = Number.isFinite(requested) && requested >= 5 && requested <= 24 * 60 ? requested : 60;
     return NextResponse.json(await analyzeOrg({ orgId, windowMinutes }));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ai-security/anomalies GET failed:", err);
     return NextResponse.json({ error: "Could not analyze AI security events." }, { status: 500 });
   }

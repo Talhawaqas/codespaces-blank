@@ -1202,13 +1202,10 @@ export async function consumeLoginToken(token) {
   await ensureOrgIndexes();
   const { magicLinks, orgMembers } = await getOrgCollections();
 
-  const link = await magicLinks.findOne({ tokenHash: hashToken(token) });
-  if (!link || link.usedAt || new Date(link.expiresAt).getTime() < Date.now()) {
-    return { error: "invalid_or_expired", status: 400 };
-  }
-
+  // Claimed in one step, so a link opened twice at the same moment still gives one sign-in.
   const now = new Date().toISOString();
-  await magicLinks.updateOne({ _id: link._id }, { $set: { usedAt: now } });
+  const link = await magicLinks.findOneAndUpdate({ tokenHash: hashToken(String(token)), usedAt: null, expiresAt: { $gt: now } }, { $set: { usedAt: now } });
+  if (!link) return { error: "invalid_or_expired", status: 400 };
 
   if (link.purpose === "invite" && link.orgId) {
     await orgMembers.updateOne(

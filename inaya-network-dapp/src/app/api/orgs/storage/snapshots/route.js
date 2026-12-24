@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { createSnapshot, listSnapshots } from "../../../../../lib/storageSnapshots.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -19,6 +20,7 @@ export async function GET(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/snapshots GET failed:", err);
     return NextResponse.json({ error: "Could not list snapshots." }, { status: 500 });
   }
@@ -38,6 +40,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ snapshot: { ...result.snapshot, _id: result.snapshot._id.toString() } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/storage/snapshots POST failed:", err);
     return NextResponse.json({ error: "Could not create snapshot." }, { status: 500 });
   }

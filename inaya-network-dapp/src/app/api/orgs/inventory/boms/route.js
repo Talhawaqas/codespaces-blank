@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { saveBom, serializeBom } from "../../../../../lib/production.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 async function productNames(products, org, ids) {
   return new Map((await products.find({ orgId: org, _id: { $in: ids } }, { projection: { name: 1 } }).toArray()).map((p) => [p._id.toString(), p.name]));
@@ -25,6 +26,7 @@ export async function GET(req) {
     const names = await productNames(products, org, list.flatMap((b) => [b.productId, ...b.components.map((c) => c.productId)]));
     return NextResponse.json({ boms: list.map((b) => serializeBom(b, names)) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/boms GET failed:", err);
     return NextResponse.json({ error: "Could not fetch bills of materials." }, { status: 500 });
   }
@@ -44,6 +46,7 @@ export async function POST(req) {
     const names = await productNames(products, org, [result.bom.productId, ...result.bom.components.map((c) => c.productId)]);
     return NextResponse.json(serializeBom(result.bom, names));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/boms POST failed:", err);
     return NextResponse.json({ error: "Could not save the bill of materials." }, { status: 500 });
   }

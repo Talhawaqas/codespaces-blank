@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { normalizeLotNumber, daysUntilExpiry, fefoSort } from "../../../../../lib/inventory-lots.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -81,6 +82,7 @@ export async function GET(req) {
     const lots = await stockLots.find({ orgId: orgObjectId, productId: { $in: productIds }, quantity: { $gt: 0 }, expiryDate: { $ne: null, $lte: cutoff } }).toArray();
     return NextResponse.json({ expiringWithinDays: days, lots: fefoSort(lots).map(lotView) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/lots GET failed:", err);
     return NextResponse.json({ error: "Could not load batches." }, { status: 500 });
   }

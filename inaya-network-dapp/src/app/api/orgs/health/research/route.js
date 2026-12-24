@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { createResearchDataset, listDatasetVersions } from "../../../../../lib/health-research.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 function serialize(d) {
   return { id: d._id.toString(), name: d.name, version: d.version, deidentificationMethodology: d.deidentificationMethodology, sourceRecordCount: d.sourceRecordCount, createdAt: d.createdAt };
@@ -28,6 +29,7 @@ export async function GET(req) {
     const versions = await listDatasetVersions(orgId, name);
     return NextResponse.json({ versions: versions.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/research GET failed:", err);
     return NextResponse.json({ error: "Could not fetch dataset versions." }, { status: 500 });
   }
@@ -49,6 +51,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ dataset: serialize(result.dataset) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/health/research POST failed:", err);
     return NextResponse.json({ error: "Could not create research dataset." }, { status: 500 });
   }

@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { createRisk, updateRiskStatus, listRisks } from "../../../../lib/risk-register.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(r) {
   return { id: r._id.toString(), category: r.category, severity: r.severity, status: r.status, reviewDate: r.reviewDate, mitigation: r.mitigation };
@@ -25,6 +26,7 @@ export async function GET(req) {
     const risks = await listRisks(orgId, { status });
     return NextResponse.json({ risks: risks.map(serialize) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/risk-register GET failed:", err);
     return NextResponse.json({ error: "Could not fetch risk register." }, { status: 500 });
   }
@@ -43,6 +45,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ risk: serialize(result.risk) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/risk-register POST failed:", err);
     return NextResponse.json({ error: "Could not add risk entry." }, { status: 500 });
   }
@@ -61,6 +64,7 @@ export async function PATCH(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ risk: serialize(result.risk) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/risk-register PATCH failed:", err);
     return NextResponse.json({ error: "Could not update risk entry." }, { status: 500 });
   }

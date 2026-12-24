@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { getDataResidencyPolicy, upsertDataResidencyPolicy } from "../../../../lib/data-residency.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 function serialize(p) {
   if (!p) return null;
@@ -34,6 +35,7 @@ export async function GET(req) {
     const policy = await getDataResidencyPolicy(orgId);
     return NextResponse.json({ policy: serialize(policy) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-residency-policy GET failed:", err);
     return NextResponse.json({ error: "Could not fetch data residency policy." }, { status: 500 });
   }
@@ -53,6 +55,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json({ policy: serialize(result.policy) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/data-residency-policy POST failed:", err);
     return NextResponse.json({ error: "Could not update data residency policy." }, { status: 500 });
   }

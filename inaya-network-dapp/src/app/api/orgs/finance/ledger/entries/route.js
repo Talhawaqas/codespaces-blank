@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { syncLedger, listEntries, postEntry } from "../../../../../../lib/ledger.js";
 import { ledgerAuth, serializeEntry } from "../_lib.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -16,6 +17,7 @@ export async function GET(req) {
     const entries = await listEntries(orgId, { from: searchParams.get("from"), to: searchParams.get("to"), limit: Number(searchParams.get("limit")) || 200 });
     return NextResponse.json({ entries: entries.map(serializeEntry), sync });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("ledger/entries GET failed:", err);
     return NextResponse.json({ error: "Could not load journal entries." }, { status: 500 });
   }
@@ -30,6 +32,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeEntry(result.entry));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("ledger/entries POST failed:", err);
     return NextResponse.json({ error: "Could not post the journal entry." }, { status: 500 });
   }

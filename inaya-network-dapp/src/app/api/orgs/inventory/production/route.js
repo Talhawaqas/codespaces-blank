@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../lib/orgs.js";
 import { createProductionOrder, serializeProductionOrder, materialsPlan, draftShortageRequests, productionNames as names, PRODUCTION_STATES } from "../../../../../lib/production.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -28,6 +29,7 @@ export async function GET(req) {
     const n = await names(orgId, orders);
     return NextResponse.json({ orders: orders.map((o) => serializeProductionOrder(o, n)), plan: await materialsPlan({ orgId, membership: auth.membership }) });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/production GET failed:", err);
     return NextResponse.json({ error: "Could not fetch production orders." }, { status: 500 });
   }
@@ -47,6 +49,7 @@ export async function POST(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(serializeProductionOrder(result.order, await names(body.orgId, [result.order])));
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/production POST failed:", err);
     return NextResponse.json({ error: "Could not create the production order." }, { status: 500 });
   }

@@ -38,6 +38,8 @@ import * as PU from "../../../../../lib/stock-control/purchasing.js";
 import * as RP from "../../../../../lib/stock-control/replenish.js";
 import * as Q from "../../../../../lib/stock-control/quality.js";
 import { promise } from "../../../../../lib/stock-control/atp.js";
+import { worksWithStock, seesStockValue, branchRows, stockProductGate, NO_STOCK, NO_VALUE } from "../../../../../lib/stock-control/access.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -57,6 +59,7 @@ export async function GET(req, { params }) {
   try {
     const qs = new URL(req.url).searchParams; const orgId = qs.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const base = { orgId, membership: c.membership };
+    if (path !== "quality/me" && !worksWithStock(c.membership)) return out(NO_STOCK);
     if (path === "availability") return out(await availability({ orgId, membership: c.membership, warehouseId: qs.get("warehouseId"), productIds: qs.get("productId") ? [qs.get("productId")] : null }));
     if (seg[0] === "quality") {
       const f = (k) => qs.get(k) || null;
@@ -77,11 +80,11 @@ export async function GET(req, { params }) {
     if (path === "settings") return json({ settings: await PU.getStockSettings(orgId) });
     if (path === "supplier-items") return json(await PU.listSupplierItems({ orgId, supplierId: qs.get("supplierId"), productId: qs.get("productId") }));
     if (path === "supplier-returns") return json(await PU.listSupplierReturns({ orgId, supplierId: qs.get("supplierId") }));
-    if (path === "replenishment") return json(await RP.recommendations({ orgId, windowDays: qs.get("windowDays"), warehouseId: qs.get("warehouseId"), record: true }));
+    if (path === "replenishment") { const r = await RP.recommendations({ orgId, windowDays: qs.get("windowDays"), warehouseId: qs.get("warehouseId"), record: true }); return json({ ...r, rows: branchRows(c.membership, r.rows || []) }); }
     if (path === "replenishment/accuracy") return json(await RP.forecastAccuracy({ orgId }));
-    if (path === "valuation") return json(await RP.valuation({ orgId }));
+    if (path === "valuation") { if (!seesStockValue(c.membership)) return out(NO_VALUE); return json(await RP.valuation({ orgId })); }
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error("orgs/stock GET failed:", path, err?.message); return json({ error: "Could not load stock data." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/stock GET failed:", path, err?.message); return json({ error: "Could not load stock data." }, 500); }
 }
 
 async function write(req, params, method) {
@@ -90,6 +93,7 @@ async function write(req, params, method) {
     let body = {}; try { body = await req.json(); } catch { body = {}; }
     const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const base = { orgId, membership: c.membership, actorEmail: c.actorEmail };
+    if (!worksWithStock(c.membership)) return out(NO_STOCK);
     if (method === "POST" && path === "transfers") return out(await TR.createTransfer({ ...base, input: body }));
     if (method === "POST" && seg[0] === "transfers" && seg[1] && seg[2]) return out(await TR.transitionTransfer({ ...base, transferId: seg[1], action: seg[2], input: body }));
     if (method === "POST" && path === "counts") return out(await CT.createCount({ ...base, input: body }));
@@ -118,10 +122,11 @@ async function write(req, params, method) {
       if (method === "POST" && seg[1] === "movements" && seg[2] && seg[3] === "reverse") return out(await Q.reverseStatusMovement({ ...base, movementId: seg[2], reason: body.reason }));
       if (method === "POST" && path === "quality/dispose") return out(await Q.disposeHeld({ ...base, input: body }));
     }
+    if (method === "POST" && ["replenishment/override", "replenishment/request"].includes(path)) { const g = await stockProductGate({ ...base, productId: body.productId, warehouseId: body.warehouseId }); if (g) return out(g); }
     if (method === "POST" && path === "replenishment/override") return out(await RP.overrideRecommendation({ ...base, input: body }));
     if (method === "POST" && path === "replenishment/request") return out(await RP.requestFromRecommendation({ ...base, input: body }));
     return json({ error: "Not found." }, 404);
-  } catch (err) { console.error(`orgs/stock ${method} failed:`, path, err?.message); return json({ error: "Could not save." }, 500); }
+  } catch (err) { const bad = badInput(err); if (bad) return bad; console.error(`orgs/stock ${method} failed:`, path, err?.message); return json({ error: "Could not save." }, 500); }
 }
 export const POST = (req, a) => write(req, a.params, "POST");
 export const PUT = (req, a) => write(req, a.params, "PUT");

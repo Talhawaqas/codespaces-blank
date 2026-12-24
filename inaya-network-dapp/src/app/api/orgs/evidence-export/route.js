@@ -10,6 +10,7 @@ import { ensureOrgIndexes, requireMembership, toObjectId } from "../../../../lib
 import { buildEvidencePackage } from "../../../../lib/evidenceExporter.js";
 import { renderEvidencePdf } from "../../../../lib/evidencePdf.js";
 import { logOrgActivity } from "../../../../lib/org-activity-log.js";
+import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -55,6 +56,7 @@ export async function GET(req) {
 
     return NextResponse.json(pkg);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     if (err.message === "Organization not found.") return NextResponse.json({ error: err.message }, { status: 404 });
     console.error("orgs/evidence-export GET failed:", err);
     return NextResponse.json({ error: "Could not generate the evidence export." }, { status: 500 });

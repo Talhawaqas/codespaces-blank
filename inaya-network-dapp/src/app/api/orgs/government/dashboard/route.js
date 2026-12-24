@@ -6,6 +6,7 @@ import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js"
 import { requireVertical } from "../../../../../lib/industry-config.js";
 import { canAccessGovernment } from "../../../../../lib/orgGates.js";
 import { getGovernmentDashboard } from "../../../../../lib/government-dashboard.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
     const dashboard = await getGovernmentDashboard(orgId);
     return NextResponse.json(dashboard);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/government/dashboard GET failed:", err);
     return NextResponse.json({ error: "Could not fetch the dashboard." }, { status: 500 });
   }

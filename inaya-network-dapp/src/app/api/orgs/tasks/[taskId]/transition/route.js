@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../../lib/orgs.js";
 import { transitionTask } from "../../../../../../lib/task-workflow.js";
 import { notifyTaskAssigned } from "../../../../../../lib/business-notify.js";
+import { badInput } from "../../../../../../lib/badInput.js";
 
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -48,6 +49,7 @@ export async function POST(req, { params }) {
       ...(result.nextTask ? { nextTaskId: result.nextTask._id.toString(), nextDueDate: result.nextTask.dueDate || null } : {}),
     });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/tasks/[taskId]/transition failed:", err);
     return NextResponse.json({ error: "Could not update the task's status." }, { status: 500 });
   }

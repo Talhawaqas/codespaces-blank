@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessAiSecurity } from "../../../../../lib/orgs.js";
 import { getOrgAiPolicy, setOrgAiPolicy, listOrgAiPolicyVersions, KNOWN_PROVIDERS, POLICY_LIMITS } from "../../../../../lib/aiSecurity/orgPolicy.js";
+import { badInput } from "../../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req) {
     const policy = await getOrgAiPolicy(orgId);
     return NextResponse.json({ policy, options: { providers: KNOWN_PROVIDERS, limits: POLICY_LIMITS } });
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ai-security/policy GET failed:", err);
     return NextResponse.json({ error: "Could not fetch AI security policy." }, { status: 500 });
   }
@@ -44,6 +46,7 @@ export async function PUT(req) {
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
     return NextResponse.json(result);
   } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
     console.error("orgs/ai-security/policy PUT failed:", err);
     return NextResponse.json({ error: "Could not update AI security policy." }, { status: 500 });
   }
