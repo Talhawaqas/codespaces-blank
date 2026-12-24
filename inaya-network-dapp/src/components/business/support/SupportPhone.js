@@ -21,7 +21,7 @@ export default function SupportPhone({ compact = false, className = "" }) {
   const open = now ? isPhoneOpen(now) : null;
   const next = now && !open ? nextPhoneWindow(now) : null;
   const link = <a href={cfg.tel} className="font-semibold text-[var(--inaya-accent)] hover:underline" aria-label={`Call ${cfg.label} on ${cfg.display}`}>{cfg.display}</a>;
-  if (compact) return <span className={className}>US phone support: {link} (Mon to Sat, 9 AM to 12 PM ET)</span>;
+  if (compact) return <span className={className}>US phone support: {link} (Mon to Sat, 8 AM to 8 PM ET)</span>;
   return (
     <div className={`rounded-lg border border-white/10 p-3 text-sm ${className}`} role="group" aria-label="Phone support">
       <p className="text-xs font-bold uppercase tracking-wider text-[var(--inaya-text-muted)]">{cfg.label}</p>

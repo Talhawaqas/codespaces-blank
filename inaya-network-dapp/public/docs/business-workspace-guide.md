@@ -679,7 +679,7 @@ Open Admin > My account > Customization Studio. Set your logo, colours, fonts, t
 
 Open Help and press +. Add a screenshot or a short video (MP4, MOV or WebM, up to 60 seconds). You can cover parts of a screenshot first. Don't record passwords or codes. Tick the box only if you want the support assistant to read it.
 
-Phone support (US): customers in the United States can call the number shown in Help & Support, Monday to Saturday, 9:00 AM to 12:00 PM New York time.
+Phone support (US): customers in the United States can call the number shown in Help & Support, Monday to Saturday, 8:00 AM to 8:00 PM New York time.
 
 Is everything working? See inayanetwork.com/status. Your company's records are backed up every day, with a second encrypted copy kept for 14 days.
 

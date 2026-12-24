@@ -42,7 +42,7 @@ Packages are requested from inside Business OS ("Request activation") and paid a
 - Owners and admins can download all of the company's records and documents as one ZIP file from Settings, then Billing.
 - Company records are backed up every day, encrypted, with a second encrypted copy kept for 14 days (December 2026).
 - See whether everything is working at [inayanetwork.com/status](/status): five areas, measured every minute.
-- US customers can call support on the number shown in Help & Support, Monday to Saturday, 9:00 AM to 12:00 PM New York time.
+- US customers can call support on the number shown in Help & Support, Monday to Saturday, 8:00 AM to 8:00 PM New York time.
 - Bring in products, customers, suppliers, opening stock, employees and opening balances from a CSV or Excel file: Admin, then Company setup, then Import data. A checklist at the top of Settings ticks itself as you add real data.
 - A deleted document can be restored for 30 days; after that its stored bytes are removed for good, unless it is under a legal hold or retention date or another document still uses them (December 2026).
 - Use it in a web browser, in the desktop app for Windows, Mac (Apple Silicon and Intel) or Linux, or on Android. Download the desktop apps at [inayanetwork.com/download](/download). Step-by-step pictures: the [Business OS User Guide (PDF)](/docs/inaya-business-os-user-guide.pdf).
