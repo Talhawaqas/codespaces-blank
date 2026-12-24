@@ -19,6 +19,7 @@ async function api(path, options) {
 const box = "border border-slate-200 rounded-xl p-4 bg-white space-y-3";
 const btn = "px-3 py-2 rounded-lg bg-slate-900 text-white text-sm disabled:opacity-50";
 const input = "border border-slate-300 rounded-lg px-3 py-2 text-sm";
+const size = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.ceil(n / 1024 ** 2)} MB`);
 const fmt = (d) => (d ? new Date(d).toLocaleDateString() : "");
 
 export default function InayaCodeView({ orgId }) {
@@ -75,6 +76,13 @@ export default function InayaCodeView({ orgId }) {
 
       <section className={box}>
         <h2 className="font-semibold">Repositories ({status.repos.length}/{status.maxRepos})</h2>
+        {status.storage && (
+          <div className="text-sm text-slate-600">
+            <p>Encrypted storage: {size(status.storage.usedBytes)} of {size(status.storage.limitBytes)} used</p>
+            <progress className="w-full h-2" aria-label="Code storage used" value={Math.min(status.storage.usedBytes, status.storage.limitBytes)} max={status.storage.limitBytes} />
+            {status.storage.usedBytes >= status.storage.limitBytes * 0.9 && <p className="text-amber-700">Your code storage is almost full. New uploads stop when it is full; you can always read your code.</p>}
+          </div>
+        )}
         {status.repos.length === 0 && <p className="text-sm text-slate-500">No repositories yet.</p>}
         <ul className="divide-y divide-slate-100">
           {status.repos.map((r) => (
@@ -83,6 +91,7 @@ export default function InayaCodeView({ orgId }) {
                 <p className="font-medium">{r.name} {r.archived && <span className="text-xs text-amber-700">(archived, read-only)</span>}</p>
                 {r.description && <p className="text-xs text-slate-500">{r.description}</p>}
                 <code className="text-xs break-all text-slate-600">{r.cloneUrl}</code>
+                {r.savedAt && <p className="text-xs text-slate-500">Encrypted copy saved {new Date(r.savedAt).toLocaleString()}{r.resting ? ". Not in use now; it opens by itself when you use it." : ""}</p>}
               </div>
               {status.canManage && (
                 <button className="text-sm underline" disabled={busy} onClick={() => run(async () => { await api(`/api/orgs/code/repos/${encodeURIComponent(r.name)}`, { method: "PATCH", body: JSON.stringify({ orgId, archived: !r.archived }) }); await load(); })}>

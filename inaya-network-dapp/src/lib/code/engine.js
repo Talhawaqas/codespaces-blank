@@ -7,6 +7,7 @@
 // Configuration (all server-side; nothing here reaches the browser):
 //   INAYA_CODE_URL          the engine's HTTPS base URL, e.g. https://code.example.com (no trailing slash needed)
 //   INAYA_CODE_ADMIN_TOKEN  an engine site-admin token (secret)
+//   INAYA_CODE_GATEWAY_KEY  optional: reads storage use from the gateway in front of the engine (gateway.js; secret)
 //   INAYA_CODE_SLUG_KEY     HMAC key for opaque tenant/user names (secret; L3 of the Phase 0 limitations)
 // Missing configuration means "not configured": every route answers 503 and nothing is attempted.
 //
@@ -20,7 +21,8 @@ export function engineConfig(env = process.env) {
   const token = String(env.INAYA_CODE_ADMIN_TOKEN || "").trim();
   const slugKey = String(env.INAYA_CODE_SLUG_KEY || "").trim();
   if (!url || !token || !slugKey) return null;
-  return { url, token, slugKey };
+  const gatewayKey = String(env.INAYA_CODE_GATEWAY_KEY || "").trim();
+  return { url, token, slugKey, ...(gatewayKey ? { gatewayKey } : {}) };
 }
 
 /** Opaque, stable engine names. The engine never sees company names, member e-mails or Inaya ids. */
@@ -135,6 +137,22 @@ export function createEngine(cfg, { fetchImpl = globalThis.fetch } = {}) {
       return withEphemeralPassword(username, async (auth) => {
         await call("DELETE", `/users/${username}/tokens/${engineTokenId}`, undefined, { auth, allow404: true });
       });
+    },
+
+    /** Storage use and which repositories are resting in reserve storage; null when there is no gateway or no answer. */
+    async storage(slug) {
+      if (!cfg.gatewayKey) return null;
+      try {
+        const res = await fetchImpl(`${cfg.url}/_inaya/tenants/${slug}`, { headers: { "x-inaya-key": cfg.gatewayKey }, signal: AbortSignal.timeout(8000) });
+        return res.ok ? await res.json() : null;
+      } catch (e) { console.error("inaya-code storage status failed:", e.message); return null; }
+    },
+    /** Sets a company's code storage, e.g. from its plan or its Corporate Reserve allocation. */
+    async setStorageLimit(slug, limitBytes) {
+      if (!cfg.gatewayKey) throw new EngineError(503, "storage is not configured");
+      const res = await fetchImpl(`${cfg.url}/_inaya/tenants/${slug}`, { method: "PUT", headers: { "x-inaya-key": cfg.gatewayKey, "Content-Type": "application/json" }, body: JSON.stringify({ limitBytes }) });
+      if (!res.ok) throw new EngineError(res.status, "storage limit was not saved");
+      return res.json();
     },
 
     cloneUrl(slug, repo) { return `${cfg.url}/${slug}/${repo}.git`; },
