@@ -32,7 +32,7 @@ export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { resourceId } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId, action, newCapacityGB } = body;
     if (!orgId || !action) return NextResponse.json({ error: "orgId and action are required." }, { status: 400 });
 
@@ -55,7 +55,7 @@ export async function DELETE(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { resourceId } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 

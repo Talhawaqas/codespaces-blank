@@ -61,7 +61,7 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
-    const body = await req.json().catch(() => ({})); const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
+    const body = (await req.json().catch(() => ({}))) ?? {}; const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const b = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (path === "time/punch") return out(await T.punch({ ...b, type: body.type, locationId: body.locationId, idempotencyKey: body.idempotencyKey, note: body.note, device: (req.headers.get("user-agent") || "").split(")")[0].slice(0, 120) }));
     if (path === "time/corrections") return out(await T.requestCorrection({ ...b, input: body }));
@@ -93,7 +93,7 @@ export async function POST(req, { params }) {
 export async function PUT(req, { params }) {
   params = await params; const path = (params.path || []).join("/");
   try {
-    const body = await req.json().catch(() => ({})); const orgId = body.orgId; const c = await ctx(req, orgId); if (c.error) return c.error;
+    const body = (await req.json().catch(() => ({}))) ?? {}; const orgId = body.orgId; const c = await ctx(req, orgId); if (c.error) return c.error;
     const b = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (path === "users") return out(await S.updateUser({ ...b, email: body.email, input: body }));
     if (path === "time/settings") return out(await T.setTimeSettings({ ...b, input: body }));

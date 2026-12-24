@@ -49,7 +49,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, name } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!name) return NextResponse.json({ error: "name is required." }, { status: 400 });

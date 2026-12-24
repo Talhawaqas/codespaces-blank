@@ -28,7 +28,7 @@ export async function GET(req) {
 
 export async function PUT(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, items } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes();

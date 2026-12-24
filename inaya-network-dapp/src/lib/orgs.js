@@ -1191,6 +1191,17 @@ export async function createSession(email) {
   return { email, sessionToken };
 }
 
+/** The package's user limit, checked when somebody joins. Inviting checks it too, but open invitations don't count there, so ten
+ *  invitations sent on a five-user package all used to get in. The earliest to join keep their places; a later one goes back to
+ *  "invited". Exact when several people join at the same moment. */
+export async function keepSeat(orgId, email) {
+  const { orgs, orgMembers } = await getOrgCollections(); const id = toObjectId(orgId);
+  const { getOrgPlan } = await import("./orgPlans.js"); const { maxUsers } = getOrgPlan(await orgs.findOne({ _id: id })); if (!Number.isFinite(maxUsers)) return true;
+  const inside = await orgMembers.find({ orgId: id, status: "active" }, { projection: { email: 1 } }).sort({ joinedAt: 1, _id: 1 }).limit(maxUsers).toArray();
+  if (inside.some((m) => m.email === email)) return true;
+  await orgMembers.updateOne({ orgId: id, email, status: "active" }, { $set: { status: "invited" }, $unset: { joinedAt: "" } }); return false;
+}
+
 /** Validates and consumes a magic-link token (shared by the web GET redirect route and
  *  the mobile POST JSON route) — marks it used, flips an invite's membership to active,
  *  and issues a fresh session via createSession(). Returns { error, status } or
@@ -1208,10 +1219,12 @@ export async function consumeLoginToken(token) {
   if (!link) return { error: "invalid_or_expired", status: 400 };
 
   if (link.purpose === "invite" && link.orgId) {
-    await orgMembers.updateOne(
-      { orgId: link.orgId, email: link.email },
-      { $set: { status: "active", joinedAt: now } }
-    );
+    // Only an open invitation becomes a membership: a link kept from before never brings back someone whose access was removed.
+    const joined = await orgMembers.updateOne({ orgId: link.orgId, email: link.email, status: { $in: ["invited", "pending"] } }, { $set: { status: "active", joinedAt: now } });
+    if (joined.modifiedCount && !(await keepSeat(link.orgId, link.email))) {
+      await magicLinks.updateOne({ _id: link._id }, { $set: { usedAt: null } }); // the same link works once a place is free
+      return { error: "team_full", status: 403 };
+    }
   }
 
   const session = await createSession(link.email);

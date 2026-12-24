@@ -17,7 +17,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { token } = await params; await ensureOrgIndexes();
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const deviceId = typeof body.deviceId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(body.deviceId) ? body.deviceId : null;
     return json(await openShare({ token, password: body.password, email: body.email, code: body.code, ip: getClientIp(req), deviceId, userAgent: req.headers.get("user-agent") }));
   } catch (err) { return fail(err); }

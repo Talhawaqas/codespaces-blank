@@ -15,13 +15,14 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } fr
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { computePoTotals } from "../../../../../lib/purchase-order-totals.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { csvSafe } from "../../../../../lib/csv.js";
 
 const REPORT_TYPES = ["open-pos", "closed-pos", "po-by-vendor", "po-by-department", "ar-payment-history"];
 const OPEN_STATUSES = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "ORDERED", "PARTIALLY_RECEIVED"];
 const CLOSED_STATUSES = ["RECEIVED", "REJECTED", "CANCELLED"];
 
 function csvEscape(value) {
-  const str = String(value ?? "");
+  const str = csvSafe(value);
   return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 function toCsv(rows, columns) {

@@ -14,7 +14,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { /* empty */ }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { /* empty */ }
     const g = await codeGate(req, body.orgId); if (g.response) return g.response;
     if (body.action !== "enable") return json({ error: "Unknown action." }, 400);
     return fromResult(await enableCode({ orgId: body.orgId, membership: g.membership, actorEmail: g.email }));

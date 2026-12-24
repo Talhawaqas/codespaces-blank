@@ -23,7 +23,7 @@ async function handle(req, ctx) {
     if (method === "GET" && !a) { const l = await limited("book:page", ip, 300, 3600000); if (l) return l; return out(await B.publicPage(slug)); }
     if (method === "GET" && a === "slots") { const l = await limited("book:slots", ip, 600, 3600000); if (l) return l; return out(await B.publicSlots(slug, { typeId: q.typeId, from: q.from, to: q.to, staffKey: q.staffKey })); }
     if (method !== "POST") return json({ error: "Not found." }, 404);
-    let body = {}; try { body = await req.json(); } catch { return json({ error: "Body must be JSON." }, 400); }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { return json({ error: "Body must be JSON." }, 400); }
     if (body.website) return json({ ok: true }); // honeypot: silently drop bots
     if (a === "start") return out(await B.publicStart(slug));
     if (a === "book") {

@@ -26,7 +26,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { contactId } = await params;
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     if (!["NOTE", "CALL"].includes(body.type)) return NextResponse.json({ error: "type must be NOTE or CALL here." }, { status: 400 });
     const loaded = await loadContact(req, body.orgId, contactId);
     if (loaded.error) return NextResponse.json({ error: loaded.error }, { status: loaded.status });

@@ -107,6 +107,15 @@ test("end-to-end: wallet-signature signing completes a request and verification 
   assert.equal(verification.hashMatches, true);
 });
 
+test("eight people signing at the same moment: every signature is kept and the request completes", async () => {
+  const fx = await makeOrgWithDocument("crowd"); const wallets = Array.from({ length: 8 }, () => ethers.Wallet.createRandom());
+  const { requestId } = await createSigningRequest({ orgId: fx.orgId, documentId: fx.doc._id, signers: wallets.map((w) => ({ wallet: w.address.toLowerCase(), role: "required" })), membership: fx.owner, actorEmail: fx.ownerEmail }); await sendSigningRequest({ orgId: fx.orgId, requestId, actorEmail: fx.ownerEmail });
+  const proofs = await Promise.all(wallets.map((w) => signWith(w, { requestId, documentHash: fx.doc.fileHash })));
+  const rs = await Promise.all(wallets.map((w, i) => recordSignature({ orgId: fx.orgId, requestId, signerIdentity: { wallet: w.address.toLowerCase() }, method: "wallet", proof: proofs[i], actorEmail: w.address.toLowerCase() })));
+  const { signingRequests } = await getOrgCollections(); const r = await signingRequests.findOne({ orgId: fx.orgId, documentId: fx.doc._id }); const kept = r.signers.filter((s) => s.status === "SIGNED").length;
+  assert.equal(kept, rs.filter((x) => !x.error).length, "nobody was told 'signed' and then lost"); assert.equal(kept, 8); assert.equal(r.status, "FULLY_SIGNED"); assert.equal(rs.filter((x) => x.completed).length, 1);
+});
+
 test("SECURITY: a member with no document access cannot create a signing request", async () => {
   const fx = await makeOrgWithDocument("unauth-create");
   // fx.member has role:"member", no departmentIds, isn't the uploader -> null access level.

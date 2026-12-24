@@ -13,7 +13,7 @@ export const maxDuration = 60;
 const json = (d, s = 200, h = {}) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store", ...h } });
 async function handle(req, ctx) {
   try {
-    const { path = [] } = await ctx.params; const method = req.method; const url = new URL(req.url); let body = {}; if (method === "PUT" || method === "POST") { try { body = await req.json(); } catch { body = {}; } }
+    const { path = [] } = await ctx.params; const method = req.method; const url = new URL(req.url); let body = {}; if (method === "PUT" || method === "POST") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = url.searchParams.get("orgId") || body.orgId; if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error }, auth.status);
     const base = { orgId, membership: auth.membership, actorEmail: auth.session.email }; const [a] = path;

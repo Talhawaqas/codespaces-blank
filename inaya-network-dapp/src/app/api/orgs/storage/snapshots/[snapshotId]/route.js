@@ -32,7 +32,7 @@ export async function DELETE(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { snapshotId } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 

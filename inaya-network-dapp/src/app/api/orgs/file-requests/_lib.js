@@ -10,7 +10,7 @@ export const json = (data, status = 200) => NextResponse.json(data, { status, he
 export async function requesterRoute(req, routeCtx, handler) {
   try {
     const url = new URL(req.url);
-    let body = {}; if (req.method !== "GET" && req.method !== "HEAD") { try { body = await req.json(); } catch { body = {}; } }
+    let body = {}; if (req.method !== "GET" && req.method !== "HEAD") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = url.searchParams.get("orgId") || body?.orgId;
     if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes();

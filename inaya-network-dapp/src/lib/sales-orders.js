@@ -21,6 +21,7 @@
 // invoice is paid, when the deposit is applied to the invoice (ledger.js). A payment that completes an order whose
 // invoice is already sent marks that invoice PAID. Deposits can be refunded while the invoice is unpaid.
 
+import { autoInvoiceNumber } from "./invoiceNumber.js";
 import { getOrgCollections, toObjectId, canAccessDepartment, canAccessFinance, canManageOrg } from "./orgs.js";
 import { recordStockMovement, reserveStock, releaseStock, withStockTransaction, StockError, freeOf, expiredUnheld } from "./inventory.js";
 import { levelsBatch } from "./stock-control/atp.js";
@@ -266,7 +267,7 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
     const pay = paymentSummary(order);
     const inv = await invoices.insertOne({
       orgId: org, departmentId: order.departmentId, contactId: order.contactId,
-      invoiceNumber: `INV-${Date.now().toString(36).toUpperCase()}`, issueDate: now, dueDate: due,
+      invoiceNumber: autoInvoiceNumber(), issueDate: now, dueDate: due,
       lineItems, subtotal: totals.subtotal, total: totals.total, currency: order.currency, status: "DRAFT",
       notes: `From sales order ${order.orderNumber}${pay.paid > 0 ? ` (${order.currency} ${pay.paid.toFixed(2)} already received as deposit)` : ""}`, reference: order.orderNumber, relatedSalesOrderId: order._id,
       depositsReceived: pay.paid, ...(order.shippingAmount ? { shippingAmount: order.shippingAmount, taxPercent: 0 } : {}), createdByEmail: actorEmail, createdAt: now, updatedAt: now, deletedAt: null,

@@ -6,6 +6,7 @@
 // (reserveStock, recordStockMovement with an idempotency key, releaseStock). RO billing raises ONE invoice through the
 // existing invoice engine (validateInvoiceLines + computeInvoiceTotals, the same path Sales Orders use), locked so it can
 // never be raised twice; the ledger posts it like any other invoice.
+import { autoInvoiceNumber } from "../invoiceNumber.js";
 import { getOrgCollections } from "../orgs.js";
 import { canAccessFinance, canAccessDepartment } from "../orgGates.js";
 import { recordStockMovement, reserveStock, releaseStock } from "../inventory.js";
@@ -459,7 +460,7 @@ export async function invoiceRepair({ orgId, membership, actorEmail, jobId, depa
     const { invoices, crmContacts } = await getOrgCollections(); const now = nowIso();
     const contact = await crmContacts.findOne({ _id: j.contactId }); const days = Number.parseInt(String(contact?.paymentTerms || "").replace(/\D/g, ""), 10);
     const due = new Date(Date.now() + (Number.isFinite(days) && days > 0 ? days : 30) * 86400000).toISOString().slice(0, 10);
-    const inv = await invoices.insertOne({ orgId: j.orgId, departmentId: dept, contactId: j.contactId, invoiceNumber: `INV-${Date.now().toString(36).toUpperCase()}`, issueDate: now, dueDate: due, lineItems, subtotal: totals.subtotal, total: totals.total, currency: est.currency, status: "DRAFT", taxPercent: est.taxPercent || 0, notes: `From repair order ${j.number} (estimate v${est.version})`, reference: j.number, relatedRepairOrderId: j._id, createdByEmail: actorEmail, createdAt: now, updatedAt: now, deletedAt: null });
+    const inv = await invoices.insertOne({ orgId: j.orgId, departmentId: dept, contactId: j.contactId, invoiceNumber: autoInvoiceNumber(), issueDate: now, dueDate: due, lineItems, subtotal: totals.subtotal, total: totals.total, currency: est.currency, status: "DRAFT", taxPercent: est.taxPercent || 0, notes: `From repair order ${j.number} (estimate v${est.version})`, reference: j.number, relatedRepairOrderId: j._id, createdByEmail: actorEmail, createdAt: now, updatedAt: now, deletedAt: null });
     await c.updateOne({ _id: j._id }, { $set: { invoiceId: inv.insertedId, status: "INVOICED", departmentId: dept, updatedAt: now }, $unset: { invoicing: "" }, $push: { history: { from: "COMPLETED", to: "INVOICED", action: "invoice", by: actorEmail, at: now } } });
     await audit({ orgId, actorEmail, recordType: "REPAIR_ORDER", recordId: j._id, action: "RO_INVOICED", previousState: "COMPLETED", newState: "INVOICED", metadata: { invoiceId: sid(inv.insertedId), total: totals.total } });
     return { invoiceId: sid(inv.insertedId), total: totals.total, currency: est.currency };

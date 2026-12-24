@@ -28,7 +28,7 @@ const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache
 async function handle(req, ctx) {
   try {
     const { path = [] } = await ctx.params; const method = req.method; const url = new URL(req.url); const q = Object.fromEntries(url.searchParams.entries());
-    let body = {}; if (method !== "GET" && method !== "DELETE") { try { body = await req.json(); } catch { body = {}; } }
+    let body = {}; if (method !== "GET" && method !== "DELETE") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = q.orgId || body.orgId; if (!orgId || typeof orgId !== "string") return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error }, auth.status);
     const off = await requireFeature("FEATURE_SOVEREIGN_GATEWAY", orgId); if (off) return json({ error: off.error }, off.status);

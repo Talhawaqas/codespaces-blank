@@ -14,6 +14,7 @@ import { ccol, nowIso } from "../commerce/store.js";
 import { homeOrgId } from "../salesPortal/core.js";
 import { canAccessDepartment } from "../orgGates.js";
 import { fail, audit } from "./core.js";
+import { csvSafe } from "../csv.js";
 
 const K = { seq: "ops_seq", recon: "ops_recon" };
 const org = () => toObjectId(homeOrgId());
@@ -242,7 +243,7 @@ export async function documentRegister(ctx, period = null) {
 const STATUS_TEXT = { DRAFT: "Draft", PENDING_APPROVAL: "Waiting for approval", APPROVED: "Approved", REJECTED: "Rejected", CANCELLED: "Cancelled", PAID: "Paid", UNPAID: "Not paid yet", NOT_DUE: "Not due (not approved)", NONE: "None", MATCHED: "Matched to bank line", RECONCILED: "Reconciled", NOT_MATCHED: "Not matched to bank", NO_STATEMENT: "No statement imported", NOT_RECONCILED: "Balances not entered", DIFFERENCE: "Difference", LINES_OPEN: "Balanced; lines still to match" };
 export const statusText = (s) => STATUS_TEXT[s] || s || "";
 export function toCsv(head, rows, footer) {
-  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const q = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
   return "\ufeff" + [head.map(q).join(","), ...rows.map((r) => r.map(q).join(",")), ...(footer ? ["", q(footer)] : [])].join("\r\n");
 }
 

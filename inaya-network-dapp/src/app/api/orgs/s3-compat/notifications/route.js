@@ -49,7 +49,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { response, auth } = await authorize(req, body.orgId);
     if (response) return response;
     if (body.action === "create") {

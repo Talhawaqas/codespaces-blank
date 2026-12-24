@@ -11,7 +11,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { contactId } = await params;
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const loaded = await loadContact(req, body.orgId, contactId);
     if (loaded.error) return NextResponse.json({ error: loaded.error }, { status: loaded.status });
     const result = await sendContactEmail({ orgId: body.orgId, contact: loaded.contact, subject: body.subject, body: body.body, actorEmail: loaded.auth.session.email });

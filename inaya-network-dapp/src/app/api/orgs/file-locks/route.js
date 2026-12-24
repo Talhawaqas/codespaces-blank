@@ -31,7 +31,7 @@ const fail = (err) => {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const g = await gate(req, body.orgId); if (g.res) return g.res;
     if (!body.documentId) return json({ error: "documentId is required." }, 400);
     const access = await requireDocumentAccess({ orgId: body.orgId, documentId: body.documentId, membership: g.auth.membership, email: g.auth.session.email, minLevel: "EDIT" });

@@ -97,7 +97,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, departmentId, sku: rawSku, name: rawName, description, unitPrice, reorderThreshold, trackLots } = body;
     const sku = String(rawSku || "").trim();
     const name = String(rawName || "").trim();

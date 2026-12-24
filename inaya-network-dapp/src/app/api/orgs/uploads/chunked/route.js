@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { action, orgId } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes();

@@ -12,7 +12,7 @@ const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache
 
 async function run(req, fn) {
   try {
-    let body = {}; if (req.method !== "GET") { try { body = await req.json(); } catch { body = {}; } }
+    let body = {}; if (req.method !== "GET") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = new URL(req.url).searchParams.get("orgId") || body.orgId;
     if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes();

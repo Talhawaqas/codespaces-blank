@@ -33,7 +33,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, category, priority, title } = body;
     if (!orgId || !category || !priority || !title) return NextResponse.json({ error: "orgId, category, priority, and title are required." }, { status: 400 });
 

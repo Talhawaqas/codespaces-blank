@@ -8,6 +8,7 @@
 
 import { getOrgCollections, toObjectId } from "../orgs.js";
 import { listS3Buckets, getS3Bucket } from "./store.js";
+import { csvSafe } from "../csv.js";
 
 /** One row per live object (isLatest only, matching what an ordinary
  *  ListObjectsV2 would show -- older versions are covered by the existing
@@ -59,7 +60,7 @@ export async function buildStorageInventory({ orgId, bucket }) {
 }
 
 function csvEscape(value) {
-  const s = value === null || value === undefined ? "" : String(value);
+  const s = csvSafe(value);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

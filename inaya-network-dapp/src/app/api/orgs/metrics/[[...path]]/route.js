@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 async function handle(req, ctx) {
   try {
-    const { path = [] } = await ctx.params; const url = new URL(req.url); let body = {}; if (req.method === "POST") { try { body = await req.json(); } catch { body = {}; } }
+    const { path = [] } = await ctx.params; const url = new URL(req.url); let body = {}; if (req.method === "POST") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = url.searchParams.get("orgId") || body.orgId; if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error }, auth.status);
     if (path[0] === "client" && req.method === "POST") {

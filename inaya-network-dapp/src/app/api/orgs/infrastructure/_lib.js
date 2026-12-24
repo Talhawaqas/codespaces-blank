@@ -11,7 +11,7 @@ export async function route(req, routeCtx, handler, { requireManage = false } = 
     const url = new URL(req.url);
     let body = {};
     if (req.method !== "GET" && req.method !== "DELETE") {
-      try { body = await req.json(); } catch { body = {}; }
+      try { body = (await req.json()) ?? {}; } catch { body = {}; }
     }
     const orgId = url.searchParams.get("orgId") || body?.orgId;
     if (!orgId) return json({ error: "orgId is required." }, 400);

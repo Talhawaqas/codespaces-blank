@@ -30,7 +30,7 @@ export async function POST(req, ctx) {
   try {
     const { token } = await ctx.params;
     try { await checkRateLimit({ action: "book:manage:act", key: getClientIp(req) || "unknown", max: 30, windowMs: 3600000 }); } catch { return json({ error: "Too many requests." }, 429); }
-    let body = {}; try { body = await req.json(); } catch { return json({ error: "Body must be JSON." }, 400); }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { return json({ error: "Body must be JSON." }, 400); }
     const r = await A.customerAction({ token, action: body.action, start: body.start, reason: body.reason });
     if (r.error) return out(r);
     return json({ appointment: r.appointment, newToken: r.manageToken || null, alreadyConfirmed: !!r.alreadyConfirmed });

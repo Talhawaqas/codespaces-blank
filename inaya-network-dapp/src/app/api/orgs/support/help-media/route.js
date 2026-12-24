@@ -27,5 +27,5 @@ export const POST = wrap(async (req, a) => {
   let meta = {}; try { meta = JSON.parse(String(u.form.get("meta") || "{}")); } catch { return json({ error: "meta must be JSON." }, 400); }
   return out(await createHelpMedia({ orgId: a.orgId, membership: a.membership, email: a.email, articleId: String(u.form.get("articleId") || ""), filename: u.filename, buffer: u.buffer, meta, replacesId: u.form.get("replacesId") ? String(u.form.get("replacesId")) : null }), 201);
 });
-export const PATCH = wrap(async (req, a) => { const b = await req.json().catch(() => ({})); return out(await updateHelpMedia({ orgId: a.orgId, membership: a.membership, email: a.email, id: b.id, meta: b.meta || {} })); });
-export const PUT = wrap(async (req, a) => { const b = await req.json().catch(() => ({})); return out(await transitionHelpMedia({ orgId: a.orgId, membership: a.membership, email: a.email, id: b.id, action: b.action, note: b.note })); });
+export const PATCH = wrap(async (req, a) => { const b = (await req.json().catch(() => ({}))) ?? {}; return out(await updateHelpMedia({ orgId: a.orgId, membership: a.membership, email: a.email, id: b.id, meta: b.meta || {} })); });
+export const PUT = wrap(async (req, a) => { const b = (await req.json().catch(() => ({}))) ?? {}; return out(await transitionHelpMedia({ orgId: a.orgId, membership: a.membership, email: a.email, id: b.id, action: b.action, note: b.note })); });

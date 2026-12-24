@@ -266,7 +266,8 @@ export default function BusinessPage({ initialSignedOut = false }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("orgLoggedIn")) setNotice("Signed in.");
-    if (params.get("orgLoginError")) setNotice("That sign-in link is invalid or has expired — request a new one below.");
+    if (params.get("orgLoginError") === "team_full") setNotice("This company's package has no free place for another user. Ask the owner to add a user, then open the same link again.");
+    else if (params.get("orgLoginError")) setNotice("That sign-in link is invalid or has expired — request a new one below.");
     const mfaPending = params.get("mfaPending");
     if (mfaPending) setMfaPendingToken(mfaPending);
     if (params.get("orgLoggedIn") || params.get("orgLoginError") || mfaPending) {
@@ -3416,6 +3417,14 @@ function TeamView({ orgId, email }) {
 
   useEffect(() => { load(); }, [load]);
 
+  const [changing, setChanging] = useState("");
+  async function changeMember(m, method, role) {
+    const ask = method === "PATCH" ? (role === "admin" ? `Make ${m.email} an admin? Admins can see and change almost everything in the company.` : `Make ${m.email} a member?`)
+      : m.status === "active" ? `Remove ${m.email} from the company?\n\nThey are signed out straight away and can't open anything. The records they made stay with you. You can invite them again later.` : `Cancel the invitation of ${m.email}?`;
+    if (!window.confirm(ask)) return; setChanging(m.email); setError("");
+    try { await api("/api/orgs/members", { method, body: JSON.stringify({ orgId, email: m.email, role }) }); await load(); } catch (err) { setError(err.message); } finally { setChanging(""); }
+  }
+
   async function handleInvite(e) {
     e.preventDefault();
     setInviting(true);
@@ -3517,8 +3526,14 @@ function TeamView({ orgId, email }) {
             <div key={m.email} className="flex items-center justify-between bg-black/20 border border-[var(--inaya-overlay-5)] rounded-lg p-2.5">
               <div className="min-w-0">
                 <div className="text-xs text-[var(--inaya-text-primary)] truncate">{m.email}</div>
-                <div className="text-[12px] text-[var(--inaya-text-muted)] font-mono">{ROLE_LABELS[m.role]} · {m.status === "active" ? "Active" : "Invited"}</div>
+                <div className="text-[12px] text-[var(--inaya-text-muted)] font-mono">{ROLE_LABELS[m.role]} · {m.status === "active" ? "Active" : ["revoked", "restricted"].includes(m.status) ? (m.status === "revoked" ? "Removed" : "Blocked") : "Invited"}</div>
               </div>
+              {m.email !== email && !["revoked", "restricted"].includes(m.status) && (ownMembership?.role === "owner" || (ownMembership?.role === "admin" && m.role === "member")) && (
+                <div className="flex items-center gap-2 shrink-0 ml-2">
+                  {m.role !== "owner" && <select aria-label={`Role of ${m.email}`} value={m.role} disabled={changing === m.email} onChange={(e) => changeMember(m, "PATCH", e.target.value)} className="bg-[var(--inaya-surface)] border border-[var(--inaya-overlay-10)] rounded-lg px-2 py-1.5 text-[12px] text-[var(--inaya-text-primary)]"><option value="member">Member</option><option value="admin">Admin</option></select>}
+                  <button type="button" aria-label={`${m.status === "active" ? "Remove" : "Cancel the invitation of"} ${m.email}`} disabled={changing === m.email} onClick={() => changeMember(m, "DELETE")} className="text-[12px] font-bold text-red-400 px-2 py-1.5 rounded-lg hover:bg-red-500/10 disabled:opacity-40">{changing === m.email ? "Saving…" : m.status === "active" ? "Remove" : "Cancel"}</button>
+                </div>
+              )}
             </div>
           ))}
         </div>

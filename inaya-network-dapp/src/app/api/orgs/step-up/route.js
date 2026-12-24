@@ -7,7 +7,7 @@ import { badInput } from "../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { /* empty */ }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { /* empty */ }
     if (!body.orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes(); const auth = await requireMembership(req, body.orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const rl = await slidingWindowCheck({ action: "step-up", key: auth.session.email, max: 20, windowMs: 3600_000 }); if (!rl.allowed) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });

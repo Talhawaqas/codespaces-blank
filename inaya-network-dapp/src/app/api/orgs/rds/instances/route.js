@@ -21,7 +21,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json(); const { orgId, providerName, name, organizationSlug, region, dbPassword, highAvailability } = body || {};
+    const body = (await req.json()) ?? {}; const { orgId, providerName, name, organizationSlug, region, dbPassword, highAvailability } = body || {};
     if (!orgId || !providerName || !name || !dbPassword) return NextResponse.json({ error: "orgId, providerName, name and dbPassword are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });

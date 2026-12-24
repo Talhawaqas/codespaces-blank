@@ -10,7 +10,7 @@ export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
     const { dataSourceId } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId, sql, maxRows, timeoutMs } = body;
     if (!orgId || !sql) return NextResponse.json({ error: "orgId and sql are required." }, { status: 400 });
 

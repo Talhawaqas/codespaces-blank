@@ -35,7 +35,7 @@ export async function GET(req, ctx) {
 }
 export async function POST(req, ctx) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const g = await gate(req, ctx, body.orgId); if (g.res) return g.res;
     const a = { orgId: g.orgId, roomId: g.params.roomId, membership: g.auth.membership, actorEmail: g.auth.session.email };
     switch (body.action) {

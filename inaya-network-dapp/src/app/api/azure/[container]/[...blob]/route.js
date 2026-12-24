@@ -6,6 +6,7 @@
 //   GET    .../blob                                      -> Get Blob (Range header aware)
 //   HEAD   .../blob                                       -> Get Blob Properties
 //   DELETE .../blob                                       -> Delete Blob
+import { storedFileHeaders } from "../../../../../lib/s3-compat/safeContent.mjs";
 import { etagOf } from "../../../../../lib/s3-compat/etag.js";
 import { authenticateAzureRequest, AzureAuthError } from "../../../../../lib/s3-compat/azureAuthMiddleware.js";
 import * as orgStore from "../../../../../lib/s3-compat/store.js";
@@ -98,7 +99,7 @@ export async function GET(req, { params }) {
         return new Response(slice, {
           status: 206,
           headers: {
-            "Content-Type": doc.contentType || "application/octet-stream",
+            ...storedFileHeaders(doc.contentType),
             "Content-Range": `bytes ${start}-${end}/${total}`,
             "Content-Length": String(slice.length),
             "x-ms-blob-type": "BlockBlob",
@@ -112,7 +113,7 @@ export async function GET(req, { params }) {
     return new Response(buffer, {
       status: 200,
       headers: {
-        "Content-Type": doc.contentType || "application/octet-stream",
+        ...storedFileHeaders(doc.contentType),
         "Content-Length": String(buffer.length),
         "x-ms-blob-type": "BlockBlob",
         "x-ms-version": "2021-08-06",
@@ -139,7 +140,7 @@ export async function HEAD(req, { params }) {
     return new Response(null, {
       status: 200,
       headers: {
-        "Content-Type": doc.contentType || "application/octet-stream",
+        ...storedFileHeaders(doc.contentType),
         "Content-Length": String(doc.sizeBytes ?? doc.fileSizeBytes ?? 0),
         "x-ms-blob-type": "BlockBlob",
         "x-ms-version": "2021-08-06",

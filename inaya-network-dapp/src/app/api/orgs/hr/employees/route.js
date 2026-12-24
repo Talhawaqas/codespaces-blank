@@ -69,7 +69,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, departmentId, fullName: rawName, jobTitle, memberEmail: rawMemberEmail, joiningDate, contactEmail, contactPhone, annualLeaveAllocationDays } = body;
     const fullName = String(rawName || "").trim();
     if (!orgId || !departmentId) return NextResponse.json({ error: "orgId and departmentId are required." }, { status: 400 });

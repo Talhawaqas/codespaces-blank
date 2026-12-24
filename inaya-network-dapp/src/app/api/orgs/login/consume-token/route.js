@@ -47,6 +47,7 @@ export async function POST(req) {
     if (result.error) {
       const message = result.error === "missing_token"
         ? "A login link or code is required."
+        : result.error === "team_full" ? "This company's package has no free place for another user. Ask the owner to add a user, then open the same link again."
         : "That link is invalid or has expired — request a new one.";
       return NextResponse.json({ error: message }, { status: result.status });
     }

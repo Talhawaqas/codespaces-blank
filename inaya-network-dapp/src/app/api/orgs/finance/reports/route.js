@@ -15,11 +15,12 @@ import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessFinance, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { csvSafe } from "../../../../../lib/csv.js";
 
 const REPORT_TYPES = ["revenue", "expenses", "outstanding", "paid-unpaid"];
 
 function csvEscape(value) {
-  const str = String(value ?? "");
+  const str = csvSafe(value);
   return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 

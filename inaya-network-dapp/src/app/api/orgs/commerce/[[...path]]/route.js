@@ -103,7 +103,7 @@ export async function GET(req, { params }) {
 async function write(req, params, method) {
   params = await params; const path = (params.path || []).join("/");
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const base = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     { const s0 = params.path || []; // branch scoping (SOW 10.1): every branch the write touches must be one of the member's

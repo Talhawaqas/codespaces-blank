@@ -14,12 +14,13 @@ import { NextResponse } from "next/server";
 import { requireMembership, canManageOrg, ensureOrgIndexes, getOrgCollections, toObjectId } from "../../../../../lib/orgs.js";
 import { requirePlanFeature } from "../../../../../lib/planGates.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { csvSafe } from "../../../../../lib/csv.js";
 
 export const dynamic = "force-dynamic";
 
 function toCsvValue(v) {
   if (v === null || v === undefined) return "";
-  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const s = csvSafe(v);
   return `"${s.replace(/"/g, '""')}"`;
 }
 

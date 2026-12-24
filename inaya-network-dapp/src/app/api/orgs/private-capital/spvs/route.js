@@ -38,7 +38,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) ?? {};
     const { orgId, name, underlyingAsset } = body;
     if (!orgId || !name || !underlyingAsset) return NextResponse.json({ error: "orgId, name, and underlyingAsset are required." }, { status: 400 });
 

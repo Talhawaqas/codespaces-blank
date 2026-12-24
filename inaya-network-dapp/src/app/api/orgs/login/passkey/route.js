@@ -12,7 +12,7 @@ const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     if (body.step === "start") return json(await startLogin({ origin: req.headers.get("origin") }));
     if (body.step !== "finish") return json({ error: "step must be start or finish." }, 400);
     const { email } = await finishLogin({ requestToken: body.requestToken, response: body.response });

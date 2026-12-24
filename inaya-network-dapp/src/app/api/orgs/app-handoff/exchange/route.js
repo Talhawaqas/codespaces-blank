@@ -13,7 +13,7 @@ export async function POST(req) {
   try {
     try { await checkRateLimit({ action: "app-handoff-exchange", key: getClientIp(req), max: 30, windowMs: 10 * 60 * 1000 }); }
     catch { return json({ error: "Too many attempts. Please wait a few minutes." }, 429); }
-    let body = {}; try { body = await req.json(); } catch { body = {}; }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { email, sessionToken } = await exchangeHandoff({ code: body.code, verifier: body.verifier });
     const res = json({ authenticated: true, email, sessionToken });
     // The Mac desktop app redeems the code from its own window on www.inayanetwork.com and needs the normal session cookie.

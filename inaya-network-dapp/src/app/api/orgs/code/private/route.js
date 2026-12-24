@@ -16,7 +16,7 @@ export const maxDuration = 60;
 export async function POST(req) {
   let action = "";
   try {
-    let body; try { body = await req.json(); } catch { return json({ error: "Invalid request." }, 400); }
+    let body; try { body = (await req.json()) ?? {}; } catch { return json({ error: "Invalid request." }, 400); }
     if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
     action = String(body.action || "").slice(0, 30);
     const bearer = req.headers.get("authorization")?.match(/^Bearer (inc_\S+)$/)?.[1]; let auth;

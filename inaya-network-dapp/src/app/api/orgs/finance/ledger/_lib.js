@@ -2,6 +2,7 @@
 // writing needs finance-manager rights (same gates as the rest of Finance).
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership, canAccessFinance, canManageFinance } from "../../../../../lib/orgs.js";
+import { csvCell } from "../../../../../lib/csv.js";
 
 export async function ledgerAuth(req, orgId, { write = false } = {}) {
   if (!orgId) return { response: NextResponse.json({ error: "orgId is required." }, { status: 400 }) };
@@ -24,6 +25,6 @@ export function serializeEntry(e) {
 }
 
 export function toCsv(rows, columns) {
-  const esc = (v) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const esc = csvCell;
   return [columns.join(","), ...rows.map((r) => columns.map((c) => esc(r[c])).join(","))].join("\n");
 }

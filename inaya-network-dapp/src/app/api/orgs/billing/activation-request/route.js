@@ -20,7 +20,7 @@ export const maxDuration = 60;
 export async function POST(req) {
   try {
     let body = {};
-    try { body = await req.json(); } catch { body = {}; }
+    try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { orgId, planId, interval = "month", pilot = false, extraUsers = 0, addOns = {}, paymentMethod } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     if (!PAYMENT_METHODS[paymentMethod]) return NextResponse.json({ error: "Choose NayaPay or bank transfer." }, { status: 400 });

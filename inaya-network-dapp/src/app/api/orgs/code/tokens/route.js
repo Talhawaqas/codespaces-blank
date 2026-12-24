@@ -19,7 +19,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    let body = {}; try { body = await req.json(); } catch { /* empty */ }
+    let body = {}; try { body = (await req.json()) ?? {}; } catch { /* empty */ }
     const g = await codeGate(req, body.orgId); if (g.response) return g.response;
     const rl = await slidingWindowCheck({ action: "code-token", key: g.email, max: 10, windowMs: 3600_000 });
     if (!rl.allowed) return json({ error: "Too many new tokens in the last hour. Try again later." }, 429);

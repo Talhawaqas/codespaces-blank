@@ -19,12 +19,12 @@ export async function GET(req) {
   } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("ai-gateway GET failed:", e?.message); return json({ error: "Could not load AI assistant settings." }, 500); }
 }
 export async function PATCH(req) {
-  try { let b = {}; try { b = await req.json(); } catch { b = {}; } const a = await auth(req, b.orgId); if (a.res) return a.res;
+  try { let b = {}; try { b = (await req.json()) ?? {}; } catch { b = {}; } const a = await auth(req, b.orgId); if (a.res) return a.res;
     return out(await setPolicy({ orgId: b.orgId, membership: a.membership, actorEmail: a.session.email, input: b }));
   } catch (e) { const bad = badInput(e); if (bad) return bad; console.error("ai-gateway PATCH failed:", e?.message); return json({ error: "Could not save." }, 500); }
 }
 export async function POST(req) {
-  try { let b = {}; try { b = await req.json(); } catch { b = {}; } const a = await auth(req, b.orgId); if (a.res) return a.res;
+  try { let b = {}; try { b = (await req.json()) ?? {}; } catch { b = {}; } const a = await auth(req, b.orgId); if (a.res) return a.res;
     if (b.action === "undo") { const { undoChange } = await import("../../../../lib/mcp/changes.js"); return out(await undoChange({ orgId: b.orgId, membership: a.membership, actorEmail: a.session.email, changeId: String(b.changeId || "") })); }
     if (b.action === "revoke") return out(await adminRevoke({ orgId: b.orgId, membership: a.membership, actorEmail: a.session.email, grantId: String(b.connectionId || "") }));
     if (b.action === "revokeAll") { if (b.scope === "company" && !canManageOrg(a.membership)) return json({ error: "Only an owner or admin can disconnect everyone." }, 403); return out(await revokeAll({ orgId: b.orgId, email: b.scope === "company" ? null : a.session.email, by: a.session.email })); }

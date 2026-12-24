@@ -34,7 +34,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => ({}))) ?? {};
     const { orgId, type, name, region, capacity, performanceProfile, tags } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 

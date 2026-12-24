@@ -7,7 +7,7 @@ import { getClientIp } from "../../../../lib/rateLimit.js";
 export const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 export async function route(req, routeCtx, handler) {
   try {
-    const url = new URL(req.url); let body = {}; if (req.method !== "GET" && req.method !== "DELETE") { try { body = await req.json(); } catch { body = {}; } }
+    const url = new URL(req.url); let body = {}; if (req.method !== "GET" && req.method !== "DELETE") { try { body = (await req.json()) ?? {}; } catch { body = {}; } }
     const orgId = url.searchParams.get("orgId") || body?.orgId; if (!orgId) return json({ error: "orgId is required." }, 400);
     await ensureOrgIndexes(); const auth = await requireMembership(req, orgId); if (auth.error) return json({ error: auth.error, ...(auth.code ? { code: auth.code } : {}) }, auth.status);
     const off = await requireFeature("FEATURE_ENDPOINT_BACKUP_V2", orgId); if (off) return json({ error: off.error }, off.status);
