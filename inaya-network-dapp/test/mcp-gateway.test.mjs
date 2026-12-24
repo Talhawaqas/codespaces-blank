@@ -180,7 +180,7 @@ test("change tier: off by default, role-gated, preview + confirm, audited, undo 
   const p2 = await C.runChange(ctx, tool, args); const d2 = await C.runChange(ctx, tool, { ...args, confirmCode: p2.confirmCode }); assert.ok(d2.done);
   await d.collection("tasks").updateOne({ _id: task }, { $set: { status: "DONE" } });
   assert.equal((await C.undoChange({ orgId: String(ent), membership: { role: "owner" }, actorEmail: owner, changeId: d2.changeId })).status, 409, "record changed since: no blind undo");
-  const now = new Date(); await d.collection("rate_limit_hits").insertMany(Array.from({ length: C.DAILY_CHANGE_CAP }, () => ({ action: "mcp-change", key: `${ent}:${owner}`, createdAt: now })));
+  const now = new Date(); const { slidingWindowCheck } = await import("../src/lib/rateLimit.js"); await slidingWindowCheck({ action: "mcp-change", key: `${ent}:${owner}`, max: C.DAILY_CHANGE_CAP, windowMs: 86400000 }); await d.collection("rate_limit_hits").updateOne({ action: "mcp-change", key: `${ent}:${owner}` }, { $set: { hits: Array.from({ length: C.DAILY_CHANGE_CAP }, () => now) } });
   await d.collection("tasks").updateOne({ _id: task }, { $set: { status: "TODO" } });
   const p3 = await C.runChange(ctx, tool, args); assert.equal((await C.runChange(ctx, tool, { ...args, confirmCode: p3.confirmCode })).code, "CHANGE_LIMIT", "100 a day");
   await d.collection("rate_limit_hits").deleteMany({ key: `${ent}:${owner}` }); await d.collection("tasks").deleteMany({ orgId: ent });

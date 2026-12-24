@@ -98,3 +98,12 @@ test("an old invitation never brings back a person whose access was removed", T,
 });
 
 test("automatic invoice numbers don't repeat, also a thousand in the same instant", () => { const all = Array.from({ length: 1000 }, autoInvoiceNumber); assert.ok(new Set(all).size >= 998); assert.match(all[0], /^INV-[0-9A-Z]+-[0-9A-Z]{4}$/); });
+
+test("a burst of attempts sent at the same moment: exactly the allowed number gets through, then the window reopens", async () => {
+  const { checkRateLimit, slidingWindowCheck } = await import("../src/lib/rateLimit.js"); const { db } = await (await import("../src/lib/mongodb.js")).connectToDatabase(); const action = `race-${Date.now()}`;
+  const a = await Promise.allSettled(Array.from({ length: 60 }, () => checkRateLimit({ action, key: "one", max: 5, windowMs: 60000 }))); assert.equal(a.filter((r) => r.status === "fulfilled").length, 5);
+  const b = await Promise.all(Array.from({ length: 60 }, () => slidingWindowCheck({ action, key: "two", max: 7, windowMs: 1500 }))); assert.equal(b.filter((r) => r.allowed).length, 7); const no = b.find((r) => !r.allowed); assert.ok(no.retryAfterMs > 0 && no.retryAfterMs <= 1500);
+  assert.equal((await slidingWindowCheck({ action, key: "$ne", max: 1, windowMs: 1500 })).allowed, true, "another key has its own count, and odd text in a key is only text");
+  await new Promise((r) => setTimeout(r, 1600)); assert.equal((await slidingWindowCheck({ action, key: "two", max: 7, windowMs: 1500 })).allowed, true);
+  assert.ok((await db.collection("rate_limit_hits").findOne({ action, key: "one" })).hits.length <= 5); await db.collection("rate_limit_hits").deleteMany({ action });
+});
