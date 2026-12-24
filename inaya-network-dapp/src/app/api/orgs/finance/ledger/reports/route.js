@@ -39,7 +39,7 @@ export async function GET(req) {
     if (searchParams.get("format") === "csv") {
       return new NextResponse(toCsv(rows, columns), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${type}.csv"` } });
     }
-    return NextResponse.json({ type, ...report });
+    return NextResponse.json({ type, currency: "USD", ...report });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("ledger/reports GET failed:", err);

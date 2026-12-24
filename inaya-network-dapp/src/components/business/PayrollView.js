@@ -179,7 +179,7 @@ function Loans({ orgId, settings }) {
   const [d, setD] = useState(null); const [emps, setEmps] = useState([]); const [f, setF] = useState({ employeeId: "", name: "Salary advance", principal: "", installment: "" }); const [msg, setMsg] = useState("");
   const load = useCallback(async () => { try { setD((await api(`/api/orgs/payroll/loans?orgId=${orgId}`)).loans); setEmps((await api(`/api/orgs/payroll/employees?orgId=${orgId}`)).employees); } catch (e) { setMsg(e.message); } }, [orgId]);
   useEffect(() => { load(); }, [load]);
-  async function add() { try { await api("/api/orgs/payroll/loans", { method: "POST", body: JSON.stringify({ orgId, ...f }) }); setF({ ...f, principal: "", installment: "" }); load(); } catch (e) { setMsg(e.message); } }
+  async function add() { try { await api("/api/orgs/payroll/loans", { method: "POST", body: JSON.stringify({ orgId, ...f }) }); setF({ ...f, principal: "", installment: "", alreadyPaid: false }); load(); } catch (e) { setMsg(e.message); } }
   const name = (id) => emps.find((e) => e.employeeId === id)?.name || "-";
   return (
     <div className="space-y-3">
@@ -188,6 +188,7 @@ function Loans({ orgId, settings }) {
         <label>What for<br /><input className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         <label>Amount<br /><input className={input} type="number" value={f.principal} onChange={(e) => setF({ ...f, principal: e.target.value })} size={8} /></label>
         <label>Monthly instalment<br /><input className={input} type="number" value={f.installment} onChange={(e) => setF({ ...f, installment: e.target.value })} size={8} /></label>
+        <label className="flex items-center gap-1.5"><input type="checkbox" checked={!!f.alreadyPaid} onChange={(e) => setF({ ...f, alreadyPaid: e.target.checked })} />Paid out before we started using Inaya</label>
         <button className={primary} disabled={!f.employeeId} onClick={add}>Add loan / advance</button>
       </div>
       {msg && <p className="text-sm text-red-400">{msg}</p>}

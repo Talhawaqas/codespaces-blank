@@ -61,8 +61,8 @@ test("syncLedger: every posting rule, no double count, and the three reports agr
   assert.deepEqual(result.errors, []);
   assert.equal(result.posted, 6, "AR(100), AR(200), cash-in(200), expense(50), expense paid(50), other income(30)");
 
-  const paidEntry = (await listEntries(fx.id)).find((e) => e.source?.event === "PAID");
-  assert.equal(paidEntry.date, "2026-09-15", "entry date comes from the activity log");
+  const paidEntry = (await listEntries(fx.id)).find((e) => e.source?.type === "PAYMENT" && e.total === 200); // the payment itself moves the cash
+  assert.equal(paidEntry.date, "2026-09-15", "the cash moves on the day it was paid");
 
   const tb = await trialBalance(fx.id);
   assert.equal(tb.balanced, true);

@@ -13,14 +13,15 @@
 // repeated or concurrent sync can never double-post.
 //
 // Posting rules:
-//   invoice SENT/OVERDUE/PAID      Dr Accounts Receivable / Cr Sales Revenue
-//   invoice PAID                   Dr Cash / Cr Accounts Receivable
-//   invoice CANCELLED after posted Dr Sales Revenue / Cr Accounts Receivable
+//   invoice SENT/OVERDUE/PAID      Dr Accounts Receivable / Cr Sales Revenue (before tax) + Cr Sales Tax Payable (tax)
+//   invoice PAID                   Dr Cash / Cr Accounts Receivable, for whatever its payments haven't already posted
+//   invoice CANCELLED after posted  the exact reverse of the entry posted when it was sent
 //   expense APPROVED               Dr Operating Expenses / Cr Accounts Payable
 //   payment APPROVED
 //     OUTGOING for an expense      Dr Accounts Payable / Cr Cash
-//     INCOMING for an invoice      not posted — the invoice's PAID event
-//                                  already moved the cash (no double count)
+//     INCOMING for an invoice      Dr Cash / Cr Accounts Receivable, up to what is
+//                                  still owed (nothing once the invoice's PAID
+//                                  entry has moved the cash: no double count)
 //     INCOMING, unlinked           Dr Cash / Cr Other Income
 //     OUTGOING, otherwise          Dr Other Expenses / Cr Cash
 // The ledger is kept in USD. A non-USD amount is converted at the daily
@@ -48,6 +49,7 @@
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { convertAt } from "./fx-rates.js";
+import { calculateDocument } from "./documentAutomation/calculations.js";
 
 export const ACCOUNT_TYPES = ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"];
 const DEBIT_NORMAL = new Set(["ASSET", "EXPENSE"]);
@@ -213,6 +215,28 @@ function usdLines(amount, currency, debitCode, creditCode, memo) {
   };
 }
 
+/** An issued invoice: the customer owes the total; the tax in it is owed on to the tax office and is never income. */
+function invoiceLines(total, tax, currency, memo) {
+  return async (date) => {
+    const whole = await usdLines(total, currency, ACCOUNTS.AR, ACCOUNTS.SALES, memo)(date); if (whole.error || !(tax > 0) || tax > total) return whole;
+    const net = Math.round((total - tax) * 100) / 100; const part = net > 0 ? await usdLines(net, currency, ACCOUNTS.AR, ACCOUNTS.SALES, memo)(date) : { lines: [null, { credit: 0 }] }; if (part.error) return part;
+    const [ar, sales] = whole.lines; const taxUsd = Math.round((sales.credit - part.lines[1].credit) * 100) / 100;
+    const line = (code, amt, original) => (amt > 0 ? [{ ...sales, accountCode: code, credit: amt, ...(sales.originalCurrency ? { originalAmount: original } : {}) }] : []);
+    return { lines: [ar, ...line(ACCOUNTS.SALES, part.lines[1].credit, net), ...line(ACCOUNTS.TAX_PAYABLE, taxUsd, tax)] };
+  };
+}
+/** Tax inside an invoice's total. Invoices saved before taxTotal was stored are worked out again from their lines and
+ *  terms, and only trusted when that gives exactly the saved total. */
+function invoiceTax(inv, defaultTaxPercent) {
+  if (Number.isFinite(inv.taxTotal)) return Math.max(0, inv.taxTotal);
+  const t = inv.documentTerms || {};
+  try {
+    const calc = calculateDocument({ currency: inv.currency || "USD", lineItems: inv.lineItems, invoiceDiscountPercent: t.discountPercent || 0, invoiceDiscountAmount: t.discountAmount || 0,
+      taxPercent: t.taxPercent ?? inv.taxPercent ?? defaultTaxPercent ?? 0, shippingAmount: t.shippingAmount ?? inv.shippingAmount ?? 0, feeAmount: t.feeAmount || 0 });
+    return Math.abs(calc.grandTotal - Number(inv.total)) < 0.005 ? calc.totalTax : 0;
+  } catch { return 0; } // no usable lines (health bills, imported or hand-made records): no tax is known
+}
+
 /** Inaya Commerce: a POS sale (or refund) as one balanced entry -- Cash against Sales Revenue (net) and Sales Tax
  *  Payable (tax) -- converted to the USD ledger at the day's rate; tax is total minus net in USD so the entry balances
  *  exactly. COGS is NOT posted here: purchases already reach the ledger as expenses, so posting COGS/Inventory would
@@ -282,6 +306,12 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
   const orderList = await salesOrders.find({ orgId: orgObjectId, channel: { $ne: "POS" }, "payments.0": { $exists: true } }, { projection: { orderNumber: 1, currency: 1, payments: 1, invoiceId: 1 } }).toArray();
   const depositByInvoice = new Map();
   for (const ord of orderList) if (ord.invoiceId) depositByInvoice.set(String(ord.invoiceId), ord.payments.reduce((n, p) => n + (p.kind === "REFUND" ? -p.amountMinor : p.amountMinor), 0) / 100);
+  const paymentsByInvoice = new Map();
+  for (const p of payList) if (p.direction === "INCOMING" && p.relatedInvoiceId) { const k = String(p.relatedInvoiceId); if (!paymentsByInvoice.has(k)) paymentsByInvoice.set(k, []); paymentsByInvoice.get(k).push(p); }
+  let defaultTaxPercent = 0;
+  if (invList.some((i) => !Number.isFinite(i.taxTotal) && i.lineItems?.length && !posted.has(`INVOICE:${i._id}:SENT`))) {
+    const { getDocumentSettings } = await import("./documentAutomation/settings.js"); defaultTaxPercent = (await getDocumentSettings(orgId))?.billingProfile?.defaultTaxPercent || 0;
+  }
   const plan = [];
   const add = (type, doc, event, date, memo, built) => {
     if (posted.has(`${type}:${doc._id}:${event}`)) return;
@@ -293,14 +323,26 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
     if (amount <= 0 || inv.historical) continue; // imported sales history: reference only, already in the opening balances
     const sentKey = `INVOICE:${inv._id}:SENT`;
     if (["SENT", "OVERDUE", "PAID"].includes(inv.status) && !inv.opening) { // an opening invoice's receivable is in the opening balances
-      add("INVOICE", inv, "SENT", when(inv, "INVOICE_SENT", inv.issueDate), `${label} issued`, usdLines(amount, inv.currency, ACCOUNTS.AR, ACCOUNTS.SALES, label));
+      add("INVOICE", inv, "SENT", when(inv, "INVOICE_SENT", inv.issueDate), `${label} issued`, invoiceLines(amount, invoiceTax(inv, defaultTaxPercent), inv.currency, label));
     }
-    if (inv.status === "PAID") {
-      const dep = Math.min(amount, Math.max(0, depositByInvoice.get(String(inv._id)) || 0));
-      add("INVOICE", inv, "PAID", when(inv, "INVOICE_PAID", inv.updatedAt), `${label} paid`, dep > 0 ? depositAppliedLines(amount, dep, inv.currency, `${label} (order deposits applied)`) : usdLines(amount, inv.currency, ACCOUNTS.CASH, ACCOUNTS.AR, label));
+    const dep = Math.min(amount, Math.max(0, depositByInvoice.get(String(inv._id)) || 0));
+    let received = 0; // part payments already in the books, or going in now; never more than the invoice still owes
+    if (inv.status !== "CANCELLED") for (const p of paymentsByInvoice.get(String(inv._id)) || []) {
+      if ((p.currency || "USD") !== (inv.currency || "USD")) continue; // paid in another currency: the PAID entry settles it
+      const was = posted.has(`PAYMENT:${p._id}:APPROVED`); if (!was && posted.has(`INVOICE:${inv._id}:PAID`)) continue;
+      const take = Math.min(Number(p.amount) || 0, Math.round((amount - dep - received) * 100) / 100); if (!(take > 0)) continue;
+      if (!was) add("PAYMENT", p, "APPROVED", when(p, "PAYMENT_APPROVED", p.paymentDate), `${label} payment`, usdLines(take, inv.currency, ACCOUNTS.CASH, ACCOUNTS.AR, label));
+      received = Math.round((received + take) * 100) / 100;
+    }
+    const rest = Math.round((amount - received) * 100) / 100;
+    if (inv.status === "PAID" && rest > 0) {
+      add("INVOICE", inv, "PAID", when(inv, "INVOICE_PAID", inv.updatedAt), `${label} paid`, dep > 0 ? depositAppliedLines(rest, dep, inv.currency, `${label} (order deposits applied)`) : usdLines(rest, inv.currency, ACCOUNTS.CASH, ACCOUNTS.AR, label));
     }
     if (inv.status === "CANCELLED" && posted.has(sentKey)) {
-      add("INVOICE", inv, "CANCELLED", when(inv, "INVOICE_CANCELLED", inv.updatedAt), `${label} cancelled`, usdLines(amount, inv.currency, ACCOUNTS.SALES, ACCOUNTS.AR, label));
+      add("INVOICE", inv, "CANCELLED", when(inv, "INVOICE_CANCELLED", inv.updatedAt), `${label} cancelled`, async () => {
+        const e = await journalEntries.findOne({ orgId: orgObjectId, "source.type": "INVOICE", "source.id": String(inv._id), "source.event": "SENT" });
+        return { lines: e.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })) }; // same amounts, same rate, same accounts
+      });
     }
   }
   for (const exp of expList) {
@@ -312,7 +354,7 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
   for (const pay of payList) {
     const amount = Number(pay.amount) || 0;
     if (amount <= 0) continue;
-    if (pay.direction === "INCOMING" && pay.relatedInvoiceId) continue;
+    if (pay.direction === "INCOMING" && pay.relatedInvoiceId) continue; // posted with its invoice above
     let debit, credit, memo;
     if (pay.direction === "OUTGOING" && pay.relatedExpenseId) { debit = ACCOUNTS.AP; credit = ACCOUNTS.CASH; memo = "Expense payment"; }
     else if (pay.direction === "INCOMING") { debit = ACCOUNTS.CASH; credit = ACCOUNTS.OTHER_INCOME; memo = "Incoming payment"; }

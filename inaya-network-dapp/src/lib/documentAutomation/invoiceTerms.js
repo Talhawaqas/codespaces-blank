@@ -90,5 +90,5 @@ export function computeInvoiceTotals({ lineItems, currency, terms = {}, orgDefau
     currency, lineItems, invoiceDiscountPercent: terms.discountPercent || 0, invoiceDiscountAmount: terms.discountAmount || 0,
     taxPercent: terms.taxPercent ?? orgDefaultTaxPercent ?? 0, shippingAmount: terms.shippingAmount || 0, feeAmount: terms.feeAmount || 0,
   });
-  return { subtotal: calc.subtotal, total: calc.grandTotal };
+  return { subtotal: calc.subtotal, total: calc.grandTotal, taxTotal: calc.totalTax };
 }

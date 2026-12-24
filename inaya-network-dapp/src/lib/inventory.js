@@ -173,7 +173,7 @@ async function applyMovement(a, session) {
   if (a.delta > 0 && Number.isFinite(a.unitCost) && ["RECEIPT", "PRODUCE", "RETURN", "OPENING"].includes(a.type)) {
     const levels = await stockLevels.find({ orgId: orgObjectId, productId: productObjectId }, { projection: { quantity: 1 }, session }).toArray();
     const onHandBefore = Math.max(0, levels.reduce((n, l) => n + l.quantity, 0) - a.delta);
-    const prevAvg = Number.isFinite(product.avgCost) ? product.avgCost : null;
+    const prevAvg = Number.isFinite(product.avgCost) ? product.avgCost : Number.isFinite(product.costPrice) ? product.costPrice : null; // stock on hand before any purchase is worth its cost price
     const avg = prevAvg === null || onHandBefore === 0 ? a.unitCost : (onHandBefore * prevAvg + a.delta * a.unitCost) / (onHandBefore + a.delta);
     await products.updateOne({ _id: productObjectId, orgId: orgObjectId }, { $set: { avgCost: Math.round(avg * 10000) / 10000, ...(a.type === "RECEIPT" ? { lastPurchaseCost: a.unitCost } : {}), costUpdatedAt: new Date().toISOString() } }, { session });
   } else if (a.delta < 0 && costAtMovement === null) {

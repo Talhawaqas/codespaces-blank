@@ -85,7 +85,7 @@ export async function PATCH(req, { params }) {
       try {
         const settings = await getDocumentSettings(orgId);
         const t = computeInvoiceTotals({ lineItems, currency: invoice.currency || "USD", terms: mergedTerms, orgDefaultTaxPercent: settings.billingProfile.defaultTaxPercent });
-        updateFields.subtotal = t.subtotal; updateFields.total = t.total;
+        updateFields.subtotal = t.subtotal; updateFields.total = t.total; updateFields.taxTotal = t.taxTotal;
       } catch (calcErr) {
         return NextResponse.json({ error: `Cannot total this invoice: ${calcErr.message}` }, { status: 400 });
       }
