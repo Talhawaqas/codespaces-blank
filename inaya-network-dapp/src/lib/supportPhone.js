@@ -8,12 +8,12 @@
 //   SUPPORT_PHONE_E164 = "+1..."     changes the number (E.164). Default: the Sonetel New York number.
 //
 // Phone hours are separate from the support desk hours (Mon to Sat 10:00 to 19:00 PKT), which are not changed here.
-// Phone: Monday to Saturday, 9:00 AM to 12:00 PM New York time, closed Sunday. America/New_York handles daylight saving.
+// Phone: Monday to Saturday, 8:00 AM to 8:00 PM New York time, closed Sunday. America/New_York handles daylight saving.
 
 export const PHONE_TIME_ZONE = "America/New_York";
 export const PHONE_DAYS = [1, 2, 3, 4, 5, 6]; // Monday..Saturday (0 = Sunday)
-export const PHONE_OPEN_MIN = 9 * 60;
-export const PHONE_CLOSE_MIN = 12 * 60;
+export const PHONE_OPEN_MIN = 8 * 60;
+export const PHONE_CLOSE_MIN = 20 * 60;
 const DEFAULT_E164 = "+19177644643";
 
 export function isValidE164(v) { return /^\+[1-9]\d{7,14}$/.test(String(v || "")); }
@@ -33,7 +33,7 @@ export function phoneConfig(env = process.env) {
     enabled: true, e164, display: formatPhone(e164), tel: `tel:${e164}`,
     label: "US customer support (Business OS)",
     timeZone: PHONE_TIME_ZONE, days: PHONE_DAYS, openMinutes: PHONE_OPEN_MIN, closeMinutes: PHONE_CLOSE_MIN,
-    hoursText: "Monday to Saturday, 9:00 AM to 12:00 PM New York time (ET). Closed Sunday.",
+    hoursText: "Monday to Saturday, 8:00 AM to 8:00 PM New York time (ET). Closed Sunday.",
     afterHours: "Outside these hours, open a request in Help & Support or email support@inayanetwork.com. We reply within one working day.",
   };
 }

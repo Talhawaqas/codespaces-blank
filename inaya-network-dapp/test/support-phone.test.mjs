@@ -1,4 +1,4 @@
-// test/support-phone.test.mjs -- US Telephone Support SOW: phone hours (Mon to Sat 9:00 to 12:00 New York, daylight saving),
+// test/support-phone.test.mjs -- US Telephone Support SOW: phone hours (Mon to Sat 8:00 to 20:00 New York, daylight saving),
 // the founder's on/off switch, and staff logging a call as a ticket (PHONE source, call details staff-only). Synthetic data.
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
@@ -11,29 +11,29 @@ import { flushEvidence } from "../src/lib/support/record.js";
 const at = (iso) => new Date(iso);
 
 test("hours: winter (EST, UTC-5) boundaries, Saturday open, Sunday closed", () => {
-  assert.equal(isPhoneOpen(at("2027-01-04T13:59:00Z")), false); // Mon 8:59 ET
-  assert.equal(isPhoneOpen(at("2027-01-04T14:00:00Z")), true);  // Mon 9:00 ET
-  assert.equal(isPhoneOpen(at("2027-01-04T16:59:00Z")), true);  // Mon 11:59 ET
-  assert.equal(isPhoneOpen(at("2027-01-04T17:00:00Z")), false); // Mon 12:00 ET
+  assert.equal(isPhoneOpen(at("2027-01-04T12:59:00Z")), false); // Mon 7:59 ET
+  assert.equal(isPhoneOpen(at("2027-01-04T13:00:00Z")), true);  // Mon 8:00 ET
+  assert.equal(isPhoneOpen(at("2027-01-05T00:59:00Z")), true);  // Mon 19:59 ET
+  assert.equal(isPhoneOpen(at("2027-01-05T01:00:00Z")), false); // Mon 20:00 ET
   assert.equal(isPhoneOpen(at("2027-01-09T15:00:00Z")), true);  // Sat 10:00 ET
   assert.equal(isPhoneOpen(at("2027-01-10T15:00:00Z")), false); // Sun 10:00 ET
 });
 
 test("hours: summer (EDT, UTC-4) shifts an hour in UTC, and the DST change days work", () => {
-  assert.equal(isPhoneOpen(at("2027-07-05T13:00:00Z")), true);  // Mon 9:00 EDT
-  assert.equal(isPhoneOpen(at("2027-07-05T16:00:00Z")), false); // Mon 12:00 EDT
+  assert.equal(isPhoneOpen(at("2027-07-05T12:00:00Z")), true);  // Mon 8:00 EDT
+  assert.equal(isPhoneOpen(at("2027-07-06T00:00:00Z")), false); // Mon 20:00 EDT
   // US clocks go forward Sun 14 Mar 2027 and back Sun 7 Nov 2027; the next Mondays open at the right UTC hour
-  assert.equal(nyInstant(2027, 3, 15, 9 * 60).toISOString(), "2027-03-15T13:00:00.000Z");
-  assert.equal(nyInstant(2027, 11, 8, 9 * 60).toISOString(), "2027-11-08T14:00:00.000Z");
-  assert.equal(nyInstant(2027, 3, 13, 9 * 60).toISOString(), "2027-03-13T14:00:00.000Z"); // Saturday before the change, still EST
+  assert.equal(nyInstant(2027, 3, 15, 8 * 60).toISOString(), "2027-03-15T12:00:00.000Z");
+  assert.equal(nyInstant(2027, 11, 8, 8 * 60).toISOString(), "2027-11-08T13:00:00.000Z");
+  assert.equal(nyInstant(2027, 3, 13, 8 * 60).toISOString(), "2027-03-13T13:00:00.000Z"); // Saturday before the change, still EST
 });
 
-test("next opening: after Saturday close it is Monday 9:00 ET", () => {
-  const w = nextPhoneWindow(at("2027-01-09T18:00:00Z")); // Sat 13:00 ET
-  assert.equal(w.open.toISOString(), "2027-01-11T14:00:00.000Z");
-  assert.equal(w.close.toISOString(), "2027-01-11T17:00:00.000Z");
+test("next opening: after Saturday close it is Monday 8:00 ET", () => {
+  const w = nextPhoneWindow(at("2027-01-10T02:00:00Z")); // Sat 21:00 ET
+  assert.equal(w.open.toISOString(), "2027-01-11T13:00:00.000Z");
+  assert.equal(w.close.toISOString(), "2027-01-12T01:00:00.000Z");
   const now = nextPhoneWindow(at("2027-01-04T15:00:00Z")); // open now -> today's window
-  assert.equal(now.open.toISOString(), "2027-01-04T14:00:00.000Z");
+  assert.equal(now.open.toISOString(), "2027-01-04T13:00:00.000Z");
 });
 
 test("config: default number, display format, off switch, bad override ignored", () => {
