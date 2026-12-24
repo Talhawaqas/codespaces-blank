@@ -24,6 +24,7 @@
 // code provisions on its own.
 
 import { NextResponse } from "next/server";
+import { allowedThere, isCodeHost, strictPolicy } from "./lib/code/private/host.js";
 
 const BASE_HOST = process.env.S3_COMPAT_VIRTUAL_HOST_BASE || "";
 
@@ -39,6 +40,13 @@ const AZCOPY_ENCODED_BASE = /^\/api(\/|%2F)azure%2F/i;
 
 export async function middleware(req) {
   const rawPath = new URL(req.url).pathname;
+  // Inaya Code's own address: its page and its requests, nothing else of the site (lib/code/private/host.js). Inert unless set.
+  if (isCodeHost(req)) {
+    if (!allowedThere(rawPath)) return new NextResponse("Not found.", { status: 404 }); if (rawPath !== "/") return NextResponse.next();
+    const policy = strictPolicy(btoa(crypto.randomUUID())); const headers = new Headers(req.headers); headers.set("Content-Security-Policy", policy); headers.set("x-inaya-code", "1"); const url = req.nextUrl.clone(); url.pathname = "/code-private";
+    const res = NextResponse.rewrite(url, { request: { headers } }); for (const [k, v] of [["Content-Security-Policy", policy], ["Cross-Origin-Opener-Policy", "same-origin"], ["Referrer-Policy", "no-referrer"], ["X-Frame-Options", "DENY"], ["Permissions-Policy", "geolocation=(), camera=(), microphone=(), usb=(), bluetooth=(), payment=()"]]) res.headers.set(k, v); return res;
+  }
+  if (rawPath === "/code-private") return new NextResponse("Not found.", { status: 404 });
   if (AZCOPY_ENCODED_BASE.test(rawPath)) {
     const url = req.nextUrl.clone();
     url.pathname = rawPath.replace(/%2F/gi, "/");

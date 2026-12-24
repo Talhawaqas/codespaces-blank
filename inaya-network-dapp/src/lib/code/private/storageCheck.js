@@ -2,9 +2,10 @@
 // use a bucket (CORS), then does with a throwaway file what customers' devices do, and what must be refused. It never
 // lists, reads or changes customers' files: everything happens under pcode/check-<random>/ and is removed again.
 import { randomBytes } from "node:crypto";
+import { codeSite } from "./host.js";
 import { ipfsStoreConfig, s3Store, storeConfig } from "./store.js";
 
-export async function checkStorage(kind, { env = process.env, origins = ["https://www.inayanetwork.com", "https://inayanetwork.com"] } = {}) {
+export async function checkStorage(kind, { env = process.env, origins = ["https://www.inayanetwork.com", "https://inayanetwork.com", ...(codeSite() ? [codeSite()] : [])] } = {}) {
   const ipfs = kind === "dapp"; const cfg = ipfs ? ipfsStoreConfig(env) : storeConfig(env); const steps = [];
   if (cfg?.kind !== "s3") return { kind, ok: false, steps: [{ name: "The storage space is set up on the server", ok: false, note: "Its name is not saved yet." }] };
   const step = async (name, fn) => { try { const note = await fn(); steps.push({ name, ok: true, ...(note && { note }) }); return true; } catch (e) { steps.push({ name, ok: false, note: String(e.message || e.name).slice(0, 200) }); return false; } };

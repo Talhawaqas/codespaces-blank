@@ -4,8 +4,11 @@
 // The app and the command line keep using /api/orgs/code/private with an access code; that route knows both versions.
 import { NextResponse } from "next/server";
 import { handlePrivate, Refused } from "../../../lib/code/private/server.js";
-import { addPerson, createSpace, enter, labelOf, LINK_COOKIE, listSpaces, newLink, removePerson, SESSION_COOKIE, SESSION_DAYS, sessionOf, signOut, spaceDeps, spacesOn, useLink, walletLogin } from "../../../lib/code/private/spaces.js";
+import { makeTicket, WEB_COOKIE, webSession } from "../../../lib/code/private/enter.js";
+import { codeSite, isCodeHost } from "../../../lib/code/private/host.js";
+import { addPerson, createSpace, enter, labelOf, LINK_COOKIE, listSpaces, newLink, removePerson, SESSION_COOKIE, SESSION_DAYS, sessionOf, sessionRow, signOut, spaceDeps, spacesOn, useLink, walletLogin } from "../../../lib/code/private/spaces.js";
 import { getClientIp, slidingWindowCheck } from "../../../lib/rateLimit.js";
+import { counted } from "../../../lib/code/private/health.js";
 import { badInput } from "../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -33,17 +36,20 @@ export async function POST(req) {
       await limit("login", ip, 60); const s = action === "login.wallet" ? await walletLogin(body, origin) : await useLink(req.cookies.get(LINK_COOKIE)?.value);
       return cookie(cookie(json({ signedIn: true, who: labelOf(s.who) }), SESSION_COOKIE, s.token, SESSION_DAYS * 86400), LINK_COOKIE, "", 0);
     }
-    const who = await sessionOf(token);
+    // At its own address people arrive with a session made from this one (lib/code/private/enter.js); signing in happens on the main site.
+    const there = isCodeHost(req); if (there && action.startsWith("login.")) return json({ error: "Sign in on the main site first." }, 404);
+    const who = there ? (await webSession(req.cookies.get(WEB_COOKIE)?.value, "space"))?.who : await sessionOf(token);
     if (action === "session") return json(who ? { signedIn: true, who: labelOf(who), wallet: who.startsWith("wallet:"), spaces: await listSpaces(who) } : { signedIn: false, linkWaiting: !!req.cookies.get(LINK_COOKIE)?.value });
     if (!who) return json({ error: "Sign in first.", code: "SIGN_IN" }, 401);
     if (action === "logout") { await signOut(token); return cookie(json({ signedIn: false }), SESSION_COOKIE, "", 0); }
     if (action === "space.create") { await limit("space", ip, 5, 86400_000); return json(await createSpace(who, body.name)); }
 
     const auth = await enter(who, body.spaceId);
+    if (action === "enter") { if (there || !codeSite()) return json({ error: "Not found." }, 404); return json({ url: `${codeSite()}/#space.${await makeTicket({ kind: "space", session: await sessionRow(token), place: body.spaceId })}` }); }
     if (action === "person.add") { await limit("people", who, 60); return json(await addPerson(auth, body.who)); }
     if (action === "person.remove") return json(await removePerson(auth, body.memberId));
-    if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "plan.order"].includes(action)) await limit("sensitive", who, 60);
-    return json(await handlePrivate(auth, body, await spaceDeps()));
+    if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "plan.order", "big.remove"].includes(action)) await limit("sensitive", who, 60);
+    const deps = await spaceDeps(); return json(await counted(action, () => handlePrivate(auth, body, deps), async () => (await import("../../../lib/orgs.js")).getOrgCollections().then((c) => c.db.collection("_meta")), Refused));
   } catch (e) {
     const bad = badInput(e); if (bad) return bad;
     if (e instanceof Refused) return json({ error: forTeam(e.message), ...(e.code ? { code: e.code } : {}) }, e.status);

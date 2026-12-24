@@ -190,14 +190,16 @@ function PaymentDetails() {
 
 /** Sets up and tests the two storage spaces of Inaya Code with a throwaway file. The website also does this by itself every week. */
 function CodeStorage() {
+  const [days, setDays] = useState([]);
   const [results, setResults] = useState(null); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
-  useEffect(() => { fetch("/api/admin/code-storage").then((r) => (r.ok ? r.json() : null)).then((d) => d?.results?.length && setResults(d.results)).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/admin/code-storage").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.results?.length) setResults(d.results); setDays(d?.days || []); }).catch(() => {}); }, []);
   async function run() { setBusy(true); setError(""); setResults(null); try { const r = await fetch("/api/admin/code-storage", { method: "POST" }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Failed."); setResults(d.results); } catch (e) { setError(e.message); } finally { setBusy(false); } }
   return (
     <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 mb-6">
       <div className="flex flex-wrap items-center gap-3 justify-between"><p className="text-white text-sm font-bold">Inaya Code storage spaces</p><button disabled={busy} onClick={run} className="px-3 py-2 min-h-[40px] rounded border border-white/10 text-white text-[12px] disabled:opacity-50">{busy ? "Testing..." : "Set up and test"}</button></div>
       {error && <p className="text-rose-300 text-xs mt-2" role="alert">{error}</p>}
       {results?.map((x) => <div key={x.kind} className="mt-3 text-[12px]" role="status"><p className="text-white font-bold">{x.kind === "dapp" ? "dApp (IPFS)" : "Business (private)"}: {x.ok ? "ready" : "not ready"}{x.at ? `, tested ${new Date(x.at).toLocaleString()}` : ""}</p><ul className="text-[#94a3b8]">{x.steps.map((s) => <li key={s.name}>{s.ok ? "✓" : "✗"} {s.name}{s.note ? `. ${s.note}` : ""}</li>)}</ul></div>)}
+      {days.length > 0 && <details className="mt-3 text-[12px] text-[#94a3b8]"><summary className="cursor-pointer text-white font-bold">Inaya Code health, last {days.length} days: {days.some((d) => d.bad) ? `${days.reduce((n, d) => n + d.bad, 0)} requests failed on our side` : "nothing failed on our side"}</summary><p className="mt-1">Counts only. They never say which company, person or project.</p><ul>{days.map((d) => <li key={d.day}>{d.day}: {d.ok} worked, {d.no} refused{d.codes.length ? ` (${d.codes.map(([c, n]) => `${c} ${n}`).join(", ")})` : ""}, {d.bad} failed{d.failing.length ? ` (${d.failing.join(", ")})` : ""}{d.slow ? `, ${d.slow} took over 10 seconds` : ""}</li>)}</ul></details>}
     </div>
   );
 }

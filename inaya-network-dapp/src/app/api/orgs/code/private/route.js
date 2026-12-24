@@ -11,7 +11,9 @@ import { getMfaStatus } from "../../../../../lib/mfa.js";
 import { hasStepUp } from "../../../../../lib/stepup.js";
 import { getClientIp, slidingWindowCheck } from "../../../../../lib/rateLimit.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { counted } from "../../../../../lib/code/private/health.js";
 export const dynamic = "force-dynamic";
+const meta = async () => (await import("../../../../../lib/orgs.js")).getOrgCollections().then((c) => c.db.collection("_meta"));
 export const maxDuration = 60;
 
 export async function POST(req) {
@@ -23,7 +25,7 @@ export async function POST(req) {
     const bearer = req.headers.get("authorization")?.match(/^Bearer (inc_\S+)$/)?.[1]; let auth;
     if (bearer) {
       auth = await tokenAuth(bearer);
-      if (!auth && spacesOn()) { const deps = await spaceDeps(); const a = await tokenAuth(bearer, deps); if (a) return json(await handlePrivate(a, body, deps)); } // an access code from the dApp version
+      if (!auth && spacesOn()) { const deps = await spaceDeps(); const a = await tokenAuth(bearer, deps); if (a) return json(await counted(action, () => handlePrivate(a, body, deps), meta, Refused)); } // an access code from the dApp version
       if (!auth) {
         const rl = await slidingWindowCheck({ action: "code-private-bad-token", key: getClientIp(req), max: 60, windowMs: 3600_000 });
         return rl.allowed ? json({ error: "This access code has expired or was removed. Create a new one in Inaya Code on the website.", code: "BAD_TOKEN" }, 401) : json({ error: "Too many attempts. Try again later." }, 429);
@@ -40,7 +42,7 @@ export async function POST(req) {
         if (mfa.totpEnabled && !(await hasStepUp(g.email))) return json({ error: "Confirm a code from your authenticator app first.", code: "STEP_UP_REQUIRED" }, 403);
       }
     }
-    return json(await handlePrivate(auth, body));
+    return json(await counted(action, () => handlePrivate(auth, body), meta, Refused));
   } catch (e) {
     const bad = badInput(e); if (bad) return bad;
     if (e instanceof Refused) return json({ error: e.message, ...(e.code ? { code: e.code } : {}) }, e.status);

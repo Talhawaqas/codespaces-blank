@@ -113,6 +113,7 @@ export async function runIdentityWorker({ orgId = null, now = Date.now() } = {})
   // The dApp version (IPFS): the same clean-up, which also finishes deletions. Then reminders for paid storage that ends soon.
   if (!orgId) await step("inayaCodeSpaces", out, async () => { const { spaceDeps, spacesOn } = await import("../code/private/spaces.js"); return spacesOn() ? (await import("../code/private/server.js")).sweepPrivate(await spaceDeps()) : { skipped: "off" }; });
   // Sets up and tests the two storage spaces of Inaya Code (weekly once they are right).
+  if (!orgId) await step("inayaCodeHealth", out, async () => { const { getOrgCollections } = await import("../orgs.js"); return { removed: (await (await import("../code/private/health.js")).forgetOld((await getOrgCollections()).db.collection("_meta"))).deletedCount }; });
   if (!orgId) await step("inayaCodeStorage", out, async () => (await import("../code/private/storageCheck.js")).storageJob());
   if (!orgId) await step("inayaCodePlans", out, async () => (await import("../code/private/sales.js")).remindPlans());
   return out;
