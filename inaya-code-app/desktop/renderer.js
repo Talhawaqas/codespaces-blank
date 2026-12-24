@@ -6,7 +6,7 @@ async function act(label, name, args, after) {
   try { const r = await window.inaya.do(name, args); if (r.error) { tell(r.error, "bad"); if (r.code === "NO_GIT") $("noGit").hidden = false; return null; } tell(""); return after ? await after(r.ok) : r.ok; }
   finally { working = false; document.querySelectorAll("button").forEach((b) => { b.disabled = false; }); }
 }
-const size = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.ceil(n / 1024 ** 2)} MB`); const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const size = (n) => (n >= 1024 ** 4 ? `${Number((n / 1024 ** 4).toFixed(1))} TB` : n >= 1024 ** 3 ? `${Number((n / 1024 ** 3).toFixed(1))} GB` : `${Math.ceil(n / 1024 ** 2)} MB`); const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 async function show() {
   const i = (await window.inaya.do("info")).ok; companies = i.companies; $("version").textContent = `v${i.version}`; $("noGit").hidden = i.tools.git; if (!companies.some((c) => c.slug === slug)) slug = companies[0]?.slug || null;
   $("connect").hidden = !!slug; $("projectsCard").hidden = $("more").hidden = !slug; $("cancelConnect").hidden = true; const s = $("companies"); s.hidden = companies.length < 2; s.replaceChildren(...companies.map((c) => el("option", { value: c.slug, textContent: c.name, selected: c.slug === slug }))); if (slug) { $("companyName").textContent = companies.find((c) => c.slug === slug).name; await refresh(); }

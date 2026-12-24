@@ -5,4 +5,5 @@ export const ghost = "px-3 py-2 min-h-[40px] rounded-lg border border-[var(--ina
 export const field = "bg-[var(--inaya-surface)] text-[var(--inaya-text-primary)] border border-[var(--inaya-border)] rounded-lg px-3 py-2 min-h-[40px] text-sm";
 export const muted = "text-xs text-[var(--inaya-text-muted)]";
 export const danger = "text-sm text-[var(--inaya-danger)]";
-export const sizeText = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.ceil(n / 1024))} KB`);
+const short = (n) => String(Number(n.toFixed(1)));
+export const sizeText = (n) => (!n ? "0 KB" : n >= 1024 ** 4 ? `${short(n / 1024 ** 4)} TB` : n >= 1024 ** 3 ? `${short(n / 1024 ** 3)} GB` : n >= 1024 ** 2 ? `${short(n / 1024 ** 2)} MB` : `${Math.max(1, Math.ceil(n / 1024))} KB`);
