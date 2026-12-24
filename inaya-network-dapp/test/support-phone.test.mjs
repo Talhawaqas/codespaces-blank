@@ -74,3 +74,28 @@ test("bad call details are cleaned; a plain staff ticket has no phone details; a
   const no = await handleAgent({ method: "POST", path: ["tickets"], query: {}, orgId: A.oid, membership: A.plain.membership, email: A.plain.email, body: { requesterEmail: A.bob.email, subject: "Sneaky", description: "x", channel: "PHONE" } });
   assert.ok(no.error);
 });
+
+test("every assistant knows the real phone line and hours, from the one place they live; only Inaya's own portal chat gets them", async () => {
+  const { supportContactFacts } = await import("../src/lib/supportPhone.js"); const { supportSystemInstruction } = await import("../src/lib/supportAgent.js"); const { businessChatSystemInstruction } = await import("../src/lib/ai-os-router.js");
+  const on = supportContactFacts({}); assert.match(on, /\+1 \(917\) 764-4643/); assert.match(on, /8:00 AM to 8:00 PM New York time/); assert.match(on, /10:00 AM to 7:00 PM Pakistan time/);
+  const off = supportContactFacts({ SUPPORT_PHONE: "off" }); assert.match(off, /no phone line/); assert.ok(!off.includes("764"), "switched off = no number anywhere");
+  for (const text of [supportSystemInstruction({ orgName: "X", email: "a@example.com", role: "owner", isManager: true }), businessChatSystemInstruction({ orgName: "X", role: "owner", isManager: true })]) assert.ok(text.includes("764-4643"));
+
+  const { chat } = await import("../src/lib/support/ai.js"); const { __setAiProvider } = await import("../src/lib/workflows/ai.js");
+  const s = await portalSession(A, A.alice.email); const user = s.user ?? s; const settings = { ...A.settings, ai: { ...A.settings.ai, chatEnabled: true } }; const seen = [];
+  __setAiProvider(async ({ contents }) => { const p = JSON.stringify(contents); seen.push(p); return { text: JSON.stringify({ answer: "Call +1 (917) 764-4643, Monday to Saturday.", confidence: 0.95, needsHuman: false, citedSlugs: ["inaya-contact-details"] }), functionCalls: [], modelContent: null }; });
+  const saved = process.env.INAYA_SUPPORT_ORG_ID;
+  try {
+    process.env.INAYA_SUPPORT_ORG_ID = String(A.oid);
+    const r = await chat({ orgId: A.oid, settings, user, message: "Do you have a phone number zzqx?" });
+    assert.ok(!r.error, JSON.stringify(r)); assert.match(r.reply.text, /764-4643/); assert.deepEqual(r.reply.citations, [], "no dead source link"); assert.equal(r.reply.handoffOffered, false); assert.ok(seen[0].includes("764-4643"));
+    seen.length = 0; process.env.INAYA_SUPPORT_ORG_ID = "0".repeat(24);
+    await chat({ orgId: A.oid, settings, user, message: "Do you have a phone number zzqx?" }); assert.ok(!seen.some((p) => p.includes("764-4643")), "another company's portal never gives out Inaya's number");
+  } finally { __setAiProvider(null); if (saved === undefined) delete process.env.INAYA_SUPPORT_ORG_ID; else process.env.INAYA_SUPPORT_ORG_ID = saved; }
+});
+
+test("the privacy filter keeps Inaya's own published number and support email, and still hides everyone else's", async () => {
+  const { redactPII, detectPII } = await import("../src/lib/aiSecurity/piiDetector.js");
+  const own = "Call +1 (917) 764-4643 or 917-764-4643, or email Support@inayanetwork.com."; assert.equal(redactPII(own).text, own); assert.equal(detectPII(own).hasAny, false);
+  for (const t of ["+1 (917) 764-4644", "212-555-0100", "support@inayanetwork.com.example.org", "xsupport@inayanetwork.com", "staff@inayanetwork.com", "alice@example.com"]) assert.match(redactPII(`Reach ${t} today`).text, /REDACTED/, t);
+});

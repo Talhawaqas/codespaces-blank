@@ -9,9 +9,18 @@
 // 12 Oak Street"). Reported as what it is -- a real, useful, non-exhaustive
 // first layer -- not a complete PII solution.
 
+import { phoneConfig } from "../supportPhone.js";
+
+// Inaya's own published contact details are not anyone's personal data: without this, an assistant answering "how do I reach you?"
+// had its answer blanked. Exact matches only; every other address or number is still caught.
+const OWN_EMAILS = new Set(["support@inayanetwork.com", "contact@inayanetwork.com"]);
+const digitsOf = (v) => String(v).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+const notOwnEmail = (m) => !OWN_EMAILS.has(m.toLowerCase());
+const notOwnPhone = (m) => { const p = phoneConfig(); return !p.enabled || digitsOf(m) !== digitsOf(p.e164); };
+
 const DETECTORS = [
-  { type: "EMAIL", pattern: /\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g, severity: "LOW" },
-  { type: "PHONE", pattern: /\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, severity: "LOW" },
+  { type: "EMAIL", pattern: /\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g, severity: "LOW", validate: notOwnEmail },
+  { type: "PHONE", pattern: /\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, severity: "LOW", validate: notOwnPhone },
   { type: "SSN", pattern: /\b\d{3}-\d{2}-\d{4}\b/g, severity: "HIGH" },
   // Candidate credit-card-shaped sequences -- validated by Luhn below
   // before being reported, so an ordinary 16-digit invoice/PO number
@@ -47,7 +56,7 @@ export function detectPII(text) {
 
   for (const detector of DETECTORS) {
     const matches = [...input.matchAll(detector.pattern)].map((m) => m[0]);
-    const valid = detector.validate ? matches.filter(detector.validate) : matches;
+    const valid = detector.validate ? matches.filter((m) => detector.validate(m)) : matches;
     if (valid.length > 0) {
       found.push({ type: detector.type, count: valid.length, severity: detector.severity });
       if (detector.severity === "HIGH" || detector.severity === "CRITICAL") highSensitivity = true;
