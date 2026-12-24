@@ -206,6 +206,7 @@ export default function PricingPage() {
         </div>
         )}
 
+        <p className="mt-6 text-center text-sm"><a href="/business/countries" className="inline-flex items-center min-h-11 text-[#00f2fe] hover:underline">Packages, payroll and tax by country</a></p>
         <p className="mt-6 text-center text-xs text-[#94a3b8]"><SupportPhone compact /></p>
 
         <p className="text-center text-[#8a96ab] text-[12px] font-mono mt-8">
