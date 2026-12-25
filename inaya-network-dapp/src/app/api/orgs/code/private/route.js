@@ -36,7 +36,7 @@ export async function POST(req) {
       const g = await codeGate(req, body.orgId); if (g.response) return g.response;
       auth = { orgId: body.orgId, membership: g.membership, email: g.email };
       if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "big.remove", "branch.protect", "branch.policy", "repo.people", "rules.set", "runner.create", "runner.off", "runner.grant", "secret.set", "job.approve", "erx.set", "goal.set"].includes(action)) {
-        const rl = await slidingWindowCheck({ action: "code-private-sensitive", key: g.email, max: 60, windowMs: 3600_000 });
+        const rl = await slidingWindowCheck({ action: "code-private-sensitive", key: g.email, max: 120, windowMs: 3600_000 });
         if (!rl.allowed) return json({ error: "Too many changes in the last hour. Try again later." }, 429);
         const mfa = await getMfaStatus(g.email);
         if (mfa.totpEnabled && !(await hasStepUp(g.email))) return json({ error: "Confirm a code from your authenticator app first.", code: "STEP_UP_REQUIRED" }, 403);
