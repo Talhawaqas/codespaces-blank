@@ -173,6 +173,11 @@ async function migrateResumable({ source, destination, manifest, entry, sizeByte
   }
 }
 
+/** Inaya puts a ransomware trap file in every bucket. The destination has its own, so a move between two Inaya buckets leaves it behind. */
+async function* ownFiles(objects) {
+  for await (const o of objects) if (!(o.key ?? "").startsWith(".inaya-canary/")) yield o;
+}
+
 /**
  * @param {object} opts
  * @param {object} opts.source - one of the adapters in src/adapters/*.js
@@ -211,12 +216,12 @@ export async function runMigration({
   } else if (scan) {
     onEvent({ type: "scanning" });
     candidates = [];
-    for await (const entry of source.listObjects({ prefix })) candidates.push(entry);
+    for await (const entry of ownFiles(source.listObjects({ prefix }))) candidates.push(entry);
     const known = candidates.every((c) => c.sizeBytes != null);
     progress.setTotals(candidates.length, known ? candidates.reduce((n, c) => n + c.sizeBytes, 0) : null);
     onEvent({ type: "scanned", totalObjects: candidates.length, totalBytes: progress.totalBytes });
   } else {
-    candidates = source.listObjects({ prefix });
+    candidates = ownFiles(source.listObjects({ prefix }));
   }
 
   let seen = 0;
