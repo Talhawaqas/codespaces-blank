@@ -210,12 +210,13 @@ export async function create(ctx, type, input = {}, { opId = null, system = fals
   const refs = []; const r = values(d.f, body, refs); if (r.error) return r; const re = await checkRefs(system ? { ...ctx, system: true } : ctx, refs); if (re) return re;
   if (d.own === "email" && !d.f.some((f) => f.k === "email")) r.v.email = system && body.email ? String(body.email).toLowerCase() : mail(ctx);
   const probe = { type, v: r.v }; if (!system && !inScope(ctx, probe)) return fail("That department or branch isn't yours to use.", 403, "SCOPE");
-  const extraS = { ...s }; const h = H[type]; if (h?.check) { const e = await h.check(ctx, r.v, null, { s: extraS }); if (e?.error) return e; }
   let _id = new ObjectId(); if (opId) { if (!/^[A-Za-z0-9:_-]{8,100}$/.test(String(opId))) return fail("The request number isn't valid."); _id = fixedId(ctx.orgId, type, "op", mail(ctx), opId); }
-  if (d.unique) { _id = fixedId(ctx.orgId, type, d.unique, String(r.v[d.unique]).toUpperCase()); if (await raw(ctx, type, _id)) return fail(`${d.f.find((f) => f.k === d.unique).l}: there is already a record for this one. Open that one instead.`, 409, "EXISTS"); }
-  else if (opId) { const old = await raw(ctx, type, _id); if (old) return { ...(await get(ctx, type, _id)), duplicate: true }; }
+  // A repeat is recognised before the checks: "this plate is already saved" would be the wrong answer to the same request sent again.
+  const key = d.unique ? fixedId(ctx.orgId, type, d.unique, String(r.v[d.unique]).toUpperCase()) : _id; const old = d.unique || opId ? await raw(ctx, type, key) : null; if (old && opId && (!d.unique || (old.ops || []).includes(opId))) return { ...(await get(ctx, type, key)), duplicate: true };
+  const extraS = { ...s }; const h = H[type]; if (h?.check) { const e = await h.check(ctx, r.v, null, { s: extraS }); if (e?.error) return e; }
+  if (d.unique) { _id = key; if (old || await raw(ctx, type, key)) return fail(`${d.f.find((f) => f.k === d.unique).l}: there is already a record for this one. Open that one instead.`, 409, "EXISTS"); }
   const sealed = await seal(d, r.v); const now = nowIso();
-  const doc = { _id, orgId: oid(ctx.orgId), kind: kindOf(type), x: true, no: `${d.pre}-${String(await nextNumber(ctx.orgId, `x_${d.pre}`)).padStart(5, "0")}`, status: status || d.start, v: sealed.v, s: extraS, ...(sealed.sec ? { sec: sealed.sec } : {}), log: [{ at: now, by: ctx.actorEmail || "system", what: "Created" }], rev: 1, createdBy: mail(ctx) || "system", createdAt: now, updatedAt: now };
+  const doc = { _id, orgId: oid(ctx.orgId), kind: kindOf(type), x: true, no: `${d.pre}-${String(await nextNumber(ctx.orgId, `x_${d.pre}`)).padStart(5, "0")}`, status: status || d.start, v: sealed.v, s: extraS, ...(sealed.sec ? { sec: sealed.sec } : {}), log: [{ at: now, by: ctx.actorEmail || "system", what: "Created" }], ...(opId ? { ops: [opId] } : {}), rev: 1, createdBy: mail(ctx) || "system", createdAt: now, updatedAt: now };
   try { await (await ccol()).insertOne(doc); } catch (e) { if (e?.code !== 11000) throw e; return d.unique ? fail("There is already a record for this one.", 409, "EXISTS") : { ...(await get(ctx, type, _id)), duplicate: true }; }
   await audit(ctx, type, _id, "ERP_CREATED", null, doc.status, { number: doc.no });
   if (h?.created) { const e = await h.created(ctx, { ...doc, type }); if (e?.error) return { ...(await get(ctx, type, _id)), warning: e.error }; }
