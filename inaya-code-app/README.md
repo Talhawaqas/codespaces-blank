@@ -9,6 +9,14 @@ Companies: open Inaya Code in your Business workspace (Business and Enterprise p
 - **Command line:** `inaya-code connect --backup my-key.inayakey`, `inaya-code clone <project>`, then git as usual (`git pull`, `git push`). Needs Node.js 20+ and git.
 - **Big files:** Git LFS works with no extra set-up.
 
+## New in 0.2.0
+
+- Every save is signed on your device, and other devices check the signature.
+- Protected branches: Save and send puts your work on a branch of its own when the main branch needs a review.
+- Bring a project from GitHub, GitLab or Bitbucket.
+- Your own Linux computer can test, build and deploy (`inaya-code machine join`, `inaya-code machine start`).
+- Big uploads that break off continue where they stopped.
+
 ## For reviewers
 
 `src/core.js` holds every cryptographic step and makes no network calls. It is the same file the website uses (a test
