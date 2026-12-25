@@ -9,6 +9,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { uploadFile } from "../support/chunkedUpload";
 import PortalTodo from "./PortalTodo";
+import { PortalShop, PortalOrders } from "./PortalShop";
 import { useScreenshots, CoverUpDialog, ScreenshotTray, AiConsentChoice, AttachMenu, PRIVACY_WARNING, grantConsent } from "../support/ScreenshotComposer.js";
 import { showDay } from "../../lib/calendar-day.js";
 
@@ -105,7 +106,7 @@ export default function PortalApp({ slug }) {
   if (booting) return <div className="pt"><style dangerouslySetInnerHTML={{ __html: CSS }} /><div className="pt-wrap"><p role="status" className="pt-muted" style={{ paddingTop: 40 }}>Loading…</p></div></div>;
   if (cfgErr) return <div className="pt"><style dangerouslySetInnerHTML={{ __html: CSS }} /><div className="pt-wrap"><h1>Support portal</h1><p className="pt-err" role="alert">{cfgErr}</p></div></div>;
 
-  const nav = [["home", "Home"], ["todo", "To do"], ["tickets", "My requests"], ["new", "New request"], ...(cfg.features.kb ? [["kb", "Help articles"]] : []), ...(cfg.features.chat ? [["chat", "Ask the assistant"]] : []), ...(cfg.features.ideas ? [["ideas", "Ideas"]] : []), ["invoices", "Invoices"], ["notifications", `Notifications${unread ? ` (${unread})` : ""}`], ["account", "Account"]];
+  const nav = [["home", "Home"], ["todo", "To do"], ...(cfg.features.shop ? [["shop", "Order"], ["orders", "My orders"]] : []), ["tickets", "My requests"], ["new", "New request"], ...(cfg.features.kb ? [["kb", "Help articles"]] : []), ...(cfg.features.chat ? [["chat", "Ask the assistant"]] : []), ...(cfg.features.ideas ? [["ideas", "Ideas"]] : []), ["invoices", "Invoices"], ["notifications", `Notifications${unread ? ` (${unread})` : ""}`], ["account", "Account"]];
   return (
     <div className="pt">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
@@ -127,6 +128,8 @@ export default function PortalApp({ slug }) {
         {user && view === "kb" && <Kb call={call} user={user} />}
         {user && view === "chat" && <Chat call={call} go={go} cfg={cfg} slug={slug} />}
         {user && view === "ideas" && <Ideas call={call} upload={upload} cfg={cfg} />}
+        {user && view === "shop" && <PortalShop call={call} go={go} slug={slug} who={user.email} />}
+        {user && view === "orders" && <PortalOrders call={call} go={go} slug={slug} who={user.email} />}
         {user && view === "invoices" && <Invoices call={call} go={go} />}
         {user && view === "notifications" && <Notifications call={call} go={go} onRead={() => setUnread(0)} />}
         {user && view === "account" && <Account call={call} user={user} setUser={setUser} onOut={async () => { await call("auth/logout", { method: "POST" }); setUser(null); setView("home"); boot(); }} />}

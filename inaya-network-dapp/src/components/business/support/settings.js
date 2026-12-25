@@ -3,7 +3,7 @@
 // Support console: Settings (portal, business hours, email intake, AI, queues, SLA policies, agents, macros,
 // webhooks, API keys). Every control saves through /api/orgs/support/* and the server validates it.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EmptyState from "../../EmptyState";
 import { api, useLoad, useAction, Card, Note, Err, Btn, Input, Select, Pill, Table, Result, fmtTime } from "../nas/ui";
 import { q, post } from "./helpers";
@@ -42,12 +42,12 @@ function PortalSettings({ orgId, onChanged }) {
   const s = useSettings(orgId);
   const st = s.data?.settings;
   const [f, setF] = useState(null);
-  const form = f || (st ? { portalEnabled: st.portalEnabled, portalSlug: st.portalSlug || "", portalName: st.portalName || "", welcomeText: st.welcomeText, signup: st.signup, supportAddress: st.email.supportAddress || "", requireAuthResults: st.email.requireAuthResults, unknownSenders: st.email.unknownSenders, triageEnabled: st.ai.triageEnabled, chatEnabled: st.ai.chatEnabled, minConfidence: st.ai.minConfidence, ideasEnabled: st.ideas.enabled, votingEnabled: st.ideas.votingEnabled, csatEnabled: st.csat.enabled, kbEnabled: st.kb.enabled, ticketPrefix: st.ticketPrefix, autoCloseSolvedAfterDays: st.autoCloseSolvedAfterDays } : null);
+  const form = f || (st ? { portalEnabled: st.portalEnabled, portalSlug: st.portalSlug || "", portalName: st.portalName || "", welcomeText: st.welcomeText, signup: st.signup, supportAddress: st.email.supportAddress || "", requireAuthResults: st.email.requireAuthResults, unknownSenders: st.email.unknownSenders, triageEnabled: st.ai.triageEnabled, chatEnabled: st.ai.chatEnabled, minConfidence: st.ai.minConfidence, ideasEnabled: st.ideas.enabled, votingEnabled: st.ideas.votingEnabled, csatEnabled: st.csat.enabled, kbEnabled: st.kb.enabled, ticketPrefix: st.ticketPrefix, autoCloseSolvedAfterDays: st.autoCloseSolvedAfterDays, shop: st.shop } : null);
   const set = (k) => (v) => setF({ ...form, [k]: v });
   const act = useAction(async () => { setF(null); await s.reload(); onChanged?.(); });
   const sec = useAction(s.reload);
   if (!form) return <Note>Loading…</Note>;
-  const save = () => act.run(() => post(orgId, "settings", { portalEnabled: form.portalEnabled, portalSlug: form.portalSlug || null, portalName: form.portalName || null, welcomeText: form.welcomeText, signup: form.signup, ticketPrefix: form.ticketPrefix, autoCloseSolvedAfterDays: Number(form.autoCloseSolvedAfterDays), email: { supportAddress: form.supportAddress || null, requireAuthResults: form.requireAuthResults, unknownSenders: form.unknownSenders }, ai: { triageEnabled: form.triageEnabled, chatEnabled: form.chatEnabled, minConfidence: Number(form.minConfidence) }, ideas: { enabled: form.ideasEnabled, votingEnabled: form.votingEnabled }, csat: { enabled: form.csatEnabled }, kb: { enabled: form.kbEnabled } }, "PUT"));
+  const save = () => act.run(() => post(orgId, "settings", { portalEnabled: form.portalEnabled, portalSlug: form.portalSlug || null, portalName: form.portalName || null, welcomeText: form.welcomeText, signup: form.signup, ticketPrefix: form.ticketPrefix, autoCloseSolvedAfterDays: Number(form.autoCloseSolvedAfterDays), email: { supportAddress: form.supportAddress || null, requireAuthResults: form.requireAuthResults, unknownSenders: form.unknownSenders }, ai: { triageEnabled: form.triageEnabled, chatEnabled: form.chatEnabled, minConfidence: Number(form.minConfidence) }, ideas: { enabled: form.ideasEnabled, votingEnabled: form.votingEnabled }, csat: { enabled: form.csatEnabled }, kb: { enabled: form.kbEnabled }, ...(form.shop ? { shop: { ...form.shop, departmentId: form.shop.departmentId || null, warehouseId: form.shop.warehouseId || null, priceListId: form.shop.priceListId || null, currency: String(form.shop.currency || "").trim().toUpperCase(), minimum: Number(form.shop.minimum) || 0 } } : {}) }, "PUT"));
   const Check = ({ id, label, k }) => <label className="flex items-center gap-2 text-sm"><input id={id} type="checkbox" checked={!!form[k]} onChange={(e) => set(k)(e.target.checked)} />{label}</label>;
   return (
     <div className="space-y-4">
@@ -63,6 +63,7 @@ function PortalSettings({ orgId, onChanged }) {
         </div>
         <div className="flex flex-wrap gap-4"><Check id="ps-kb" k="kbEnabled" label="Knowledge base" /><Check id="ps-ideas" k="ideasEnabled" label="Submit an Idea" /><Check id="ps-vote" k="votingEnabled" label="Let customers vote on public ideas" /><Check id="ps-csat" k="csatEnabled" label="Ask for satisfaction ratings" /></div>
       </Card>
+      {form.shop && <ShopSettings orgId={orgId} v={form.shop} set={set("shop")} />}
       <Card title="AI">
         <div className="flex flex-wrap gap-4"><Check id="ps-tri" k="triageEnabled" label="AI triage of new tickets (advisory)" /><Check id="ps-chat" k="chatEnabled" label="AI assistant in the portal (answers only from published articles)" /></div>
         <div className="w-64"><Input id="ps-conf" label="Confidence needed to apply AI category/queue (0–1)" value={form.minConfidence} onChange={set("minConfidence")} type="number" /></div>
@@ -80,6 +81,31 @@ function PortalSettings({ orgId, onChanged }) {
       <Err error={s.error || act.error} />
     </div>
   );
+}
+
+/** Business customers order in the portal at their own prices. Their order arrives as a draft sales order that your team confirms. */
+function ShopSettings({ orgId, v, set }) {
+  const [l, setL] = useState(null); const put = (k) => (x) => set({ ...v, [k]: x }); const on = v.enabled;
+  useEffect(() => {
+    if (!on || l) return; const get = (u, k) => fetch(u).then((r) => (r.ok ? r.json() : {})).then((d) => d[k] || []).catch(() => []);
+    Promise.all([get(`/api/orgs/departments?orgId=${orgId}`, "departments"), get(`/api/orgs/inventory/warehouses?orgId=${orgId}`, "warehouses"), get(`/api/orgs/commerce/price-lists?orgId=${orgId}`, "priceLists"), get(`/api/orgs/inventory/products?orgId=${orgId}`, "products")]).then(([d, w, p, i]) => setL({ d, w, p, cats: [...new Set(i.map((x) => x.category).filter(Boolean))].sort() }));
+  }, [on, l, orgId]);
+  const pick = (rows, none) => [{ value: "", label: none }, ...(rows || []).map((x) => ({ value: x.id || x._id, label: x.currency ? `${x.name} (${x.currency})` : x.name }))]; const hide = v.hide || [];
+  return (
+    <Card title="Ordering in the portal">
+      <label className="flex items-center gap-2 text-sm"><input id="ps-shop" type="checkbox" checked={!!on} onChange={(e) => put("enabled")(e.target.checked)} />Customers can order products here</label>
+      <Note>Customers see your products at their own price, order, order again, accept quotes and follow deliveries. Every order arrives as a draft sales order, and your team confirms it.</Note>
+      {on && <><div className="grid gap-2 sm:grid-cols-2">
+        <Select id="ps-shop-dep" label="Department that gets the orders" value={v.departmentId || ""} onChange={put("departmentId")} options={pick(l?.d, l ? "Choose…" : "Loading…")} />
+        <Select id="ps-shop-wh" label="Branch the orders ship from" value={v.warehouseId || ""} onChange={put("warehouseId")} options={pick(l?.w, l ? "Choose…" : "Loading…")} />
+        <Input id="ps-shop-cur" label="Currency (three letters)" value={v.currency} onChange={put("currency")} placeholder="USD" />
+        <Select id="ps-shop-pl" label="Price list" value={v.priceListId || ""} onChange={put("priceListId")} options={pick(l?.p, "The product's normal price")} />
+        <Select id="ps-shop-st" label="Stock customers see" value={v.stock} onChange={put("stock")} options={[{ value: "status", label: "In stock, few left or out" }, { value: "number", label: "The exact number" }, { value: "none", label: "Nothing" }]} />
+        <Input id="ps-shop-min" type="number" label="Smallest order (0 = none)" value={v.minimum} onChange={put("minimum")} />
+        <div className="sm:col-span-2"><Input id="ps-shop-note" label="Note for customers (delivery days, terms)" value={v.note} onChange={put("note")} /></div></div>
+        {l?.cats.length > 0 && <fieldset><legend className="text-xs text-[var(--inaya-text-muted)]">Don&apos;t show these categories</legend><div className="flex flex-wrap gap-3 mt-1">{l.cats.map((c) => <label key={c} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={hide.includes(c)} onChange={(e) => put("hide")(e.target.checked ? [...hide, c] : hide.filter((x) => x !== c))} />{c}</label>)}</div></fieldset>}
+        <Note>A price for one customer is set in Point of sale, Prices, &quot;For one customer&quot;. A customer needs an account in the CRM to order.</Note></>}
+    </Card>);
 }
 
 function HoursSettings({ orgId }) {

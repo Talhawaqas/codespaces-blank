@@ -1,0 +1,65 @@
+"use client";
+
+// The shop inside the customer portal (ERP completion SOW item 70): a business customer sees products at its own prices, orders, orders
+// again, accepts quotes and follows deliveries. The server decides every price; the basket here only remembers products and numbers.
+
+import { useCallback, useEffect, useState } from "react";
+import { showDay } from "../../lib/calendar-day.js";
+
+const money = (n, cur) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur || "USD" }).format(n || 0); } catch { return `${cur} ${Number(n || 0).toFixed(2)}`; } };
+const newKey = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2)}`);
+const STOCK = { IN: ["In stock", "ok"], LOW: ["Few left", "warn"], OUT: ["Out of stock", "bad"] };
+const TONE = { QUOTE: "warn", CONFIRMED: "ok", FULFILLED: "ok", INVOICED: "ok", CANCELLED: "bad", RETURNED: "bad" };
+const slot = (slug, who) => `pt_basket:${slug}:${who}`;
+const readBasket = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v && typeof v.lines === "object" && v.lines ? v : { lines: {}, key: newKey() }; } catch { return { lines: {}, key: newKey() }; } };
+const saveBasket = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: the basket lives as long as the page */ } };
+
+export function PortalShop({ call, go, slug, who }) {
+  const name = slot(slug, who); const [b, setB] = useState(null); const [d, setD] = useState(null); const [q, setQ] = useState(""); const [cat, setCat] = useState(""); const [page, setPage] = useState(1); const [err, setErr] = useState(""); const [look, setLook] = useState(false);
+  const [items, setItems] = useState([]); const [f, setF] = useState({ reference: "", deliveryDate: "", note: "" }); const [busy, setBusy] = useState(false); const [sent, setSent] = useState(null);
+  useEffect(() => { const v = readBasket(name); setB(v); if (v.open) { setLook(true); saveBasket(name, { ...v, open: undefined }); } }, [name]);
+  const change = (fn) => setB((x) => { const v = { ...x, lines: fn({ ...x.lines }) }; saveBasket(name, v); return v; });
+  const put = (id, n) => change((l) => { if (n > 0) l[id] = Math.min(1e6, n); else delete l[id]; return l; });
+  useEffect(() => { const t = setTimeout(() => { call(`shop/items?${new URLSearchParams({ q, category: cat, page: String(page) })}`).then((x) => { setD(x); setErr(""); }).catch((e) => setErr(e.message)); }, q ? 300 : 0); return () => clearTimeout(t); }, [call, q, cat, page]);
+  const ids = b ? Object.keys(b.lines) : []; const idKey = ids.slice().sort().join(",");
+  const price = useCallback(async () => { if (!idKey) { setItems([]); return []; } const r = await call(`shop/items?ids=${idKey}`); setItems(r.items); return r.items; }, [call, idKey]);
+  useEffect(() => { if (look) price().catch((e) => setErr(e.message)); }, [look, price]);
+  const total = items.reduce((a, i) => a + (b?.lines[i.id] || 0) * (i.price || 0), 0); const gone = look && items.length ? ids.filter((id) => !items.some((i) => i.id === id)) : [];
+  const send = async (e) => {
+    e.preventDefault(); if (busy) return; setBusy(true); setErr("");
+    try { const r = await call("shop/orders", { method: "POST", body: { key: b.key, lines: items.filter((i) => b.lines[i.id] > 0).map((i) => ({ productId: i.id, quantity: b.lines[i.id], price: i.price })), reference: f.reference || null, deliveryDate: f.deliveryDate || null, note: f.note || null } }); const v = { lines: {}, key: newKey() }; saveBasket(name, v); setB(v); setSent(r.order); setF({ reference: "", deliveryDate: "", note: "" }); } catch (x) { setErr(x.message); if (["PRICE_CHANGED", "GONE"].includes(x.data?.reasonCode)) price().catch(() => {}); } finally { setBusy(false); }
+  };
+  if (sent) return <><h1>Thank you</h1><div className="pt-card" role="status"><p>We received order <strong>{sent.number}</strong> for {money(sent.total, sent.currency)}. We check it and confirm it soon.</p><div className="pt-row"><button type="button" className="pt-btn" onClick={() => go("orders")}>See my orders</button><button type="button" className="pt-btn sec" onClick={() => { setSent(null); setLook(false); }}>Keep shopping</button></div></div></>;
+  if (!b || (!d && !err)) return <><h1>Order</h1><p className="pt-muted" role="status">Loading…</p></>;
+  const count = ids.length; const cur = d?.currency;
+  if (look) return (
+    <><h1>Your order</h1>{err && <p className="pt-err" role="alert">{err}</p>}
+      <div className="pt-card">{!count ? <p className="pt-muted">Nothing here yet.</p> : <div className="pt-table-wrap"><table className="pt-table"><thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th><th><span className="pt-muted">Change</span></th></tr></thead><tbody>
+        {items.map((i) => <tr key={i.id}><td>{i.name}{i.sku && <span className="pt-muted"> {i.sku}</span>}{i.stock === "OUT" && <span className="pt-tag bad" style={{ marginLeft: 6 }}>Out of stock</span>}</td><td>{i.price === null ? "Ask us" : money(i.price, cur)}</td><td style={{ minWidth: 90 }}><input aria-label={`Quantity of ${i.name}`} type="number" min="0" step="any" value={b.lines[i.id] ?? ""} onChange={(e) => change((l) => { l[i.id] = e.target.value === "" ? "" : Math.max(0, Number(e.target.value)); return l; })} onBlur={() => !(b.lines[i.id] > 0) && put(i.id, 0)} /></td><td>{money((b.lines[i.id] || 0) * (i.price || 0), cur)}</td><td><button type="button" className="pt-link" onClick={() => put(i.id, 0)}>Remove</button></td></tr>)}
+        {gone.map((id) => <tr key={id}><td colSpan={4} className="pt-err">This product can&apos;t be ordered any more.</td><td><button type="button" className="pt-link" onClick={() => put(id, 0)}>Remove</button></td></tr>)}</tbody></table></div>}
+        {count > 0 && <p style={{ textAlign: "right" }}><strong>{money(total, cur)}</strong> <span className="pt-muted">before tax and delivery</span></p>}{d?.minimum > 0 && total < d.minimum && count > 0 && <p className="pt-err">The smallest order is {money(d.minimum, cur)}.</p>}</div>
+      {count > 0 && <form className="pt-card" onSubmit={send}><label htmlFor="ps-ref">Your order number (optional)</label><input id="ps-ref" maxLength={100} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /><label htmlFor="ps-day">Deliver on (optional)</label><input id="ps-day" type="date" value={f.deliveryDate} onChange={(e) => setF({ ...f, deliveryDate: e.target.value })} /><label htmlFor="ps-note">Note (optional)</label><textarea id="ps-note" maxLength={1000} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /><div className="pt-row" style={{ marginTop: 12 }}><button className="pt-btn" disabled={busy || !items.length || gone.length > 0 || items.some((i) => i.price === null) || total < (d?.minimum || 0)}>{busy ? "Sending…" : "Send order"}</button></div></form>}
+      <button type="button" className="pt-btn sec" onClick={() => setLook(false)}>Back to products</button></>);
+  return (
+    <><h1>Order</h1>{d?.note && <p className="pt-muted" style={{ whiteSpace: "pre-wrap" }}>{d.note}</p>}{err && <p className="pt-err" role="alert">{err}</p>}
+      <div className="pt-row"><input style={{ flex: "1 1 14rem" }} aria-label="Search products" placeholder="Search by name or number" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />{d?.categories.length > 0 && <select style={{ flex: "0 1 12rem" }} aria-label="Category" value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="">All categories</option>{d.categories.map((x) => <option key={x}>{x}</option>)}</select>}<button type="button" className="pt-btn" disabled={!count} onClick={() => setLook(true)}>Your order ({count})</button></div>
+      <div className="pt-card">{!d?.items.length ? <p className="pt-muted">No products found.</p> : <ul className="pt-list">{d.items.map((i) => { const n = b.lines[i.id] || 0; const s = STOCK[i.stock]; return (
+        <li key={i.id} className="pt-row"><div style={{ flex: "1 1 14rem", minWidth: 0 }}><h3 style={{ overflowWrap: "anywhere" }}>{i.name}</h3><p className="pt-muted" style={{ margin: 0 }}>{[i.sku, i.category].filter(Boolean).join(" · ")}</p>{i.description && <p className="pt-muted" style={{ margin: 0 }}>{i.description}</p>}{s && <span className={`pt-tag ${s[1]}`}>{i.free !== undefined && i.free > 0 ? `${i.free} in stock` : s[0]}</span>}</div>
+          <div style={{ textAlign: "right" }}><strong>{i.price === null ? "Ask us for a price" : money(i.price, cur)}</strong>{i.price !== null && <div className="pt-muted">{i.unit && i.unit !== "each" ? `per ${i.unit}` : "each"}{i.yourPrice ? " · your price" : ""}</div>}</div>
+          {i.price !== null && (n ? <span className="pt-row"><button type="button" className="pt-btn sec" style={{ width: "auto" }} aria-label={`One less ${i.name}`} onClick={() => put(i.id, n - 1)}>−</button><strong aria-live="polite">{n}</strong><button type="button" className="pt-btn sec" style={{ width: "auto" }} aria-label={`One more ${i.name}`} onClick={() => put(i.id, n + 1)}>+</button></span> : <button type="button" className="pt-btn sec" style={{ width: "auto" }} onClick={() => put(i.id, 1)}>Add</button>)}</li>); })}</ul>}</div>
+      {d?.pages > 1 && <div className="pt-row"><button type="button" className="pt-btn sec" disabled={page <= 1} onClick={() => setPage(page - 1)}>Back</button><span className="pt-muted">Page {d.page} of {d.pages}</span><button type="button" className="pt-btn sec" disabled={page >= d.pages} onClick={() => setPage(page + 1)}>Next</button></div>}</>);
+}
+
+export function PortalOrders({ call, go, slug, who }) {
+  const [l, setL] = useState(null); const [x, setX] = useState(null); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const load = useCallback(() => call("shop/orders").then((r) => setL(r.orders)).catch((e) => { setErr(e.message); setL([]); }), [call]); useEffect(() => { load(); }, [load]);
+  const open = (id) => call(`shop/orders/${id}`).then((r) => { setX(r.order); setErr(""); }).catch((e) => setErr(e.message));
+  const act = async (a, ask) => { if (busy || !window.confirm(ask)) return; setBusy(true); setErr(""); try { const r = await call(`shop/orders/${x.id}/${a}`, { method: "POST", body: {} }); setX(r.order); load(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
+  const again = () => { const k = slot(slug, who); const v = readBasket(k); for (const i of x.lines) v.lines[i.productId] = (v.lines[i.productId] || 0) + i.quantity; saveBasket(k, { ...v, open: true }); go("shop"); };
+  if (x) return (
+    <><h1>{x.number}</h1>{err && <p className="pt-err" role="alert">{err}</p>}<div className="pt-card"><p><span className={`pt-tag ${TONE[x.status] || ""}`}>{x.state}</span> <span className="pt-muted">{showDay(x.date)}{x.deliveryDate ? ` · deliver on ${showDay(x.deliveryDate)}` : ""}{x.reference ? ` · your number ${x.reference}` : ""}{x.status === "QUOTE" && x.validUntil ? ` · valid until ${showDay(x.validUntil)}` : ""}</span></p>
+      <div className="pt-table-wrap"><table className="pt-table"><thead><tr><th>Product</th><th>Quantity</th><th>Price</th><th>Total</th></tr></thead><tbody>{x.lines.map((i, n) => <tr key={n}><td>{i.name}</td><td>{i.quantity}</td><td>{money(i.unitPrice, x.currency)}</td><td>{money(i.quantity * i.unitPrice, x.currency)}</td></tr>)}</tbody></table></div>
+      <p style={{ textAlign: "right" }}>{x.tax > 0 && <span className="pt-muted">Tax {money(x.tax, x.currency)} · </span>}<strong>{money(x.total, x.currency)}</strong></p>{x.note && <p className="pt-muted" style={{ whiteSpace: "pre-wrap" }}>{x.note}</p>}{x.track?.map((t) => <p key={t.url}><a href={t.url} target="_blank" rel="noopener noreferrer">Follow delivery {t.number}</a></p>)}
+      <div className="pt-row">{x.canAccept && <button type="button" className="pt-btn" disabled={busy} onClick={() => act("accept", `Accept this quote for ${money(x.total, x.currency)}?`)}>Accept quote</button>}<button type="button" className="pt-btn sec" onClick={again}>Order again</button>{x.canCancel && <button type="button" className="pt-btn bad" disabled={busy} onClick={() => act("cancel", "Cancel this order?")}>Cancel order</button>}<button type="button" className="pt-btn sec" onClick={() => { setX(null); setErr(""); }}>Back</button></div></div></>);
+  return <><h1>My orders</h1>{err && <p className="pt-err" role="alert">{err}</p>}<div className="pt-card">{!l ? <p className="pt-muted">Loading…</p> : !l.length ? <p className="pt-muted">No orders yet.</p> : <ul className="pt-list">{l.map((o) => <li key={o.id} className="pt-row"><button type="button" className="pt-link" style={{ marginRight: "auto" }} onClick={() => open(o.id)}>{o.number}</button><span className="pt-muted">{showDay(o.date)}</span><span className={`pt-tag ${TONE[o.status] || ""}`}>{o.state}</span><strong>{money(o.total, o.currency)}</strong></li>)}</ul>}</div></>;
+}

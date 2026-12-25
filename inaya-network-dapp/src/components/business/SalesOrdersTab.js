@@ -8,7 +8,7 @@
 // stock), dispatch (stock leaves, batches earliest-expiry-first) and raise
 // the invoice.
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import EmptyState from "../EmptyState";
 import Modal from "./ui/Modal";
 import StatusBadge from "./ui/StatusBadge";
@@ -16,11 +16,12 @@ import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
 import Shown from "./Shown";
+import { useNavRecord } from "./erp/ErpNavContext";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status}).`), { code: data.code });
   return data;
 }
 
@@ -52,6 +53,7 @@ export default function SalesOrdersTab({ orgId, departments, openCreateSignal = 
   const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [selected, setSelected] = useState(null);
+  const linked = useNavRecord(); const shown = useRef(null); // a link to one order (?record=) opens it
   const [status, setStatus] = useState("");
   useEffect(() => { if (openCreateSignal) setShowCreate(true); }, [openCreateSignal]);
 
@@ -61,6 +63,7 @@ export default function SalesOrdersTab({ orgId, departments, openCreateSignal = 
     } catch (err) { setError(err.message); }
   }, [orgId, status]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { const o = linked && shown.current !== linked && orders?.find((x) => x.id === linked); if (o) { shown.current = linked; setSelected(o); } }, [linked, orders]);
 
   return (
     <div className="space-y-4">
@@ -213,6 +216,7 @@ function OrderDetailModal({ orgId, order, onClose, onChanged }) {
   const [pay, setPay] = useState({ method: "CASH", amount: "", reference: "", reason: "" });
   const [ret, setRet] = useState(() => order.lines.map(() => ({ quantity: "", disposition: "RESTOCK" })));
   const [retReason, setRetReason] = useState("");
+  const [credit, setCredit] = useState(null); // over the credit limit: { action, why, reason }
 
   async function act(action, extra = {}) {
     if (action === "cancel" && !window.confirm(`Cancel ${order.orderNumber}?`)) return;
@@ -223,7 +227,8 @@ function OrderDetailModal({ orgId, order, onClose, onChanged }) {
       onChanged({ ...updated, customerName: order.customerName, warehouseName: order.warehouseName });
       setPanel(null);
       setMessage({ accept: "Quote accepted: it is now a draft order.", confirm: "Order confirmed and stock reserved.", "confirm-backorder": updated.status === "BACKORDERED" ? "Confirmed: available stock reserved, the rest is on backorder." : "Order confirmed and stock reserved.", reserve: updated.status === "CONFIRMED" ? "All stock reserved." : "More stock reserved; some is still on backorder.", pick: "Picking started.", pack: "Packed.", ready: "Ready for pickup.", fulfil: order.fulfilmentMethod === "PICKUP" ? "Collected: stock has left." : "Dispatched: stock has left.", deliver: "Delivered.", invoice: "Draft invoice created. Find it in Accounting > Invoices.", cancel: "Cancelled; reserved stock released.", payment: "Payment recorded.", refund: "Deposit refunded.", return: "Return recorded." }[action] || "Done.");
-    } catch (err) { setError(err.message); } finally { setBusy(""); }
+      setCredit(null);
+    } catch (err) { if (err.code === "CREDIT_LIMIT" && !extra.creditReason && /Give a reason/.test(err.message)) setCredit({ action, why: err.message, reason: "" }); else setError(err.message); } finally { setBusy(""); }
   }
 
   const actions = actionsFor(order);
@@ -234,7 +239,7 @@ function OrderDetailModal({ orgId, order, onClose, onChanged }) {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <StatusBadge status={STATUS_LABEL[order.status] || order.status} />
           {order.stage && <span className="text-[11px] font-bold uppercase text-[#00f2fe]">{STAGE_LABEL[order.stage]}</span>}
-          <span className="text-[var(--inaya-text-muted)]">{order.fulfilmentMethod === "PICKUP" ? "pickup" : "delivery"} from {order.warehouseName}{order.deliveryDate ? ` · by ${order.deliveryDate}` : ""}{order.validUntil ? ` · quote valid until ${order.validUntil}` : ""}{order.invoiceId ? " · invoice raised" : ""}</span>
+          <span className="text-[var(--inaya-text-muted)]">{order.fulfilmentMethod === "PICKUP" ? "pickup" : "delivery"} from {order.warehouseName}{order.deliveryDate ? ` · by ${order.deliveryDate}` : ""}{order.validUntil ? ` · quote valid until ${order.validUntil}` : ""}{order.invoiceId ? " · invoice raised" : ""}{order.channel === "PORTAL" ? " · ordered in the customer portal" : ""}</span>
         </div>
         <div className="space-y-1.5">
           {order.lines.map((l, i) => (
@@ -260,6 +265,11 @@ function OrderDetailModal({ orgId, order, onClose, onChanged }) {
         {order.notes && <p className="text-xs text-[var(--inaya-text-muted)]">{order.notes}</p>}
         {message && <p className="text-emerald-400 text-xs">{message}</p>}
         {error && <p className="text-red-400 text-xs">{error}</p>}
+        {credit && <div role="alert" className="space-y-2 border border-amber-400/50 rounded-xl p-3">
+          <p className="text-xs text-[var(--inaya-text-primary)]">{credit.why}</p>
+          <input aria-label="Reason to go over the credit limit" value={credit.reason} onChange={(e) => setCredit({ ...credit, reason: e.target.value })} placeholder="Why is this order allowed?" maxLength={300} className={field} />
+          <div className="flex gap-2"><button disabled={!!busy || credit.reason.trim().length < 3} onClick={() => act(credit.action, { creditReason: credit.reason.trim() })} className="py-2 px-3 rounded-xl text-[11px] font-bold uppercase bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] disabled:opacity-40">Confirm anyway</button><button onClick={() => setCredit(null)} className="py-2 px-3 rounded-xl text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">Not now</button></div>
+        </div>}
         <div className="flex flex-wrap gap-1.5">
           {actions.map(([a, label]) => (
             <button key={a} onClick={() => act(a)} disabled={!!busy} className={`py-2 px-3 rounded-xl text-[11px] font-bold uppercase disabled:opacity-40 ${a === "cancel" ? "bg-white/5 border border-white/10 text-[var(--inaya-text-muted)]" : "bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black"}`}>{busy === a ? "…" : label}</button>

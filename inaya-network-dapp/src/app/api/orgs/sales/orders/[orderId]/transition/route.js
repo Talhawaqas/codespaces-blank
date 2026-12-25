@@ -24,7 +24,7 @@ export async function POST(req, { params }) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const bg = await branchGuard({ orgId: body.orgId, membership: auth.membership, saleId: params.orderId }); if (bg) return NextResponse.json({ error: bg.error, code: bg.code }, { status: bg.status }); // branch scoping (SOW 10.1)
     const result = await transitionSalesOrder({ orgId: body.orgId, orderId: params.orderId, action: body.action, membership: auth.membership, actorEmail: auth.session.email, input: body });
-    if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
+    if (result.error) return NextResponse.json({ error: result.error, ...(result.code || result.reasonCode ? { code: result.code || result.reasonCode } : {}) }, { status: result.status });
     return NextResponse.json(result.order);
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
