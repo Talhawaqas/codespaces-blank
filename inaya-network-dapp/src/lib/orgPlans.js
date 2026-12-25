@@ -97,7 +97,8 @@ export const PLANS = {
       "API Access",
       "25 GB Max File Size",
       "Priority Support",
-      "Optional add-on: Microsoft Power BI integration",
+      "Inaya Code: Private Code Storage (20 GB)",
+      "Optional add-ons: Inaya Code Team or DevOps, Microsoft Power BI",
     ],
   },
   enterprise: {
@@ -123,6 +124,7 @@ export const PLANS = {
       "Custom Retention Policies",
       "Email Campaigns (250,000 emails/month)",
       "API Access & Integrations",
+      "Inaya Code DevOps: Reviews, Builds & Deployments",
       "Microsoft Power BI Integration",
       "Dedicated Onboarding",
       "SLA & Priority Support",

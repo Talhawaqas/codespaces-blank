@@ -19,6 +19,7 @@ export default function MicrosoftSignIn({ onAuthed, onMfaRequired }) {
       {link ? (
         <form onSubmit={confirm} className="rounded-xl border border-[#00f2fe]/30 p-4 space-y-3">
           <p className="text-sm text-[var(--inaya-text-primary)]">We sent a 6-digit code to <b className="break-all">{link.email}</b>. You only need it the first time.</p>
+          <p className="text-xs text-[var(--inaya-text-muted)]">Search your mailbox for &quot;Inaya&quot;. It may be under Junk or Other. The code works for 10 minutes. If your company added you with a different email address, press Cancel and sign in with that one.</p>
           <input autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} maxLength={6} inputMode="numeric" autoComplete="one-time-code" aria-label="Code from the email" placeholder="000000" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-3 text-center text-lg tracking-[0.3em] text-[var(--inaya-text-primary)]" />
           <div className="flex gap-2"><button type="button" onClick={() => { setLink(null); setError(""); }} className="flex-1 min-h-[44px] rounded-xl text-xs font-bold border border-[var(--inaya-overlay-15)]">Cancel</button><button disabled={busy || code.length !== 6} className="flex-1 min-h-[44px] rounded-xl text-xs font-bold bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">Sign in</button></div>
         </form>

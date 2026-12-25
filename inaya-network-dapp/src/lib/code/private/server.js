@@ -21,6 +21,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { bigActions, inUseAgain } from "./bigServer.js";
 import { accessOf, attached, branchesOf, collabActions, forgetRepo, guardsKnown, reviewsOn } from "./collab.js";
 import { erxActions, erxOn } from "./erxEvents.js";
+import { codeLevel, developersOf, needsText, reaches } from "./levels.js";
 import { planActions, planLimit, planView } from "./plans.js";
 import { JOIN_ACTIONS, MACHINE_ACTIONS, machineAuth, runActions, runnersOn, tidyJobs } from "./runServer.js";
 import { newTags, signingOn, trustActions } from "./trustServer.js";
@@ -87,11 +88,12 @@ export async function handlePrivate(auth, body, deps) {
   if (auth.scope === "read" && WRITE_ACTIONS.has(body.action)) no(403, "This access code can only read.", "READ_ONLY");
   refuseSecrets(body);
   const { membership: m, email, orgId, runner } = auth; const _id = d.toObjectId(orgId); const me = runner ? `machine:${runner.id}` : String(m._id);
-  let vault = await d.orgs.findOne({ _id }, { projection: { "code.vault": 1, "code.plan": 1, "code.orders": 1, name: 1 } }); const company = String(vault?.name || "").slice(0, 80); const paid = { plan: vault?.code?.plan || null, orders: vault?.code?.orders || [] }; vault = vault?.code?.vault || null;
+  let vault = await d.orgs.findOne({ _id }, { projection: { "code.vault": 1, "code.plan": 1, "code.orders": 1, name: 1, plan: 1, addOns: 1 } }); const level = codeLevel(vault), covers = developersOf(vault); const company = String(vault?.name || "").slice(0, 80); const paid = { plan: vault?.code?.plan || null, orders: vault?.code?.orders || [] }; vault = vault?.code?.vault || null;
   if (!vault && !["status", "setup"].includes(body.action)) no(409, "Switch on Inaya Code first.", "CODE_NOT_ENABLED");
   const c = {
     d, body, me, email: email || "build machine", orgId, _id, vault, runner, member: m, manager: isManager(m), scope: auth.scope || null, from: auth.tokenId || `web:${me}`, now: d.now().toISOString(),
     company, paid, no, repos: auth.repos || null, limit: planLimit(paid.plan, d.now()) || d.freeLimit || DEFAULT_LIMIT(), root: vault && `pcode/${vault.vaultId}`,
+    level, covers, needLevel: (need) => reaches(level, need) || no(402, needsText(need, isManager(m)), "NEEDS_LEVEL"),
     needManager: () => c.manager || no(403, "Only the owner or an admin can do this."),
     /** Changes the vault only if nobody else changed it since it was read. */
     async change(update, extra = {}) {
@@ -112,6 +114,14 @@ export async function handlePrivate(auth, body, deps) {
 
 const json = async (store, key) => { const t = await store.get(key); return t ? JSON.parse(t) : null; };
 
+/** An Inaya Code add-on covers a number of developers. People who already have the key keep it. */
+async function roomForPerson(c, id, invited = false) {
+  if (c.covers === null || c.vault.members.some((x) => x.memberId === id)) return;
+  const live = new Set((await c.d.orgMembers.find({ orgId: c._id, status: "active" }, { projection: { _id: 1 } }).limit(500).toArray()).map((x) => String(x._id)));
+  const have = new Set([...c.vault.members, ...(invited ? c.vault.invites.filter((i) => i.expiresAt > c.now) : [])].map((x) => x.memberId).filter((x) => x !== id && live.has(x)));
+  if (have.size >= c.covers) no(402, `Your package covers ${c.covers} developers in Inaya Code. ${c.manager ? "Add another one in Billing > Add-ons." : "Ask your company owner to add another one."}`, "NEEDS_LEVEL");
+}
+
 const actions = {
   ...planActions, ...trustActions, ...collabActions, ...runActions, ...erxActions, ...bigActions((...a) => dropObjects(...a), no),
   async status(c) {
@@ -120,7 +130,7 @@ const actions = {
     const mine = v.members.find((x) => x.memberId === c.me);
     const out = {
       configured: true, enabled: true, canManage: c.manager, memberId: c.me, email: c.email, company: c.company, vaultId: v.vaultId, epoch: v.epoch, enabledAt: v.createdAt,
-      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, backups: { mine: mine ? v.tested?.[c.me] || mine.addedAt : null, ...(c.manager ? { company: v.tested?.company || v.createdAt } : {}) }, signing: signingOn() || v.repos.some((r) => r.guards?.length), reviews: reviewsOn() && !!d.items, runners: runnersOn() && !!d.items, erx: erxOn() && !!d.items, ...(c.member.role === "owner" ? { owner: true } : {}), maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
+      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, backups: { mine: mine ? v.tested?.[c.me] || mine.addedAt : null, ...(c.manager ? { company: v.tested?.company || v.createdAt } : {}) }, signing: signingOn() || v.repos.some((r) => r.guards?.length), reviews: reviewsOn() && !!d.items, runners: runnersOn() && !!d.items, erx: erxOn() && !!d.items, ...(c.member.role === "owner" ? { owner: true } : {}), maxRepos: MAX_REPOS, level: c.level, covers: c.covers, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
       repos: v.repos.filter((r) => accessOf(r, c.member) && (!c.repos || c.repos.includes(r.id))).map(({ id, meta, share, gen, archived, savedAt, createdAt, idle, people, guards }) => ({ access: accessOf({ people }, c.member), ...(guards?.length ? { guards } : {}), ...(c.manager && !c.scope ? { people: people || null } : {}), id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt, ...(idle && c.manager && !c.scope ? { idle } : {}) })),
     };
     if (c.manager) {
@@ -146,6 +156,7 @@ const actions = {
     c.needManager(); if (Number(c.body.epoch) !== c.vault.epoch) no(409, "The company key was changed meanwhile. Reload and try again.", "CONFLICT");
     let _id; try { _id = c.d.toObjectId(c.body.memberId); } catch { no(400, "Unknown person."); }
     const p = (await c.d.orgMembers.findOne({ _id, orgId: c._id, status: "active" })) || no(404, "This person is not in your company.");
+    await roomForPerson(c, String(p._id), true);
     const inviteId = randomBytes(12).toString("hex"); const expiresAt = new Date(+c.d.now() + INVITE_DAYS * 86400_000).toISOString();
     const invites = [...c.vault.invites.filter((i) => i.memberId !== String(p._id) && i.expiresAt > c.now), { id: inviteId, memberId: String(p._id), sealed: text(c.body.sealed, 20000, "The invite"), by: c.email, expiresAt }];
     await c.change({ $set: { "code.vault.invites": invites } });
@@ -157,7 +168,7 @@ const actions = {
     return { sealed: i.sealed, memberId: c.me };
   },
   async "invite.accept"(c) {
-    await actions["invite.open"](c); const e = entry(c.body.me, c.vault.epoch);
+    await actions["invite.open"](c); await roomForPerson(c, c.me); const e = entry(c.body.me, c.vault.epoch);
     await c.change({ $set: { "code.vault.members": [...c.vault.members.filter((x) => x.memberId !== c.me), { memberId: c.me, addedAt: c.now, ...e }], "code.vault.invites": c.vault.invites.filter((x) => x.id !== c.body.inviteId) } });
     await c.log("code.private.joined", { memberId: c.me }); return { joined: true };
   },

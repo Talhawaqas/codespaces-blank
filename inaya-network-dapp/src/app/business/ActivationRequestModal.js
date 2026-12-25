@@ -10,6 +10,10 @@
 import { useEffect, useState } from "react";
 import { formatMoney } from "../../lib/regionalPricing";
 
+// Taking one level puts the other one back, and extras go with the level they belong to.
+const SWAP = { codeTeam: ["codeDevops", "codeDevopsDevs"], codeDevops: ["codeTeam", "codeTeamDevs"] };
+function pickAddOn(all, id, on) { const next = { ...all, [id]: on }; for (const k of on ? SWAP[id] || [] : id in SWAP ? [`${id}Devs`] : []) delete next[k]; return next; }
+
 const field = "w-full bg-[var(--inaya-input,transparent)] border border-[var(--inaya-overlay-15)] rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 
 export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pilot = false, onClose, onDone, initialMessage = "" }) {
@@ -89,16 +93,16 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
             {catalogue && catalogue.length > 0 && (
               <fieldset className="border border-[var(--inaya-overlay-15)] rounded-xl p-3 space-y-1.5">
                 <legend className="text-[var(--inaya-text-muted)] text-[11px] font-bold uppercase tracking-wide px-1">Add-ons (optional)</legend>
-                {catalogue.map((a) => a.perUnit ? (
+                {catalogue.filter((a) => !a.needs || addOns[a.needs]).map((a) => a.perUnit ? (
                   <label key={a.id} className="flex items-center justify-between gap-2 text-[13px] text-[var(--inaya-text-primary)]">
-                    <span>{a.name} <span className="text-[var(--inaya-text-muted)]">{money(a.priceMonthly)}/TB</span></span>
+                    <span>{a.name} <span className="text-[var(--inaya-text-muted)]">{money(a.priceMonthly)} {a.unit === "TB" ? "per TB" : "each"}</span></span>
                     <select value={addOns[a.id] || 0} onChange={(e) => setAddOns((x) => ({ ...x, [a.id]: Number(e.target.value) }))} className="bg-transparent border border-[var(--inaya-overlay-15)] rounded-lg px-2 py-1 text-xs" aria-label={a.name}>
-                      {Array.from({ length: a.max + 1 }, (_, n) => <option key={n} value={n}>{n ? `+${n} TB` : "None"}</option>)}
+                      {Array.from({ length: a.max + 1 }, (_, n) => <option key={n} value={n}>{n ? `+${n}${a.unit === "TB" ? " TB" : ""}` : "None"}</option>)}
                     </select>
                   </label>
                 ) : (
                   <label key={a.id} className="flex items-center justify-between gap-2 text-[13px] text-[var(--inaya-text-primary)] cursor-pointer">
-                    <span className="flex items-center gap-2"><input type="checkbox" checked={!!addOns[a.id]} onChange={(e) => setAddOns((x) => ({ ...x, [a.id]: e.target.checked }))} />{a.name}</span>
+                    <span className="flex items-center gap-2"><input type="checkbox" checked={!!addOns[a.id]} onChange={(e) => setAddOns((x) => pickAddOn(x, a.id, e.target.checked))} />{a.name}</span>
                     <span className="text-[var(--inaya-text-muted)] whitespace-nowrap">{money(a.priceMonthly)}/mo</span>
                   </label>
                 ))}

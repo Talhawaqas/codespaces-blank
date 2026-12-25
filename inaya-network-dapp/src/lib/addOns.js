@@ -30,7 +30,7 @@ export const ADD_ONS = {
   clientPortal: { name: "Secure client portal", usd: 15, pkr: 3000, eur: 15, gbp: 13, planFeature: "clientPortal" },
   customDomain: { name: "Custom domain", usd: 10, pkr: 2000, eur: 10, gbp: 9, planFeature: "customDomain" },
   apiAccess: { name: "API access", usd: 15, pkr: 3000, eur: 15, gbp: 13, planFeature: "apiAccess" },
-  storageTB: { name: "Extra storage (per TB)", usd: 30, pkr: 7500, eur: 30, gbp: 26, perUnit: true, max: MAX_STORAGE_TB },
+  storageTB: { name: "Extra storage (per TB)", usd: 30, pkr: 7500, eur: 30, gbp: 26, perUnit: true, unit: "TB", max: MAX_STORAGE_TB },
   payroll: { name: "Payroll (payslips, tax, bank files)", usd: 35, pkr: 7500, eur: 35, gbp: 30, planFeature: "payroll" },
   aiGateway: { name: "AI Gateway: ChatGPT, Claude and payroll/tax connections", usd: 99, pkr: 12000, eur: 99, gbp: 85, planFeature: "aiGateway", plans: ["business"] },
   qualityAtp: { name: "Quality control & available-to-promise", usd: 29, pkr: 5000, eur: 29, gbp: 25, planFeature: "qualityAtp", plans: ["professional", "business"] }, // owner decision 7 Dec 2026
@@ -38,6 +38,11 @@ export const ADD_ONS = {
   // request until the pilot is done. The USD prices are approved; PKR, EUR and GBP still need the founder's OK before they go on sale.
   actions: { name: "ERX (stock, purchasing, sales, finance, tasks)", usd: 49, pkr: 8000, eur: 49, gbp: 42, plans: ["professional", "business"], forSale: false },
   actionsPlus: { name: "ERX Plus (every module, and rules that act within your limits)", usd: 99, pkr: 12000, eur: 99, gbp: 85, plans: ["professional", "business"], forSale: false },
+  // Founder decision 25 Dec 2026: two levels of Inaya Code, see src/lib/code/private/levels.js. Enterprise includes DevOps.
+  codeTeam: { name: "Inaya Code Team, up to 10 developers (project access, protected branches, reviews, issues)", usd: 79, pkr: 10000, eur: 79, gbp: 69, plans: ["business"] },
+  codeTeamDevs: { name: "Extra developer for Inaya Code Team", usd: 8, pkr: 1000, eur: 8, gbp: 7, perUnit: true, unit: "developer", max: 15, needs: "codeTeam", plans: ["business"] },
+  codeDevops: { name: "Inaya Code DevOps, up to 10 developers (Team, plus builds, deployments, secrets, scanning)", usd: 199, pkr: 25000, eur: 199, gbp: 169, plans: ["business"] },
+  codeDevopsDevs: { name: "Extra developer for Inaya Code DevOps", usd: 20, pkr: 2500, eur: 20, gbp: 17, perUnit: true, unit: "developer", max: 15, needs: "codeDevops", plans: ["business"] },
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
 };
 for (const a of Object.values(ADD_ONS)) { a.plans ||= [ADD_ON_PLAN]; a.forSale ??= true; }
@@ -55,10 +60,13 @@ export function cleanAddOns(input, planId) {
   const out = {};
   for (const k of ADD_ON_KEYS) {
     if (k === "storageTB") { const n = Number(src.storageTB || 0); if (!Number.isInteger(n) || n < 0 || n > MAX_STORAGE_TB) return { error: `Extra storage must be 0 to ${MAX_STORAGE_TB} TB. For more, choose Business.` }; if (n) out.storageTB = n; }
+    else if (ADD_ONS[k].perUnit) { const n = Number(src[k] || 0); if (!Number.isInteger(n) || n < 0 || n > ADD_ONS[k].max) return { error: `${ADD_ONS[k].name}: choose 0 to ${ADD_ONS[k].max}.` }; if (n) out[k] = n; }
     else if (src[k] === true) out[k] = true;
   }
   const hidden = Object.keys(out).find((k) => !ADD_ONS[k].forSale); if (hidden) return { error: `${ADD_ONS[hidden].name} isn't on sale yet.` };
   if (out.actions && out.actionsPlus) return { error: "ERX Plus already includes ERX. Choose one of the two." };
+  if (out.codeTeam && out.codeDevops) return { error: "Inaya Code DevOps already includes Inaya Code Team. Choose one of the two." };
+  const alone = Object.keys(out).find((k) => ADD_ONS[k].needs && !out[ADD_ONS[k].needs]); if (alone) return { error: `${ADD_ONS[alone].name} needs ${ADD_ONS[ADD_ONS[alone].needs].name.split(",")[0]}.` };
   const PLAN_RANK = ["starter", "professional", "business", "enterprise"];
   for (const k of Object.keys(out)) {
     if (addOnForPlan(k, planId)) continue;
@@ -70,7 +78,7 @@ export function cleanAddOns(input, planId) {
   return { addOns: out };
 }
 
-const units = (addOns, k) => (k === "storageTB" ? Number(addOns?.storageTB || 0) : addOns?.[k] === true ? 1 : 0);
+const units = (addOns, k) => (ADD_ONS[k].perUnit ? Number(addOns?.[k] || 0) : addOns?.[k] === true ? 1 : 0);
 
 /** Pure: the add-ons' price for one billing period, in USD, PKR, EUR or GBP. */
 export function addOnsPrice(addOns, { currency = "USD", interval = "month" } = {}) {
@@ -80,7 +88,7 @@ export function addOnsPrice(addOns, { currency = "USD", interval = "month" } = {
 
 /** Pure: "Inaya Connect, 2 TB extra storage" (or "" when none). */
 export function describeAddOns(addOns) {
-  return ADD_ON_KEYS.filter((k) => units(addOns, k)).map((k) => (k === "storageTB" ? `${addOns.storageTB} TB extra storage` : ADD_ONS[k].name)).join(", ");
+  return ADD_ON_KEYS.filter((k) => units(addOns, k)).map((k) => (k === "storageTB" ? `${addOns.storageTB} TB extra storage` : ADD_ONS[k].perUnit ? `${addOns[k]} x ${ADD_ONS[k].name}` : ADD_ONS[k].name)).join(", ");
 }
 
 /** Pure: when Professional + these add-ons (Professional's own; others are ignored) comes within `marginPct` of Business (or above it), the upgrade message, else null. */
@@ -104,5 +112,5 @@ export function addOnStorageGB(org) { return org?.plan === ADD_ON_PLAN ? Math.mi
 
 /** The catalogue for the pricing page and the request form. */
 export function addOnCatalogue() {
-  return ADD_ON_KEYS.filter((k) => ADD_ONS[k].forSale).map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
+  return ADD_ON_KEYS.filter((k) => ADD_ONS[k].forSale).map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, unit: ADD_ONS[k].unit || null, needs: ADD_ONS[k].needs || null, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
 }

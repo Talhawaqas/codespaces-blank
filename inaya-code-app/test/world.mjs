@@ -42,7 +42,7 @@ export async function world({ db } = {}) {
   await new Promise((r) => server.listen(0, "127.0.0.1", r)); const url = `http://127.0.0.1:${server.address().port}`; store = folderStore(dir, url);
   const c = db || { orgs: memory(), orgMembers: memory(), items: memory(), apiKeys: memory([], "tokenHash"), toObjectId: (x) => String(x) };
   const deps = { ...c, store, now: () => new Date(world.now || Date.now()), log: async (e) => audit.push(e) };
-  const { insertedId: orgId } = await c.orgs.insertOne({ name: "Acme Software Ltd" }); const person = async (email, role = "member") => { const r = { orgId, email, role, status: "active" }; const { insertedId } = await c.orgMembers.insertOne(r); return { ...r, _id: insertedId }; };
+  const { insertedId: orgId } = await c.orgs.insertOne({ name: "Acme Software Ltd", plan: "enterprise" }); const person = async (email, role = "member") => { const r = { orgId, email, role, status: "active" }; const { insertedId } = await c.orgMembers.insertOne(r); return { ...r, _id: insertedId }; };
   /** What the website does for a signed-in person: the same service without an access code. */
   const web = (m) => async (action, body = {}) => { const b = { ...body, action }; heard.push(Buffer.from(JSON.stringify(b))); const fresh = await c.orgMembers.findOne({ _id: m._id }); if (fresh.status !== "active") throw new Error("not a member"); return handlePrivate({ orgId: String(orgId), membership: fresh, email: m.email }, JSON.parse(JSON.stringify(b)), deps); };
   const files = () => readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => statSync(f).isFile());
