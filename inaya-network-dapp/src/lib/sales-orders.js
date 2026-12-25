@@ -83,7 +83,7 @@ async function validateLines(products, orgId, rawLines) {
   }
   return { lines, subtotal: r2(lines.reduce((s, l) => s + l.quantity * l.unitPrice, 0)) };
 }
-const stocked = (l) => !["SERVICE", "NON_STOCK", "KIT"].includes(l.productType);
+const stocked = (l) => !l.dropship && !["SERVICE", "NON_STOCK", "KIT"].includes(l.productType);
 /** The stock behind one unit of an order line: the product itself, a kit's components (snapshot taken when the order
  *  was created), or nothing for services. Reservations of a kit line are counted in kits. */
 const legsOf = (l) => (l.productType === "KIT" ? (l.kitComponents || []).map((c) => ({ productId: c.productId, per: c.quantity })) : stocked(l) ? [{ productId: l.productId, per: 1 }] : []);
@@ -172,6 +172,7 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
   } else if (action === "confirm" || action === "reserve") {
     const from = action === "confirm" ? ["DRAFT"] : ["BACKORDERED"];
     if (!from.includes(order.status)) return { error: action === "confirm" ? `Only a draft order can be confirmed (this one is ${order.status}).` : "Only a backordered order can be re-reserved.", status: 409 };
+    let credit = null; if (action === "confirm") { credit = await (await import("./erp/finance.js")).creditStop({ orgId, order, membership, input }); if (credit?.error) return credit; } // ERP SOW item 12
     const allowBackorder = action === "reserve" || input.allowBackorder === true;
     // ATP SOW 4.6: with quality control on, an order that can't be promised raises a (deduplicated) alert, and confirming it
     // as a backorder above ATP is an override: a supervisor, manager or the owner, with a reason, recorded. Restricted stock
@@ -212,7 +213,7 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
     });
     if (res.error) return res;
     if (overrideReason && res.status === "BACKORDERED") await Q.recordOverride({ orgId, actorEmail, order, reason: overrideReason, shortfalls: short });
-    await log(order.status, res.status);
+    await log(order.status, res.status, credit?.override ? { creditOverride: credit.override } : undefined);
   } else if (["pick", "pack", "ready"].includes(action)) {
     const step = { pick: [["RESERVED"], "PICKING"], pack: [["PICKING"], "PACKED"], ready: [["PACKED"], "READY_FOR_PICKUP"] }[action];
     if (order.status !== "CONFIRMED") return { error: "Only a confirmed order with all stock reserved can be picked and packed.", status: 409 };
