@@ -14,6 +14,9 @@ import { decryptSenderData } from "ts-mls/privateMessage.js";
 import { defaultClientConfig } from "ts-mls/clientConfig.js";
 
 export const CHAT_SUITE = "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519";
+export const CHAT_SUITE_PQ = "MLS_256_XWING_AES256GCM_SHA512_Ed25519"; // X25519 and ML-KEM-768 together (see ../common.js)
+export const CHAT_SUITES = [CHAT_SUITE_PQ, CHAT_SUITE];
+export const suiteOf = (state) => state.groupContext.cipherSuite;
 const enc = new TextEncoder(); const dec = new TextDecoder();
 const toB64 = (u8) => (typeof Buffer !== "undefined" ? Buffer.from(u8).toString("base64") : btoa(String.fromCharCode(...u8)));
 const fromB64 = (s) => (typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(s, "base64")) : Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
@@ -27,11 +30,13 @@ export function parseIdentity(str) {
   return m ? { orgId: m[1], email: m[2], deviceId: m[3] } : null;
 }
 
-let implPromise;
+const impls = new Map(); let useNoble = false;
 /** `provider: "noble"` selects the pure-JS crypto provider for runtimes without crypto.subtle (React Native). */
-export function getImpl({ provider } = {}) {
-  if (!implPromise) implPromise = getCiphersuiteImpl(getCiphersuiteFromName(CHAT_SUITE), provider === "noble" ? nobleCryptoProvider : undefined);
-  return implPromise;
+export function getImpl({ provider, suite = CHAT_SUITE } = {}) {
+  if (provider === "noble") useNoble = true;
+  if (!CHAT_SUITES.includes(suite)) throw new Error("Unsupported cipher suite.");
+  if (!impls.has(suite)) impls.set(suite, getCiphersuiteImpl(getCiphersuiteFromName(suite), useNoble ? nobleCryptoProvider : undefined));
+  return impls.get(suite);
 }
 
 /** Credential validation for every credential a client meets: a well-formed Inaya identity and, through `pin(identity, keyHex)`,
@@ -55,8 +60,8 @@ export function clientConfigFor(authService) { return { ...defaultClientConfig, 
 export async function newSignatureKeys() { const impl = await getImpl(); const k = await impl.signature.keygen(); return { signKey: k.signKey, publicKey: k.publicKey }; }
 
 /** Fresh KeyPackage (new init + HPKE keys, same long-lived signature key). */
-export async function makeKeyPackage({ identity, sigKeys, lifetimeDays = 90 }) {
-  const impl = await getImpl();
+export async function makeKeyPackage({ identity, sigKeys, lifetimeDays = 90, suite = CHAT_SUITE }) {
+  const impl = await getImpl({ suite });
   const nowSec = BigInt(Math.floor(Date.now() / 1000));
   const lifetime = { notBefore: nowSec - 60n, notAfter: nowSec + BigInt(lifetimeDays * 86400) };
   const kp = await generateKeyPackageWithKey({ credentialType: "basic", identity: enc.encode(identity) }, defaultCapabilities(), lifetime, [], sigKeys, impl);
@@ -73,7 +78,7 @@ export function serializeState(state) { return toB64(encodeGroupState(state)); }
 export function deserializeState(b64, clientConfig) { const [gs] = decodeGroupState(fromB64(b64), 0); return { ...gs, clientConfig }; }
 
 export async function createGroupState({ groupIdHex, kp, clientConfig }) {
-  const impl = await getImpl();
+  const impl = await getImpl({ suite: kp.publicPackage.cipherSuite });
   return createGroup(hexToBytes(groupIdHex), kp.publicPackage, kp.privatePackage, [], impl, clientConfig);
 }
 
@@ -93,7 +98,7 @@ const encodePublic = (m) => encodeMlsMessage(m);
 /** Build a commit (public message) that adds KeyPackages and/or removes leaves. Returns the wire bytes to send, the Welcome
  *  (if any) and the state to adopt ONLY after the server accepts the commit. */
 export async function buildCommit({ state, adds = [], removeLeaves = [] }) {
-  const impl = await getImpl();
+  const impl = await getImpl({ suite: suiteOf(state) });
   const proposals = [
     ...removeLeaves.map((removed) => ({ proposalType: "remove", remove: { removed } })),
     ...adds.map((kpWire) => {
@@ -111,7 +116,7 @@ export async function buildCommit({ state, adds = [], removeLeaves = [] }) {
 }
 
 export async function joinFromWelcome({ welcomeWire, kp, ratchetTreeFrom, clientConfig }) {
-  const impl = await getImpl();
+  const impl = await getImpl({ suite: kp.publicPackage.cipherSuite });
   const m = decodeMlsMessage(welcomeWire, 0)[0];
   if (m.wireformat !== "mls_welcome") throw new Error("Not a Welcome.");
   // The ratchet tree travels inside the Welcome's GroupInfo extension when the committer attached it; otherwise the caller
@@ -121,7 +126,7 @@ export async function joinFromWelcome({ welcomeWire, kp, ratchetTreeFrom, client
 
 /** Process a commit that someone else made. `policy(commitInfo)` returns true to accept (client-side authorization). */
 export async function processCommit({ state, commitWire, policy }) {
-  const impl = await getImpl();
+  const impl = await getImpl({ suite: suiteOf(state) });
   const m = decodeMlsMessage(commitWire, 0)[0];
   const callback = (incoming) => {
     if (incoming.kind !== "commit") return "reject"; // standalone proposals are never used by Inaya clients
@@ -134,7 +139,7 @@ export async function processCommit({ state, commitWire, policy }) {
 }
 
 export async function encryptApplication({ state, bytes }) {
-  const impl = await getImpl();
+  const impl = await getImpl({ suite: suiteOf(state) });
   const r = await createApplicationMessage(state, bytes, impl);
   r.consumed?.forEach((u) => u.fill(0));
   return { wire: encodeMlsMessage({ privateMessage: r.privateMessage, wireformat: "mls_private_message", version: "mls10" }), newState: r.newState };
@@ -143,7 +148,7 @@ export async function encryptApplication({ state, bytes }) {
 /** Decrypts one application message and reports WHO sent it, taken from the MLS-authenticated sender leaf (never from the
  *  payload, which any member could forge). */
 export async function decryptApplication({ state, wire }) {
-  const impl = await getImpl();
+  const impl = await getImpl({ suite: suiteOf(state) });
   const m = decodeMlsMessage(wire, 0)[0];
   if (m.wireformat !== "mls_private_message") throw new Error("Not an application message.");
   const sd = await decryptSenderData(m.privateMessage, state.keySchedule.senderDataSecret, impl);

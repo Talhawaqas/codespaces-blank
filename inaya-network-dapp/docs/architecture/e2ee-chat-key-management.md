@@ -8,7 +8,12 @@ Companion: `docs/security/e2ee-chat-threat-model.md`.
 Inaya Secure Chat uses **Messaging Layer Security, RFC 9420**, through the open-source `ts-mls` library (pinned to 1.6.4, MIT,
 pure TypeScript, one runtime dependency `@hpke/core`). We do **not** design our own ratchet or group protocol (SOW §0.13, §33.1).
 
-* Cipher suite: `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (id 1). Chosen because it needs no extra dependency and runs on
+* **Post-quantum suite (December 2026):** new conversations use `MLS_256_XWING_AES256GCM_SHA512_Ed25519` (id 83; X-Wing = X25519 + ML-KEM-768, from
+  `@hpke/hybridkem-x-wing`). Each device publishes 30 keys of this kind and 10 classic ones. `suiteForPeople` (`devices.js`) falls back to the classic suite
+  below while any device in the conversation has only classic keys (it has not opened chat since the update), because it would otherwise miss messages. The
+  suite is fixed for the life of a conversation; a stored key or conversation without `suite` is classic. Limits: the server chooses, so a hostile server
+  could choose classic; the device shows which one is in use, read from its own group state. Signatures stay Ed25519. Tests: `test/chat-hybrid.test.mjs`.
+* Classic cipher suite: `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519` (id 1). Chosen because it needs no extra dependency and runs on
   Web Crypto (browsers, Node 20+, Tauri webviews). React Native, which has no `crypto.subtle`, uses the library's `nobleCryptoProvider`.
 * The Inaya server is the MLS **Delivery Service** (stores and orders opaque protocol messages) and the **Authentication Service**
   (binds an MLS credential to an authenticated Inaya identity). It never holds any MLS secret.
@@ -123,5 +128,5 @@ uncompromised member); post-removal secrecy; no history for new members.
 
 **Not** claimed: metadata privacy from the server; protection if a device is compromised while unlocked; protection against a
 malicious server that substitutes a device's KeyPackage *unless* users compare device fingerprints (shown in the UI as a
-"safety number" per participant); deniability; an independent audit of the library; post-quantum security (the PQ cipher suites
+"safety number" per participant); deniability; an independent audit of the library; post-quantum signatures, and post-quantum keys for older conversations (the PQ cipher suites
 exist in the library but are not enabled).

@@ -121,7 +121,7 @@ function ContactsPanel({ client, onClose }) {
 export default function ChatView({ orgId, email, canManage }) {
   const chat = useChat({ orgId, email });
   const { status, error, takeOver, conversations, titles, last, peers, tick } = chat;
-  const [sel, setSel] = useState(null); const [detail, setDetail] = useState(null); const [msgs, setMsgs] = useState([]);
+  const [sel, setSel] = useState(null); const [detail, setDetail] = useState(null); const [hybrid, setHybrid] = useState(null); const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState(""); const [files, setFiles] = useState([]); const [noteRef, setNoteRef] = useState(null); const [pickNote, setPickNote] = useState(false); const [docRefs, setDocRefs] = useState([]); const [pickDoc, setPickDoc] = useState(false); const [sendErr, setSendErr] = useState(""); const [sending, setSending] = useState(false);
   const [search, setSearch] = useState(""); const [hits, setHits] = useState([]); const [showNew, setShowNew] = useState(false); const [showContacts, setShowContacts] = useState(false);
   const [typing, setTyping] = useState([]); const [online, setOnline] = useState({}); const [receipts, setReceipts] = useState([]); const [prefs, setPrefs] = useState({ appearOffline: false });
@@ -144,6 +144,7 @@ export default function ChatView({ orgId, email, canManage }) {
     (async () => {
       const m = await client.messages(sel); if (off) return; setMsgs(m);
       try { const d = await client.api.conversationDetail({ conversationId: sel }); if (!off) setDetail(d); } catch { /* conversation may be gone */ }
+      client.isHybrid(sel).then((h) => { if (!off) setHybrid({ id: sel, on: h }); }, () => {});
       const c = conversations.find((x) => x.id === sel);
       if (c && c.lastSeq) client.api.markRead({ conversationId: sel, seq: c.lastSeq }).catch(() => {});
       client.api.receipts({ conversationId: sel }).then((r) => !off && setReceipts(r.receipts || [])).catch(() => {});
@@ -287,6 +288,7 @@ export default function ChatView({ orgId, email, canManage }) {
       {/* right */}
       {open && (
         <div className={`${card} p-3 ${showInfo ? "block" : "hidden"} xl:block overflow-auto`}>
+          {open && hybrid?.id === sel && <p className={`text-[11px] ${muted} mb-2`}>{hybrid.on ? "Keys for this chat: X25519 and ML-KEM-768 (post-quantum hybrid)." : "Keys for this chat: X25519. New chats use the post-quantum hybrid once everyone in them has opened Secure Chat after the update."}</p>}
           <h4 className="text-xs font-bold uppercase mb-2">People ({members.length})</h4>
           {members.map((p) => (
             <div key={p.email} className="text-sm mb-2">

@@ -7,8 +7,10 @@
 //   note key   noteId:keyVersion:recipientEmail   (sealed box)
 //   index      index:<version>
 //   private key / VK wrap   fixed labels
+// Post-quantum: a vault also has an ML-KEM-768 half. Its 64-byte seed is encrypted with the vault key (encKemSeed), and note keys are then sealed with the
+// hybrid box. A vault made before this gets its half the next time it is opened (addKem); notes sealed earlier still open.
 
-import { PBKDF2_ITERATIONS, isValidPublicKeyJwk, openSealedBytes, sealBytes } from "../../filerequests/clientCrypto.js";
+import { PBKDF2_ITERATIONS, hybridPrivateKey, isValidPublicKeyJwk, kemPublicB64, newKemSeed, openSealedBytes, sealBytes } from "../../filerequests/clientCrypto.js";
 
 const te = new TextEncoder(); const td = new TextDecoder();
 const subtle = () => globalThis.crypto.subtle;
@@ -39,8 +41,26 @@ export async function createVaultKeys(passphrase, { iterations = PBKDF2_ITERATIO
   const wrappedVk = await gcmEncrypt(await passphraseKey(passphrase, salt, iterations), vkRaw, "inaya-notes-vk");
   const encPrivateKey = await gcmEncrypt(vk, pkcs8, "inaya-notes-priv");
   pkcs8.fill(0); vkRaw.fill(0);
-  const privateKey = await subtle().importKey("pkcs8", await gcmDecrypt(vk, encPrivateKey, "inaya-notes-priv"), { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
-  return { vault: { publicKeyJwk, kdf: { salt: b64(salt), iter: iterations }, wrappedVk, encPrivateKey }, session: { vk, privateKey, publicKeyJwk } };
+  const kem = await makeKem(vk, publicKeyJwk);
+  const vault = { publicKeyJwk: kem.publicKeyJwk, kdf: { salt: b64(salt), iter: iterations }, wrappedVk, encPrivateKey, encKemSeed: kem.encKemSeed };
+  return { vault, session: await sessionOf(vk, vault) };
+}
+async function makeKem(vk, publicKeyJwk) {
+  const seed = newKemSeed(); const encKemSeed = await gcmEncrypt(vk, seed, kemAad(publicKeyJwk)); const kem = kemPublicB64(seed); seed.fill(0);
+  return { publicKeyJwk: { ...publicKeyJwk, kem }, encKemSeed };
+}
+const kemAad = (k) => `inaya-notes-kem|${k.x}.${k.y}`;
+async function sessionOf(vk, vault) {
+  const ec = await subtle().importKey("pkcs8", await gcmDecrypt(vk, vault.encPrivateKey, "inaya-notes-priv"), { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  if (!vault.encKemSeed) return { vk, privateKey: ec, publicKeyJwk: vault.publicKeyJwk };
+  const { kty, crv, x, y } = vault.publicKeyJwk; const privateKey = hybridPrivateKey(ec, await gcmDecrypt(vk, vault.encKemSeed, kemAad(vault.publicKeyJwk)), { kty, crv, x, y });
+  return { vk, privateKey, publicKeyJwk: privateKey.publicKeyJwk }; // our own public half comes from our own seed, never from the server
+}
+/** The post-quantum half for a vault made before it existed. Send the result to the server, then use the returned session. */
+export async function addKem(session) {
+  const { kty, crv, x, y } = session.publicKeyJwk; const base = { kty, crv, x, y }; const seed = newKemSeed();
+  const encKemSeed = await gcmEncrypt(session.vk, seed, kemAad(base)); const privateKey = hybridPrivateKey(session.privateKey, seed, base); seed.fill(0);
+  return { kem: privateKey.publicKeyJwk.kem, encKemSeed, session: { ...session, privateKey, publicKeyJwk: privateKey.publicKeyJwk } };
 }
 
 /** Open a vault with the passphrase. Throws NotesCryptoError("BAD_PASSPHRASE"). */
@@ -49,8 +69,7 @@ export async function openVault(vault, passphrase) {
   try { vkRaw = await gcmDecrypt(await passphraseKey(passphrase, unb64(vault.kdf.salt), vault.kdf.iter), vault.wrappedVk, "inaya-notes-vk"); }
   catch { throw new NotesCryptoError("That passphrase does not open your notes.", "BAD_PASSPHRASE"); }
   const vk = await aesKey(vkRaw, ["encrypt", "decrypt"]); vkRaw.fill(0);
-  const privateKey = await subtle().importKey("pkcs8", await gcmDecrypt(vk, vault.encPrivateKey, "inaya-notes-priv"), { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
-  return { vk, privateKey, publicKeyJwk: vault.publicKeyJwk };
+  return sessionOf(vk, vault);
 }
 
 /** Change the passphrase: re-wrap the same vault key. Everything else in the vault stays identical. */
@@ -65,7 +84,7 @@ export async function rewrapVaultKeys(vault, oldPassphrase, newPassphrase, { ite
 
 /** Short, human-comparable fingerprint of a public key, for "is this really them" checks. */
 export async function fingerprint(publicKeyJwk) {
-  const h = new Uint8Array(await subtle().digest("SHA-256", te.encode(`${publicKeyJwk.x}.${publicKeyJwk.y}`)));
+  const h = new Uint8Array(await subtle().digest("SHA-256", te.encode(`${publicKeyJwk.x}.${publicKeyJwk.y}${publicKeyJwk.kem ? `.${publicKeyJwk.kem}` : ""}`)));
   return [...h.slice(0, 10)].map((x) => x.toString(16).padStart(2, "0")).join("").replace(/(.{4})/g, "$1 ").trim().toUpperCase();
 }
 

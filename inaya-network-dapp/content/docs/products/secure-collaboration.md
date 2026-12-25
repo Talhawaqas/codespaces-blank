@@ -47,7 +47,7 @@ Inaya Meet adds private browser video calls that reuse Secure Chat rather than r
 - **Signaling** (offer/answer and ICE candidates) rides the same long-poll/SSE transport Secure Chat's real-time layer already uses, so no new always-on infrastructure was added.
 - **Media is peer-to-peer (mesh)**, not routed through an Inaya server — call audio/video/screen-share goes directly device-to-device once signaling connects two browsers. This is a deliberate trade-off: stronger privacy (nothing to intercept in the middle) in exchange for a conservative default room size, since a mesh call needs a direct connection between every pair of participants. A dedicated SFU for larger rooms is a documented future option, not built yet.
 - Guest access is admission-controlled: a named guest (no account) must verify a one-time emailed code before joining, mirroring the existing file-sharing guest-code pattern rather than inventing a second one.
-- Meeting key establishment can use the hybrid post-quantum layer described in [Security Layer](/docs/products/security-layer) when an organization's policy requires it.
+- Meetings don't use the hybrid post-quantum layer described in [Security Layer](/docs/products/security-layer) yet. Secure Chat, Secure Notes and file requests do.
 - **Honest limit:** mesh calling is verified for small rooms; a live two-participant browser call with real cameras and a real mobile join have not both been exercised end-to-end outside development testing yet.
 
 ## Device Protection: Cleaner and backup (October 2026)

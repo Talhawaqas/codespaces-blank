@@ -7,7 +7,7 @@
 // Plaintext payload of one revision (a full snapshot):  { v:1, type: text|rich|markdown|checklist|code, title, body, items?, lang? }
 // Per-user private organization lives in the encrypted INDEX, not in the shared note: { pins, favorites, archived, tags:{id:{name}}, noteTags:{noteId:[tagId]}, keyPins:{email:fingerprint} }
 
-import { NotesCryptoError, createVaultKeys, decryptIndex, decryptRevision, encryptIndex, encryptRevision, exportNoteKey, fingerprint, importNoteKey, newNoteId, newNoteKeyRaw, openNoteKey, openVault, rewrapVaultKeys, sealNoteKey } from "./crypto.js";
+import { NotesCryptoError, addKem, createVaultKeys, decryptIndex, decryptRevision, encryptIndex, encryptRevision, exportNoteKey, fingerprint, importNoteKey, newNoteId, newNoteKeyRaw, openNoteKey, openVault, rewrapVaultKeys, sealNoteKey } from "./crypto.js";
 
 export const TYPES = ["text", "rich", "markdown", "checklist", "code"];
 export class ConflictError extends Error { constructor(latest) { super("Someone saved a newer version first."); this.code = "CONFLICT"; this.latest = latest; } }
@@ -42,7 +42,12 @@ export class NotesClient {
     this.session = await openVault(v, passphrase);
     if (v.index?.version > 0) { this.index = { ...emptyIndex(), ...(await decryptIndex(this.session.vk, v.index, v.index.version)) }; this.indexVersion = v.index.version; }
     else { this.index = emptyIndex(); this.indexVersion = 0; }
+    if (!v.encKemSeed) await this.#upgrade();
     return true;
+  }
+  /** Give an older vault its post-quantum half. Never blocks opening: if it cannot be saved now, the next unlock tries again. */
+  async #upgrade() {
+    try { const up = await addKem(this.session); await this.api("PUT", "/vault", { addKem: { kem: up.kem, encKemSeed: up.encKemSeed } }); this.session = up.session; await this.fetchVault(); } catch { /* another device was first, or no connection */ }
   }
   async changePassphrase(oldPassphrase, newPassphrase) {
     const v = await this.fetchVault();
@@ -135,7 +140,9 @@ export class NotesClient {
   async share(meta, targetEmail, perm = "read", { acceptKeyChange = false } = {}) {
     const target = String(targetEmail).toLowerCase(); const { people } = await this.people(); const person = people.find((x) => x.email === target);
     if (!person) throw Object.assign(new Error("That person has not set up Secure Notes yet."), { code: "NO_VAULT" });
-    const fp = await fingerprint(person.publicKeyJwk); const pinned = this.index.keyPins[target];
+    const fp = await fingerprint(person.publicKeyJwk); let pinned = this.index.keyPins[target];
+    // The same person who only gained the post-quantum half is not a changed key (it can only add protection). Losing it again IS a change.
+    if (pinned && pinned !== fp && person.publicKeyJwk.kem && pinned === (await fingerprint({ ...person.publicKeyJwk, kem: undefined }))) pinned = null;
     if (pinned && pinned !== fp && !acceptKeyChange) throw new KeyChangedError(target, pinned, fp);
     const keys = {};
     for (let v = 1; v <= meta.keyVersion; v++) { if (!meta.keys[v]) continue; const raw = await exportNoteKey(await this.noteKey(meta.noteId, v, meta.keys)); keys[v] = await sealNoteKey(person.publicKeyJwk, raw, meta.noteId, v, target); raw.fill(0); }

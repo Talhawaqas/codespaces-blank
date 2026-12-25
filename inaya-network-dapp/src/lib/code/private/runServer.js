@@ -18,7 +18,7 @@ import { finishLater } from "../../finishLater.js";
 export const runnersOn = () => reviewsOn() && process.env.INAYA_CODE_RUNNERS === "on";
 const LEASE = 90_000; const HOUR = 3600_000; const DAY = 86400_000; const MAX_ACTIVE = 60; const MAX_MACHINES = 10; const MAX_SECRETS = 60; const KEEP_JOBS = 90 * DAY; const KEEP_FILES = 30 * DAY; const KEEP_DEPLOYS = 10;
 const ACTIVE = ["waiting", "approval", "queued", "assigned", "running"]; const OPEN = ["assigned", "running"];
-const HEX32 = /^[0-9a-f]{32}$/; const BOX = /^\d{1,6}\.[\w-]{30,}$/; const TOKEN = /^inr_([0-9a-f]{32})\.([\w-]{43})$/; const SEALED = /^[\w-]{87}\.[\w-]{40,60000}$/;
+const HEX32 = /^[0-9a-f]{32}$/; const BOX = /^\d{1,6}\.[\w-]{30,}$/; const TOKEN = /^inr_([0-9a-f]{32})\.([\w-]{43})$/; const SEALED = /^(?:[\w-]{87}|[\w-]{1538})\.[\w-]{40,60000}$/;
 const sha = (t) => createHash("sha256").update(String(t)).digest("hex"); const equal = (a, b) => typeof a === "string" && typeof b === "string" && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const on = (c) => (runnersOn() && c.d.items) || c.no(404, "Builds and deployments are not switched on.", "OFF");
 const box = (c, v, max) => (typeof v === "string" && v.length <= max && BOX.test(v) ? v : c.no(400, "The text is missing, too long or not encrypted."));

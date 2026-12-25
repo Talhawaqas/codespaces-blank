@@ -20,7 +20,7 @@
 // other branch or project, or after the rules changed. `prev` is the hash of the move before, which ties all moves to a chain.
 import { checkText, sha256Hex, signText } from "./core.js";
 export const APPROVAL_DAYS = 14; export const MAX_NEED = 5;
-const HEX32 = /^[0-9a-f]{32}$/; const ALIAS = /^[0-9a-f]{64}$/; const SIG = /^[\w-]{86}$/; const PUB = /^[\w-]{87}$/;
+const HEX32 = /^[0-9a-f]{32}$/; const ALIAS = /^[0-9a-f]{64}$/; const SIG = /^[\w-]{86}$/; const PUB = /^[\w-]{87}$/; const BOXPUB = /^(?:[\w-]{87}|[\w-]{1666})$/; // signing keys; and keys that boxes are sealed to
 const day = (s) => typeof s === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(s);
 const hash = (s) => s === "" || ALIAS.test(s || "");
 const whole = (n) => Number.isSafeInteger(n) && n > 0; const list = (l, max, ok) => Array.isArray(l) && l.length <= max && l.every(ok);
@@ -32,7 +32,7 @@ const SHAPE = {
   check: (o) => HEX32.test(o.check) && ALIAS.test(o.commit) && typeof o.ok === "boolean" && HEX32.test(o.job) && HEX32.test(o.runner) && ALIAS.test(o.def) && hash(o.artifact),
   rules: (o) => whole(o.v) && hash(o.prev) && list(o.defs, MAX_DEFS, (x) => ALIAS.test(x)) && list(o.envs, MAX_ENVS, (e) => HEX32.test(e?.env) && HEX32.test(e.branch) && Number.isInteger(e.need) && e.need >= 0 && e.need <= MAX_NEED && ["managers", "all"].includes(e.who) && typeof e.self === "boolean") && new Set(o.envs.map((e) => e.env)).size === o.envs.length,
   runner: (o) => HEX32.test(o.runner) && whole(o.v) && ["build", "deploy"].includes(o.kind) && list(o.envs, MAX_ENVS, (x) => HEX32.test(x)) && (o.kind === "deploy") === !!o.envs.length && PUB.test(o.key) && day(o.until) && typeof o.off === "boolean" && hash(o.prev),
-  runnerkey: (o) => HEX32.test(o.runner) && PUB.test(o.box) && PUB.test(o.sign),
+  runnerkey: (o) => HEX32.test(o.runner) && BOXPUB.test(o.box) && PUB.test(o.sign),
   job: (o) => HEX32.test(o.job) && HEX32.test(o.run) && HEX32.test(o.check) && ["build", "deploy"].includes(o.kind) && ALIAS.test(o.commit) && ALIAS.test(o.def) && whole(o.v) && TRIGGERS.includes(o.trigger) && list(o.needs, 20, (x) => HEX32.test(x)) && day(o.until) && (o.kind === "build" ? o.env === "" && o.artifact === "" && o.runner === "" : HEX32.test(o.env) && ALIAS.test(o.artifact) && HEX32.test(o.runner) && o.needs.length === 1 && o.trigger === "manual"),
   release: (o) => HEX32.test(o.job) && HEX32.test(o.env) && ALIAS.test(o.commit) && ALIAS.test(o.artifact) && whole(o.v) && typeof o.ok === "boolean" && day(o.until),
   goal: (o) => HEX32.test(o.goal) && ["milestone", "security"].includes(o.kind) && /^20\d\d-\d\d-\d\d$/.test(o.due) && !Number.isNaN(Date.parse(o.due)) && ["open", "done", "gone"].includes(o.state) && whole(o.v) && hash(o.map) && hash(o.prev),

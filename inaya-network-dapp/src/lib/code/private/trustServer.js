@@ -4,7 +4,7 @@
 import { checkText } from "./core.js";
 
 export const signingOn = () => process.env.INAYA_CODE_SIGNING === "on";
-const PUB = /^[\w-]{87}$/; const SIG = /^[\w-]{86}$/; const TAG = /^\d{1,6}\.[\w-]{43}$/; const BOX = /^[\w-]{87}\.[\w-]{40,2000}$/; const CHAIN_MAX = 500; const BODY_MAX = 200_000;
+const PUB = /^[\w-]{87}$/; const SIG = /^[\w-]{86}$/; const TAG = /^\d{1,6}\.[\w-]{43}$/; const BOX = /^(?:[\w-]{87}|[\w-]{1538})\.[\w-]{40,2000}$/; const CHAIN_MAX = 500; const BODY_MAX = 200_000;
 
 export const trustActions = {
   /** Website only, and only once: a stolen access code must not be able to replace someone's signing key. */

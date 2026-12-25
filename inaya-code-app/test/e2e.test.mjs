@@ -30,7 +30,7 @@ const SECRET = { file: "launch-codes.txt", text: `TOPSECRET-${randomBytes(8).toS
 const a = new Computer("ana"), b = new Computer("ben"), c = new Computer("cy"); let ring; const big = randomBytes(19 * 1024 * 1024 + 7); // three parts
 const ids = [];
 
-test("the encryption code is the same as the website's", () => { for (const f of ["core.js", "client.js", "trust.js", "together.js", "statements.js", "pipeline.js"]) assert.equal(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r/g, ""), readFileSync(new URL(`../../inaya-network-dapp/src/lib/code/private/${f}`, import.meta.url), "utf8").replace(/\r/g, "")); });
+test("the encryption code is the same as the website's", () => { for (const f of ["core.js", "client.js", "trust.js", "together.js", "statements.js", "pipeline.js", "mlkem768.js"]) assert.equal(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8").replace(/\r/g, ""), readFileSync(new URL(`../../inaya-network-dapp/src/lib/${f === "mlkem768.js" ? "pqc" : "code/private"}/${f}`, import.meta.url), "utf8").replace(/\r/g, "")); });
 
 test("switching on: keys and both backup files are made on the device", async () => {
   const owner = await w.person("ana@acme.test", "owner"); const v = await C.prepareVault(); ring = v.ring;
@@ -79,7 +79,7 @@ test("the server saw no file, name, branch, message, commit id, big-file fingerp
   const all = await w.everything(); assert.ok(all.length > 40e6); const commits = (await a.git(["log", "--all", "--format=%H%n%T"], { cwd: a.p("repo") })).trim().split("\n"); const lfs = createHash("sha256").update(big).digest("hex");
   const secrets = { ...SECRET, lfs, bigStart: big.subarray(0, 24), bigLater: big.subarray(9e6, 9e6 + 24), pack: "PACK\0\0\0\x02", password: PASS, ring: ring.keys[0], ...Object.fromEntries([...commits, ...ids].map((x, i) => [`id${i}`, x])) };
   for (const [k, v] of Object.entries(secrets)) { assert.equal(all.indexOf(v), -1, `found ${k}`); if (typeof v === "string") { assert.equal(all.indexOf(Buffer.from(v).toString("base64").slice(0, -4)), -1, `found ${k} as base64`); assert.equal(all.indexOf(Buffer.from(v).toString("hex")), -1, `found ${k} as hex`); } }
-  for (const k of [ring.keys[0], ...ids]) assert.equal(all.indexOf(K.unb64(k)), -1, "raw key bytes"); for (const x of [...commits, lfs]) assert.equal(all.indexOf(Buffer.from(x, "hex")), -1, "raw id bytes");
+  for (const k of [ring.keys[0], ...ids].flatMap((x) => x.split("."))) assert.equal(all.indexOf(K.unb64(k)), -1, "raw key bytes"); for (const x of [...commits, lfs]) assert.equal(all.indexOf(Buffer.from(x, "hex")), -1, "raw id bytes");
   const codes = (await w.deps.apiKeys.find({ orgId: w.orgId }).toArray()); assert.ok(codes.every((k) => !JSON.stringify(k).includes("inc_") && /^code:[0-9a-f]{64}$/.test(k.tokenHash) && !k.keyHash)); // the API-key lookup asks for 64 hex characters without "code:", so an access code never passes as an API key
 });
 

@@ -722,6 +722,7 @@ export const ROADMAP_STAGES = [
       {
         title: "Post-Quantum Cryptography",
         items: [
+          "In use in the apps since December 2026: new file requests, Secure Notes, Secure Chat conversations and Inaya Code keys are locked with an elliptic-curve key and ML-KEM-768 together, so both must be broken to open them. Everything locked before still opens as before. Meetings and digital signatures don't use it yet",
           "A hybrid ML-KEM-768 + X25519 key-establishment layer (the NIST-standardized successor to what competitors market as \"Kyber\"), combined through a domain-separated HKDF — never a bare hash of two secrets concatenated together",
           "A versioned envelope format and a device key registry, with no private key ever leaving the device it was generated on",
           "An algorithm-agile extension of the existing file-sharing primitive — classical, hybrid, or PQC-required, with a policy that refuses to silently downgrade",
