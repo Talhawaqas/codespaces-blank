@@ -11,6 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { getOrgCollections, canManageOrg, canAccessDepartment } from "../orgs.js";
 import { canAccessFinance, canManageFinance, canPrepareFinance, canAccessHR, canManageHR, canAccessCompliance, canManageCompliance } from "../orgGates.js";
+import { finishLater } from "../finishLater.js";
 import { ccol, oid, sid, fail, nowIso, audit as baseAudit, nextNumber } from "../commerce/store.js";
 import { memberLocations } from "../workforce/scope.js";
 import { isSupportedCurrency } from "../currency.js";
@@ -70,7 +71,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export const isDate = (s) => DATE.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s && s >= "1950-01-01" && s <= "2100-12-31";
 const bad = (f, why) => fail(`${f.l}: ${why}`, 400, "BAD_VALUE");
 function one(f, raw, refs) {
-  if (raw === undefined || raw === null || raw === "" || (Array.isArray(raw) && !raw.length)) { if (f.req) return bad(f, "please fill this in."); return { value: f.t === "lines" || f.t === "refs" ? [] : f.t === "bool" ? false : null }; }
+  if (raw === undefined || raw === null || raw === "" || (Array.isArray(raw) && !raw.length)) { if (f.d !== undefined && ["sel", "cur", "int", "num", "money", "pct"].includes(f.t)) return { value: f.d }; /* an emptied box goes back to its starting value */ if (f.req) return bad(f, "please fill this in."); return { value: f.t === "lines" || f.t === "refs" ? [] : f.t === "bool" ? false : null }; }
   switch (f.t) {
     case "text": case "tel": { if (typeof raw === "object") return bad(f, "that isn't text."); const s = text(raw, 300); return f.req && !s ? bad(f, "please fill this in.") : { value: s || null }; }
     case "long": { if (typeof raw === "object") return bad(f, "that isn't text."); return { value: text(raw, 20000) || null }; }
@@ -107,6 +108,7 @@ function values(fields, input, refs, prev = null) {
 
 // ---------------------------------------------------------------------------------------------------- links to other records
 const REF = {
+  __proto__: null,
   product: { col: "products", q: { deletedAt: null }, p: { name: 1, sku: 1 }, l: (d) => `${d.name}${d.sku ? ` (${d.sku})` : ""}`, s: ["name", "sku", "barcode"] },
   supplier: { col: "suppliers", q: { deletedAt: null }, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   contact: { col: "crmContacts", q: { deletedAt: null }, p: { name: 1, company: 1 }, l: (d) => (d.company ? `${d.name} (${d.company})` : d.name), s: ["name", "company", "email"] },
@@ -119,6 +121,7 @@ const REF = {
   expense: { col: "expenses", q: { deletedAt: null }, p: { vendor: 1, amount: 1, currency: 1 }, l: (d) => `${d.vendor} (${d.currency} ${d.amount})`, s: ["vendor", "category"], ok: (m) => canAccessFinance(m) },
   salesOrder: { col: "salesOrders", q: { deletedAt: null, channel: { $ne: "POS" } }, p: { orderNumber: 1, status: 1 }, l: (d) => d.orderNumber, s: ["orderNumber"] },
   purchaseOrder: { col: "purchaseOrders", q: { deletedAt: null }, p: { poNumber: 1, status: 1, createdAt: 1 }, l: (d) => d.poNumber || `PO ${String(d._id).slice(-6).toUpperCase()}`, s: ["poNumber"] },
+  bankSource: { col: "bk_sources", q: { type: "BANK_ACCOUNT", status: "ACTIVE" }, p: { name: 1, currency: 1 }, l: (d) => `${d.name}${d.currency ? ` (${d.currency})` : ""}`, s: ["name"], ok: (m) => canAccessFinance(m) },
   document: { col: "orgDocuments", q: {}, p: { filename: 1, name: 1, title: 1 }, l: (d) => d.title || d.filename || d.name || "Document", s: ["filename", "name", "title"] },
 };
 const DEPT_KINDS = new Set(["product", "warehouse", "department", "project", "task", "invoice", "expense", "salesOrder", "purchaseOrder", "document"]);
@@ -131,7 +134,7 @@ async function checkRefs(ctx, refs) {
     if (kind === "account") { const { listAccounts } = await import("../ledger.js"); found = new Set((await listAccounts(ctx.orgId)).map((a) => a.code)); const miss = mine.find((r) => !found.has(r[2])); if (miss) return bad(miss[0], `account ${miss[2]} doesn't exist.`); continue; }
     if (ids.some((x) => !/^[0-9a-f]{24}$/i.test(x))) return bad(mine.find((r) => !/^[0-9a-f]{24}$/i.test(r[2]))[0], "that wasn't found.");
     if (isErpType(kind)) { const got = await (await ccol()).find({ orgId: org, kind: kindOf(kind), _id: { $in: ids.map(oid) } }, { projection: { v: 1 } }).toArray(); found = new Set(got.filter((d) => ctx.system || inScope(ctx, { type: kind, v: d.v })).map((d) => sid(d._id))); }
-    else { const R = REF[kind]; const got = await c[R.col].find({ orgId: org, _id: { $in: ids.map(oid) }, ...R.q }, { projection: { departmentId: 1 } }).toArray(); found = new Set(got.filter((d) => ctx.system || !DEPT_KINDS.has(kind) || seesDept(ctx.membership, d, kind)).map((d) => sid(d._id))); }
+    else { const R = REF[kind]; const got = await (c[R.col] || c.db.collection(R.col)).find({ orgId: org, _id: { $in: ids.map(oid) }, ...R.q }, { projection: { departmentId: 1 } }).toArray(); found = new Set(got.filter((d) => ctx.system || !DEPT_KINDS.has(kind) || seesDept(ctx.membership, d, kind)).map((d) => sid(d._id))); }
     const miss = mine.find((r) => !found.has(r[2].toLowerCase())); if (miss) return bad(miss[0], "that wasn't found, or it isn't yours to use.");
   }
   return null;
@@ -145,7 +148,7 @@ export async function namesOf(ctx, type, docs) {
     if (kind === "member") return; if (kind === "account") { const a = await c.ledgerAccounts.find({ orgId: org, code: { $in: [...set] } }).toArray(); for (const x of a) out[x.code] = `${x.code} ${x.name}`; return; }
     const ids = [...set].map(oid).filter(Boolean);
     if (isErpType(kind)) { for (const d of await (await ccol()).find({ orgId: org, kind: kindOf(kind), _id: { $in: ids } }, { projection: { no: 1, v: 1 } }).toArray()) out[sid(d._id)] = titleOf(kind, d); return; }
-    const R = REF[kind]; if (R) for (const d of await c[R.col].find({ orgId: org, _id: { $in: ids } }, { projection: R.p }).toArray()) out[sid(d._id)] = R.l(d);
+    const R = REF[kind]; if (R) for (const d of await (c[R.col] || c.db.collection(R.col)).find({ orgId: org, _id: { $in: ids } }, { projection: R.p }).toArray()) out[sid(d._id)] = R.l(d);
   }));
   return out;
 }
@@ -157,14 +160,14 @@ export async function lookup(ctx, kind, q) {
   if (kind === "account") { if (!canAccessFinance(m)) return need(ctx, "finance"); const { listAccounts } = await import("../ledger.js"); const list = await listAccounts(ctx.orgId); return { items: list.filter((a) => !q || `${a.code} ${a.name}`.toLowerCase().includes(String(q).toLowerCase())).slice(0, 100).map((a) => ({ id: a.code, name: `${a.code} ${a.name}` })) }; }
   if (isErpType(kind)) { const r = await list(ctx, kind, { q, limit: 50 }); return r.error ? r : { items: r.items.map((x) => ({ id: x.id, name: x.name || x.title || x.no })) }; }
   const R = REF[kind]; if (!R) return fail("Not found.", 404); if (R.ok && !R.ok(m)) return fail("Your role doesn't include this list.", 403, "ROLE");
-  const got = await c[R.col].find({ orgId: org, ...R.q, ...(rx ? { $or: R.s.map((k) => ({ [k]: rx })) } : {}) }, { projection: { ...R.p, departmentId: 1 } }).sort({ _id: -1 }).limit(400).toArray();
+  const got = await (c[R.col] || c.db.collection(R.col)).find({ orgId: org, ...R.q, ...(rx ? { $or: R.s.map((k) => ({ [k]: rx })) } : {}) }, { projection: { ...R.p, departmentId: 1 } }).sort({ _id: -1 }).limit(400).toArray();
   const loc = kind === "warehouse" ? memberLocations(m) : null;
   return { items: got.filter((d) => (!DEPT_KINDS.has(kind) || seesDept(m, d, kind)) && (!loc || loc.includes(sid(d._id)))).slice(0, 50).map((d) => ({ id: sid(d._id), name: R.l(d) })) };
 }
 
 // ---------------------------------------------------------------------------------------------------- records
 const def = (type) => (isErpType(type) ? TYPES[type] : null);
-export async function audit(ctx, type, id, action, from = null, to = null, metadata = {}) { await baseAudit({ orgId: ctx.orgId, actorEmail: ctx.actorEmail || "system", recordType: `ERP_${type.toUpperCase()}`, recordId: id, action, previousState: from, newState: to, metadata }); }
+export async function audit(ctx, type, id, action, from = null, to = null, metadata = {}) { await baseAudit({ orgId: ctx.orgId, actorEmail: ctx.actorEmail || "system", recordType: `ERP_${type.toUpperCase()}`, recordId: id, action, previousState: from, newState: to, metadata }); if (/^ERP_/.test(action) && action !== "ERP_EXPORTED") finishLater(import("../webhooks/registry.js").then((w) => w.emitWebhookEvent({ orgId: ctx.orgId, type: "erp.record", data: { area: TYPES[type]?.area, recordType: type, recordId: sid(id), number: metadata.number, action: action.slice(4).toLowerCase(), from, to } }))); }
 export const raw = async (ctx, type, id) => { const o = oid(id); if (!o) return null; const d = await (await ccol()).findOne({ _id: o, orgId: oid(ctx.orgId), kind: kindOf(type) }); return d ? { ...d, type } : null; };
 export const find = async (ctx, type, q = {}, { sort = { _id: -1 }, limit = 2000 } = {}) => (await (await ccol()).find({ orgId: oid(ctx.orgId), kind: kindOf(type), x: true, ...q }).sort(sort).limit(limit).toArray()).map((d) => ({ ...d, type }));
 export const patch = async (ctx, type, id, up, q = {}) => (await ccol()).findOneAndUpdate({ _id: oid(id), orgId: oid(ctx.orgId), kind: kindOf(type), ...q }, up, { returnDocument: "after" });
@@ -188,6 +191,12 @@ export async function list(ctx, type, { q, status, limit, skip, by, value } = {}
   return { total: all.length, counts, ...(await views(ctx, type, all.slice(from, from + n))) };
 }
 export async function get(ctx, type, id) { const d = def(type); if (!d) return fail("Not found.", 404); const doc = await raw(ctx, type, id); if (!doc || !maySee(ctx, d, doc)) return fail(`${d.label} not found.`, 404); const r = await views(ctx, type, [doc]); return { item: r.items[0], names: r.names }; }
+
+/** Plain rows of one type for reports: the same rules as the lists, links as names. */
+export async function rowsOf(ctx, type, { from = null, to = null, limit = 20000 } = {}) {
+  const d = def(type); if (!d) return fail("Not found.", 404); if (!(d.self ? !!ctx.membership : can(ctx.membership, d.area, "view"))) return need(ctx, d.area);
+  const docs = (await find(ctx, type, from || to ? { createdAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lt: to } : {}) } } : {}, { limit, sort: { _id: 1 } })).filter((x) => maySee(ctx, d, x)); const { items, names } = await views(ctx, type, docs); return { docs: items, names };
+}
 
 async function seal(d, v, prevSec = {}) { if (!d.secret) return { v, sec: undefined }; const { encryptIntegrationSecret } = await import("../integrationCrypto.js"); const sec = { ...prevSec }; const out = { ...v }; for (const k of d.secret) { if (out[k]) sec[k] = encryptIntegrationSecret(out[k]); delete out[k]; } return { v: out, sec }; }
 export async function secretOf(doc, k) { if (!doc.sec?.[k]) return null; const { decryptIntegrationSecret } = await import("../integrationCrypto.js"); return decryptIntegrationSecret(doc.sec[k]); }

@@ -30,7 +30,7 @@ REPORTS.service.summary = async (ctx) => { const t = today(); const all = (await
 const GRAPH = "https://graph.facebook.com/v23.0";
 H.social = {
   async check(ctx, v, prev, { s }) { if (!/^\d{5,30}$/.test(v.accountId)) return fail("The page or account ID is a number of 5 to 30 digits."); if (!prev && (!v.pageToken || !v.appSecret)) return fail("Enter the page access token and the app secret of your own Meta app."); if (!prev) { const t = newToken(); Object.assign(s, { _hook: t, tokenHash: hash(t), _verify: newToken() }); } return {}; },
-  view: async (ctx, docs) => docs.map((d) => (can(ctx.membership, "service", "approve") ? { callbackUrl: `${SITE()}/api/public/social/${d.s?._hook}`, verifyToken: d.s?._verify, connected: !!d.s?.checkedAt } : { connected: !!d.s?.checkedAt })),
+  view: async (ctx, docs) => docs.map((d) => (can(ctx.membership, "service", "approve") ? { callbackUrl: `${SITE()}/api/public/erp/social/${d.s?._hook}`, verifyToken: d.s?._verify, connected: !!d.s?.checkedAt } : { connected: !!d.s?.checkedAt })),
 };
 const accountBy = async (token) => (/^[A-Za-z0-9_-]{32}$/.test(String(token || "")) ? (await ccol()).findOne({ "s.tokenHash": hash(token), kind: "x_social" }) : null); const same = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
 /** Meta asks once whether the address is ours. */

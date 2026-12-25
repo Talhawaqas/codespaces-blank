@@ -208,15 +208,16 @@ export function parseWindow({ from, to }, now = Date.now()) {
 
 /** Reads one page of a dataset. Returns { dataset, rows, next, window, rowCount }. */
 export async function readDataset({ orgId, membership, name, query = {} }) {
-  const ds = DATASETS[name]; if (!ds) fail(404, "Unknown dataset.");
+  const ds = Object.hasOwn(DATASETS, String(name)) ? DATASETS[name] : null; if (!ds) fail(404, "Unknown dataset.");
   if (!PERMISSIONS[ds.permission].test(membership)) fail(403, `This dataset needs: ${PERMISSIONS[ds.permission].label}.`);
   const limit = Math.min(Math.max(1, Number(query.limit) || 1000), MAX_PAGE);
+  const field = query.by === "changed" && ds.incremental ? ds.incremental : ds.window; // by=changed also finds old rows that changed in the window
   const win = ds.window ? parseWindow(query) : null;
   if (ds.computed) return computedHours({ orgId, membership, win, limit, cursor: query.cursor });
   const { db } = await connectToDatabase(); const col = db.collection(ds.source); const org = toObjectId(orgId);
   const cur = query.cursor ? decCursor(query.cursor) : null; if (query.cursor && !cur) fail(400, "The cursor is not valid.");
-  const sortField = ds.window && ds.window !== "refunds.createdAt" ? ds.window : "_id";
-  const q = { orgId: org, ...ds.filter(membership), ...(win ? { [ds.window]: { $gte: win.from, $lt: win.to } } : {}) };
+  const sortField = field && field !== "refunds.createdAt" ? field : "_id";
+  const q = { orgId: org, ...ds.filter(membership), ...(win ? { [field]: { $gte: win.from, $lt: win.to } } : {}) };
   if (ds.employeeScoped && !canManageOrg(membership)) {
     const { employees } = await getOrgCollections();
     const ids = (await employees.find({ orgId: org, ...deptFilter(membership) }, { projection: { _id: 1 }, ...READ }).toArray()).map((e) => e._id); q.employeeId = { $in: ids };
