@@ -29,7 +29,11 @@ Inaya exposes real, request-signature-verified S3, Azure Blob, and Google Cloud 
 
 ## File sizes
 
-The AWS CLI, rclone, Terraform and the AWS SDKs can send files of up to 4 MB each for now, because our hosting accepts about 4.5 MB in one request and these tools don't cut files into smaller pieces than 5 MB. For larger files use **DirectSync** in the desktop app or the **Migration Agent**: both send 4 MB pieces and continue after an interruption. Downloads have no such limit.
+One request can carry up to about 20 MB. Larger files go up in pieces, which the tools do by themselves:
+
+- **AWS CLI and Terraform:** the normal settings work.
+- **rclone:** add `--s3-upload-cutoff 8M`. Without it, rclone sends files of up to 200 MB in one piece, and anything over the limit is refused.
+- **DirectSync** and the **Migration Agent** send 4 MB pieces and continue after an interruption, so they are the best choice for very large files or a slow connection.
 
 ## The one honest trust-model difference
 
