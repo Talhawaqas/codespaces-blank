@@ -8,7 +8,7 @@ Goal: close every "Partly" (39) and "No" (31) from the comparison with a public 
 3. Session, membership, company, department and role are checked on the server for every call. Every query carries `orgId`.
 4. Anything that moves money, stock or access is started by a person. Posting twice never counts twice.
 5. No screen claims more than the code does. What needs an outside account is marked "needs" below.
-6. Package: the same gates as today (Professional and up; finance, stock and HR rules). No price change.
+6. Package (founder decision, 25 Dec 2026): Manufacturing, Quality & Safety, Project Control, Shipping & Stock Planning and Maintenance, Fleet & Map need Business or Enterprise. The others start at Professional; Privacy & Screening is in every package. No price change.
 7. One release at the end, together with the held storage fix.
 
 ## Phase 0: shared engine

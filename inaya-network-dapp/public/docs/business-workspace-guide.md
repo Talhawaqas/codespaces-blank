@@ -785,7 +785,7 @@ Open a card and press the What if question, for example "What if this supplier c
 
 **For:** Owners, admins and managers, and staff in their own department. Approving is always done by a manager.
 
-Eleven screens under All apps complete Inaya Business OS. They use the products, customers, invoices, projects and employees you already have, so nothing is entered twice. They belong to Professional, Business and Enterprise. Privacy & Screening is in every package.
+Eleven screens under All apps complete Inaya Business OS. They use the products, customers, invoices, projects and employees you already have, so nothing is entered twice. Shipping, Manufacturing, Quality, Project Control and Maintenance need Business or Enterprise. The others start at Professional. Privacy & Screening is in every package.
 
 **Budgets, Assets & Close**
 
