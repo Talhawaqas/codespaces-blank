@@ -54,7 +54,7 @@ test("DirectSync (Rust): multipart upload, resume, stale-state discard and secur
     env: { ...process.env, DIRECTSYNC_TEST_ENDPOINT: `${SERVER}/api/s3`, DIRECTSYNC_TEST_ACCESS_KEY_ID: credential.accessKeyId, DIRECTSYNC_TEST_SECRET_ACCESS_KEY: credential.secretAccessKey, DIRECTSYNC_TEST_BUCKET: `ds-mp-${RUN}` },
   });
   const out = `${r.stdout}\n${r.stderr}`;
-  const panic = (out.match(/panicked at[sS]{0,600}/) || [""])[0];
+  const panic = (out.match(/panicked at[\s\S]{0,600}/) || [""])[0];
   if (r.status !== 0) { (await_import_fs()).writeFileSync(path.join(process.env.TEMP || "/tmp", "ds-e2e-last.out"), out); }
   assert.equal(r.status, 0, JSON.stringify(panic || out.slice(-3000)));
   assert.match(out, /multipart\/resume\/secure-link end-to-end test: PASSED/);

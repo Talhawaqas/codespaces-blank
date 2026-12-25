@@ -511,7 +511,11 @@ def op_pool_fail_disk(p):
     img = meta["images"][idx]
     loop = loop_attach(img)
     run(["mdadm", md_dev(pool), "--fail", loop])
-    run(["mdadm", md_dev(pool), "--remove", loop])
+    for left in range(9, -1, -1):  # right after --fail the kernel can still be finishing writes to the disk ("Device or resource busy")
+        p = run(["mdadm", md_dev(pool), "--remove", loop], check=left == 0)
+        if p.returncode == 0:
+            break
+        time.sleep(0.5)
     return op_pool_status({"pool": pool})
 
 

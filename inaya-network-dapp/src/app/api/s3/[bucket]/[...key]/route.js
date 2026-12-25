@@ -8,6 +8,7 @@
 //   HEAD   .../key                          -> HeadObject
 //   DELETE .../key                          -> DeleteObject
 //   DELETE .../key?uploadId=X                -> AbortMultipartUpload
+import { sizeHeader } from "@/lib/contentLength";
 import { storedFileHeaders } from "../../../../../lib/s3-compat/safeContent.mjs";
 import { etagOf } from "../../../../../lib/s3-compat/etag.js";
 import { authenticateS3Request, S3AuthError } from "../../../../../lib/s3-compat/auth.js";
@@ -299,7 +300,7 @@ export async function GET(req, { params }) {
           headers: {
             ...storedFileHeaders(doc.contentType),
             "Content-Range": `bytes ${start}-${end}/${total}`,
-            "Content-Length": String(slice.length),
+            ...sizeHeader(slice.length),
             ETag: `"${etagOf(doc)}"`,
             "Accept-Ranges": "bytes",
             // SQA-021: no x-amz-checksum for a PARTIAL body -- the stored checksum is of the whole object, so the AWS CLI's validation of it failed every ranged GET
@@ -313,7 +314,7 @@ export async function GET(req, { params }) {
       status: 200,
       headers: {
         ...storedFileHeaders(doc.contentType),
-        "Content-Length": String(buffer.length),
+        ...sizeHeader(buffer.length),
         ETag: `"${etagOf(doc)}"`,
         "Accept-Ranges": "bytes",
         "Last-Modified": new Date(doc.createdAt).toUTCString(),
@@ -342,7 +343,7 @@ export async function HEAD(req, { params }) {
       status: 200,
       headers: {
         ...storedFileHeaders(doc.contentType),
-        "Content-Length": String(doc.sizeBytes ?? doc.fileSizeBytes ?? 0),
+        ...sizeHeader(doc.sizeBytes ?? doc.fileSizeBytes ?? 0),
         ETag: `"${etagOf(doc)}"`,
         "Accept-Ranges": "bytes",
         "Last-Modified": new Date(doc.createdAt).toUTCString(),
