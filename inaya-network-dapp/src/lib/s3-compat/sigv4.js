@@ -115,9 +115,14 @@ function canonicalQueryString(searchParams) {
   return pairs.map(([k, v]) => `${k}=${v}`).join("&");
 }
 
-function canonicalHeaders(headers, signedHeaderNames) {
+// Two headers that some tools sign don't arrive as they were sent, because the hosting platform (Vercel) changes them on the way:
+// "Content-Length: 0" of a request without a body is dropped (signed by the newest AWS CLI for `aws s3 rm`), and "Accept-Encoding: identity" is
+// rewritten (signed by Terraform and the current AWS SDK for Go). A missing length is read as the length of what did arrive, and the caller also
+// tries "identity". Neither can change what a request does.
+function canonicalHeaders(headers, signedHeaderNames, { bodyLength = 0, acceptEncoding = null } = {}) {
+  const value = (name) => (name === "accept-encoding" && acceptEncoding) || (headers.get(name) ?? (name === "content-length" ? String(bodyLength) : ""));
   return signedHeaderNames
-    .map((name) => `${name}:${(headers.get(name) || "").trim().replace(/\s+/g, " ")}\n`)
+    .map((name) => `${name}:${value(name).trim().replace(/\s+/g, " ")}\n`)
     .join("");
 }
 
@@ -221,24 +226,23 @@ export function verifySigV4Request({ method, url, headers, bodyBuffer, secretAcc
     return { ok: false, reason: `${scheme.contentSha256Header} does not match the actual request body.` };
   }
 
-  const canonicalRequest = [
-    method.toUpperCase(),
-    canonicalUri(url.pathname),
-    canonicalQueryString(url.searchParams),
-    canonicalHeaders(headers, parsed.signedHeaders),
-    parsed.signedHeaders.join(";"),
-    payloadHash,
-  ].join("\n");
-
   const credentialScope = `${parsed.date}/${parsed.region}/${parsed.service}/${scheme.requestType}`;
-  const stringToSign = [parsed.algorithm, requestDate, credentialScope, sha256Hex(canonicalRequest)].join("\n");
-
   const signingKey = deriveSigningKey({ secretAccessKey, date: parsed.date, region: parsed.region, service: parsed.service || SERVICE, scheme });
-  const expectedSignature = createHmac("sha256", signingKey).update(stringToSign, "utf8").digest("hex");
-
   const provided = Buffer.from(parsed.signature, "hex");
-  const expected = Buffer.from(expectedSignature, "hex");
-  const signaturesMatch = provided.length === expected.length && timingSafeEqual(provided, expected);
+  const matches = (acceptEncoding) => {
+    const canonicalRequest = [
+      method.toUpperCase(),
+      canonicalUri(url.pathname),
+      canonicalQueryString(url.searchParams),
+      canonicalHeaders(headers, parsed.signedHeaders, { bodyLength: bodyBuffer?.length ?? 0, acceptEncoding }),
+      parsed.signedHeaders.join(";"),
+      payloadHash,
+    ].join("\n");
+    const stringToSign = [parsed.algorithm, requestDate, credentialScope, sha256Hex(canonicalRequest)].join("\n");
+    const expected = createHmac("sha256", signingKey).update(stringToSign, "utf8").digest();
+    return provided.length === expected.length && timingSafeEqual(provided, expected);
+  };
+  const signaturesMatch = matches(null) || (parsed.signedHeaders.includes("accept-encoding") && matches("identity"));
 
   if (!signaturesMatch) return { ok: false, reason: "SignatureDoesNotMatch" };
   if (chunked) {

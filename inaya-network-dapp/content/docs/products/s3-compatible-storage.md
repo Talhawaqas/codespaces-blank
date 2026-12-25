@@ -27,6 +27,10 @@ Inaya exposes real, request-signature-verified S3, Azure Blob, and Google Cloud 
 - Validated against real, unmodified third-party tools: the **AWS CLI**, **rclone**, **Terraform** (`hashicorp/aws` provider — a real `init → apply → plan → destroy` lifecycle, including `force_destroy` actually emptying a bucket), Google's own **gcloud storage** CLI, and **AzCopy** for Azure Blob through a SAS share link (upload, list, download, sync and remove, verified byte-for-byte; a read-only or tampered link is refused).
 - **Terraform:** every object is served with `Cache-Control: private, no-store` (a deliberate privacy choice), so add `cache_control = "private, no-store"` to each `aws_s3_object` to keep `terraform plan` free of changes.
 
+## File sizes
+
+The AWS CLI, rclone, Terraform and the AWS SDKs can send files of up to 4 MB each for now, because our hosting accepts about 4.5 MB in one request and these tools don't cut files into smaller pieces than 5 MB. For larger files use **DirectSync** in the desktop app or the **Migration Agent**: both send 4 MB pieces and continue after an interruption. Downloads have no such limit.
+
 ## The one honest trust-model difference
 
 Ordinary S3/Azure/GCS clients (`aws s3 cp`, AzCopy, boto3) upload and expect plaintext bytes over TLS — they never encrypt client-side. So objects written through this compatibility layer are encrypted **server-side**, under a key scoped to the organization's own compatibility-layer credential, not the zero-knowledge, browser-only key used elsewhere on Inaya. Every document created this way carries a real, visible `encryptionMode: "server-managed"` flag, distinct from the implicit client-managed model everywhere else — this trust-model distinction is never left ambiguous in the UI or the docs.

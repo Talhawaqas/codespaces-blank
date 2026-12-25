@@ -45,3 +45,17 @@ test("signed pieces with a signed checksum: accepted, and refused when the check
   const raw = (t) => Buffer.from(`a;chunk-signature=${s1}\r\nhello body\r\n0;chunk-signature=${s0}\r\n${line}\r\nx-amz-trailer-signature:${t}\r\n\r\n`); const o = { headers: headersOf({ "x-amz-decoded-content-length": "10" }), contentSha256: "STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER", sign, seed, scope };
   assert.equal(openChunked({ ...o, raw: raw(st) }).body?.toString(), "hello body"); assert.equal(openChunked({ ...o, raw: raw("1".repeat(64)) }).reason, "SignatureDoesNotMatch");
 });
+test("a signed 'Content-Length: 0' or 'Accept-Encoding: identity' that the hosting platform changed on the way still matches, and nothing else does", () => {
+  const secret = "s"; const H = (v) => createHmac("sha256", v[0]).update(v[1]).digest(); const sha = (v) => createHash("sha256").update(v).digest("hex");
+  const go = (signedLength, body, sent, encoding) => {
+    const names = `${encoding ? "accept-encoding;" : ""}content-length;host;x-amz-content-sha256;x-amz-date`; const date = "20261225T164508Z"; const scope = "20261225/inaya/s3/aws4_request";
+    const canonical = ["DELETE", "/api/s3/b/four.bin", "", `${encoding ? `accept-encoding:${encoding[0]}\n` : ""}content-length:${signedLength}\nhost:h\nx-amz-content-sha256:UNSIGNED-PAYLOAD\nx-amz-date:${date}\n`, names, "UNSIGNED-PAYLOAD"].join("\n");
+    const key = ["20261225", "inaya", "s3", "aws4_request"].reduce((k, v) => H([k, v]), "AWS4" + secret);
+    const signature = createHmac("sha256", key).update(["AWS4-HMAC-SHA256", date, scope, sha(canonical)].join("\n")).digest("hex");
+    const h = { host: "h", "x-amz-date": date, "x-amz-content-sha256": "UNSIGNED-PAYLOAD", authorization: `AWS4-HMAC-SHA256 Credential=AK/${scope}, SignedHeaders=${names}, Signature=${signature}`, ...(sent == null ? {} : { "content-length": sent }), ...(encoding?.[1] ? { "accept-encoding": encoding[1] } : {}) };
+    return verifySigV4Request({ method: "DELETE", url: new URL("https://h/api/s3/b/four.bin"), headers: headersOf(h), bodyBuffer: Buffer.from(body), secretAccessKey: secret, now: Date.parse("2026-12-25T16:45:08Z") }).ok;
+  };
+  assert.equal(go("0", "", null), true); assert.equal(go("0", "", "0"), true); assert.equal(go("0", "x", null), false); assert.equal(go("5", "", null), false); assert.equal(go("0", "", "5"), false);
+  // "Accept-Encoding: identity" (Terraform, AWS SDK for Go), rewritten or dropped on the way; nothing else is let through
+  assert.equal(go("0", "", null, ["identity", "gzip, br"]), true); assert.equal(go("0", "", null, ["identity", null]), true); assert.equal(go("0", "", null, ["gzip", "gzip"]), true); assert.equal(go("0", "", null, ["deflate", "gzip"]), false);
+});
