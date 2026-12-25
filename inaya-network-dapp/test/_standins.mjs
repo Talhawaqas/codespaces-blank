@@ -9,7 +9,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 const SMALL = new Set("a an and any are as at be by do does ever for from how in into is it its no of on or so than that the them then this to two up what with s".split(" "));
 function vector(text, size) {
   const v = new Array(size).fill(0); for (const w of String(text).toLowerCase().match(/[a-z0-9]+/g) || []) if (!SMALL.has(w)) v[1 + createHash("md5").update(w.slice(0, 5)).digest().readUInt32LE(0) % (size - 1)] = 1;
-  const n = Math.hypot(...v) || 1; v[0] = n * 0.75; const m = Math.hypot(...v) || 1; return v.map((x) => x / m);
+  const n = Math.hypot(...v) || 1; v[0] = n * 0.9; const m = Math.hypot(...v) || 1; return v.map((x) => x / m);
 }
 const sessions = new Map(); const real = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
@@ -35,7 +35,7 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r)); server.unref(); proc
 const agent = new MockAgent(); agent.enableNetConnect((h) => !h.startsWith(HOST)); setGlobalDispatcher(agent);
 agent.get(`https://${HOST}`).intercept({ path: () => true, method: "GET" }).reply((o) => { const b = blobs.get(decodeURIComponent(o.path.split("?")[0].slice(1))); return b ? { statusCode: 200, data: b.data, responseOptions: { headers: { "content-type": b.type, "content-length": String(b.data.length), "last-modified": new Date().toUTCString(), etag: "e", "content-disposition": "inline", "cache-control": "no-store" } } } : { statusCode: 404, data: "" }; }).persist();
 
-// S3 storage (the NAS cloud backup test writes to s3.filebase.com): sent to a real MinIO server on this machine when S3_STANDIN is set. Same protocol, signatures checked.
+// S3 storage (the NAS cloud backup test writes to s3.filebase.com): sent to a real S3-compatible server (SeaweedFS) on this machine when S3_STANDIN is set. Same protocol, signatures checked.
 if (process.env.S3_STANDIN) {
   const to = new URL(process.env.S3_STANDIN); const realHttps = https.request;
   https.request = function (options, ...rest) { const h = options?.hostname || options?.host; return h === "s3.filebase.com" ? http.request({ ...options, protocol: "http:", hostname: to.hostname, host: to.hostname, port: to.port, agent: undefined }, ...rest) : realHttps.call(https, options, ...rest); };

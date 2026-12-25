@@ -77,16 +77,19 @@ jobs:
           sudo modprobe -a raid1 raid456 raid10 btrfs nfsd quota_v2 || true
           sudo systemctl start smbd nfs-kernel-server avahi-daemon ssh
           sudo install -m 755 ../scripts/hard-tests/wsl.exe /usr/local/bin/wsl.exe
+          sudo mkdir -p /mnt/t/tmp && sudo chmod 1777 /mnt/t/tmp   # the storage agent only accepts request files under /mnt/<drive>/
           uname -r; cat /proc/mdstat; systemctl is-active smbd nfs-kernel-server avahi-daemon
-      - name: S3 storage (MinIO) in place of the paid provider
+      - name: S3 storage server in place of the paid provider
         if: matrix.test == 'nas-protection'
         run: |
-          KEY=test$(openssl rand -hex 8); SECRET=$(openssl rand -hex 20)
-          docker run -d --name s3 -p 9000:9000 -e MINIO_ROOT_USER=$KEY -e MINIO_ROOT_PASSWORD=$SECRET --entrypoint sh minio/minio -c 'mkdir -p /data/nas-test && minio server /data'
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 1; done
+          KEY=test$(openssl rand -hex 8); SECRET=$(openssl rand -hex 20); mkdir -p /tmp/s3
+          echo '{"identities":[{"name":"t","credentials":[{"accessKey":"'$KEY'","secretKey":"'$SECRET'"}],"actions":["Admin","Read","List","Tagging","Write"]}]}' > /tmp/s3/s3.json
+          docker run -d --name s3 -p 9000:8333 -v /tmp/s3:/cfg chrislusf/seaweedfs server -dir=/data -s3 -s3.config=/cfg/s3.json
+          export AWS_ACCESS_KEY_ID=$KEY AWS_SECRET_ACCESS_KEY=$SECRET AWS_DEFAULT_REGION=us-east-1
+          for i in $(seq 1 30); do aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://nas-test && break; sleep 2; done
           { echo "FILEBASE_ACCESS_KEY=$KEY"; echo "FILEBASE_SECRET_KEY=$SECRET"; echo "FILEBASE_BUCKET=nas-test"; echo "S3_STANDIN=http://127.0.0.1:9000"; } >> "$GITHUB_ENV"
       - name: Test
-        run: sudo -E env "PATH=/usr/local/bin:$PATH" node $NODE_FLAGS test/${{ matrix.test }}.test.mjs
+        run: sudo -E env "PATH=/usr/local/bin:$PATH" TMPDIR=/mnt/t/tmp node $NODE_FLAGS test/${{ matrix.test }}.test.mjs
 
   windows-client:
     # A real Windows computer using the storage server through Windows' own file sharing; the server is Ubuntu inside WSL2.
