@@ -40,7 +40,7 @@ jobs:
         run: |
           docker run -d --name db --hostname localhost -p 27017:27017 mongodb/mongodb-atlas-local:8.0
           for i in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && break; sleep 2; done
-          for k in NAS_ENCRYPTION_KEY S3_COMPAT_ENCRYPTION_KEY ERP_ENCRYPTION_KEY; do echo "$k=$(openssl rand -hex 32)" >> "$GITHUB_ENV"; done
+          for k in NAS_ENCRYPTION_KEY S3_COMPAT_ENCRYPTION_KEY ERP_ENCRYPTION_KEY; do echo "$k=$(openssl rand -base64 32)" >> "$GITHUB_ENV"; done
       - name: Azure storage stand-in
         if: matrix.test == 'nas-azure-target'
         run: |
@@ -67,7 +67,7 @@ jobs:
         run: |
           docker run -d --name db --hostname localhost -p 27017:27017 mongodb/mongodb-atlas-local:8.0
           for i in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && break; sleep 2; done
-          for k in NAS_ENCRYPTION_KEY S3_COMPAT_ENCRYPTION_KEY ERP_ENCRYPTION_KEY; do echo "$k=$(openssl rand -hex 32)" >> "$GITHUB_ENV"; done
+          for k in NAS_ENCRYPTION_KEY S3_COMPAT_ENCRYPTION_KEY ERP_ENCRYPTION_KEY; do echo "$k=$(openssl rand -base64 32)" >> "$GITHUB_ENV"; done
           echo "NAS_WSL_HOST=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
       - name: Turn this machine into the storage server
         run: |
@@ -118,7 +118,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/db"; "$M" --replSet rs0 --bind_ip 127.0.0.1 --port 27018 --dbpath "$(cygpath -w "$RUNNER_TEMP/db")" > "$RUNNER_TEMP/db.log" 2>&1 &
           export MONGODB_URI="mongodb://127.0.0.1:27018/inaya_test?directConnection=true"; export TEST_MONGODB_URI="$MONGODB_URI"
           for i in $(seq 1 20); do node -e 'const{MongoClient}=require("mongodb");const c=new MongoClient("mongodb://127.0.0.1:27018/?directConnection=true",{serverSelectionTimeoutMS:3000});c.connect().then(()=>c.db("admin").command({replSetInitiate:{_id:"rs0",members:[{_id:0,host:"127.0.0.1:27018"}]}})).catch(e=>{if(!/already/.test(e.message))throw e}).then(()=>process.exit(0),e=>{console.log(e.message);process.exit(1)})' && break; sleep 2; done; sleep 5
-          export NAS_ENCRYPTION_KEY=$(openssl rand -hex 32) S3_COMPAT_ENCRYPTION_KEY=$(openssl rand -hex 32)
+          export NAS_ENCRYPTION_KEY=$(openssl rand -base64 32) S3_COMPAT_ENCRYPTION_KEY=$(openssl rand -base64 32)
           node $NODE_FLAGS test/nas-realclient.test.mjs
 
   inaya-code:
