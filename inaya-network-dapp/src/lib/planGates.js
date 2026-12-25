@@ -28,6 +28,9 @@ export const PLAN_FEATURES = {
   hr: { min: "professional", label: "HR and workforce", pilotException: true, pkIncluded: true },
   // Founder decision 30 Nov 2026: the industry editions follow the same Starter rule.
   industry: { min: "professional", label: "The industry editions (Health, Legal, Education, Hospitality, Government, Private Capital and Regulated OS)", pilotException: true, pkIncluded: true },
+  // Founder decision 25 Dec 2026: the five big ERP screens start at Business in every country, with no exception for
+  // earlier or Pakistani Starter companies (nobody had them before).
+  erpOps: { min: "business", label: "The ERP part with manufacturing, quality, project control, shipping and maintenance", isNew: true },
   adminDashboard: { min: "business", label: "The advanced admin dashboard" },
   orgPolicies: { min: "business", label: "Organization-wide policies" },
   auditLogs: { min: "business", label: "Advanced audit logs" },

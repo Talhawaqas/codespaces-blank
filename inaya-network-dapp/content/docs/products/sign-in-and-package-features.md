@@ -61,6 +61,8 @@ On a live custom domain, the sign-in screen shows your logo and company name.
 |---|---|---|---|---|
 | Client-side encryption, passkeys, secure sharing, version history, basic AI assistant | Yes | Yes | Yes | Yes |
 | Advanced file sharing, team folders (departments and projects), role-based permissions, advanced activity logs, AI document assistant | | Yes | Yes | Yes |
+| Budgets and month-end, supplier quotes, service contracts, hiring, reports and forms ([Planning & Control](/docs/products/erp-planning-and-control)) | | Yes | Yes | Yes |
+| Manufacturing, quality and safety, project control, shipping and stock planning, maintenance and vehicles | | | Yes | Yes |
 | Advanced admin dashboard, organization-wide policies, advanced audit logs, device and session management, secure client portals, custom domain, advanced AI assistant (prepares actions for your approval), appointments, email campaigns, API access | | | Yes | Yes |
 | Single sign-on, custom retention policies, compliance readiness (NIST controls and evidence), customer-managed encryption keys, government security profile, dedicated onboarding | | | | Yes |
 

@@ -1275,7 +1275,7 @@ Outside services: Bank feeds and statement files.
 - **When:** Still not delivered after the expected date. **Does:** Open a task (makes one task). The customer isn't told from here.
 - **Owner:** Shipping. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The parcel is delivered, or a new date is written down. Checked again after 24 hours if it isn't.
-- **Needs:** package: inventory.
+- **Needs:** package: erpOps.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Manufacturing
@@ -1286,7 +1286,7 @@ Outside services: Bank feeds and statement files.
 - **When:** Stopped for the chosen number of hours. **Does:** Open a task (makes one task). No repair and no material is ordered from here.
 - **Owner:** Production. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The job runs again or is finished. Checked again after 12 hours if it isn't.
-- **Needs:** package: inventory.
+- **Needs:** package: erpOps.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Quality & Safety
@@ -1297,7 +1297,7 @@ Outside services: Bank feeds and statement files.
 - **When:** The due date is over. **Does:** Open a task (makes one task). The action isn't closed from here.
 - **Owner:** Owner of the action. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The action is closed, or it gets a new date. Checked again after 72 hours if it isn't.
-- **Needs:** package: inventory.
+- **Needs:** package: erpOps.
 - **Tests:** erx-modules-erp.test.mjs
 
 **Serious quality problem without a decision** (`erp.quality_problem`) - Built and tested
@@ -1306,7 +1306,7 @@ Outside services: Bank feeds and statement files.
 - **When:** Open for the chosen number of days. **Does:** Open a task (makes one task). No goods are blocked, scrapped or sent back from here.
 - **Owner:** Quality manager. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** Someone decides what happens to the goods. Checked again after 24 hours if it isn't.
-- **Needs:** package: inventory.
+- **Needs:** package: erpOps.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Project Control
@@ -1317,7 +1317,7 @@ Outside services: Bank feeds and statement files.
 - **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task). Hours are never approved from here.
 - **Owner:** Project manager. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The hours are approved or sent back. Checked again after 72 hours if it isn't.
-- **Needs:** package: finance.
+- **Needs:** package: erpOps.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Service Contracts & Social
@@ -1339,7 +1339,7 @@ Outside services: Bank feeds and statement files.
 - **When:** It ends within the chosen number of days. **Does:** Open a task (makes one task). Nothing is bought or renewed from here.
 - **Owner:** Fleet. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The new date is written down. Checked again after 72 hours if it isn't.
-- **Needs:** package: inventory.
+- **Needs:** package: erpOps.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Hiring & Performance

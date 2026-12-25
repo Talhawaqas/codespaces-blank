@@ -25,13 +25,13 @@ const A = (from, to, need, label, ask) => ({ from, to, need, label, ...(ask ? { 
 export const AREAS = {
   finance: { label: "Budgets, Assets & Close", view: "finPlan", gate: "finance" },
   sourcing: { label: "Quotes & Contracts", view: "sourcing", gate: "inventory" },
-  logistics: { label: "Shipping & Stock Planning", view: "logistics", gate: "inventory" },
-  make: { label: "Manufacturing", view: "manufacturing", gate: "inventory" },
-  quality: { label: "Quality & Safety", view: "qualitySafety", gate: "inventory" },
-  projects: { label: "Project Control", view: "projectControl", gate: "finance" },
+  logistics: { label: "Shipping & Stock Planning", view: "logistics", gate: "erpOps" },
+  make: { label: "Manufacturing", view: "manufacturing", gate: "erpOps" },
+  quality: { label: "Quality & Safety", view: "qualitySafety", gate: "erpOps" },
+  projects: { label: "Project Control", view: "projectControl", gate: "erpOps" },
   people: { label: "Hiring & Performance", view: "talent", gate: "hr" },
   service: { label: "Service Contracts & Social", view: "serviceContracts", gate: "inventory" },
-  assets: { label: "Maintenance, Fleet & Map", view: "fleet", gate: "inventory" },
+  assets: { label: "Maintenance, Fleet & Map", view: "fleet", gate: "erpOps" },
   reports: { label: "Reports & Forms", view: "reportBuilder", gate: "finance" },
   privacy: { label: "Privacy & Screening", view: "privacyDesk", gate: "finance" },
 };
