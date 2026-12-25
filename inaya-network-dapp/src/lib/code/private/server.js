@@ -20,6 +20,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { bigActions, inUseAgain } from "./bigServer.js";
 import { accessOf, attached, branchesOf, collabActions, forgetRepo, guardsKnown, reviewsOn } from "./collab.js";
+import { erxActions, erxOn } from "./erxEvents.js";
 import { planActions, planLimit, planView } from "./plans.js";
 import { JOIN_ACTIONS, MACHINE_ACTIONS, machineAuth, runActions, runnersOn, tidyJobs } from "./runServer.js";
 import { newTags, signingOn, trustActions } from "./trustServer.js";
@@ -56,7 +57,7 @@ export function refuseSecrets(body) {
 async function defaultDeps() {
   const [{ getOrgCollections, toObjectId }, { openStore }, { logOrgActivity }] = await Promise.all([import("../../orgs.js"), import("./store.js"), import("../../org-activity-log.js")]); const { sales } = await import("./sales.js");
   const { orgs, orgMembers, apiKeys, db } = await getOrgCollections();
-  return { orgs, orgMembers, apiKeys, items: db.collection("_meta"), toObjectId, tell: (x) => import("./tell.js").then((m) => m.tell(x)), store: await openStore(), sales: sales("business"), now: () => new Date(), log: (e) => logOrgActivity(e).catch((err) => console.error("inaya-code audit failed:", err.message)) };
+  return { orgs, orgMembers, apiKeys, items: db.collection("_meta"), toObjectId, tell: (x) => import("./tell.js").then((m) => m.tell(x)), event: (x) => import("./erxEvents.js").then((m) => m.receive(db.collection("_meta"), x)), observe: (x) => import("../../erx/codeLink.js").then((m) => m.observe(x)), mayInvoice: (x) => import("../../erx/codeLink.js").then((m) => m.mayInvoice(x)), store: await openStore(), sales: sales("business"), now: () => new Date(), log: (e) => logOrgActivity(e).catch((err) => console.error("inaya-code audit failed:", err.message)) };
 }
 
 /**
@@ -112,14 +113,14 @@ export async function handlePrivate(auth, body, deps) {
 const json = async (store, key) => { const t = await store.get(key); return t ? JSON.parse(t) : null; };
 
 const actions = {
-  ...planActions, ...trustActions, ...collabActions, ...runActions, ...bigActions((...a) => dropObjects(...a), no),
+  ...planActions, ...trustActions, ...collabActions, ...runActions, ...erxActions, ...bigActions((...a) => dropObjects(...a), no),
   async status(c) {
     const { vault: v, d } = c;
     if (!v) return { configured: true, enabled: false, canManage: c.manager, memberId: c.me };
     const mine = v.members.find((x) => x.memberId === c.me);
     const out = {
       configured: true, enabled: true, canManage: c.manager, memberId: c.me, email: c.email, company: c.company, vaultId: v.vaultId, epoch: v.epoch, enabledAt: v.createdAt,
-      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, backups: { mine: mine ? v.tested?.[c.me] || mine.addedAt : null, ...(c.manager ? { company: v.tested?.company || v.createdAt } : {}) }, signing: signingOn() || v.repos.some((r) => r.guards?.length), reviews: reviewsOn() && !!d.items, runners: runnersOn() && !!d.items, ...(c.member.role === "owner" ? { owner: true } : {}), maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
+      me: mine ? { pub: mine.pub, sealed: mine.sealed, ...(mine.signer ? { signer: { pub: mine.signer.pub, box: mine.signer.box } } : {}) } : null, backups: { mine: mine ? v.tested?.[c.me] || mine.addedAt : null, ...(c.manager ? { company: v.tested?.company || v.createdAt } : {}) }, signing: signingOn() || v.repos.some((r) => r.guards?.length), reviews: reviewsOn() && !!d.items, runners: runnersOn() && !!d.items, erx: erxOn() && !!d.items, ...(c.member.role === "owner" ? { owner: true } : {}), maxRepos: MAX_REPOS, storage: { usedBytes: v.usedBytes || 0, limitBytes: c.limit }, ...planView(c),
       repos: v.repos.filter((r) => accessOf(r, c.member) && (!c.repos || c.repos.includes(r.id))).map(({ id, meta, share, gen, archived, savedAt, createdAt, idle, people, guards }) => ({ access: accessOf({ people }, c.member), ...(guards?.length ? { guards } : {}), ...(c.manager && !c.scope ? { people: people || null } : {}), id, meta, share, gen, archived: !!archived, savedAt: savedAt || null, createdAt, ...(idle && c.manager && !c.scope ? { idle } : {}) })),
     };
     if (c.manager) {

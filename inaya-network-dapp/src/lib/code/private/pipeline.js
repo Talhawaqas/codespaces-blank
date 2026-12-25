@@ -145,6 +145,8 @@ export async function openJob(ring, repoId, x, trust, machines) {
   if (x.result) { const r = await provenResult(ring, repoId, x, trust, machines.find((m) => m.id === JSON.parse(x.result.body).runner)); proven = asked && !!r && r.job === x.id && r.commit === j.commit && r.check === j.check && r.machine.kind === j.kind && r.ok === (x.state === "succeeded") && (!out?.artifact || r.artifact === (await artifactAlias(ring, repoId, out.artifact.sha256))); }
   return { ...x, said, out, asked, proven };
 }
+/** Control characters in a log could change what a terminal or a page shows. */
+export const plainLog = (t) => t.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|$)/g, "").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
 /** Which required checks passed for this version, counted on this device. list = [{ result, runner }] from the server. */
 export async function passedChecks(ring, repoId, list, commit, trust) { const ok = new Set(); for (const x of list || []) { const r = await provenResult(ring, repoId, x, trust, x.runner); if (r?.ok && r.commit === commit && r.machine.kind === "build") ok.add(r.check); } return ok; }
 

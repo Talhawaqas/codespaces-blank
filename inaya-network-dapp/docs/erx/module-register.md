@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 93 of 94 modules (98.9%).** 1 blocked. 112 rules, 10 of them shown end to end in the demo company.
+**Covered: 94 of 94 modules (100%).** 0 blocked. 117 rules, 10 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -87,7 +87,7 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Integrations | Enterprise | Built and tested | 1 | API: data-quality, integrations |
 | API Keys | Enterprise | Built and tested | 1 | API: api-keys |
 | Microsoft Power BI | Enterprise | Built and tested | 1 | API: powerbi; switch: FEATURE_POWER_BI |
-| Inaya Code | Enterprise | Blocked | 1 | API: code; switch: FEATURE_INAYA_CODE |
+| Inaya Code | Enterprise | Built and tested | 6 | API: code; switch: FEATURE_INAYA_CODE |
 | AI Assistants (ChatGPT, Claude) | Enterprise | Built and tested | 1 | API: ai-gateway; switch: FEATURE_AI_GATEWAY |
 | Payroll & Tax Providers | Enterprise | Built and tested | 1 | API: payroll-tax; jobs: payroll-tax-sync; switch: FEATURE_PAYROLL_TAX_PROVIDERS |
 | Storage Control Plane | Enterprise | Built and tested | 1 | API: replication, storage; jobs: storage-backup-run; switch: FEATURE_CUSTOMER_MANAGED_KEYS |
@@ -148,7 +148,6 @@ For 41 kinds of records in 29 modules: up to four conditions on the record's fie
 
 | Module | What is missing | Next step |
 |---|---|---|
-| Inaya Code | Its own private storage for encrypted code (the module isn't open to customers without it). | Set up the storage, then run the access code rule against a real code project. |
 
 ## Outside services
 
@@ -166,7 +165,7 @@ Tracked apart from module coverage. The rules read results these services leave 
 | Cloud storage and databases (AWS, Azure, Google, NAS devices) | Cloud Backup, Storage Control Plane, Sovereign NAS, Databases, Data Sources, SQL Console, S3-Compatible Storage, Infrastructure | Backups, databases | Stored run results only. |
 | Power BI, ChatGPT and Claude | Microsoft Power BI, AI Assistants (ChatGPT, Claude) | Connections people approve | Stored connections only. |
 | Storage network nodes | DePIN Storage | Company storage nodes | Stored heartbeats only. |
-| Code storage | Inaya Code | Private code projects | Access codes and access rules only. Its own private storage isn't set up yet. |
+| Code storage | Inaya Code | Private code projects | Access codes, events and dates. ERX never reads code, names or logs, which stay encrypted. |
 | AI model | AI Assistant, AI Action Requests, AI Security, ERX | Optional wording of an explanation | With a stand-in model, and with the model off: every decision works without it. |
 
 ## Shared parts
@@ -641,7 +640,7 @@ Outside services: Power BI, ChatGPT and Claude.
 
 Outside services: Code storage.
 
-**Your code access ends soon** (`code.token_ending`) - Blocked
+**Your code access ends soon** (`code.token_ending`) - Built and tested
 
 - Tells people a few days before their code token stops working.
 - **When:** End date close, no newer token. **Does:** Open a task (makes one task, private). No token is made for you.
@@ -649,6 +648,51 @@ Outside services: Code storage.
 - **Solved when:** A newer token exists. Checked again after 72 hours if it isn't.
 - **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
 - **Tests:** erx-modules-enterprise.test.mjs
+
+**A build or deployment failed** (`code.build_failed`) - Built and tested
+
+- Makes sure somebody looks at a failed build, test, scan or deployment in Inaya Code.
+- **When:** The last try of a task failed. **Does:** Open a task (makes one task, private). Nothing is built or deployed again.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
+- **Solved when:** The same task passed. Checked again after 72 hours if it isn't.
+- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
+- **Tests:** erx-modules-code.test.mjs
+
+**A deployment waits for a yes or no** (`code.release_waiting`) - Built and tested
+
+- Reminds an owner or admin of a deployment in Inaya Code that nobody has decided about.
+- **When:** Asked for some hours ago, still no decision. **Does:** Open a task (makes one task, private). ERX can't approve a deployment. That happens in Inaya Code only.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
+- **Solved when:** Somebody said yes or no. Checked again after 72 hours if it isn't.
+- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
+- **Tests:** erx-modules-code.test.mjs
+
+**A project milestone is late** (`code.milestone_overdue`) - Built and tested
+
+- Points out milestones of code projects whose date has passed.
+- **When:** Date passed, not marked as reached. **Does:** Open a task (makes one task, private). The date isn't moved.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
+- **Solved when:** The milestone is marked as reached, or has a new date. Checked again after 72 hours if it isn't.
+- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
+- **Tests:** erx-modules-code.test.mjs
+
+**A security review isn't finished** (`code.security_review`) - Built and tested
+
+- Reminds the person who planned a security review of a code project before its date, and after it.
+- **When:** Date close or passed, not marked as done. **Does:** Open a task (makes one task, private). Nothing is reviewed for you.
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
+- **Solved when:** The review is marked as done, or has a new date. Checked again after 72 hours if it isn't.
+- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
+- **Tests:** erx-modules-code.test.mjs
+
+**A reached milestone can be invoiced** (`code.milestone_invoice`) - Built and tested
+
+- Prepares an invoice draft when a milestone with a customer and an amount is reached.
+- **When:** Milestone marked as reached, no invoice for it yet. **Does:** Make the invoice draft (makes one invoice draft, private).
+- **Owner:** Owner or admin. **Seen by:** owner, admin. **Approved by:** owner, admin.
+- **Solved when:** The draft is in Finance. Checked again after 72 hours if it isn't.
+- **Needs:** package: inayaCode, FEATURE_INAYA_CODE.
+- **Tests:** erx-modules-code.test.mjs
 
 ### AI Assistants (ChatGPT, Claude)
 

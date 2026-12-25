@@ -8,10 +8,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import EmptyState from "../EmptyState";
 import OpenInayaCode from "./OpenInayaCode";
 import { CODE_HOST } from "../../lib/code/private/host.js";
+import { TellErx } from "./InayaCodeErx";
 import ConfirmButton from "./ConfirmButton";
 import InayaCodeProject from "./InayaCodeProject";
 import InayaCodeStorage from "./InayaCodeStorage";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
+import { refreshMachines } from "../../lib/code/private/pipeline.js";
 import { createProject, deleteProject, epochOf, invite, makeBackup, openBackup, openInvitation, openProjects, parseInvite, prepareVault, recover, rehearse, rotate, switchOn, unlock } from "../../lib/code/private/client.js";
 import { forgetKeys, loadKeys, savePin, saveKeys, trustPin } from "../../lib/code/private/device.js";
 import { changeTrust, mySigner, recoverTrust, reviewTrust, startTrust, verifyTrust } from "../../lib/code/private/trust.js";
@@ -39,7 +41,7 @@ export default function InayaCodeView(props) {
   const enter = async () => { const r = await fetch(endpoint === "/api/code" ? endpoint : "/api/orgs/code/enter", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [idField]: orgId, action: "enter" }) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "That didn't work. Try again."); return d.url; };
   return away === null ? null : away ? <OpenInayaCode orgId={orgId} enter={enter} saveText={saveText} /> : <CodeScreens {...props} />;
 }
-function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "orgId", word = "company", onSignedOut }) {
+function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "orgId", word = "company", onSignedOut, record = null }) {
   const [status, setStatus] = useState(null);
   const [keys, setKeys] = useState(undefined); // undefined = looking, null = none on this device
   const [projects, setProjects] = useState([]);
@@ -47,12 +49,12 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
   const [done, setDone] = useState("");
-  const wentTo = useRef(false); const link = useMemo(() => { const q = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search); return { project: q.get("project"), item: q.get("item"), kind: q.get("kind") }; }, []); // links from the code editor: only ids, no names
-  const [stepUp, setStepUp] = useState(null); // { again } while an authenticator code is needed
+  const wentTo = useRef(false); const focusId = /^[0-9a-f]{32}$/.test(record || "") ? record : null; const link = useMemo(() => { const q = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search); return { project: q.get("project") || focusId, item: q.get("item"), kind: q.get("kind") }; }, [focusId]); // links from the code editor: only ids, no names
+  const [stepUp, setStepUp] = useState(null); // { ok, no } while a request waits for an authenticator code
 
-  const call = useMemo(() => async (action, body = {}) => {
+  const call = useMemo(() => async function call(action, body = {}) {
     let res; try { res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, [idField]: orgId, action }) }); } catch { throw new Error("No connection. Check your internet and try again."); }
-    const data = await res.json().catch(() => ({})); if (data.code === "SIGN_IN") onSignedOut?.(); if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status}).`), { code: data.code, status: res.status }); return data;
+    const data = await res.json().catch(() => ({})); if (data.code === "SIGN_IN") onSignedOut?.(); if (data.code === "STEP_UP_REQUIRED") { await new Promise((ok, no) => setStepUp({ ok, no })); return call(action, body); /* the same request, after the code */ } if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status}).`), { code: data.code, status: res.status }); return data;
   }, [orgId, endpoint, idField, onSignedOut]);
 
   const load = useCallback(async (given) => {
@@ -69,7 +71,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
   useEffect(() => { const p = !wentTo.current && projects.find((x) => x.id === link.project && !x.damaged); if (p) { wentTo.current = true; setOpen(p); } }, [projects, link]);
 
   /** Runs an action; if the server asks for an authenticator code first, asks for it and runs the action again. */
-  const act = useCallback(async (fn) => { setError(""); try { return await fn(); } catch (e) { if (e.code === "STEP_UP_REQUIRED") setStepUp({ again: fn }); else setError(e.message); return undefined; } }, []);
+  const act = useCallback(async (fn) => { setError(""); try { return await fn(); } catch (e) { setError(e.message); return undefined; } }, []);
 
   if (!status || keys === undefined) return <p className="text-sm text-[var(--inaya-text-muted)]">Loading...</p>;
   if (status.off) return <EmptyState title="Inaya Code" description={status.message} />;
@@ -79,10 +81,10 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
     <Word.Provider value={word}><div className="space-y-4 text-[var(--inaya-text-primary)]">
       {error && <p className={danger} role="alert">{forWord(error, word)}</p>}
       {done && <p className="text-sm" role="status">{done}</p>}
-      {stepUp && <StepUp orgId={orgId} onCancel={() => setStepUp(null)} onDone={() => { const { again } = stepUp; setStepUp(null); act(again); }} />}
+      {stepUp && <StepUp orgId={orgId} onCancel={() => { stepUp.no(new Error("Nothing was changed: no code was given.")); setStepUp(null); }} onDone={() => { stepUp.ok(); setStepUp(null); }} />}
       {!status.enabled ? (status.canManage ? <Setup {...shared} /> : <EmptyState title="Inaya Code" description="Private code storage for your company. Ask your company owner or an admin to switch it on." />)
         : !keys ? <Unlock {...shared} />
-          : open ? <InayaCodeProject status={status} reloadStatus={load} sign={sign} call={call} ring={open.ring} vaultId={status.vaultId} project={open} start={open.id === link.project && link.item ? link : null} canDelete={status.canManage} onDelete={async (typed) => { const r = await deleteProject(call, open, typed); setOpen(null); await load(); setDone(r.cleaned ? `"${open.name}" was deleted: its files are gone from our storage and its key was destroyed.` : `"${open.name}" was deleted and its key was destroyed. Some files are still being removed; we keep trying until none are left.`); }} onBack={() => setOpen(null)} onClone={() => { setOpen(null); setTimeout(() => document.getElementById("inaya-code-computer")?.scrollIntoView(), 50); }} />
+          : open ? <InayaCodeProject orgId={orgId} status={status} reloadStatus={load} sign={sign} call={call} ring={open.ring} vaultId={status.vaultId} project={open} start={open.id === link.project && link.item ? link : null} canDelete={status.canManage} onDelete={async (typed) => { const r = await deleteProject(call, open, typed); setOpen(null); await load(); setDone(r.cleaned ? `"${open.name}" was deleted: its files are gone from our storage and its key was destroyed.` : `"${open.name}" was deleted and its key was destroyed. Some files are still being removed; we keep trying until none are left.`); }} onBack={() => setOpen(null)} onClone={() => { setOpen(null); setTimeout(() => document.getElementById("inaya-code-computer")?.scrollIntoView(), 50); }} />
             : <Home {...shared} sign={sign} keys={keys} projects={projects} onOpen={(p) => { setDone(""); setOpen(p); }} team={team} />}
     </div></Word.Provider>
   );
@@ -91,7 +93,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
 function StepUp({ orgId, onDone, onCancel }) {
   const [code, setCode] = useState(""); const [error, setError] = useState("");
   const go = async (e) => { e.preventDefault(); const r = await fetch("/api/orgs/step-up", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, code }) }); if (r.ok) onDone(); else setError((await r.json().catch(() => ({}))).error || "That code didn't work."); };
-  return <form className={panel} onSubmit={go}><p className="text-sm">Enter the code from your authenticator app to continue.</p><div className="flex flex-wrap gap-2"><input className={field} inputMode="numeric" autoComplete="one-time-code" aria-label="Authenticator code" value={code} onChange={(e) => setCode(e.target.value)} /><button className={btn}>Continue</button><button type="button" className={ghost} onClick={onCancel}>Cancel</button></div>{error && <p className={danger} role="alert">{error}</p>}</form>;
+  return <form className={panel} onSubmit={go}><p className="text-sm">Enter the code from your authenticator app to continue.</p><div className="flex flex-wrap gap-2"><input className={field} inputMode="numeric" autoComplete="one-time-code" aria-label="Authenticator code" autoFocus value={code} onChange={(e) => setCode(e.target.value)} /><button className={btn}>Continue</button><button type="button" className={ghost} onClick={onCancel}>Cancel</button></div>{error && <p className={danger} role="alert">{error}</p>}</form>;
 }
 
 /** Makes one encrypted backup file and has the person open it again before going on. */
@@ -216,9 +218,11 @@ function People({ status, call, load, keys, sign, run, busy, team }) {
     </section>
   );
 }
-function RotateButton({ call, load, keys, run, busy, orgId }) {
+/** Build machines get the new key of their project right away. One that is missed gets it when an admin opens Builds. */
+async function refreshAll(call, ring, trust) { try { const st = await call("status"); if (!st.runners || !trust) return; for (const p of await openProjects(ring, st.repos)) if (p.ring && !p.archived) await refreshMachines(call, p.ring, p.id, trust); } catch { /* Builds does it later */ } }
+function RotateButton({ call, load, keys, run, busy, orgId, sign }) {
   const w = useWord(); const [done, setDone] = useState("");
-  return <div className="space-y-2"><ConfirmButton className={ghost} disabled={busy} onConfirm={() => run(async () => { const r = await rotate(call, keys.ring); const k = { identity: keys.identity, ring: r.ring }; await saveKeys(orgId, k); setDone(r.skipped.length ? `The key was changed. ${r.skipped.length} ${r.skipped.length === 1 ? "person needs" : "people need"} a new invite.` : `The ${w} key was changed. Everyone else carries on as before.`); await load(k); })}>Change the {w} key</ConfirmButton>{done && <p className="text-sm" role="status">{done}</p>}</div>;
+  return <div className="space-y-2"><ConfirmButton className={ghost} disabled={busy} onConfirm={() => run(async () => { const r = await rotate(call, keys.ring); const k = { identity: keys.identity, ring: r.ring }; await saveKeys(orgId, k); await refreshAll(call, r.ring, sign?.trust); setDone(r.skipped.length ? `The key was changed. ${r.skipped.length} ${r.skipped.length === 1 ? "person needs" : "people need"} a new invite.` : `The ${w} key was changed. Everyone else carries on as before.`); await load(k); })}>Change the {w} key</ConfirmButton>{done && <p className="text-sm" role="status">{done}</p>}</div>;
 }
 /** Would the backup really work? People find out here, not on the day they need it. Nothing is changed or replaced. */
 function Rehearsal({ status, call, load }) {
@@ -243,6 +247,7 @@ function Keys(kit) {
       <div className="flex flex-wrap gap-2"><button type="button" className={ghost} onClick={() => { setShow(!show); setOk(""); }}>Make a new backup file</button><ConfirmButton className={ghost} onConfirm={async () => { await forgetKeys(orgId); await load(); }}>Remove my key from this browser</ConfirmButton></div>
       {show && <BackupStep title="New backup file" text="Your older backup files keep working too." name={fileName("inaya-code-my-key")} passwordLabel="A password for this file" make={(p) => makeBackup({ role: "member", identity: keys.identity, ring: keys.ring, root: sign?.root }, p)} onChecked={(b) => { if (b.identity.priv !== keys.identity.priv) throw new Error("That's a different file. Choose the one you just saved."); setShow(false); setOk("Your new backup file works."); }} />}{ok && <p className="text-sm" role="status">{ok}</p>}
       <Rehearsal {...kit} />
+      {status.erx && status.canManage && <TellErx {...kit} />}
       {status.canManage && <details><summary className="text-sm cursor-pointer">{w === "company" ? "Company" : "Team"} key (changed {epochOf(keys.ring)} time{epochOf(keys.ring) === 1 ? "" : "s"})</summary><div className="pt-2 space-y-2"><p className="text-sm">Change it when someone leaves or a device is lost. What was saved before stays readable to anyone who already had a copy and the old key.</p><RotateButton {...kit} /></div></details>}
     </section>
   );

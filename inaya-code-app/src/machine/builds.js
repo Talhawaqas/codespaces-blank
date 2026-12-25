@@ -1,11 +1,10 @@
 // src/machine/builds.js -- "inaya-code builds | build | cancel": looking at builds and starting them from the command line.
 import { getObject, readHead } from "../client.js";
-import { openJob, openPipe, PIPELINE_FILE, startJobs } from "../pipeline.js";
+import { openJob, openPipe, PIPELINE_FILE, plainLog, startJobs } from "../pipeline.js";
 import { findProject, seen, session } from "../store.js";
 export const STATE = { waiting: "waits for another task", approval: "waits for a yes", queued: "waits for a machine", assigned: "starting", running: "running", succeeded: "passed", failed: "failed", cancelled: "cancelled", expired: "too late" };
 const utf8 = async (call, p, id) => { const l = []; await getObject(call, p.ring, p.id, { id }, async (b) => { l.push(Buffer.from(b)); }); return Buffer.concat(l).toString("utf8"); };
-/** Control characters in a log could change what a terminal shows. */
-export const plain = (t) => t.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|$)/g, "").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+export const plain = plainLog;
 export async function builds(cmd, rest, { flag, which }) {
   const branch = flag("branch"); const s = await session(which()); const json = rest.includes("--json"); const [name, arg] = rest.filter((x) => !x.startsWith("--")); if (!name) throw new Error("Which project?"); const p = findProject(s, name); if (!s.status.runners) throw new Error("Builds aren't switched on for your company yet."); const pipe = await openPipe(p.ring, p.id, await s.call("pipe.get", { repoId: p.id }), s.trust);
   if (cmd === "build") {
