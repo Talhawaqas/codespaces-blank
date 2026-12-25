@@ -32,6 +32,7 @@ Inaya exposes real, request-signature-verified S3, Azure Blob, and Google Cloud 
 One request can carry up to about 20 MB. Larger files go up in pieces, which the tools do by themselves:
 
 - **AWS CLI and Terraform:** the normal settings work.
+- **Terraform, removing a bucket:** deleted files stay recoverable for 30 days, so a bucket that held files is not empty yet. Set `force_destroy = true` on the bucket when `terraform destroy` should also erase those older versions for good.
 - **rclone:** add `--s3-upload-cutoff 8M`. Without it, rclone sends files of up to 200 MB in one piece, and anything over the limit is refused.
 - **DirectSync** and the **Migration Agent** send 4 MB pieces and continue after an interruption, so they are the best choice for very large files or a slow connection.
 

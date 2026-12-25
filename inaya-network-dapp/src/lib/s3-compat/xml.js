@@ -53,7 +53,9 @@ export function s3Error(code, message, { requestId = "inaya-" + Date.now().toStr
 }
 
 export function xmlResponse(xml, { status = 200, headers = {} } = {}) {
-  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n${xml}`, { status, headers: { "Content-Type": "application/xml", ...headers } });
+  // The XML header is added once, here. Twice is invalid XML, and the AWS tools then report an error 500.
+  const body = String(xml).replace(/^\s*<\?xml[^>]*\?>\s*/, "");
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n${body}`, { status, headers: { "Content-Type": "application/xml", ...headers } });
 }
 
 export function listAllMyBucketsXml(buckets) {
