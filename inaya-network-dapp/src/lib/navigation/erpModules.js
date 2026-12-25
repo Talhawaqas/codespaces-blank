@@ -50,6 +50,7 @@ export const ERP_MODULES = [
       { id: "online", label: "Online store & Shopify / WooCommerce", items: ["online"] },
       { id: "service", label: "Customer service", items: ["support", "portalRequests", "inayaConnect"] },
       { id: "jobs", label: "Work and repair orders", items: ["manageOrders"] },
+      { id: "contracts", label: "Service contracts, Facebook and Instagram", items: ["serviceContracts"] },
     ],
   },
   {
@@ -60,6 +61,7 @@ export const ERP_MODULES = [
       { id: "buying", label: "Buying", items: ["procurement:requests", "procurement:orders", "procurement:suppliers"] },
       { id: "reports", label: "Reports", items: ["procurement:reports"] },
       { id: "payments", label: "Supplier payments", items: ["escrow"] },
+      { id: "sourcing", label: "Quotes, contracts and spending", items: ["sourcing"] },
     ],
   },
   {
@@ -70,6 +72,8 @@ export const ERP_MODULES = [
       { id: "stock", label: "Stock", items: ["inventory:products", "inventory:availability", "inventory:batches", "inventory:movements", "inventory:warehouses"] },
       { id: "control", label: "Stock control", items: ["inventory:transfers", "inventory:counts", "inventory:replenish", "inventory:suppliers"] },
       { id: "production", label: "Production", items: ["inventory:production", "inventory:boms"] },
+      { id: "factory", label: "Factory and quality", items: ["manufacturing", "qualitySafety"] },
+      { id: "moving", label: "Shipping, fleet and machines", items: ["logistics", "fleet"] },
     ],
   },
   {
@@ -80,6 +84,7 @@ export const ERP_MODULES = [
       { id: "books", label: "Books", items: ["finance:invoices", "finance:expenses", "finance:payments", "finance:ledger", "bookkeeper"] },
       { id: "reports", label: "Reports", items: ["finance:reports"] },
       { id: "paperwork", label: "Paperwork", items: ["documentAutomation", "attestations"] },
+      { id: "planning", label: "Budgets, assets and closing", items: ["finPlan"] },
     ],
   },
   {
@@ -90,6 +95,7 @@ export const ERP_MODULES = [
       { id: "staff", label: "Staff", items: ["hr:employees", "hr:leave", "hr:managers", "hr:orgChart", "hr:onboarding"] },
       { id: "workforce", label: "Time, rota and commissions", items: ["workforce"] },
       { id: "payroll", label: "Payroll", items: ["payroll", "myPayslips"] },
+      { id: "talent", label: "Hiring, reviews and courses", items: ["talent"] },
     ],
   },
   {
@@ -103,7 +109,7 @@ export const ERP_MODULES = [
     id: "workplace", label: "Workplace", icon: "workplace", home: "tasks",
     groups: [
       { id: "tasks", label: "My tasks", items: ["tasks:list!new"] },
-      { id: "work", label: "Work", items: ["tasks", "projects", "departments"] },
+      { id: "work", label: "Work", items: ["tasks", "projects", "projectControl", "departments"] },
       { id: "communicate", label: "Communicate", items: ["chat", "meet"] },
       { id: "assist", label: "Automation and help", items: ["workflows", "ai", "help", "ideas"] },
     ],
@@ -111,7 +117,7 @@ export const ERP_MODULES = [
   {
     id: "reports", label: "Reports", icon: "reports", home: "insights",
     groups: [
-      { id: "reports", label: "Reports", items: ["insights", "executive", "activity"] },
+      { id: "reports", label: "Reports", items: ["insights", "reportBuilder", "executive", "activity"] },
       { id: "analysis", label: "Analysis", items: ["whatIf", "evidence"] },
     ],
   },
@@ -126,7 +132,7 @@ export const ERP_MODULES = [
     groups: [
       { id: "account", label: "My account", items: ["security", "appearance", "studio"] },
       { id: "security", label: "Security", items: ["adminDashboard", "identity", "deviceProtection", "ransomware", "aiSecurity", "resilience", "resilienceTesting"] },
-      { id: "compliance", label: "Compliance", items: ["governance", "complianceReadiness", "complianceEvidence", "auditTrail", "trustRelationships"] },
+      { id: "compliance", label: "Compliance", items: ["governance", "privacyDesk", "complianceReadiness", "complianceEvidence", "auditTrail", "trustRelationships"] },
       { id: "it", label: "Storage and IT", items: ["storageManager", "storageControlPlane", "nas", "gateway", "infrastructure", "cloudBackup", "s3Compat", "dataSources", "databases", "sqlConsole", "mlStudio", "enterpriseHardening"] },
       { id: "integrations", label: "Integrations", items: ["integrations", "aiAssistants", "payrollTax", "powerBi", "webhooks", "apiKeys", "inayaCode"] },
       { id: "company", label: "Company setup", items: ["settings", "billing", "switchover", "dataImport"] },
