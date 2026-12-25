@@ -12,6 +12,7 @@ import { TellErx } from "./InayaCodeErx";
 import ConfirmButton from "./ConfirmButton";
 import InayaCodeProject from "./InayaCodeProject";
 import InayaCodeStorage from "./InayaCodeStorage";
+import InayaCodeLevel, { mayStart } from "./InayaCodeLevel";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 import { refreshMachines } from "../../lib/code/private/pipeline.js";
 import { createProject, deleteProject, epochOf, invite, makeBackup, openBackup, openInvitation, openProjects, parseInvite, prepareVault, recover, rehearse, rotate, switchOn, unlock } from "../../lib/code/private/client.js";
@@ -175,6 +176,7 @@ function Home({ status, call, act, load, orgId, keys, sign, projects, onOpen, te
       </section>
       <Computer {...kit} projects={projects} />
       {status.canManage && <People {...kit} team={team} />}
+      <InayaCodeLevel status={status} />
       {status.prices && <InayaCodeStorage status={status} call={call} run={run} busy={busy} load={load} />}
       <Keys {...kit} />
       <section className={panel}><h2 className="font-semibold">Who can see what</h2><Facts /><p className={muted}>{team ? "Your encrypted files are stored on IPFS, where anyone with a file's address could fetch the scrambled copy but not open it. Each project also has its own key part, which we keep apart from the files and destroy when you delete the project. Our own database backups are kept for 14 days." : "No AI reads your code. AI help in Inaya Business OS has no access to it."}</p></section>
@@ -211,7 +213,7 @@ function People({ status, call, load, keys, sign, run, busy, team }) {
   const [made, setMade] = useState(null); const [who, setWho] = useState("");
   return (
     <section className={panel}>
-      <h2 className="font-semibold">People</h2><p className="text-sm">{team ? "Work with up to 10 people. Add someone by email or wallet address, then invite them: the invite gives them the team key." : "Being in your company is not enough to read the code: each person also needs the company key. Invite them here."}</p>
+      <h2 className="font-semibold">People</h2><p className="text-sm">{team ? "Work with up to 10 people. Add someone by email or wallet address, then invite them: the invite gives them the team key." : "Being in your company is not enough to read the code: each person also needs the company key. Invite them here."}{status.covers ? ` Your package covers ${status.covers} developers.` : ""}</p>
       {team && <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await call("person.add", { who }); setWho(""); await load(); }); }}><input className={`${field} flex-1 min-w-0`} placeholder="Email or wallet address (0x...)" aria-label="Email or wallet address" value={who} onChange={(e) => setWho(e.target.value)} autoComplete="off" /><button className={btn} disabled={busy || !who.trim()}>Add person</button></form>}
       {made && <div className="rounded-lg border border-amber-400 bg-amber-400/10 p-3 text-sm space-y-2 [overflow-wrap:anywhere]"><p className="font-medium">Send this code to {made.email} yourself, for example in a private message.</p><code className="block break-all">{made.code}</code><div className="flex gap-3"><Copy text={made.code} /><button type="button" className="underline" onClick={() => setMade(null)}>Done</button></div><p>We can&apos;t send it for you, because then we could read it. It works once, only for {made.email}, until {day(made.expiresAt)}. {team ? "They sign in at inayanetwork.com/code with that email or wallet and paste it." : "They sign in, open Inaya Code and paste it."}</p></div>}
       <ul className="divide-y divide-[var(--inaya-overlay-10)]">{(status.people || []).map((p) => <li key={p.memberId} className="py-2 flex flex-wrap justify-between items-center gap-2 text-sm"><span className="break-all">{p.email} <span className={muted}>{p.state === "joined" ? "Has the key" : p.state === "invited" ? "Invited, not joined yet" : "No access to the code"}</span></span>{p.memberId !== status.memberId && <span className="flex gap-3 items-center">{team && <ConfirmButton onConfirm={() => run(async () => { await call("person.remove", { memberId: p.memberId }); await load(); })}>Remove</ConfirmButton>}<button type="button" className="underline" disabled={busy} onClick={() => run(async () => { setMade({ ...(await invite(call, keys.ring, p.memberId, sign?.root)), email: p.email }); await load(); })}>{p.state === "none" ? "Invite" : "New invite"}</button></span>}</li>)}</ul>
@@ -247,7 +249,7 @@ function Keys(kit) {
       <div className="flex flex-wrap gap-2"><button type="button" className={ghost} onClick={() => { setShow(!show); setOk(""); }}>Make a new backup file</button><ConfirmButton className={ghost} onConfirm={async () => { await forgetKeys(orgId); await load(); }}>Remove my key from this browser</ConfirmButton></div>
       {show && <BackupStep title="New backup file" text="Your older backup files keep working too." name={fileName("inaya-code-my-key")} passwordLabel="A password for this file" make={(p) => makeBackup({ role: "member", identity: keys.identity, ring: keys.ring, root: sign?.root }, p)} onChecked={(b) => { if (b.identity.priv !== keys.identity.priv) throw new Error("That's a different file. Choose the one you just saved."); setShow(false); setOk("Your new backup file works."); }} />}{ok && <p className="text-sm" role="status">{ok}</p>}
       <Rehearsal {...kit} />
-      {status.erx && status.canManage && <TellErx {...kit} />}
+      {status.erx && status.canManage && <TellErx {...kit} devops={mayStart(status, "devops")} />}
       {status.canManage && <details><summary className="text-sm cursor-pointer">{w === "company" ? "Company" : "Team"} key (changed {epochOf(keys.ring)} time{epochOf(keys.ring) === 1 ? "" : "s"})</summary><div className="pt-2 space-y-2"><p className="text-sm">Change it when someone leaves or a device is lost. What was saved before stays readable to anyone who already had a copy and the old key.</p><RotateButton {...kit} /></div></details>}
     </section>
   );

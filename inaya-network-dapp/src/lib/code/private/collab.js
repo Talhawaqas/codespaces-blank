@@ -68,14 +68,14 @@ export async function approvers(c, r, it, step, policy, keys) {
 export const collabActions = {
   /** Who may open this project. null = everybody in Inaya Code. Managers always can. */
   async "repo.people"(c) {
-    c.needManager(); const r = c.repo(); const p = c.body.people; const set = {};
+    c.needManager(); const r = c.repo(); const p = c.body.people; const set = {}; if (p !== null && !r.people) c.needLevel("team");
     if (p !== null) { if (!p || typeof p !== "object" || Array.isArray(p) || Object.keys(p).length > 500) c.no(400, "The list is not valid."); const known = new Set(c.vault.members.map((m) => m.memberId)); for (const [id, a] of Object.entries(p)) { if (!known.has(id) || !["read", "write"].includes(a)) c.no(400, "Someone on the list isn't in Inaya Code.", "NO_ACCESS"); set[id] = a; } }
     await setGuards(c, r, p === null ? { $unset: { "code.vault.repos.$.people": "" } } : { $set: { "code.vault.repos.$.people": set } }); await c.log("code.private.project_access", { project: r.id, people: p === null ? "everyone" : Object.keys(set).length }); return { people: p === null ? null : set };
   },
 
   /* ---- protected branches ---- */
   async "branch.protect"(c) {
-    on(c); c.needManager(); const r = c.repo(true); const keys = keysOf(c); const { policy, move } = c.body; const p = await saidByMe(c, "policy", policy, r, keys); const m = await saidByMe(c, "move", move, r, keys);
+    on(c); c.needManager(); c.needLevel("team"); const r = c.repo(true); const keys = keysOf(c); const { policy, move } = c.body; const p = await saidByMe(c, "policy", policy, r, keys); const m = await saidByMe(c, "move", move, r, keys);
     if (!keys.get(c.me).manager) c.no(403, "Your signing key isn't on the managers' list yet.", "KEY_NOT_CONFIRMED"); if ((r.guards || []).length >= MAX_GUARDS) c.no(409, `A project can have ${MAX_GUARDS} protected branches.`); if ((r.guards || []).includes(p.branchId)) c.no(409, "This branch is already protected.", "CONFLICT");
     if (p.v !== 1 || p.prev !== "" || p.off || m.branchId !== p.branchId || m.gen !== 1 || m.v !== 1 || m.from !== "" || m.to !== p.tip || m.prev !== "" || m.review || m.emergency) c.no(400, "The signature is not valid.", "BAD_SIGNATURE");
     for (const b of (await branchesOf(c, r)) || []) if (JSON.parse(b.policy.body).name === p.name) c.no(409, "This branch is already protected.", "CONFLICT");
@@ -114,7 +114,7 @@ export const collabActions = {
   },
   async "item.get"(c) { on(c); const r = c.repo(); const it = await settle(c, r, await item(c, r)); const notes = await c.d.items.find({ kind: "codeNote", item: it.id }).sort({ at: 1 }).limit(MAX_NOTES).toArray(); return { item: { ...view(it), ...(it.merged ? { merged: it.merged } : {}), checks: it.type === "review" ? await checksFor(c, r, it.review.to) : [] }, notes: notes.map(({ id, by, at, sealed: s, objects, editedAt, gone }) => ({ id, by, at, ...(gone ? { gone: true } : { sealed: s, objects: objects || [] }), ...(editedAt ? { editedAt } : {}) })) }; },
   async "item.create"(c) {
-    on(c); const r = c.repo(true); const id = id32(c, c.body.id, "item"); const type = STATES[c.body.type] ? c.body.type : c.no(400, "Unknown item."); const s = sealed(c, c.body.sealed); const review = type === "review" ? await result(c, r, c.body.review) : undefined; const assignees = await people(c, r, c.body.assignees || []); const objects = await files(c, r, c.body.objects);
+    on(c); c.needLevel("team"); const r = c.repo(true); const id = id32(c, c.body.id, "item"); const type = STATES[c.body.type] ? c.body.type : c.no(400, "Unknown item."); const s = sealed(c, c.body.sealed); const review = type === "review" ? await result(c, r, c.body.review) : undefined; const assignees = await people(c, r, c.body.assignees || []); const objects = await files(c, r, c.body.objects);
     if ((await c.d.items.countDocuments({ kind: "codeItem", repoId: r.id })) >= MAX_ITEMS) c.no(409, `A project can hold ${MAX_ITEMS} reviews and issues.`); if (await c.d.items.findOne({ kind: "codeItem", id })) c.no(409, "Try again.", "CONFLICT"); await room(c, s.length + 500);
     await c.d.items.updateOne({ _id: `codeCount:${r.id}` }, { $setOnInsert: { kind: "codeCount", orgId: c._id, repoId: r.id, n: 0 } }, { upsert: true }); const x = await c.d.items.findOneAndUpdate({ _id: `codeCount:${r.id}` }, { $inc: { n: 1 } }, { returnDocument: "after" }); const n = (x?.value || x).n;
     await c.d.items.insertOne({ kind: "codeItem", orgId: c._id, repoId: r.id, id, n, type, state: c.body.draft && type === "review" ? "draft" : "open", rev: 1, by: c.me, assignees, sealed: s, objects, ...(review ? { review: { ...review, authors: [c.me] }, decisions: [] } : {}), notes: 0, createdAt: c.now, updatedAt: c.now });

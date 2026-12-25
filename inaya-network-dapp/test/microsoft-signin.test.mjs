@@ -34,6 +34,16 @@ test("the first time needs the code from the email; after that the Microsoft acc
   const n = mails.length; const next = await enter(claims({ email: "changed@example.com" })); assert.equal((await getSession(next.sessionToken)).email, victim.email); assert.equal(mails.length, n);
 });
 
+test("a personal account with a mailbox at Microsoft itself needs no code; the same address from anywhere else does", async () => {
+  const PERSONAL = "9188040d-6c67-4c5b-b112-36a304b66dad"; const email = "ms-signin-test@hotmail.com"; const oid = "00000000-0000-0000-aaaa-0123456789ab"; const n = mails.length;
+  try {
+    const r = await enter(claims({ tid: PERSONAL, oid, email })); assert.equal((await getSession(r.sessionToken)).email, email); assert.equal(mails.length, n);
+    assert.ok((await enter(claims({ tid: EVIL, oid: oid.replace("ab", "ad"), email }))).linkToken, "an administrator elsewhere can write any address"); assert.ok((await enter(claims({ tid: PERSONAL, oid: oid.replace("ab", "ac"), email: victim.email }))).linkToken, "a mailbox somewhere else has to be proven");
+  } finally { await db.collection("member_mfa").deleteMany({ _id: email }); }
+});
+
+test("a code that can't be sent says so", async () => { await assert.rejects(enter(claims({ tid: EVIL, email: "nobody-gets-this@example.com" }), { sender: async () => ({ sent: false }) }), /couldn't send/); });
+
 test("another Microsoft tenant that writes the victim's address into its token gets nothing", async () => {
   const r = await enter(claims({ tid: EVIL, oid: EVIL })); assert.ok(r.linkToken && !r.sessionToken); for (let i = 0; i < 5; i++) await assert.rejects(MS.confirmMicrosoft({ token: r.linkToken, code: digits() === "111111" ? "222222" : "111111" }));
   await assert.rejects(MS.confirmMicrosoft({ token: r.linkToken, code: digits() }), /too often/); assert.equal(await db.collection("member_mfa").countDocuments({ "microsoft.tid": EVIL }), 0);

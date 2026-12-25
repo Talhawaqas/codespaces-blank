@@ -55,14 +55,14 @@ export const erxActions = {
   async "erx.get"(c) { on(c); const s = await c.d.items.findOne({ _id: `codeErx:${c.orgId}` }); return { on: !!s?.on, at: s?.at || null }; },
   /** The company's yes or no. A no also removes the events. */
   async "erx.set"(c) {
-    on(c); c.needManager(); const yes = !!c.body.on; const _id = `codeErx:${c.orgId}`; const was = await c.d.items.findOne({ _id });
+    on(c); c.needManager(); const yes = !!c.body.on; if (yes) c.needLevel("devops"); const _id = `codeErx:${c.orgId}`; const was = await c.d.items.findOne({ _id });
     if (!!was?.on !== yes) { await c.d.items.updateOne({ _id }, { $set: { kind: "codeErx", orgId: String(c.orgId), on: yes, by: c.me, at: c.now }, $inc: { v: 1 } }, { upsert: true }); await c.log(yes ? "code.private.erx_on" : "code.private.erx_off"); }
     if (!yes) await c.d.items.deleteMany({ kind: "codeEvent", orgId: String(c.orgId) }); else await c.d.observe?.({ orgId: c.orgId, email: c.email, rules: RULES }); return { on: yes };
   },
   async "goal.list"(c) { on(c); const r = c.repo(); const l = await c.d.items.find({ kind: "codeGoal", repoId: r.id }).sort({ due: 1 }).limit(MAX_GOALS).toArray(); return { goals: l.map(({ id, said, name, map }) => ({ id, said, name, map: c.manager ? map || null : map ? {} : null })) }; },
   /** New, changed, reached or removed: always a sentence a manager signed on their own device, tied to the one before. */
   async "goal.set"(c) {
-    on(c); c.needManager(); const r = c.repo(true); const keys = keysOf(c); const o = await saidByMe(c, "goal", c.body.said, r, keys); if (!keys.get(c.me).manager) c.no(403, "Your signing key isn't on the managers' list yet.", "KEY_NOT_CONFIRMED"); const _id = `codeGoal:${o.goal}`; const was = await c.d.items.findOne({ _id });
+    on(c); c.needManager(); const r = c.repo(true); const keys = keysOf(c); const o = await saidByMe(c, "goal", c.body.said, r, keys); if (!keys.get(c.me).manager) c.no(403, "Your signing key isn't on the managers' list yet.", "KEY_NOT_CONFIRMED"); const _id = `codeGoal:${o.goal}`; const was = await c.d.items.findOne({ _id }); if (!was) c.needLevel("devops");
     if (was && was.repoId !== r.id) c.no(404, "This is no longer there.", "NOT_FOUND"); const map = mapping(c, c.body.map); if (o.map !== (map ? await sha256Hex(JSON.stringify(map)) : "") || (map && o.kind !== "milestone")) c.no(400, "The signature is not valid.", "BAD_SIGNATURE");
     if (o.v !== (was ? was.v + 1 : 1) || o.prev !== (was ? await hashOf(was.said) : "") || (!was && o.state !== "open")) c.no(409, "Someone changed this at the same time. Try again.", "CONFLICT"); if (was?.state === "done" && o.state === "done") c.no(409, "This was marked as done already.", "DONE");
     if (map && !(await c.d.mayInvoice?.({ orgId: c.orgId, member: c.member, map }))) c.no(403, "You can't make invoices for this customer and department.", "NO_FINANCE");

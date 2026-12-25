@@ -14,6 +14,7 @@ import { PLANS, planChangeError, EXTRA_USER_MONTHLY_USD } from "./orgPlans.js";
 import { sendEmail } from "./email.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { cleanAddOns, addOnsPrice, describeAddOns, addOnForPlan } from "./addOns.js";
+import { tooFew } from "./code/private/levels.js";
 
 const sameAddOns = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
 
@@ -103,6 +104,12 @@ export function isRepeatRequest(before, doc) {
   return key(before) === key(doc);
 }
 
+/** Inaya Code add-ons cover a number of developers: people who left no longer count, everyone else who has the key does. */
+async function codeSeats(org, addOns) {
+  const ids = (org.code?.vault?.members || []).map((m) => m.memberId); if (!ids.length || !(addOns.codeTeam || addOns.codeDevops)) return null;
+  const { orgMembers } = await getOrgCollections(); return tooFew(addOns, await orgMembers.countDocuments({ _id: { $in: ids.map(toObjectId) }, orgId: org._id, status: "active" }));
+}
+
 export async function requestUsdPlan({ orgId, planId, interval = "month", extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer", currency = "USD" }) {
   if (!["USD", "EUR", "GBP"].includes(currency)) return { error: "Unsupported currency.", status: 400 };
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
@@ -118,6 +125,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   const active = !!org.plan && ["active", "trialing", "past_due"].includes(sub?.status) && periodEnd > Date.now();
   const extra = Number(extraUsers) || 0;
   const ao = cleanAddOns(addOnsInput, planId); if (ao.error) return { error: ao.error, status: 400 };
+  const few = await codeSeats(org, ao.addOns); if (few) return { error: few, status: 400 };
   const blocked = planChangeError({
     currentPlanId: org.plan, currentExtraUsers: org.extraUsers || 0, active,
     renewalDue: active && periodEnd - Date.now() <= RENEWAL_WINDOW_DAYS * 86400000, planId, extraUsers: extra,
@@ -211,6 +219,7 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   const active = !!org.plan && ["active", "trialing", "past_due"].includes(sub?.status) && periodEnd > Date.now();
   const extra = Number(extraUsers);
   const ao = cleanAddOns(addOnsInput, planId); if (ao.error) return { error: ao.error, status: 400 };
+  const few = await codeSeats(org, ao.addOns); if (few) return { error: few, status: 400 };
   const blocked = planChangeError({
     currentPlanId: org.plan, currentExtraUsers: org.extraUsers || 0, active,
     renewalDue: active && periodEnd - Date.now() <= RENEWAL_WINDOW_DAYS * 86400000, planId, extraUsers: extra,

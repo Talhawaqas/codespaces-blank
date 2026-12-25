@@ -52,6 +52,29 @@ Check them now and then: under **Your key**, press **Test a backup file**. It sh
 4. Under **People**, invite your team. Send each person their invite code yourself. It works once, for 7 days.
 5. Under **Use it on your computer**, create an access code. Install Git and the Inaya Code app, then connect with the access code and your backup file.
 
+## Packages for companies
+
+These are for Inaya Business OS. The dApp version is private storage for one person or a small team, without reviews and builds.
+
+| | What you get | Per month |
+|---|---|---|
+| **Included in Business** | Private storage (20 GB), history, signed saves, search, going back, bringing an existing project over | No extra cost |
+| **Inaya Code Team** | Also: who may open each project, protected branches, reviews and issues | $79 |
+| **Inaya Code DevOps** | Everything in Team, plus builds and tests on your own machines, deployments with approval, secrets, scanning and ERX alerts | $199 |
+
+Each add-on covers up to 10 developers. An extra developer costs $8 a month with Team and $20 with DevOps. Enterprise includes DevOps for all its users. The [pricing page](/business/pricing) shows the prices in other currencies.
+
+The owner or an admin adds a package under **Billing**, **Choose add-ons**. If an add-on ends, nothing is deleted. You can still read everything, change the people on a project and remove protection, but you can't start new reviews, issues or builds.
+
+## Working together with Team and DevOps
+
+- **Who can open this project:** choose the people, and whether each may read or also write.
+- **Protected branches:** the main branch changes only through a review that somebody else approved. Every device checks this by itself.
+- **Reviews and issues:** comment on a line, approve or ask for changes, and keep a list of bugs and tasks. The text is encrypted like your code.
+- **Builds:** add a file named `inaya-pipeline.json` to the project and join a Linux computer of yours with Docker. The commands run there, never on our side. The owner or an admin approves the file first.
+- **Deployments:** each environment, for example production, has its own approvals. Secrets are locked for the deploying machine, and nobody can read them back.
+- **ERX:** if the company switches it on, ERX points out failed builds, deployments that wait for approval and late dates. It never sees your code and can't deploy anything.
+
 ## Storage and price
 
 | Storage | Per month | Per year |
@@ -82,6 +105,6 @@ Delete a project and it's removed from our storage straight away. Its key disapp
 
 ## Limits
 
-- We can't run, test or review your code on our side, because we can't read it.
+- We can't run, test or review your code on our side, because we can't read it. Builds run on your own computer.
 - Projects over 250 MB open in the app instead of the browser.
 - Someone who already had the code on their own computer keeps that copy after they leave. Remove them, then press **Change the company key** to protect everything saved from then on.

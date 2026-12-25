@@ -127,7 +127,7 @@ export default function PricingPage() {
         )}
 
         {plans && addOns && [["professional", "Add-ons for Professional", "Need one Business feature, not all of them? Add it to Professional. Choose add-ons when you request your package, or later in Billing. If you need several, Business usually costs less and includes them all."],
-          ["business", "Add-on for Business", "Microsoft Power BI is included in Enterprise. Business companies can add it on its own."]].map(([pid, title, blurb]) => {
+          ["business", "Add-ons for Business", "Enterprise includes Inaya Code DevOps and Microsoft Power BI. Business companies can add them on their own. Private code storage in Inaya Code is already part of Business."]].map(([pid, title, blurb]) => {
           const items = addOns.filter((a) => (a.plans || ["professional"]).includes(pid));
           return items.length > 0 && (
           <section className="mt-12" id={pid === "professional" ? "add-ons" : "business-add-ons"} aria-label={title} key={pid}>
@@ -137,7 +137,7 @@ export default function PricingPage() {
               {items.map((a) => (
                 <div key={a.id} className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4">
                   <p className="text-white text-sm font-bold">{a.name}</p>
-                  <p className="text-[#00f2fe] text-lg font-extrabold mt-1">{formatMoney(currencyOfRegion(region), a.priceMonthly)}<span className="text-[#94a3b8] text-xs font-normal"> {a.perUnit ? "per TB / month (up to 4 TB)" : "/ month"}</span></p>
+                  <p className="text-[#00f2fe] text-lg font-extrabold mt-1">{formatMoney(currencyOfRegion(region), a.priceMonthly)}<span className="text-[#94a3b8] text-xs font-normal"> {a.perUnit ? `per ${a.unit || "TB"} / month (up to ${a.max}${a.unit === "TB" ? " TB" : ""})` : "/ month"}</span></p>
                 </div>
               ))}
             </div>

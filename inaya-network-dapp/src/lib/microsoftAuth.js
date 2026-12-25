@@ -4,7 +4,8 @@
 // Why the first sign-in asks for a code by email: the administrator of any Microsoft company account can write any address
 // into the token, also somebody else's. So the address in it is never believed. The first time, a code goes to that address and
 // is typed into the same browser; from then on the Microsoft account itself (tenant + object id, which nobody can choose) is
-// tied to the person. The link is kept in member_mfa.microsoft, the unfinished sign-in in mfa_pending.
+// tied to the person. One exception: a personal account (Microsoft's own tenant, no administrator) with a mailbox at Microsoft
+// itself, such as hotmail.com. Only Microsoft hands those out, so signing in there already proves the mailbox. The link is kept in member_mfa.microsoft, the unfinished sign-in in mfa_pending.
 
 import { createHash, randomInt } from "node:crypto";
 import { connectToDatabase } from "./mongodb.js";
@@ -14,7 +15,7 @@ import { appUrl, ssoRequiredFor } from "./workforceSso.js";
 import { isMfaEnrolled, issueMfaPendingToken } from "./mfa.js";
 import { slidingWindowCheck } from "./rateLimit.js";
 
-const BASE = "https://login.microsoftonline.com"; const TTL = 10 * 60 * 1000; const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const BASE = "https://login.microsoftonline.com"; const TTL = 10 * 60 * 1000; const PERSONAL = "9188040d-6c67-4c5b-b112-36a304b66dad", OWN_MAIL = new Set(["hotmail.com", "outlook.com", "live.com", "msn.com"]); const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const MICROSOFT_CALLBACK = "/api/orgs/login/microsoft/callback";
 export class MicrosoftError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const fail = (status, message) => { throw new MicrosoftError(status, message); };
@@ -50,6 +51,8 @@ async function admit(email) {
   return { email, sessionToken: (await createSession(email)).sessionToken };
 }
 
+const tie = (people, email, tid, oid) => people.updateOne({ _id: email }, { $push: { microsoft: { $each: [{ tid, oid, at: new Date().toISOString() }], $slice: -5 } } }, { upsert: true });
+
 /** After Microsoft: { sessionToken } | { mfaPendingToken } | { linkToken, email } when the address still has to be proven. */
 export async function finishMicrosoft({ code, state, cookieState, exchangeCode = exchange, sender = null }) {
   if (!microsoftOn()) fail(404, "Microsoft sign-in isn't available.");
@@ -59,12 +62,14 @@ export async function finishMicrosoft({ code, state, cookieState, exchangeCode =
   const claims = await exchangeCode({ code, verifier: st.verifier, nonce: st.nonce }); const tid = String(claims.tid || "").toLowerCase(), oid = String(claims.oid || "").toLowerCase(); if (!GUID.test(tid) || !GUID.test(oid)) fail(400, "Microsoft didn't say which account this is.");
   const known = await people.findOne({ microsoft: { $elemMatch: { tid, oid } } }, { projection: { _id: 1 } }); if (known) return admit(known._id);
   const email = normalizeEmail(claims.email || claims.preferred_username || ""); if (!isValidEmail(email)) fail(400, "Your Microsoft account has no email address. Sign in another way.");
+  if (tid === PERSONAL && OWN_MAIL.has(email.split("@")[1])) { const entry = await admit(email); await tie(people, email, tid, oid); return entry; }
   if (!(await slidingWindowCheck({ action: "microsoft-code", key: email, max: 5, windowMs: 3600_000 })).allowed) fail(429, "Too many codes were sent to this address. Try again in an hour.");
   const token = generateToken(), digits = String(randomInt(0, 1000000)).padStart(6, "0");
   await pending.insertOne(row(token, "microsoft-link", { email, tid, oid, codeHash: hashToken(`${token}:${digits}`) }));
   const send = sender || (await import("./email.js")).sendEmail;
-  try { await send({ to: email, subject: `Your Inaya code: ${digits}`, text: `Somebody signed in to Inaya with a Microsoft account that uses this email address. If that was you, type this code on the page that is waiting for it: ${digits}\n\nIt works for 10 minutes, and you only need it once.\n\nIf it wasn't you, ignore this email and don't give the code to anyone. Without it nobody gets in.\n\nInaya Network` }); }
-  catch { fail(502, "We couldn't send the code. Sign in another way, or try again later."); }
+  let sent; try { sent = await send({ to: email, subject: `Your Inaya code: ${digits}`, text: `Somebody signed in to Inaya with a Microsoft account that uses this email address. If that was you, type this code on the page that is waiting for it: ${digits}\n\nIt works for 10 minutes, and you only need it once.\n\nIf it wasn't you, ignore this email and don't give the code to anyone. Without it nobody gets in.\n\nInaya Network` }); }
+  catch { sent = { sent: false }; }
+  if (sent?.sent === false) fail(502, "We couldn't send the code. Sign in another way, or try again later.");
   return { linkToken: token, email };
 }
 
@@ -78,6 +83,6 @@ export async function confirmMicrosoft({ token, code }) {
   const used = await pending.updateOne({ _id: r._id, usedAt: null }, { $set: { usedAt: new Date().toISOString() } }); if (!used.modifiedCount) fail(400, "Please sign in again.");
   const other = await people.findOne({ microsoft: { $elemMatch: { tid: r.tid, oid: r.oid } } }, { projection: { _id: 1 } }); if (other && other._id !== r.email) fail(409, "This Microsoft account already belongs to another email address on Inaya.");
   const entry = await admit(r.email); // a company that insists on its own sign-in is refused before anything is tied
-  if (!other) await people.updateOne({ _id: r.email }, { $push: { microsoft: { $each: [{ tid: r.tid, oid: r.oid, at: new Date().toISOString() }], $slice: -5 } } }, { upsert: true });
+  if (!other) await tie(people, r.email, r.tid, r.oid);
   return entry;
 }

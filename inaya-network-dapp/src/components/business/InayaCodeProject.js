@@ -12,6 +12,7 @@ import { remember, seen } from "../../lib/code/private/device.js";
 import { Dates } from "./InayaCodeErx";
 import { Builds } from "./InayaCodeBuilds";
 import { Access, Items, Protection, findNumber } from "./InayaCodeTogether";
+import { mayStart } from "./InayaCodeLevel";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 
 const BROWSER_MAX = 250 * 1024 * 1024;
@@ -46,7 +47,7 @@ export default function InayaCodeProject({ orgId, sign, call, ring, vaultId, pro
   const names = refs ? Object.keys(refs).sort() : []; const short = (r) => r.replace(/^refs\/(heads|tags)\//, "");
   const go = (t) => { setTab(t); setFile(null); setCommit(null); setItem(null); }; const together = !!(status?.reviews && sign?.me && sign.trust && state.head);
   const refresh = useCallback(async () => { const head = await readHead(call, ring, project.id, await seen(vaultId, project.id), sign?.trust); await remember(vaultId, project.id, head); if (head.manifest.packs.every((p) => parts.current.done.has(p.id))) setState((s) => ({ ...s, head, refs: head.manifest.refs })); else setAgain((n) => n + 1); }, [call, ring, vaultId, project.id, sign]);
-  const k = { builds: !!(together && status?.runners), call, ring, project, sign, git, head: state.head, refresh, reloadStatus, Changes, item, openItem: setItem, canWrite: project.access !== "read" && !project.archived, canManage: !!status?.canManage, owner: !!status?.owner, goTo: async (n) => { try { const f = await findNumber(call, project.id, n); if (f) { setTab(f.type === "review" ? "reviews" : "issues"); setItem(f.id); } } catch { /* stays where it is */ } } };
+  const k = { team: mayStart(status, "team"), devops: mayStart(status, "devops"), builds: !!(together && status?.runners), call, ring, project, sign, git, head: state.head, refresh, reloadStatus, Changes, item, openItem: setItem, canWrite: project.access !== "read" && !project.archived, canManage: !!status?.canManage, owner: !!status?.owner, goTo: async (n) => { try { const f = await findNumber(call, project.id, n); if (f) { setTab(f.type === "review" ? "reviews" : "issues"); setItem(f.id); } } catch { /* stays where it is */ } } };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 justify-between">
