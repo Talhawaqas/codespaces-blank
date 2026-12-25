@@ -55,6 +55,8 @@ const ProcurementView = dynamic(() => import("../../components/business/Procurem
 const GrowthView = dynamic(() => import("../../components/business/GrowthView"), { ssr: false, loading: ScreenLoading });
 const IdeasView = dynamic(() => import("../../components/business/IdeasView"), { ssr: false, loading: ScreenLoading });
 const WorkforceView = dynamic(() => import("../../components/business/WorkforceView"), { ssr: false, loading: ScreenLoading });
+const ERP_SCREENS = new Set(["finPlan", "sourcing", "logistics", "manufacturing", "qualitySafety", "projectControl", "serviceContracts", "fleet", "talent", "reportBuilder", "privacyDesk"]);
+const SuiteView = dynamic(() => import("../../components/business/suite/SuiteView"), { ssr: false, loading: ScreenLoading });
 const ManageOrdersView = dynamic(() => import("../../components/business/ManageOrdersView"), { ssr: false, loading: ScreenLoading });
 const ConnectView = dynamic(() => import("../../components/business/ConnectView"), { ssr: false, loading: ScreenLoading });
 const OnlineStoreView = dynamic(() => import("../../components/business/OnlineStoreView"), { ssr: false, loading: ScreenLoading });
@@ -1729,6 +1731,17 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     government: { title: "Government OS", description: "Citizen records and case management." },
     education: { title: "Education OS", description: "Students, fees, attendance, exams and parent links, with student personal data encrypted." },
     growth: { title: "Customer Growth", description: "Customer 360, loyalty points and memberships, gift cards and store credit, offers, automatic emails and the growth assistant." },
+    finPlan: { title: "Budgets, Assets & Close", description: "Budgets, cash forecast, assets and depreciation, several companies, tax dates and closing a month." },
+    sourcing: { title: "Quotes & Contracts", description: "Ask suppliers for prices, compare them, keep contracts, and see where the money goes." },
+    logistics: { title: "Shipping & Stock Planning", description: "Shipments, delivery trips, stock between branches, RFID, consignment and customs papers." },
+    manufacturing: { title: "Manufacturing", description: "What to make and buy, the machine schedule, the shop floor, outside work and design changes." },
+    qualitySafety: { title: "Quality & Safety", description: "Quality problems, corrective actions, control charts, measuring tools, food safety and ISO plans." },
+    projectControl: { title: "Project Control", description: "Plans on a calendar, hours and costs, project invoices, profit, and who has time." },
+    serviceContracts: { title: "Service Contracts & Social", description: "What you promised your customers, and their messages from Facebook and Instagram." },
+    fleet: { title: "Maintenance, Fleet & Map", description: "Machines, sensors, vehicles and places on a map: what needs attention next." },
+    talent: { title: "Hiring & Performance", description: "Open positions, candidates, goals, reviews, courses, benefits and the staff plan." },
+    reportBuilder: { title: "Reports & Forms", description: "Build any report yourself, see predictions, make online forms, and send data to your warehouse." },
+    privacyDesk: { title: "Privacy & Screening", description: "Privacy requests, consents, data breaches, and checking names against sanctions lists." },
     manageOrders: { title: "Manage Orders", description: "Work orders, repair orders, technician scheduling, purchase orders and cheques in one place." },
     inayaConnect: { title: "Inaya Connect", description: "Your WhatsApp Business number: shared inbox, business and customer assistants, and documents sent on WhatsApp." },
     pos: { title: "Point of Sale", description: "Sell at the counter: scan or search, discounts with approval, split payments, receipts and parked sales." },
@@ -1876,6 +1889,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "online" && <OnlineStoreView orgId={orgId} />}
       {activeView === "workforce" && <WorkforceView orgId={orgId} />}
       {activeView === "manageOrders" && <ManageOrdersView orgId={orgId} />}
+      {ERP_SCREENS.has(activeView) && <SuiteView key={activeView} orgId={orgId} view={activeView} />}
       {activeView === "inayaConnect" && <ConnectView orgId={orgId} />}
       {activeView === "ideas" && <IdeasView orgId={orgId} />}
       {activeView === "finance" && <FinanceView orgId={orgId} email={email} />}

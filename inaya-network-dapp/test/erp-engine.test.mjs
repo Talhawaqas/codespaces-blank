@@ -82,3 +82,9 @@ test("every report opens for the owner and answers without an error, also in an 
   for (const co of [A, B]) for (const [area, reps] of Object.entries(KIT.REPORTS)) for (const name of Object.keys(reps)) { let r; try { r = await co.rep(area, name, {}); } catch (e) { assert.fail(`${area}.${name} crashed: ${e.stack.split("\n").slice(0, 3).join(" ")}`); } if (r?.error) assert.ok(r.status >= 400 && r.status < 500, `${area}.${name}: ${r.error}`); }
   for (const [area, dos] of Object.entries(KIT.DO)) for (const name of Object.keys(dos)) for (const b of [{}, { id: "x", ids: [{}], values: null }, { projectId: { $ne: 1 }, months: "x", month: 5 }]) { let r; try { r = await B.run(area, name, b); } catch (e) { assert.fail(`${area}.${name} crashed: ${e.stack.split("\n").slice(0, 3).join(" ")}`); } if (r?.error) assert.ok(!r.status || r.status < 503 || r.code === "LISTS", `${area}.${name}: ${r.error}`); }
 });
+
+test("no action saves its result under the name of a field, so nothing a person typed is ever hidden", async () => {
+  const { readFile, readdir } = await import("node:fs/promises"); const dir = new URL("../src/lib/erp/", import.meta.url); const src = (await Promise.all((await readdir(dir)).map((f) => readFile(new URL(f, dir), "utf8")))).join("\n"); const fine = { dsar: ["email"], vehicle: ["fuel"] };
+  for (const [t, d] of Object.entries(TYPES)) { const i = src.indexOf(`H.${t} = {`); if (i < 0) continue; const ends = ["\nH.", "\nREPORTS."].map((x) => src.indexOf(x, i + 5)).filter((x) => x > 0); const body = src.slice(i, Math.min(...ends, src.length)); const saved = new Set([...body.matchAll(/"s\.([a-zA-Z]+)/g)].map((m) => m[1])); const hit = d.f.map((x) => x.k).filter((k) => saved.has(k) && !fine[t]?.includes(k)); assert.deepEqual(hit, [], `${t} hides a field`); }
+  const pre = Object.values(TYPES).map((d) => d.pre); assert.equal(new Set(pre).size, pre.length, "every kind of record has its own number");
+});
