@@ -98,6 +98,7 @@ export async function saveBom({ orgId, membership, actorEmail, productId, output
     if (!comp) return { error: "A component product wasn't found.", status: 400 };
     components.push({ productId: comp._id, quantity: q });
   }
+  if (await (await import("./erp/make.js")).loops(orgId, product._id, components)) return { error: "This parts list would contain the product itself, through one of its parts.", status: 409, code: "LOOP" };
   const now = new Date().toISOString();
   // ERP SOW item 16: the list that is replaced is kept as an old version, with who changed it and when
   const before = await boms.findOne({ orgId: org, productId: product._id, deletedAt: null }); const same = before && before.outputQuantity === out && JSON.stringify(before.components.map((c) => [String(c.productId), c.quantity])) === JSON.stringify(components.map((c) => [String(c.productId), c.quantity]));

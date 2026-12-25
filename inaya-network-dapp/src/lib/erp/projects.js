@@ -2,7 +2,7 @@
 // free (26), project money (27, 29), income of long projects (28), subcontractors (30) and all projects at a glance (31).
 // Projects and tasks are the ones in Tasks & Projects; this only adds dates, hours and money to them.
 import { H, REPORTS, DO, r2, today, addDays, daysBetween, need, find, raw, patch, tell, audit, hash, oid, sid, fail, nowIso, ObjectId, getOrgCollections, canAccessDepartment, canManageOrg, isDate, monthEnd, monthOf } from "./kit.js";
-import { ccol } from "./kit.js";
+import { ccol, claim } from "./kit.js";
 import { draftInvoice, madeInvoice } from "./docs.js";
 import { convertAt } from "../fx-rates.js";
 import { setTaskDependencies } from "../task-relations.js";
@@ -53,7 +53,7 @@ H.ptime = {
 };
 H.pcost = {
   async check(ctx, v) { if (!(v.amount > 0)) return fail("The amount must be above zero."); if (v.subcontractId) { const s = await raw(ctx, "psub", v.subcontractId); if (s.v.projectId !== v.projectId) return fail("That subcontract belongs to another project."); v.kind = "SUBCONTRACT"; } if (v.expenseId) { const used = (await find(ctx, "pcost", { "v.expenseId": v.expenseId })).reduce((a, x) => a + x.v.amount, 0); const e = await (await getOrgCollections()).expenses.findOne({ _id: oid(v.expenseId) }); if (e && e.currency === v.currency && used > e.amount + 0.004) return fail("That expense is already fully used on projects.", 409); } return {}; },
-  a: { async approve(ctx, doc) { if (doc.v.subcontractId) { const s = await raw(ctx, "psub", doc.v.subcontractId); const spent = await subSpent(ctx, s); const add = await conv(doc.v.amount, doc.v.currency, s.v.currency); if (spent + add > s.v.agreed + 0.004) return fail(`This goes over the agreed amount: ${s.v.currency} ${r2(spent + add)} of ${s.v.agreed}. Raise the agreed amount first.`, 409, "OVER_AGREED"); if (s.v.insuranceUntil && s.v.insuranceUntil < doc.v.date) return fail(`The subcontractor's insurance ended on ${s.v.insuranceUntil}. Ask for a new one first.`, 409, "INSURANCE"); } return { set: { "s.approvedBy": ctx.actorEmail } }; } },
+  a: { async approve(ctx, doc) { if (doc.v.subcontractId) { const s = await raw(ctx, "psub", doc.v.subcontractId); if (s.v.insuranceUntil && s.v.insuranceUntil < doc.v.date) return fail(`The subcontractor's insurance ended on ${s.v.insuranceUntil}. Ask for a new one first.`, 409, "INSURANCE"); const add = await conv(doc.v.amount, doc.v.currency, s.v.currency); const k = await claim(ctx, "psub", s._id, sid(doc._id), add, s.v.agreed + 0.004); if (k.busy) return fail("Someone else is approving a cost for this subcontract. Try again.", 409, "BUSY"); if (!k.ok) return fail(`This goes over the agreed amount: ${s.v.currency} ${r2(k.used + add)} of ${s.v.agreed}. Raise the agreed amount first.`, 409, "OVER_AGREED"); } return { set: { "s.approvedBy": ctx.actorEmail } }; } },
 };
 
 // ------------------------------------------------------------------------------------------------ 30 subcontractors

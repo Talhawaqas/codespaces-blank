@@ -273,3 +273,12 @@ export const dayKey = (what, id) => `erp:${what}:${id}:${today()}`;
 export const everyone = (ctx) => ({ ...ctx, system: true });
 let ready = null;
 export async function ensureErpIndexes() { ready ||= (async () => { const c = await ccol(); await Promise.all([c.createIndex({ orgId: 1, kind: 1, status: 1 }, { name: "x_status", partialFilterExpression: { x: true } }), c.createIndex({ "s.tokenHash": 1 }, { name: "x_token", partialFilterExpression: { "s.tokenHash": { $type: "string" } } })]); })().catch((e) => { ready = null; throw e; }); return ready; }
+
+/** Takes `n` of a shared limit (an agreed amount, open places) for `key`, on the record that owns it. Safe when two people press
+ *  at the same second, and doing it twice for the same key counts once. Gives { ok, used }: what the others already took. */
+export async function claim(ctx, type, id, key, n, limit) {
+  for (let i = 0; i < 12; i += 1) {
+    const d = await raw(ctx, type, id); if (!d) return { ok: false, used: 0 }; const used = Object.entries(d.s?._took || {}).reduce((a, [k, x]) => a + (k === key ? 0 : x), 0); if (used + n > limit) return { ok: false, used };
+    if (await patch(ctx, type, id, { $set: { [`s._took.${key}`]: n }, $inc: { "s._tookNo": 1, rev: 1 } }, { "s._tookNo": d.s?._tookNo ?? null })) return { ok: true, used }; await new Promise((r) => setTimeout(r, 10 + Math.random() * 40));
+  } return { ok: false, used: 0, busy: true };
+}
