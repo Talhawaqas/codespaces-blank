@@ -9,6 +9,7 @@ import { uploadEncrypted, downloadDecrypted, inayaDocRef } from "./attachments.j
 
 const KP_TARGET = 30;
 const KP_LOW = 10;
+const KP_CLASSIC = 10; // keys of the older kind, for conversations that started before post-quantum protection
 const te = new TextEncoder(); const td = new TextDecoder();
 const rndHex = (n) => M.bytesToHex(crypto.getRandomValues(new Uint8Array(n)));
 const rndId = () => rndHex(12);
@@ -82,34 +83,36 @@ export class ChatClient {
 
   async replenishKeyPackages({ initial = false } = {}) {
     const st = await this.api.keyPackageStatus({ deviceId: this.device.deviceId });
-    const need = initial ? KP_TARGET : st.available < KP_LOW ? KP_TARGET - st.available : 0;
-    const batch = []; const fresh = [];
-    for (let i = 0; i < need; i++) { const kp = await M.makeKeyPackage({ identity: this.device.identity, sigKeys: this._sigKeys() }); fresh.push(kp); batch.push(M.toB64(kp.wire)); }
-    if (batch.length) {
-      await this.api.uploadKeyPackages({ deviceId: this.device.deviceId, packages: batch.slice(0, 50) });
-      for (const kp of fresh.slice(0, 50)) this.kps[await this._ref(kp)] = { priv: M.packPrivate(kp.privatePackage), pub: M.toB64(kp.wire) };
-    }
-    if (initial || st.lastResort === 0) {
-      const lr = await M.makeKeyPackage({ identity: this.device.identity, sigKeys: this._sigKeys(), lifetimeDays: 365 });
-      await this.api.uploadKeyPackages({ deviceId: this.device.deviceId, packages: [M.toB64(lr.wire)], lastResort: true });
-      this.kps[await this._ref(lr)] = { priv: M.packPrivate(lr.privatePackage), pub: M.toB64(lr.wire), lastResort: true };
+    const kinds = [[M.CHAT_SUITE_PQ, KP_TARGET, KP_LOW, st.pq || { available: 0, lastResort: 0 }], [M.CHAT_SUITE, KP_CLASSIC, KP_CLASSIC / 2, st]];
+    for (const [suite, target, low, have] of kinds) {
+      const make = async (n, opts = {}) => {
+        const fresh = []; for (let i = 0; i < n; i++) fresh.push(await M.makeKeyPackage({ identity: this.device.identity, sigKeys: this._sigKeys(), suite, ...opts }));
+        await this.api.uploadKeyPackages({ deviceId: this.device.deviceId, packages: fresh.map((kp) => M.toB64(kp.wire)), lastResort: !!opts.lifetimeDays });
+        for (const kp of fresh) this.kps[await this._ref(kp)] = { priv: M.packPrivate(kp.privatePackage), pub: M.toB64(kp.wire), ...(opts.lifetimeDays ? { lastResort: true } : {}) };
+      };
+      const need = initial ? target : have.available < low ? target - have.available : 0;
+      if (need) await make(need);
+      if (initial || have.lastResort === 0) await make(1, { lifetimeDays: 365 });
     }
     await this.store.set("kps", this.kps);
   }
 
   async _ref(kp) {
-    const impl = await M.getImpl({ provider: this.provider });
+    const impl = await M.getImpl({ provider: this.provider, suite: kp.publicPackage.cipherSuite });
     const { makeKeyPackageRef } = await import("ts-mls/keyPackage.js");
     return M.bytesToHex(await makeKeyPackageRef(kp.publicPackage, impl.hash));
   }
 
   // ------------------------------------------------------------------------------------------- conversations
 
+  /** Does this conversation use the post-quantum hybrid? Read from this device's own group state, not from what the server says. */
+  async isHybrid(convId) { const st = await this._state(convId); return !!st && M.suiteOf(st) === M.CHAT_SUITE_PQ; }
+
   async createConversation({ kind = "group", emails = [], external = false } = {}) {
     const conversationId = rndId();
-    const res = await this.api.createConversation({ deviceId: this.device.deviceId, conversationId, kind, emails, external });
+    const res = await this.api.createConversation({ deviceId: this.device.deviceId, conversationId, kind, emails, external, suites: M.CHAT_SUITES });
     if (res.existed) return { conversationId: res.conversation.id, existed: true };
-    const kp = await M.makeKeyPackage({ identity: this.device.identity, sigKeys: this._sigKeys() });
+    const kp = await M.makeKeyPackage({ identity: this.device.identity, sigKeys: this._sigKeys(), suite: res.conversation.suite });
     const st = await M.createGroupState({ groupIdHex: conversationId, kp, clientConfig: this.cfg });
     await this._saveState(conversationId, st);
     await this._setCursor(conversationId, 0);

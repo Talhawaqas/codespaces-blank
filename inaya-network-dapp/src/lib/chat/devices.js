@@ -6,7 +6,7 @@
 import { canManageOrg } from "../orgs.js";
 import { slidingWindowCheck } from "../rateLimit.js";
 import { logOrgActivity } from "../org-activity-log.js";
-import { ChatError, LIMITS, b64, chatDb, deviceIdentity, fail, isId, newId, nowIso, normEmail, recordSecurityEvent } from "./common.js";
+import { CHAT_SUITE, CHAT_SUITE_PQ, bySuite, ChatError, LIMITS, b64, chatDb, deviceIdentity, fail, isId, newId, nowIso, normEmail, recordSecurityEvent } from "./common.js";
 import { inspectKeyPackage } from "./mlsServer.js";
 import { sha256Hex } from "./mlsServer.js";
 
@@ -78,7 +78,7 @@ export async function uploadKeyPackages({ orgId, email, deviceId, packages, last
     if (!pinned) pinned = info.signaturePublicKeyHex;
     if (info.notAfterMs && info.notAfterMs < Date.now() + 3600_000) fail(400, "KeyPackage lifetime is too short or already expired.", "BAD_LIFETIME");
     rows.push({
-      deviceId, orgId: String(orgId), email: em, refHex: info.refHex, bytes: b64.enc(bytes), status: "available", lastResort: !!lastResort,
+      deviceId, orgId: String(orgId), email: em, refHex: info.refHex, suite: info.suite, bytes: b64.enc(bytes), status: "available", lastResort: !!lastResort,
       createdAt: nowIso(), expiresAt: info.notAfterMs ? new Date(Math.min(info.notAfterMs, Date.now() + 120 * 86400_000)) : new Date(Date.now() + 120 * 86400_000),
     });
   }
@@ -93,28 +93,39 @@ export async function uploadKeyPackages({ orgId, email, deviceId, packages, last
 
 export async function keyPackageStatus({ orgId, email, deviceId }) {
   const { keyPackages } = await chatDb();
-  const available = await keyPackages.countDocuments({ deviceId, status: "available", lastResort: false });
-  const lastResort = await keyPackages.countDocuments({ deviceId, status: "available", lastResort: true });
-  return { available, lastResort, lowWatermark: available < 10 };
+  const count = (suite, lastResort) => keyPackages.countDocuments({ deviceId, status: "available", lastResort, ...bySuite(suite) });
+  const [available, lastResort, pqAvailable, pqLastResort] = await Promise.all([count(CHAT_SUITE, false), count(CHAT_SUITE, true), count(CHAT_SUITE_PQ, false), count(CHAT_SUITE_PQ, true)]);
+  return { available, lastResort, lowWatermark: available < 10, pq: { available: pqAvailable, lastResort: pqLastResort } };
 }
 
 /** Atomically takes ONE KeyPackage for each listed device (single use; a last-resort package is handed out, without being
  *  consumed, only when no single-use package is left). Each claim is bound to the claiming conversation and device; the
  *  caller (conversations.claimForCommit) has already checked the devices are in the conversation's plan. */
-export async function claimKeyPackagesForDevices({ deviceIds, conversationId, claimerDeviceId }) {
+export async function claimKeyPackagesForDevices({ deviceIds, conversationId, claimerDeviceId, suite = CHAT_SUITE }) {
   const { devices, keyPackages } = await chatDb();
   const targets = await devices.find({ deviceId: { $in: deviceIds }, status: "active" }).toArray();
   const out = []; const missing = [];
   for (const d of targets) {
     let kp = await keyPackages.findOneAndUpdate(
-      { deviceId: d.deviceId, status: "available", lastResort: false, expiresAt: { $gt: new Date() } },
+      { deviceId: d.deviceId, status: "available", lastResort: false, expiresAt: { $gt: new Date() }, ...bySuite(suite) },
       { $set: { status: "claimed", claimedAt: nowIso(), claimedByConversation: conversationId, claimedByDevice: claimerDeviceId } },
       { returnDocument: "after" });
-    if (!kp) kp = await keyPackages.findOne({ deviceId: d.deviceId, status: "available", lastResort: true, expiresAt: { $gt: new Date() } });
+    if (!kp) kp = await keyPackages.findOne({ deviceId: d.deviceId, status: "available", lastResort: true, expiresAt: { $gt: new Date() }, ...bySuite(suite) });
     if (!kp) { missing.push(d.deviceId); continue; }
     out.push({ deviceId: d.deviceId, email: d.email, fingerprint: d.fingerprint, keyPackage: kp.bytes, refHex: kp.refHex, lastResort: kp.lastResort });
   }
   return { packages: out, devicesWithoutKeyPackages: missing };
+}
+
+/** The suite for a new conversation: post-quantum, unless a device that would be in it can only be reached with classic keys (it has not opened chat since
+ *  the update). Such a device would otherwise miss everything until it does. A device with no keys at all is waiting either way, so it doesn't count. */
+export async function suiteForPeople({ emails, supported }) {
+  if (!Array.isArray(supported) || !supported.includes(CHAT_SUITE_PQ)) return CHAT_SUITE;
+  const { devices, keyPackages } = await chatDb();
+  const ids = (await devices.find({ email: { $in: emails }, status: "active" }).project({ deviceId: 1 }).toArray()).map((d) => d.deviceId);
+  const reachable = (suite) => keyPackages.distinct("deviceId", { deviceId: { $in: ids }, status: "available", expiresAt: { $gt: new Date() }, ...bySuite(suite) });
+  const [classic, pq] = await Promise.all([reachable(CHAT_SUITE), reachable(CHAT_SUITE_PQ)]); const ready = new Set(pq);
+  return classic.every((d) => ready.has(d)) ? CHAT_SUITE_PQ : CHAT_SUITE;
 }
 
 export async function listDevices({ orgId, email, all = false }) {

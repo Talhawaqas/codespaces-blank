@@ -48,7 +48,7 @@ test("crypto: tampering, moving an upload to another request, and another reques
   await assert.rejects(() => C.decryptFromRequest(priv2, enc.keyEnvelope, enc.ciphertext, "req-A"), undefined, "a different key cannot open it");
   const env = JSON.parse(enc.keyEnvelope); env.sealed = Buffer.from(randomBytes(48)).toString("base64");
   await assert.rejects(() => C.decryptFromRequest(priv, JSON.stringify(env), enc.ciphertext, "req-A"));
-  await assert.rejects(() => C.decryptFromRequest(priv, JSON.stringify({ ...JSON.parse(enc.keyEnvelope), v: 2 }), enc.ciphertext, "req-A"), /Unsupported/);
+  await assert.rejects(() => C.decryptFromRequest(priv, JSON.stringify({ ...JSON.parse(enc.keyEnvelope), v: 3 }), enc.ciphertext, "req-A"), /Unsupported/);
   await assert.rejects(() => C.encryptForRequest({ kty: "EC", crv: "P-256", x: "bad", y: "bad" }, new Uint8Array(1), {}, "x"), /not valid/);
   assert.equal(C.isValidPublicKeyJwk({ kty: "RSA" }), false); assert.equal(C.isValidPublicKeyJwk(null), false);
   const e2 = await C.encryptForRequest(k.publicKeyJwk, new Uint8Array(0), { name: "empty" }, "req-A");

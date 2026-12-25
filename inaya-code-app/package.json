@@ -1,6 +1,6 @@
 {
   "name": "@inaya-network/code",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Inaya Code for your computer: a desktop app and a command line. Code is encrypted on your device before it is sent.",
   "type": "module",
   "bin": {

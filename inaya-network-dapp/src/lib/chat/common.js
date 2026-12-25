@@ -10,11 +10,16 @@ import { getOrgCollections, toObjectId } from "../orgs.js";
 import { finishLater } from "../finishLater.js";
 
 export const CHAT_SUITE = "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519";
+/** Post-quantum hybrid key agreement (X-Wing: X25519 and ML-KEM-768 together). New conversations use it as soon as every device in them has published
+ *  keys for it; a conversation keeps the suite it started with. A stored KeyPackage or conversation without `suite` is the classic one. */
+export const CHAT_SUITE_PQ = "MLS_256_XWING_AES256GCM_SHA512_Ed25519";
+export const CHAT_SUITES = [CHAT_SUITE_PQ, CHAT_SUITE];
+export const bySuite = (suite) => (suite === CHAT_SUITE_PQ ? { suite } : { suite: { $in: [CHAT_SUITE, null] } });
 
 export const LIMITS = {
   maxCiphertextBytes: 96 * 1024,      // one encrypted message (text + attachment descriptors)
-  maxCommitBytes: 512 * 1024,         // a commit with a path for a large group
-  maxWelcomeBytes: 512 * 1024,
+  maxCommitBytes: 1536 * 1024,        // a commit with a path for a large group
+  maxWelcomeBytes: 1536 * 1024,
   maxKeyPackageBytes: 8 * 1024,
   keyPackagesPerUpload: 50,
   keyPackagesPerDevice: 200,

@@ -25,16 +25,25 @@ The Security Layer ("Inaya Firewall") is a decentralized threat-intelligence net
 - In-app wallet-attack protection — the threat registry wired directly into the cross-chain Bridge's recipient-address field, with live threat warnings before you send.
 - A Desktop OS-level firewall enforcement layer (Windows/Linux) — built and code-reviewed, but not yet verified on real hardware, so it's stated as such rather than claimed live.
 
-## Post-quantum key establishment (October 2026)
+## Post-quantum key establishment (December 2026)
 
-**Status:** the cryptography and the device key registry are built and tested, but Inaya's apps don't create device keys yet. Files, chats and meetings are not protected by this layer today; they keep their existing encryption.
+A powerful quantum computer could one day break the elliptic-curve keys used almost everywhere today, and someone could store encrypted data now to open it then. So where Inaya's apps lock a key to a person or a device, they now use two locks together: the usual elliptic-curve one and **ML-KEM-768**, the standard NIST published as FIPS 203. Both have to be broken to open anything.
 
-The hybrid design combines a classical X25519 exchange with an ML-KEM-768 (Kyber) encapsulation, derived together through a single domain-separated HKDF-SHA256 — never a bare concatenation of the two secrets. Losing either the classical or the post-quantum half alone does not break the result; an attacker needs both.
+| Where | What is used | From when |
+| --- | --- | --- |
+| File requests | P-256 and ML-KEM-768 | Requests created since the update |
+| Secure Notes | P-256 and ML-KEM-768 | New vaults, and older ones the next time you unlock them; it covers keys locked after that |
+| Secure Chat | X-Wing (X25519 and ML-KEM-768) | New conversations, once everyone in them has opened Secure Chat after the update |
+| Inaya Code | P-256 and ML-KEM-768 | Keys made since the update, including the company recovery key and build machines |
 
-- Exposed through `custody-sdk`'s `Pqc` namespace (`wrapForRecipient`, `isAgileHybridEnvelope`, `capabilityInfo`) and `src/lib/pqc/deviceKeys.js` for per-device key registration, rotation, and revocation.
-- Sharing envelopes are algorithm-agile (`LEGACY_CLASSICAL` / `HYBRID_PQC` / `PQC_REQUIRED`): the format supports classical, hybrid and hybrid-only modes, so existing classical shares keep working when the apps adopt it. File sharing doesn't use the hybrid mode yet.
-- Revoking a device cascades to revoking that device's PQC keys — verified by an automated test, not just asserted.
-- **Honest limit:** this is hybrid key *establishment*, not a claim that every downstream primitive (symmetric ciphers, signatures) is independently quantum-hardened. ML-KEM-768 is a NIST-standardized, audited, pure-JS implementation (`@noble/post-quantum`) rather than a custom one.
+Everything locked before the update still opens as before, with the protection it had when it was made.
+
+- **What it doesn't cover:** keys locked before the update; meetings, which are protected by the browser's own WebRTC encryption; digital signatures, which still use elliptic curves; and wallet-based sharing in the dApp, where the keys come from your wallet.
+- **The files themselves** are encrypted with AES-256, or AES-128 in older chats. This change is about how their keys are shared.
+- **No quiet downgrade:** in Inaya Code, a key that has the post-quantum half refuses anything locked without it. In Secure Notes, losing that half counts as a changed key, and you are warned.
+- **How it was checked:** our tests open ML-KEM boxes made by OpenSSL and the other way round, and prove that either half alone is not enough. An outside security review hasn't been done yet.
+- **The code used:** ML-KEM comes from the open-source `@noble/post-quantum` library, and from `mlkem` in Secure Chat. We didn't write our own.
+- When you revoke a device, its post-quantum keys are revoked too.
 
 ## Report a threat
 

@@ -42,8 +42,8 @@ const hash = (t) => createHash("sha256").update(t).digest("hex");
 const isManager = (m) => m?.role === "owner" || m?.role === "admin";
 const id32 = (v, what = "project") => (/^[0-9a-f]{32}$/.test(String(v || "")) ? String(v) : no(400, `Unknown ${what}.`));
 const text = (v, max, what) => (typeof v === "string" && v.length > 0 && v.length <= max ? v : no(400, `${what} is missing or too long.`));
-const PUB = /^[\w-]{87}$/; // an uncompressed P-256 public key; private keys and keyrings are longer or JSON
-const TAG = /^\d{1,6}\.[\w-]{43}$/; const SEALED = /^[\w-]{87}\.[\w-]{40,20000}$/; const BOX = /^\d{1,6}\.[\w-]{30,}$/;
+const PUB = /^(?:[\w-]{87}|[\w-]{1666})$/; // an uncompressed P-256 public key, with the ML-KEM-768 half after it since December 2026; private keys and keyrings are longer or JSON
+const TAG = /^\d{1,6}\.[\w-]{43}$/; const SEALED = /^(?:[\w-]{87}|[\w-]{1538})\.[\w-]{40,20000}$/; const BOX = /^\d{1,6}\.[\w-]{30,}$/;
 function entry(e, epoch) {
   if (!e || !PUB.test(e.pub || "") || !TAG.test(e.tag || "") || !SEALED.test(e.sealed || "")) no(400, "The key details are not valid.");
   if (Number(e.tag.split(".")[0]) !== epoch) no(409, "The company key was changed meanwhile. Reload and try again.", "CONFLICT");

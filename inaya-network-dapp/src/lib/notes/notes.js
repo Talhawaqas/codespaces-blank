@@ -18,7 +18,7 @@ import { getOrgCollections, toObjectId } from "../orgs.js";
 import { slidingWindowCheck } from "../rateLimit.js";
 import { createNotification } from "../notifications.js";
 import { logOrgActivity } from "../org-activity-log.js";
-import { isValidPublicKeyJwk } from "../filerequests/clientCrypto.js";
+import { cleanPublicKeyJwk, isValidBoxKey, isValidKem, isValidPublicKeyJwk } from "../filerequests/clientCrypto.js";
 import { withTxn } from "../chat/conversations.js";
 
 export class NoteError extends Error { constructor(status, message, extra = {}) { super(message); this.status = status; Object.assign(this, extra); } }
@@ -26,7 +26,7 @@ const fail = (status, message, extra) => { throw new NoteError(status, message, 
 const nowIso = () => new Date().toISOString();
 const norm = (e) => String(e || "").trim().toLowerCase();
 
-export const LIMITS = { revisionB64Max: 90_000, indexB64Max: 400_000, envelopeMax: 2048, maxParticipants: 25, maxRevisions: 200, listPage: 30, savesPerMinute: 120, trashDays: 30, vaultFieldMax: 8192 };
+export const LIMITS = { revisionB64Max: 90_000, indexB64Max: 400_000, envelopeMax: 4096, maxParticipants: 25, maxRevisions: 200, listPage: 30, savesPerMinute: 120, trashDays: 30, vaultFieldMax: 8192 };
 export const PERMS = ["read", "write"];
 const ID = /^[0-9a-f]{24}$/;
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -57,15 +57,17 @@ function checkBlob(b, name, max = LIMITS.vaultFieldMax) {
 }
 function checkEnvelope(env) {
   const s = JSON.stringify(env ?? null);
-  if (!env || env.v !== 1 || !env.epk || !isValidPublicKeyJwk(env.epk) || !isB64(env.iv, 24) || !isB64(env.sealed, 200) || s.length > LIMITS.envelopeMax) fail(400, "The sealed key is not valid.");
-  return { v: 1, epk: { kty: env.epk.kty, crv: env.epk.crv, x: env.epk.x, y: env.epk.y }, iv: env.iv, sealed: env.sealed };
+  if (!isValidBoxKey(env) || !isB64(env.iv, 24) || !isB64(env.sealed, 200) || s.length > LIMITS.envelopeMax) fail(400, "The sealed key is not valid.");
+  return { v: env.v, epk: { kty: env.epk.kty, crv: env.epk.crv, x: env.epk.x, y: env.epk.y }, ...(env.v === 2 ? { kem: env.kem } : {}), iv: env.iv, sealed: env.sealed };
 }
 const checkVaultShape = (v) => {
   if (!v || !isValidPublicKeyJwk(v.publicKeyJwk) || !v.kdf || !isB64(v.kdf.salt, 44) || !(Number.isInteger(v.kdf.iter) && v.kdf.iter >= 210_000 && v.kdf.iter <= 2_000_000)) fail(400, "The vault is not valid.");
+  if (!!v.publicKeyJwk.kem !== !!v.encKemSeed) fail(400, "The vault is not valid."); // the post-quantum half is always a pair
   return {
-    publicKeyJwk: { kty: "EC", crv: "P-256", x: v.publicKeyJwk.x, y: v.publicKeyJwk.y },
+    publicKeyJwk: cleanPublicKeyJwk(v.publicKeyJwk),
     kdf: { salt: v.kdf.salt, iter: v.kdf.iter },
     wrappedVk: checkBlob(v.wrappedVk, "wrappedVk"), encPrivateKey: checkBlob(v.encPrivateKey, "encPrivateKey"),
+    ...(v.encKemSeed ? { encKemSeed: checkBlob(v.encKemSeed, "encKemSeed", 200) } : {}),
   };
 };
 
@@ -74,7 +76,7 @@ export async function getVault({ orgId, email }) {
   const { vaults } = await cols();
   const v = await vaults.findOne({ orgId: String(orgId), email: norm(email) });
   if (!v) return null;
-  return { publicKeyJwk: v.publicKeyJwk, kdf: v.kdf, wrappedVk: v.wrappedVk, encPrivateKey: v.encPrivateKey, vaultRev: v.vaultRev, index: v.index ? { version: v.index.version, iv: v.index.iv, ct: v.index.ct } : { version: 0 } };
+  return { publicKeyJwk: v.publicKeyJwk, kdf: v.kdf, wrappedVk: v.wrappedVk, encPrivateKey: v.encPrivateKey, ...(v.encKemSeed ? { encKemSeed: v.encKemSeed } : {}), vaultRev: v.vaultRev, index: v.index ? { version: v.index.version, iv: v.index.iv, ct: v.index.ct } : { version: 0 } };
 }
 
 export async function createVault({ orgId, email, vault }) {
@@ -91,10 +93,19 @@ export async function rewrapVault({ orgId, email, vault, expectedRev }) {
   const v = checkVaultShape(vault);
   const cur = await vaults.findOne({ orgId: String(orgId), email: norm(email) });
   if (!cur) fail(404, "No vault.");
-  if (cur.publicKeyJwk.x !== v.publicKeyJwk.x || cur.publicKeyJwk.y !== v.publicKeyJwk.y || cur.encPrivateKey.ct !== v.encPrivateKey.ct) fail(400, "Only the passphrase wrapping can change.");
+  if (cur.publicKeyJwk.x !== v.publicKeyJwk.x || cur.publicKeyJwk.y !== v.publicKeyJwk.y || cur.encPrivateKey.ct !== v.encPrivateKey.ct || cur.publicKeyJwk.kem !== v.publicKeyJwk.kem || cur.encKemSeed?.ct !== v.encKemSeed?.ct) fail(400, "Only the passphrase wrapping can change.");
   const r = await vaults.updateOne({ orgId: String(orgId), email: norm(email), vaultRev: Number(expectedRev) }, { $set: { kdf: v.kdf, wrappedVk: v.wrappedVk, updatedAt: nowIso() }, $inc: { vaultRev: 1 } });
   if (!r.matchedCount) fail(409, "The vault changed. Reload and try again.");
   return { vaultRev: Number(expectedRev) + 1 };
+}
+
+/** Give a vault made before post-quantum protection its ML-KEM-768 half. Once only: it can be added, never replaced or removed. */
+export async function addVaultKem({ orgId, email, kem, encKemSeed }) {
+  const { vaults } = await cols();
+  if (!isValidKem(kem)) fail(400, "The key is not valid.");
+  const r = await vaults.updateOne({ orgId: String(orgId), email: norm(email), encKemSeed: { $exists: false } }, { $set: { "publicKeyJwk.kem": kem, encKemSeed: checkBlob(encKemSeed, "encKemSeed", 200), updatedAt: nowIso() }, $inc: { vaultRev: 1 } });
+  if (!r.matchedCount) fail(409, "This vault already has its post-quantum key, or there is no vault.");
+  return { ok: true };
 }
 
 export async function putIndex({ orgId, email, expectedVersion, iv, ct }) {

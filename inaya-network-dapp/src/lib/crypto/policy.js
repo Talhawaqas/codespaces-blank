@@ -25,7 +25,7 @@ export const ALGORITHMS = {
   "hmac-sha-256": { family: "mac", approved: true, note: "FIPS 198-1" }, "hmac-sha-512": { family: "mac", approved: true, note: "FIPS 198-1" },
   "pbkdf2-hmac-sha-256": { family: "kdf", approved: true, note: "SP 800-132 (use 600,000+ iterations for new passwords)" }, "hkdf-sha-256": { family: "kdf", approved: true, note: "SP 800-56C" },
   "ecdsa-p-256": { family: "signature", approved: true, note: "FIPS 186-5" }, "ecdsa-p-384": { family: "signature", approved: true, note: "FIPS 186-5" }, "ed25519": { family: "signature", approved: true, note: "FIPS 186-5 (EdDSA)" },
-  "ecdh-p-256": { family: "key-agreement", approved: true, note: "SP 800-56A" }, "rsa-pss-2048": { family: "signature", approved: true, note: "FIPS 186-5 (2048 bits or more)" },
+  "ecdh-p-256": { family: "key-agreement", approved: true, note: "SP 800-56A" }, "ml-kem-768": { family: "key-encapsulation", approved: true, note: "FIPS 203. Always used together with an elliptic-curve exchange" }, "rsa-pss-2048": { family: "signature", approved: true, note: "FIPS 186-5 (2048 bits or more)" },
   "drbg": { family: "random", approved: true, note: "SP 800-90A (OS or module DRBG)" },
   "chacha20-poly1305": { family: "symmetric-aead", approved: false, note: "Not in the NIST-approved set" }, "x25519": { family: "key-agreement", approved: false, note: "Not treated as approved here" },
   "scrypt": { family: "kdf", approved: false, note: "Not in the NIST-approved set" }, "argon2id": { family: "kdf", approved: false, note: "Not in the NIST-approved set" },

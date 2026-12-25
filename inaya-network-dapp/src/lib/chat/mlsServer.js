@@ -10,10 +10,10 @@
 import { createHash } from "node:crypto";
 import { getCiphersuiteImpl, getCiphersuiteFromName, decodeMlsMessage } from "ts-mls";
 import { verifyKeyPackage, makeKeyPackageRef } from "ts-mls/keyPackage.js";
-import { CHAT_SUITE, ChatError, parseIdentity } from "./common.js";
+import { CHAT_SUITE, CHAT_SUITES, ChatError, parseIdentity } from "./common.js";
 
-let implPromise;
-export const getImpl = () => (implPromise ||= getCiphersuiteImpl(getCiphersuiteFromName(CHAT_SUITE)));
+const impls = new Map();
+export const getImpl = (suite = CHAT_SUITE) => { if (!impls.has(suite)) impls.set(suite, getCiphersuiteImpl(getCiphersuiteFromName(suite))); return impls.get(suite); };
 
 const hex = (u8) => Buffer.from(u8).toString("hex");
 const utf8 = (u8) => Buffer.from(u8).toString("utf8");
@@ -32,12 +32,12 @@ export async function inspectKeyPackage(bytes) {
   const m = decodeWire(bytes);
   if (m.wireformat !== "mls_key_package") throw bad("Expected a KeyPackage.");
   const kp = m.keyPackage;
-  if (kp.cipherSuite !== CHAT_SUITE) throw bad("Unsupported cipher suite.", "BAD_SUITE");
+  if (!CHAT_SUITES.includes(kp.cipherSuite)) throw bad("Unsupported cipher suite.", "BAD_SUITE");
   const cred = kp.leafNode.credential;
   if (cred.credentialType !== "basic") throw bad("Only basic credentials are accepted.", "BAD_CREDENTIAL");
   const identity = parseIdentity(utf8(cred.identity));
   if (!identity) throw bad("The credential identity is malformed.", "BAD_CREDENTIAL");
-  const impl = await getImpl();
+  const impl = await getImpl(kp.cipherSuite);
   let ok = false;
   try { ok = await verifyKeyPackage(kp, impl.signature); } catch { ok = false; }
   if (!ok) throw bad("The KeyPackage signature is invalid.", "BAD_SIGNATURE");
@@ -45,7 +45,7 @@ export async function inspectKeyPackage(bytes) {
   const notAfterMs = Number(lt?.notAfter ?? 0n) * 1000;
   const notBeforeMs = Number(lt?.notBefore ?? 0n) * 1000;
   const refHex = hex(await makeKeyPackageRef(kp, impl.hash));
-  return { keyPackage: kp, identity, signaturePublicKeyHex: hex(kp.leafNode.signaturePublicKey), refHex, notAfterMs, notBeforeMs };
+  return { keyPackage: kp, suite: kp.cipherSuite, identity, signaturePublicKeyHex: hex(kp.leafNode.signaturePublicKey), refHex, notAfterMs, notBeforeMs };
 }
 
 /** Public-message commit: what the server needs for authorization. */
@@ -75,7 +75,8 @@ export function inspectCommit(bytes) {
 }
 
 export async function keyPackageRefHex(keyPackage) {
-  const impl = await getImpl();
+  if (!CHAT_SUITES.includes(keyPackage.cipherSuite)) throw bad("Unsupported cipher suite.", "BAD_SUITE");
+  const impl = await getImpl(keyPackage.cipherSuite);
   return hex(await makeKeyPackageRef(keyPackage, impl.hash));
 }
 

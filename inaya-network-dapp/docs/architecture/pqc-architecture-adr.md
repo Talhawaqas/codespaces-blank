@@ -123,3 +123,17 @@ compromise response.
   clients would be locked out entirely rather than served a compatible envelope.
 * **A custom hybrid KEM combination/implementation.** Rejected per SOW §4.7/§19.19 — no custom lattice code without an explicit
   cryptographic security review, which is out of scope for this pass.
+
+## Update, December 2026: hybrid keys in the apps
+
+| Where | Construction | Code |
+| --- | --- | --- |
+| File requests, Secure Notes | ECDH P-256 and ML-KEM-768 into HKDF-SHA256 (salt = hash of both public halves and both ciphertexts), AES-256-GCM. Envelope `v: 2` | `src/lib/filerequests/clientCrypto.js`, `src/lib/notes/client/crypto.js` |
+| Inaya Code | The same idea; the salt is the one-time point, the ML-KEM ciphertext and the receiver's whole public key | `src/lib/code/private/core.js` |
+| Secure Chat | MLS with X-Wing | `src/lib/chat` |
+
+- The ML-KEM seed is always its own random value. It is never derived from the elliptic-curve key, or breaking that key would break both.
+- `src/lib/pqc/mlkem768.js` is one bundled file, so the site's `@noble/hashes` 1.x and the library's 2.x never meet, and Inaya Code (no dependencies) can use it.
+- Older envelopes and keys keep working. Notes vaults gain the new half at the next unlock (`addVaultKem`, once only). Inaya Code keys made before stay as they are.
+- An Inaya Code app older than 0.3.0 can't open a key made with this version, so the installers are released together with the website.
+- Not covered: signatures, Inaya Meet, the dApp's wallet-derived sharing, anything locked before.

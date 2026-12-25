@@ -1,10 +1,11 @@
 // src/lib/code/private/core.js -- Inaya Code private mode: every cryptographic step, in one file so it can be reviewed.
 //
-// Runs only on the customer's device (browser or the inaya-code command). Uses WebCrypto and nothing else. No network
+// Runs only on the customer's device (browser or the inaya-code command). Uses WebCrypto, plus ML-KEM-768 (mlkem768.js),
+// which WebCrypto doesn't have yet. No network
 // calls here. The server never receives anything in this file's "secret" column:
 //
 //   secret on the device                      what the server gets
-//   identity private key (P-256)              the public key
+//   identity private key (P-256 + ML-KEM-768) the public key
 //   company keyring (32 random bytes/epoch)   the keyring sealed to each member's public key
 //   invite secret (in the code an admin sends) the keyring sealed with a key derived from it
 //   project names, branches, commits, files   AES-256-GCM output only
@@ -14,6 +15,7 @@
 //   * a device only accepts a keyring that EXTENDS the one it already holds (a server doesn't know the old keys);
 //   * a member's public key carries an HMAC made with the company key, checked before a new key is sealed to it;
 //   * every encrypted item is bound to its company, project, kind and number, so items can't be swapped or cut short.
+import { ml_kem768 } from "./mlkem768.js";
 const te = new TextEncoder(); const td = new TextDecoder();
 const subtle = globalThis.crypto.subtle;
 export const VERSION = "inaya-code/private/v1";
@@ -42,23 +44,42 @@ async function openBytes(key, box, aad) {
   catch { throw new PrivateError("This couldn't be opened: the key is wrong, or the data was changed.", "CANNOT_OPEN"); }
 }
 
-/* ---------- identities (one per member, and one for company recovery) ---------- */
-const EC = { name: "ECDH", namedCurve: "P-256" };
-export async function newIdentity() {
+/* ---------- identities (one per member, and one for company recovery) ----------
+   Hybrid since December 2026: an identity has an elliptic-curve half (P-256) and a post-quantum half (ML-KEM-768). A sealed box
+   mixes both shared secrets, so it stays closed unless BOTH are broken.
+     pub   base64url( P-256 point, 65 bytes | ML-KEM public key, 1184 bytes )
+     priv  base64url( P-256 key, PKCS#8 ) "." base64url( ML-KEM seed, 64 bytes )
+     box   base64url( one-time P-256 point, 65 bytes | ML-KEM ciphertext, 1088 bytes ) "." base64url( AES-256-GCM )
+   An identity made before that has only the first half; boxes for it are the older kind, and both kinds can be opened. */
+const EC = { name: "ECDH", namedCurve: "P-256" }; const POINT = 65; const KEM_PUB = 1184; const KEM_CT = 1088; const KEM_SEED = 64;
+async function newPoint() {
   const p = await subtle.generateKey(EC, true, ["deriveBits"]);
-  return { pub: b64(new Uint8Array(await subtle.exportKey("raw", p.publicKey))), priv: b64(new Uint8Array(await subtle.exportKey("pkcs8", p.privateKey))) };
+  return { pub: new Uint8Array(await subtle.exportKey("raw", p.publicKey)), key: p.privateKey };
 }
-const boxKey = async (priv, pub, ephPub, toPub) => hkdf(new Uint8Array(await subtle.deriveBits({ name: "ECDH", public: await subtle.importKey("raw", unb64(pub), EC, false, []) }, priv, 256)), "sealed-box", join(unb64(ephPub), unb64(toPub)));
+export async function newIdentity() {
+  const p = await newPoint(); const seed = random(KEM_SEED);
+  return { pub: b64(join(p.pub, ml_kem768.keygen(seed).publicKey)), priv: `${b64(new Uint8Array(await subtle.exportKey("pkcs8", p.key)))}.${b64(seed)}` };
+}
+/** Is this public key one with the post-quantum half? */
+export const isHybrid = (pub) => unb64(pub).length === POINT + KEM_PUB;
+const splitPub = (pub) => { const raw = unb64(pub); if (raw.length !== POINT && raw.length !== POINT + KEM_PUB) throw new PrivateError("This public key is damaged.", "BAD_KEY"); return { point: raw.slice(0, POINT), kem: raw.length > POINT ? raw.slice(POINT) : null }; };
+const ecdh = async (key, point) => new Uint8Array(await subtle.deriveBits({ name: "ECDH", public: await subtle.importKey("raw", point, EC, false, []) }, key, 256));
+/* The salt holds everything both sides saw (one-time point, ML-KEM ciphertext, the receiver's whole public key), so no part can be swapped. */
+const boxKey = (secret, head, to) => hkdf(secret, head.length > POINT ? "sealed-box/hybrid-mlkem768" : "sealed-box", join(head, unb64(to)));
 async function sealTo(pub, obj, aad) {
-  const e = await newIdentity();
-  const priv = await subtle.importKey("pkcs8", unb64(e.priv), EC, false, ["deriveBits"]);
-  return `${e.pub}.${b64(await sealBytes(await boxKey(priv, pub, e.pub, pub), te.encode(JSON.stringify(obj)), aad))}`;
+  const to = splitPub(pub); const e = await newPoint(); let head = e.pub; let secret = await ecdh(e.key, to.point);
+  if (to.kem) { const k = ml_kem768.encapsulate(to.kem); head = join(e.pub, k.cipherText); secret = join(secret, k.sharedSecret); }
+  return `${b64(head)}.${b64(await sealBytes(await boxKey(secret, head, pub), te.encode(JSON.stringify(obj)), aad))}`;
 }
 async function openSealed(identity, sealed, aad) {
-  const [eph, box] = String(sealed || "").split(".");
-  if (!eph || !box) throw new PrivateError("This key can't be opened on this device.", "CANNOT_OPEN");
-  const priv = await subtle.importKey("pkcs8", unb64(identity.priv), EC, false, ["deriveBits"]);
-  return JSON.parse(td.decode(await openBytes(await boxKey(priv, eph, eph, identity.pub), unb64(box), aad)));
+  const [eph, box] = String(sealed || "").split("."); const no = () => { throw new PrivateError("This key can't be opened on this device.", "CANNOT_OPEN"); };
+  if (!eph || !box) no();
+  const head = unb64(eph); const [ec, seed] = identity.priv.split("."); const hybrid = head.length === POINT + KEM_CT;
+  if (!hybrid && head.length !== POINT) no();
+  if (hybrid !== !!seed) no(); // a key with the post-quantum half never accepts the weaker kind of box
+  let secret = await ecdh(await subtle.importKey("pkcs8", unb64(ec), EC, false, ["deriveBits"]), head.slice(0, POINT));
+  if (hybrid) secret = join(secret, ml_kem768.decapsulate(head.slice(POINT), ml_kem768.keygen(unb64(seed)).secretKey));
+  return JSON.parse(td.decode(await openBytes(await boxKey(secret, head, identity.pub), unb64(box), aad)));
 }
 
 /** Something only one device may open, for one purpose (`label`): used for build machines and their secrets. */

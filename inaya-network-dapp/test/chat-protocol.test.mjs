@@ -201,7 +201,7 @@ test("a member cannot slip an unplanned device into the group (server validates 
   await B.sync(); // be current first, so a refusal is about the commit's content and not a stale epoch
   const rogueSig = await M.newSignatureKeys();
   const rogueId = M.deviceIdentity(org.oid, org.dave.email, "e".repeat(24)); // a device nobody enrolled
-  const rogueKp = await M.makeKeyPackage({ identity: rogueId, sigKeys: rogueSig });
+  const rogueKp = await M.makeKeyPackage({ identity: rogueId, sigKeys: rogueSig, suite: M.suiteOf(await B._state(group)) });
   const st = await B._state(group);
   const built = await M.buildCommit({ state: st, adds: [rogueKp.wire] });
   const api = new DirectApi({ orgId: org.oid, membership: org.bob.membership, email: org.bob.email });

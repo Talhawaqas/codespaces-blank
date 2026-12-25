@@ -14,7 +14,7 @@ import { canManageOrg } from "../orgGates.js";
 import { slidingWindowCheck } from "../rateLimit.js";
 import { createNotification } from "../notifications.js";
 import { logOrgActivity } from "../org-activity-log.js";
-import { isValidPublicKeyJwk } from "./clientCrypto.js";
+import { cleanPublicKeyJwk, isValidBoxKey, isValidPublicKeyJwk } from "./clientCrypto.js";
 import { governUpload } from "../governance/uploads.js";
 import { emitFileEvent } from "../governance/events.js";
 import { finishLater } from "../finishLater.js";
@@ -26,7 +26,7 @@ const sha = (s) => createHash("sha256").update(String(s)).digest("hex");
 const norm = (e) => String(e || "").trim().toLowerCase();
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
 
-export const LIMITS = { maxFilesMax: 100, maxFilesDefault: 10, fileBytesMax: 25 * 1024 * 1024, partBytes: 1536 * 1024, expiryMaxDays: 90, titleMax: 120, instructionsMax: 1000, wrappedKeyMax: 4096, envelopeMax: 2048, uploadsPerHourPerIp: 30, uploadsPerDayPerIp: 100, concurrentUploadsFactor: 2 };
+export const LIMITS = { maxFilesMax: 100, maxFilesDefault: 10, fileBytesMax: 25 * 1024 * 1024, partBytes: 1536 * 1024, expiryMaxDays: 90, titleMax: 120, instructionsMax: 1000, wrappedKeyMax: 4096, envelopeMax: 4096, uploadsPerHourPerIp: 30, uploadsPerDayPerIp: 100, concurrentUploadsFactor: 2 };
 export const CLASSIFICATIONS = ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "HIGHLY_CONFIDENTIAL", "RESTRICTED"];
 /** Refused unless the requester lists the extension explicitly: executable and script formats that make a poor "document" upload. */
 export const RISKY_EXTENSIONS = new Set(["exe", "dll", "bat", "cmd", "com", "scr", "msi", "ps1", "vbs", "vbe", "js", "jse", "jar", "app", "apk", "sh", "reg", "lnk", "hta", "cpl", "wsf", "pif", "iso", "docm", "xlsm", "pptm", "dotm", "xlsb", "xlam"]);
@@ -59,7 +59,7 @@ export async function createRequest({ orgId, actorEmail, input }) {
   const title = clean(input.title, LIMITS.titleMax); if (!title) fail(400, "A title is required.");
   if (!isValidPublicKeyJwk(input.publicKeyJwk)) fail(400, "A valid request key is required (generate it in the browser).");
   const wrapped = String(input.wrappedPrivateKey || ""); if (!wrapped || wrapped.length > LIMITS.wrappedKeyMax) fail(400, "The wrapped private key is required.");
-  try { const w = JSON.parse(wrapped); if (w.v !== 1 || !w.ct || !w.salt || !w.iv) throw new Error("x"); } catch { fail(400, "The wrapped private key is not in the expected format."); }
+  try { const w = JSON.parse(wrapped); if ((w.v !== 1 && w.v !== 2) || !w.ct || !w.salt || !w.iv) throw new Error("x"); } catch { fail(400, "The wrapped private key is not in the expected format."); }
   const ms = new Date(input.expiresAt).getTime();
   if (Number.isNaN(ms) || ms <= Date.now() || ms - Date.now() > LIMITS.expiryMaxDays * 86400_000) fail(400, `The request must expire in the future and within ${LIMITS.expiryMaxDays} days.`);
   const maxFiles = input.maxFiles === undefined ? LIMITS.maxFilesDefault : input.maxFiles;
@@ -74,7 +74,7 @@ export async function createRequest({ orgId, actorEmail, input }) {
   const { requests } = await cols();
   const doc = { orgId: toObjectId(orgId), createdByEmail: norm(actorEmail), createdAt: nowIso(), title, instructions: clean(input.instructions, LIMITS.instructionsMax) || null, expiresAt: new Date(ms).toISOString(), revokedAt: null,
     tokenHash: sha(token), maxFiles, maxFileBytes, allowedExtensions: allowed, requireIdentity: ri, classification: input.classification || null, notifyOwner: input.notifyOwner !== false, label: clean(input.label, 80) || null,
-    publicKeyJwk: { kty: "EC", crv: "P-256", x: input.publicKeyJwk.x, y: input.publicKeyJwk.y }, wrappedPrivateKey: wrapped, received: 0 };
+    publicKeyJwk: cleanPublicKeyJwk(input.publicKeyJwk), wrappedPrivateKey: wrapped, received: 0 };
   const r = await requests.insertOne(doc);
   await logOrgActivity({ orgId, recordType: "FILE_REQUEST", recordId: r.insertedId, actorEmail, action: "CREATED", previousState: null, newState: null, metadata: { maxFiles, expiresAt: doc.expiresAt, classification: doc.classification } });
   return { requestId: String(r.insertedId), token, request: publicOwnerView({ ...doc, _id: r.insertedId }) };
@@ -194,7 +194,7 @@ export async function beginUpload({ token, uploader = {}, ext, size, partCount, 
   if (size > r.maxFileBytes + 8192) fail(413, `Files can be at most ${Math.floor(r.maxFileBytes / 1048576)} MB.`, { code: "TOO_LARGE" });
   if (!Number.isInteger(partCount) || partCount < 1 || partCount !== Math.ceil(size / LIMITS.partBytes)) fail(400, "Invalid part count.");
   const env = String(keyEnvelope || ""); if (!env || env.length > LIMITS.envelopeMax) fail(400, "The encryption envelope is missing.");
-  try { const e = JSON.parse(env); if (e.v !== 1 || !e.epk || !e.sealed || !e.iv || !e.fileIv) throw new Error("x"); } catch { fail(400, "The encryption envelope is not valid."); }
+  try { const e = JSON.parse(env); if (!isValidBoxKey(e) || !e.epk || !e.sealed || !e.iv || !e.fileIv) throw new Error("x"); } catch { fail(400, "The encryption envelope is not valid."); }
   const { uploads } = await cols();
   const inFlight = await uploads.countDocuments({ requestId: String(r._id), status: "uploading", createdAt: { $gt: new Date(Date.now() - 3600_000).toISOString() } });
   if (inFlight >= r.maxFiles * LIMITS.concurrentUploadsFactor) fail(429, "Too many uploads are in progress. Try again in a moment.");

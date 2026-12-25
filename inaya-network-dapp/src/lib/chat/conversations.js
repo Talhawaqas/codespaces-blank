@@ -18,9 +18,9 @@ import { canManageOrg } from "../orgs.js";
 import { slidingWindowCheck } from "../rateLimit.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { createNotification } from "../notifications.js";
-import { LIMITS, b64, chatDb, fail, getOrgCollections, isId, nowIso, normEmail, recordSecurityEvent } from "./common.js";
+import { CHAT_SUITE, LIMITS, b64, chatDb, fail, getOrgCollections, isId, nowIso, normEmail, recordSecurityEvent } from "./common.js";
 import { applyLeafChanges, inspectCommit, inspectPrivateMessage, inspectWelcome, keyPackageRefHex } from "./mlsServer.js";
-import { claimKeyPackagesForDevices, getActiveDevice, touchDevice } from "./devices.js";
+import { claimKeyPackagesForDevices, getActiveDevice, suiteForPeople, touchDevice } from "./devices.js";
 import { isBlockedEitherWay } from "./contacts.js";
 import { finishLater } from "../finishLater.js";
 
@@ -114,7 +114,7 @@ export async function viewConversation({ conv, participant }) {
   const unread = await messages.countDocuments({ conversationId: conv._id, seq: { $gt: readSeq }, kind: "app", sub: "msg", senderEmail: { $ne: participant.email }, purged: { $ne: true } });
   return {
     id: conv._id, orgId: conv.orgId, kind: conv.kind, status: conv.status, createdBy: conv.createdBy, createdAt: conv.createdAt, updatedAt: conv.updatedAt,
-    epoch: conv.epoch, lastSeq: conv.lastSeq, lastMessageAt: conv.lastMessageAt || null, lastMessageSize: conv.lastMessageSize ?? null, external: !!conv.external,
+    epoch: conv.epoch, suite: conv.suite || CHAT_SUITE, lastSeq: conv.lastSeq, lastMessageAt: conv.lastMessageAt || null, lastMessageSize: conv.lastMessageSize ?? null, external: !!conv.external,
     me: { role: participant.role, status: participant.status, muted: !!participant.muted, archived: !!participant.archived, hidden: !!participant.hidden, joinSeq: participant.joinSeq || 0, readSeq, lastFocusAt: participant.lastFocusAt || null },
     unread,
     participants: parts.map((p) => publicParticipant(p, byEmail)),
@@ -174,7 +174,7 @@ async function resolveInvitees({ orgId, creatorEmail, emails, external }) {
   return out;
 }
 
-export async function createConversation({ orgId, membership, email, deviceId, conversationId, kind, emails, external = false }) {
+export async function createConversation({ orgId, membership, email, deviceId, conversationId, kind, emails, external = false, suites }) {
   const em = normEmail(email);
   if (!KINDS.includes(kind)) fail(400, "kind must be direct, group, org or meeting.");
   if (!isId(conversationId)) fail(400, "conversationId must be 24 hex characters (the MLS group id).");
@@ -202,10 +202,10 @@ export async function createConversation({ orgId, membership, email, deviceId, c
     const existing = await conversations.findOne({ orgId: String(orgId), dedupeKey, status: "active" });
     if (existing) { const p = await participants.findOne({ conversationId: existing._id, email: em }); if (p) return { existed: true, conversation: await viewConversation({ conv: existing, participant: p }) }; }
   }
-  const now = nowIso();
+  const now = nowIso(); const suite = await suiteForPeople({ emails: [em, ...invitees.map((i) => i.email)], supported: suites });
   const conv = {
     _id: conversationId, orgId: String(orgId), kind, dedupeKey, createdBy: em, createdAt: now, updatedAt: now, status: "active",
-    epoch: 0, lastSeq: 0, leaves: [deviceId], external: invitees.some((i) => i.external), lastMessageAt: null, lastMessageSize: null,
+    epoch: 0, suite, lastSeq: 0, leaves: [deviceId], external: invitees.some((i) => i.external), lastMessageAt: null, lastMessageSize: null,
   };
   try { await conversations.insertOne(conv); }
   catch (err) { if (err?.code === 11000) fail(409, "That conversation already exists.", "CONFLICT"); throw err; }
@@ -346,6 +346,7 @@ export async function submitCommit({ orgId, email, deviceId, conversationId, bas
   const { keyPackages, envelopes, conversations, participants, messages } = await chatDb();
   const addDeviceIds = []; const addRefs = []; const claimRows = [];
   for (const kp of info.adds) {
+    if (kp.cipherSuite !== (conv.suite || CHAT_SUITE)) fail(400, "That device's key is for another kind of conversation.", "BAD_SUITE");
     const ref = await keyPackageRefHex(kp);
     const row = await keyPackages.findOne({ refHex: ref });
     const ident = Buffer.from(kp.leafNode.credential.identity).toString("utf8").split(":");
@@ -400,7 +401,7 @@ export async function claimForCommit({ orgId, email, deviceId, conversationId, d
   const plan = await conversationPlan(conv);
   const allowed = new Set(plan.adds.map((a) => a.deviceId));
   for (const d of deviceIds) if (!allowed.has(d)) fail(403, "That device is not waiting to be added to this conversation.", "NOT_IN_PLAN");
-  return claimKeyPackagesForDevices({ deviceIds, conversationId, claimerDeviceId: deviceId });
+  return claimKeyPackagesForDevices({ deviceIds, conversationId, claimerDeviceId: deviceId, suite: conv.suite || CHAT_SUITE });
 }
 
 // ---------------------------------------------------------------------------------------------------- messages
