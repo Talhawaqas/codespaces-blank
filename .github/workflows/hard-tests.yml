@@ -72,7 +72,7 @@ jobs:
       - name: Turn this machine into the storage server
         run: |
           sudo apt-get update -q >/dev/null
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q samba smbclient nfs-kernel-server nfs-common mdadm btrfs-progs acl quota rsync smartmontools avahi-daemon cifs-utils openssh-server >/dev/null
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q samba smbclient nfs-kernel-server nfs-common mdadm btrfs-progs acl quota rsync smartmontools avahi-daemon cifs-utils openssh-server winbind libnss-winbind libpam-winbind krb5-user >/dev/null
           modinfo -n raid1 btrfs || sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" || true
           sudo modprobe -a raid1 raid456 raid10 btrfs nfsd quota_v2 || true
           sudo systemctl start smbd nfs-kernel-server avahi-daemon ssh
@@ -145,3 +145,75 @@ jobs:
       - run: node --test --test-reporter=spec test/${{ matrix.test }}.test.mjs
         working-directory: inaya-code-app
         env: { OLD_APP: /tmp/old/inaya-code-app }
+
+  website-tools:
+    # The tools customers already use (rclone, AzCopy, Terraform, the AWS command line, our own DirectSync) against a running copy of the website.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { test: [external-tools-e2e, terraform-e2e, sqa-s3-realclient, directsync-rust-e2e] }
+    defaults: { run: { working-directory: inaya-network-dapp } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: hashicorp/setup-terraform@v3
+        if: matrix.test == 'terraform-e2e'
+        with: { terraform_wrapper: false }
+      - name: Packages and tools
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund && npm install --prefix ../inaya-migration-agent --omit=dev --no-audit --no-fund
+          case ${{ matrix.test }} in
+            external-tools-e2e) sudo apt-get update -q >/dev/null; sudo apt-get install -y -q rclone >/dev/null; rclone version | head -1; azcopy --version;;
+            directsync-rust-e2e) sudo apt-get update -q >/dev/null; sudo apt-get install -y -q libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev libxdo-dev >/dev/null; cargo --version;;
+            terraform-e2e) mkdir -p ~/.terraform.d/plugin-cache; terraform version;;
+          esac
+      - name: Database, dummy keys, website
+        run: |
+          docker run -d --name db --hostname localhost -p 27017:27017 mongodb/mongodb-atlas-local:8.0
+          for i in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && break; sleep 2; done
+          for k in NAS_ENCRYPTION_KEY S3_COMPAT_ENCRYPTION_KEY INTEGRATION_ENCRYPTION_KEY SESSION_SECRET JWT_SECRET CRON_SECRET; do V=$(openssl rand -base64 32); echo "$k=$V" >> "$GITHUB_ENV"; export "$k=$V"; done
+          nohup npx next dev > /tmp/site.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -m 60 -o /dev/null http://localhost:3000/api/bridge/supported-chains && break; sleep 3; done; tail -3 /tmp/site.log
+      - name: Test
+        run: node $NODE_FLAGS test/${{ matrix.test }}.test.mjs || { tail -40 /tmp/site.log; exit 1; }
+
+  older-systems:
+    # Mainframe connectors against a real Adabas database and a real SFTP server; the first Inaya Code engine against a real Forgejo.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { test: [legacy-adabas, legacy-copybook, inaya-code-gateway, inaya-code] }
+    defaults: { run: { working-directory: inaya-network-dapp } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm install --prefix ../inaya-migration-agent --omit=dev --no-audit --no-fund
+      - name: The other side
+        run: |
+          docker run -d --name db --hostname localhost -p 27017:27017 mongodb/mongodb-atlas-local:8.0
+          case ${{ matrix.test }} in
+            legacy-adabas)
+              docker run -d --name adabas -e ACCEPT_EULA=Y -e ADABAS_DBID=12 -e ADABAS_DB_CREATION=demodb -p 60001:60001 -p 8190:8190 softwareag/adabas-ce:7.5.0
+              for i in $(seq 1 90); do [ "$(docker inspect -f '{{.State.Health.Status}}' adabas)" = healthy ] && break; sleep 2; done; docker logs --tail 5 adabas
+              echo "ADABAS_TEST=127.0.0.1:60001:12" >> "$GITHUB_ENV";;
+            legacy-copybook)
+              P=$(openssl rand -hex 12); sudo useradd -m mainframe; echo "mainframe:$P" | sudo chpasswd
+              printf 'PasswordAuthentication yes\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-test.conf; sudo systemctl restart ssh
+              node -e 'const s=require("fs").readFileSync("test/legacy-copybook.test.mjs","utf8");process.stdout.write(Buffer.from(s.match(/IMS_VB = Buffer.from\("([^"]+)"/)[1],"base64"))' | sudo tee /home/mainframe/ims_vb.dat >/dev/null
+              echo "MAINFRAME_SFTP=127.0.0.1:22:mainframe" >> "$GITHUB_ENV"; echo "MAINFRAME_SFTP_PASSWORD=$P" >> "$GITHUB_ENV";;
+            inaya-code*)
+              curl -fsSL -o /tmp/forgejo https://codeberg.org/forgejo/forgejo/releases/download/v15.0.14/forgejo-15.0.14-linux-amd64; chmod 755 /tmp/forgejo; git lfs version
+              echo "INAYA_CODE_FORGEJO_BIN=/tmp/forgejo" >> "$GITHUB_ENV"
+              W=/tmp/engine; mkdir -p $W; printf 'RUN_MODE = prod\nWORK_PATH = %s\n[server]\nHTTP_ADDR = 127.0.0.1\nHTTP_PORT = 3999\nROOT_URL = http://127.0.0.1:3999/\nDISABLE_SSH = true\nOFFLINE_MODE = true\n[database]\nDB_TYPE = sqlite3\nPATH = %s/e.db\n[security]\nINSTALL_LOCK = true\nSECRET_KEY = test\n[repository]\nDEFAULT_PRIVATE = private\n' $W $W > $W/app.ini
+              nohup /tmp/forgejo web -c $W/app.ini > $W/log 2>&1 &
+              for i in $(seq 1 40); do curl -sf -o /dev/null http://127.0.0.1:3999/api/v1/version && break; sleep 1; done
+              /tmp/forgejo admin user create --username op --password "$(openssl rand -hex 12)Aa1!" --email op@x.invalid --admin --must-change-password=false -c $W/app.ini
+              echo "INAYA_CODE_TEST_URL=http://127.0.0.1:3999" >> "$GITHUB_ENV"
+              echo "INAYA_CODE_TEST_ADMIN_TOKEN=$(/tmp/forgejo admin user generate-access-token --username op --token-name t --scopes all --raw -c $W/app.ini | tail -1)" >> "$GITHUB_ENV";;
+          esac
+      - name: Test
+        run: node $NODE_FLAGS test/${{ matrix.test }}.test.mjs
