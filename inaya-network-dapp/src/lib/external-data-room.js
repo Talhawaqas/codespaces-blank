@@ -27,6 +27,7 @@
 import { getOrgCollections, toObjectId, hashToken, generateToken } from "./orgs.js";
 import { canManageOrg, canManageFinancialEntities, canManageAudit } from "./orgGates.js";
 import { logOrgActivity } from "./org-activity-log.js";
+import { finishLater } from "./finishLater.js";
 
 // "legal" added for the Modular Enterprise Adoption Features SOW's Legal
 // Review Room template -- falls through canManageRoomType()'s existing
@@ -270,7 +271,7 @@ export async function recordRoomAccess({ session, action, documentId }) {
     action, documentId: documentId ? toObjectId(documentId) : null,
     accessedAt: new Date().toISOString(),
   });
-  import("./governance/events.js").then((m) => m.emitFileEvent(session.orgId, "vdr_accessed", { roomId: String(session.roomId), action, documentId: documentId ? String(documentId) : null })).catch(() => {});
+  finishLater(import("./governance/events.js").then((m) => m.emitFileEvent(session.orgId, "vdr_accessed", { roomId: String(session.roomId), action, documentId: documentId ? String(documentId) : null })).catch(() => {}));
 }
 
 export async function getRoomAccessLog(orgId, roomId) {

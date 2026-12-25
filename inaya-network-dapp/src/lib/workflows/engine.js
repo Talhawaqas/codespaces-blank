@@ -34,6 +34,7 @@ import { claimEffect, completeEffect, effectKey } from "./effects.js";
 import { recordWorkflowEvidence, linkExecutionGraphBatch, listWorkflowEvidence } from "./evidence.js";
 import { buildReport } from "./reports.js";
 import { redact, bounded, summarize, sleep, withTimeout, backoffMs } from "./common.js";
+import { finishLater } from "../finishLater.js";
 
 const LEASE_MS = 60_000;
 const IN_PROCESS_BACKOFF_MS = 5000;
@@ -398,7 +399,7 @@ export async function runExecution(executionId, { workerId }) {
     const r = await workflowExecutions.updateOne({ _id: exec._id, "lease.owner": workerId }, { $set: { ...set, "lease.expiresAt": new Date(Date.now() + LEASE_MS).toISOString(), "lease.heartbeatAt": new Date().toISOString() }, ...extra });
     if (!r.matchedCount) throw new LeaseLost();
   };
-  const hb = setInterval(() => { workflowExecutions.updateOne({ _id: exec._id, "lease.owner": workerId }, { $set: { "lease.expiresAt": new Date(Date.now() + LEASE_MS).toISOString(), "lease.heartbeatAt": new Date().toISOString() } }).catch(() => {}); }, LEASE_MS / 3);
+  const hb = setInterval(() => { finishLater(workflowExecutions.updateOne({ _id: exec._id, "lease.owner": workerId }, { $set: { "lease.expiresAt": new Date(Date.now() + LEASE_MS).toISOString(), "lease.heartbeatAt": new Date().toISOString() } }).catch(() => {})); }, LEASE_MS / 3);
   hb.unref?.();
 
   const secrets = new Set();

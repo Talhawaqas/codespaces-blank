@@ -19,6 +19,7 @@ import { logOrgActivity } from "../org-activity-log.js";
 import { canManageCompliance, canAccessCompliance, hasAdminRole } from "../orgGates.js";
 import { REQUIREMENTS, BY_ID, FAMILIES, familyOf, CATALOG_ID, CATALOG_VERSION, BASELINE_NOTE } from "./nist80053.js";
 import { collectAll, COLLECTOR_IDS, fingerprint } from "./collectors.js";
+import { finishLater } from "../finishLater.js";
 
 export class ComplianceError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const fail = (status, message) => { throw new ComplianceError(status, message); };
@@ -190,7 +191,7 @@ export async function closeException({ orgId, membership, actorEmail, controlId 
 // ------------------------------------------------------------------------------------------------ snapshots and summary
 export async function takeSnapshot({ orgId, membership, actorEmail }) {
   if (!canManage(membership)) fail(403, "Only a compliance manager, administrator or compliance administrator can take a snapshot."); const { snaps } = await cols(); const results = await collectAll(orgId);
-  const doc = { _id: new ObjectId(), orgId: toObjectId(orgId), at: nowIso(), by: actorEmail, results }; await snaps.insertOne(doc); import("../metrics/metrics.js").then((m) => m.metric("compliance.snapshot", { orgId })).catch(() => {}); await audit(orgId, "ALL", actorEmail, "SNAPSHOT_TAKEN", { snapshotId: String(doc._id), collectors: results.length });
+  const doc = { _id: new ObjectId(), orgId: toObjectId(orgId), at: nowIso(), by: actorEmail, results }; await snaps.insertOne(doc); finishLater(import("../metrics/metrics.js").then((m) => m.metric("compliance.snapshot", { orgId })).catch(() => {})); await audit(orgId, "ALL", actorEmail, "SNAPSHOT_TAKEN", { snapshotId: String(doc._id), collectors: results.length });
   return { snapshotId: String(doc._id), at: doc.at, results: results.map((r) => ({ id: r.id, label: r.label, state: r.state, ok: r.ok, fingerprint: fingerprint(r) })) };
 }
 export async function summary({ orgId, membership }) {

@@ -12,6 +12,7 @@ import { getOrgCollections, toObjectId } from "../orgs.js";
 import { transitionSalesOrder } from "../sales-orders.js";
 import { ccol, oid, sid, clean, nowIso, fromMinor, audit, emitCommerceEvent } from "../commerce/store.js";
 import { OK, countVisit } from "./stores.js";
+import { finishLater } from "../finishLater.js";
 
 export const SYSTEM_ACTOR = "online-store@system";
 /** The order engine checks department access; system steps (confirm after checkout, expiry, provider-confirmed payments) act
@@ -85,7 +86,7 @@ export async function recordProviderPayment({ orgId, orderId, method = "CARD", a
   const r = await transitionSalesOrder({ orgId, orderId, action: "payment", membership: systemMembership(), actorEmail: SYSTEM_ACTOR, input: { method, amount: fromMinor(amountMinor), reference } });
   if (r.error) return r;
   await salesOrders.updateOne({ _id: order._id }, { $set: { "onlinePayment.state": "PAID", "onlinePayment.paidAt": nowIso(), "onlinePayment.provider": provider, updatedAt: nowIso() } });
-  notifyCustomer({ orgId, orderId, event: "paid" }).catch(() => {});
+  finishLater(notifyCustomer({ orgId, orderId, event: "paid" }).catch(() => {}));
   return r;
 }
 
@@ -98,7 +99,7 @@ export async function expireOrder({ orgId, orderId, reason }) {
   await salesOrders.updateOne({ _id: order._id }, { $set: { "onlinePayment.state": "EXPIRED", updatedAt: nowIso() } });
   const { releasePromotionUses } = await import("../growth/promotions.js"); await releasePromotionUses({ orgId, saleId: orderId }).catch(() => {});
   if (order.storeId) await countVisit(order.storeId, orgId, "abandoned");
-  notifyCustomer({ orgId, orderId, event: "cancelled" }).catch(() => {});
+  finishLater(notifyCustomer({ orgId, orderId, event: "cancelled" }).catch(() => {}));
   return { expired: true };
 }
 export async function expireDueOrders({ now = new Date(), orgId = null, fetchImpl = fetch } = {}) {

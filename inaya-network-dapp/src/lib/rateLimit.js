@@ -36,7 +36,7 @@ async function attempt({ action, key, max, windowMs, countRejected }) {
   ];
   const run = () => db.collection("rate_limit_hits").findOneAndUpdate({ _id: `w:${action}:${windowMs}:${typeof key === "string" ? key : JSON.stringify(key)}` }, update, { upsert: true, returnDocument: "after" });
   let d; try { d = await run(); } catch (err) { if (err?.code !== 11000) throw err; d = await run(); } // two first attempts at once: one creates the document, the other joins it
-  return { allowed: d.allowed, count: d.before + 1, retryAfterMs: d.allowed ? undefined : Math.max(1, (d.oldest?.getTime() || now.getTime()) + windowMs - now.getTime()) };
+  return { allowed: d.allowed, count: d.before + 1, retryAfterMs: d.allowed ? undefined : Math.min(windowMs, Math.max(1, (d.oldest?.getTime() || now.getTime()) + windowMs - now.getTime())) };
 }
 
 /** Throws "Too many attempts..." once `key` (an IP, email, etc.) has made `max` calls tagged

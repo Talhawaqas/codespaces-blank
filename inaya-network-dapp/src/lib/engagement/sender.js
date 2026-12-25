@@ -23,6 +23,7 @@ import { renderEmail, mergeText } from "./templates.js";
 import { getMarketingSettings, signToken, verifyToken, signClick, verifyClick, suppress, suppressedAmong } from "./suppression.js";
 import { resolveAudience } from "./segments.js";
 import { appUrl } from "./messages.js";
+import { finishLater } from "../finishLater.js";
 
 const BATCH = 100;
 const marketingKey = () => process.env.RESEND_MARKETING_API_KEY || process.env.RESEND_API_KEY;
@@ -168,7 +169,7 @@ async function finishRuns(now, stats) {
       const recips = await marketing.find({ orgId: c.orgId, kind: "send", campaignId: c._id, runId: c.currentRunId, status: { $in: ["sent", "delivered"] } }).project({ email: 1, name: 1, company: 1, contactId: 1 }).toArray();
       await enrollMany({ orgId: String(c.orgId), sequenceId: c.followUpSequenceId, people: recips, source: `campaign ${c.name}` }).catch((e) => console.warn("follow-up enrolment failed:", e?.message));
     }
-    import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: String(c.orgId), type: "event", key: "campaign.sent", eventId: `campaign.sent:${c._id}:${c.currentRunId}`, payload: { campaign: { id: String(c._id), name: c.name, recipients: c.stats?.recipients || 0 } } })).catch(() => {});
+    finishLater(import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: String(c.orgId), type: "event", key: "campaign.sent", eventId: `campaign.sent:${c._id}:${c.currentRunId}`, payload: { campaign: { id: String(c._id), name: c.name, recipients: c.stats?.recipients || 0 } } })).catch(() => {}));
   }
 }
 
@@ -223,7 +224,7 @@ export async function trackClick(token, url, sig) {
     // A click proves an open even when images were blocked.
     const opened = await marketing.updateOne({ _id, openedAt: null }, { $set: { openedAt: at } });
     if (opened.modifiedCount) await bumpParent(doc, "opened");
-    import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: String(doc.orgId), type: "event", key: "marketing.clicked", eventId: `click:${id}`, payload: { email: doc.email, campaignId: doc.campaignId ? String(doc.campaignId) : null, sequenceId: doc.sequenceId ? String(doc.sequenceId) : null, url } })).catch(() => {});
+    finishLater(import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: String(doc.orgId), type: "event", key: "marketing.clicked", eventId: `click:${id}`, payload: { email: doc.email, campaignId: doc.campaignId ? String(doc.campaignId) : null, sequenceId: doc.sequenceId ? String(doc.sequenceId) : null, url } })).catch(() => {}));
   }
   return url;
 }

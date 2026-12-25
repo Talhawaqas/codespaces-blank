@@ -33,6 +33,7 @@ import { getOrgAiPolicy } from "./orgPolicy.js";
 import { checkModelIntegrity } from "./modelRegistry.js";
 import { checkAiRateLimit } from "./rateLimiting.js";
 import { recordAiSecurityEvent } from "./events.js";
+import { finishLater } from "../finishLater.js";
 
 /**
  * Runs before the model is called. Returns a decision the caller MUST
@@ -59,7 +60,7 @@ export async function checkInputSecurity({ orgId, actorEmail, surface, vertical,
     await checkAiRateLimit({ orgId, actorEmail, surface });
   } catch {
     const decisionResult = { decision: "BLOCK", severity: "MEDIUM", reasons: ["Rate limit exceeded for this surface."], controlsTriggered: ["AI-MON-001"], policyVersion: "n/a" };
-    recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category: "ABUSE", decisionResult, modelId, rawInput: userInput }).catch(() => {});
+    finishLater(recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category: "ABUSE", decisionResult, modelId, rawInput: userInput }).catch(() => {}));
     return { requestId, allowed: false, decision: "BLOCK", reason: "You're sending requests too quickly. Please wait a moment and try again.", event: decisionResult };
   }
 
@@ -78,14 +79,14 @@ export async function checkInputSecurity({ orgId, actorEmail, surface, vertical,
     if (Number.isFinite(budget) && Math.ceil(String(userInput || "").length / 4) > budget) reasons.push(`The request is larger than this organization's AI token budget (${budget} tokens).`);
     if (reasons.length) {
       const decisionResult = { decision: "BLOCK", severity: "MEDIUM", reasons, controlsTriggered: ["AI-POLICY-001"], policyVersion: String(orgPolicy.version ?? "n/a") };
-      recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category: "POLICY", decisionResult, modelId, rawInput: userInput }).catch(() => {});
+      finishLater(recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category: "POLICY", decisionResult, modelId, rawInput: userInput }).catch(() => {}));
       return { requestId, allowed: false, decision: "BLOCK", reason: reasons[0], event: decisionResult };
     }
   }
 
   if (!modelCheck.ok) {
     const decisionResult = { decision: "BLOCK", severity: "CRITICAL", reasons: [modelCheck.reason], controlsTriggered: ["AI-MODEL-001"], policyVersion: "n/a" };
-    recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category: "MODEL_INTEGRITY", decisionResult, modelId, rawInput: userInput }).catch(() => {});
+    finishLater(recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category: "MODEL_INTEGRITY", decisionResult, modelId, rawInput: userInput }).catch(() => {}));
     return { requestId, allowed: false, decision: "BLOCK", reason: "This AI model configuration is not recognized as approved. Please contact your administrator.", event: decisionResult };
   }
 
@@ -101,7 +102,7 @@ export async function checkInputSecurity({ orgId, actorEmail, surface, vertical,
   }
 
   const category = injectionResult.detected ? "PROMPT_INJECTION" : (piiResult.hasAny ? "PII" : "VALIDATION");
-  recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category, decisionResult, modelId, rawInput: userInput }).catch(() => {});
+  finishLater(recordAiSecurityEvent({ orgId, requestId, actorEmail, sessionId, surface, vertical, category, decisionResult, modelId, rawInput: userInput }).catch(() => {}));
 
   const allowed = decisionResult.decision !== "BLOCK";
   return {
@@ -131,10 +132,10 @@ export async function validateOutput({ orgId, actorEmail, requestId, surface, ve
   }
 
   if (decisionResult.decision !== "ALLOW") {
-    recordAiSecurityEvent({
+    finishLater(recordAiSecurityEvent({
       orgId, requestId: requestId || randomUUID(), actorEmail, sessionId, surface, vertical,
       category: "OUTPUT_SECURITY", decisionResult, modelId, rawOutput: outputText,
-    }).catch(() => {});
+    }).catch(() => {}));
   }
 
   return { text: finalText, decision: decisionResult.decision, wasRedacted: finalText !== outputText };

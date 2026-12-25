@@ -13,6 +13,7 @@
 import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import { toObjectId } from "../orgs.js";
 import { engagementCollections, ensureEngagementIndexes, nowIso, normEmail, isEmail, fail, clean, canManageMarketing, canViewCampaigns, oid } from "./store.js";
+import { finishLater } from "../finishLater.js";
 
 export const SUPPRESSION_REASONS = ["unsubscribed", "bounced", "complained", "manual"];
 
@@ -172,7 +173,7 @@ export async function unsubscribeByToken(token, { source = "link" } = {}) {
     const { marketing } = await engagementCollections();
     await marketing.updateOne({ _id: send._id }, { $set: { unsubscribedAt: nowIso() } });
     if (send.campaignId) await marketing.updateOne({ _id: send.campaignId, kind: "campaign" }, { $inc: { "stats.unsubscribed": 1 } });
-    import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: String(send.orgId), type: "event", key: "marketing.unsubscribed", eventId: `unsub:${send._id}`, payload: { email: send.email, campaignId: send.campaignId ? String(send.campaignId) : null } })).catch(() => {});
+    finishLater(import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: String(send.orgId), type: "event", key: "marketing.unsubscribed", eventId: `unsub:${send._id}`, payload: { email: send.email, campaignId: send.campaignId ? String(send.campaignId) : null } })).catch(() => {}));
   }
   return { ok: true, email: send.email, businessName: info.businessName };
 }

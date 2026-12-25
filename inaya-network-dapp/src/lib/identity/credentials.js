@@ -15,6 +15,7 @@ import { checkRateLimit } from "../rateLimit.js";
 import { getIdentityCollections, ensureIdentityIndexes } from "./db.js";
 import { fail, nowIso, sha256, newToken, normEmail } from "./common.js";
 import { audit } from "./record.js";
+import { finishLater } from "../finishLater.js";
 
 export const CREDENTIAL_SCOPES = ["identity:read", "identity:audit", "identity:provision", "identity:revoke", "identity:reconcile", "identity:mapping", "identity:scim"];
 
@@ -92,7 +93,7 @@ export async function authenticateCredential(req, { scope = null, requestedOrgId
   if (!cred || new Date(cred.expiresAt).getTime() <= Date.now()) return fail("Invalid, expired or revoked credential.", 401);
   if (scope && !cred.scopes.includes(scope)) return fail(`This credential does not have the ${scope} scope.`, 403, { reasonCode: "SCOPE_MISSING" });
   try { await checkRateLimit({ action: "identity-api", key: String(cred._id), max: 600, windowMs: 60000 }); } catch { return fail("Rate limit exceeded. Slow down and retry shortly.", 429, { reasonCode: "RATE_LIMITED" }); }
-  identityCredentials.updateOne({ _id: cred._id }, { $set: { lastUsedAt: nowIso() } }).catch(() => {});
+  finishLater(identityCredentials.updateOne({ _id: cred._id }, { $set: { lastUsedAt: nowIso() } }).catch(() => {}));
   const home = cred.orgId || cred.mspOrgId;
   const deny = async (why, target) => { await audit({ orgId: home, action: "IDENTITY_CROSS_TENANT_DENIED", actorEmail: `cred:${cred.prefix}`, metadata: { reason: why, requestedOrganization: target ? String(target) : null, credentialId: String(cred._id) } }); return fail("This credential cannot act on that organization.", 403, { reasonCode: "ORGANIZATION_NOT_ALLOWED" }); };
 

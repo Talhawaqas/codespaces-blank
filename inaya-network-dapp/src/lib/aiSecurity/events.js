@@ -24,6 +24,7 @@ import { logOrgActivity } from "../org-activity-log.js";
 import { createBusinessEvent } from "../businessEvents.js";
 import { redactPII } from "./piiDetector.js";
 import { EVENT_CATEGORIES, POLICY_VERSION } from "./policyTypes.js";
+import { finishLater } from "../finishLater.js";
 
 function safePreview(text) {
   if (!text) return null;
@@ -83,11 +84,11 @@ export async function recordAiSecurityEvent({
   // store.js's backupEngine registration calls) for secondary evidence
   // writes that must never make the actual security decision (already
   // returned to the caller before this function runs) fail or hang.
-  if (orgId) logOrgActivity({
+  if (orgId) finishLater(logOrgActivity({
     orgId, recordType: "AI_SECURITY_CHECK", recordId: insertedId, actorEmail: actorEmail || "system",
     action: `AI_${decisionResult.decision}`, previousState: null, newState: decisionResult.decision,
     metadata: { category, severity: decisionResult.severity, surface, requestId, controlsTriggered: decisionResult.controlsTriggered },
-  }).catch((err) => console.error("recordAiSecurityEvent: logOrgActivity failed (non-fatal):", err.message));
+  }).catch((err) => console.error("recordAiSecurityEvent: logOrgActivity failed (non-fatal):", err.message)));
 
   if (isConsequential && orgId) {
     // Recording evidence about a security decision must not depend on
@@ -100,12 +101,12 @@ export async function recordAiSecurityEvent({
     // same synthetic-elevated-membership pattern used for the Sovereign
     // NAS SOW's appliance registration (system bookkeeping, not the
     // acting user's own permission).
-    createBusinessEvent({
+    finishLater(createBusinessEvent({
       orgId, subjectType: "AI_SECURITY_CHECK", subjectId: insertedId.toString(),
       membership: { role: "owner" }, actorEmail: actorEmail || "system", relationships: [],
     }).then((result) => {
       if (result?.error) console.error("recordAiSecurityEvent: createBusinessEvent returned an error (non-fatal):", result.error);
-    }).catch((err) => console.error("recordAiSecurityEvent: createBusinessEvent failed (non-fatal):", err.message));
+    }).catch((err) => console.error("recordAiSecurityEvent: createBusinessEvent failed (non-fatal):", err.message)));
   }
 
   return { eventId: insertedId.toString() };

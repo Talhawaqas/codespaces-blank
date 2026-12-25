@@ -19,6 +19,7 @@ import { getOrgCollections, toObjectId } from "../orgs.js";
 import { assertWebhookUrl, post } from "../support/webhooks.js";
 import { hmacHex } from "../support/common.js";
 import { encryptIntegrationSecret, decryptIntegrationSecret, isIntegrationCryptoConfigured } from "../integrationCrypto.js";
+import { finishLater } from "../finishLater.js";
 
 export const EVENT_NAMES = [
   "s3:ObjectCreated:Put",
@@ -147,7 +148,7 @@ export async function redeliverNotification({ orgId, deliveryId }) {
 export async function emitObjectEvent({ orgId, bucket, key, eventName, eventKey, size = null, etag = null, versionId = null, actorEmail = null }) {
   // Organization-level webhook registry (Competitive Expansion SOW X): the same event, in the registry's vocabulary, without content.
   { const t = /ObjectCreated/.test(eventName) ? (versionId && versionId !== "null" ? "file.updated" : "file.uploaded") : /LifecycleExpiration/.test(eventName) ? "file.lifecycle_expired" : /ObjectRemoved/.test(eventName) ? "file.deleted" : null;
-    if (t) import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: t, eventId: `${eventName}:${eventKey}`, data: { bucket, key, size, etag, versionId, actor: actorEmail } })).catch(() => {}); }
+    if (t) finishLater(import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: t, eventId: `${eventName}:${eventKey}`, data: { bucket, key, size, etag, versionId, actor: actorEmail } })).catch(() => {})); }
   try {
     const { configs, deliveries } = await collections();
     const subs = await configs.find({ orgId: toObjectId(orgId), bucket, active: true }).toArray();

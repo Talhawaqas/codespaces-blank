@@ -25,6 +25,7 @@ import { getOrgCollections, canAccessDepartment, canManageOrg, toObjectId } from
 import { logOrgActivity, listOrgActivityForRecord } from "./org-activity-log.js";
 import { classifyRisk as classifyAiActionRisk } from "./ai-action-requests.js";
 import { createNotification } from "./notifications.js";
+import { finishLater } from "./finishLater.js";
 
 // Same "notify owners/admins, wrap in try/catch, never break the real
 // mutation" discipline as ai-action-requests.js's own
@@ -267,8 +268,8 @@ export async function createBusinessEvent({ orgId, subjectType, subjectId, membe
   // AI Business Operations Manager SOW: an Evidence Graph event can start a workflow. Fire-and-forget (a workflow
   // problem must never break the evidence write) and never for a workflow's own execution records (no feedback loop).
   if (subjectType !== "WORKFLOW_EXECUTION") {
-    import("./workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "evidence_event", key: subjectType, eventId: insertedId, payload: { subjectType, subjectId: String(subjectId), riskLevel: doc.riskLevel } }))
-      .catch((err) => console.error("workflow evidence trigger failed (non-fatal):", err.message));
+    finishLater(import("./workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "evidence_event", key: subjectType, eventId: insertedId, payload: { subjectType, subjectId: String(subjectId), riskLevel: doc.riskLevel } }))
+      .catch((err) => console.error("workflow evidence trigger failed (non-fatal):", err.message)));
   }
 
   return { event };

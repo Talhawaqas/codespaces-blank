@@ -19,6 +19,7 @@ import { createHash } from "node:crypto";
 import { gwCols, GatewayError, canManageGateways, statusOf, relativePath } from "./gateway.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { ObjectId } from "mongodb";
+import { finishLater } from "../finishLater.js";
 
 const fail = (status, message, extra) => { throw new GatewayError(status, message, extra); };
 const nowIso = () => new Date().toISOString();
@@ -61,7 +62,7 @@ export async function recordAcl({ gateway, folderId, entries, principals = [], s
     const before = new Set(prev.entries.map((e) => `${lc(e.principal)}|${e.type}|${[...e.rights].sort().join(",")}`)); const after = new Set(list.map((e) => `${lc(e.principal)}|${e.type}|${[...e.rights].sort().join(",")}`));
     const added = [...after].filter((x) => !before.has(x)).length, removed = [...before].filter((x) => !after.has(x)).length;
     await c.aclEvents.insertOne({ orgId: gateway.orgId, gatewayId: gateway._id, folderId: String(folderId), at: nowIso(), kind: "ACL_CHANGED", added, removed });
-    logOrgActivity({ orgId: gateway.orgId, recordType: "GATEWAY", recordId: gateway._id, actorEmail: "gateway:" + String(gateway._id), action: "PERMISSIONS_CHANGED", previousState: null, newState: null, metadata: { folderId: String(folderId), added, removed } }).catch(() => {});
+    finishLater(logOrgActivity({ orgId: gateway.orgId, recordType: "GATEWAY", recordId: gateway._id, actorEmail: "gateway:" + String(gateway._id), action: "PERMISSIONS_CHANGED", previousState: null, newState: null, metadata: { folderId: String(folderId), added, removed } }).catch(() => {}));
   }
   const { orgMembers } = await import("../orgs.js").then((m) => m.getOrgCollections());
   let auto = 0;
@@ -120,7 +121,7 @@ export async function browseFolder({ orgId, folderId, email, prefix = "", limit 
   const { c, k } = await locateFolder({ orgId, folderId }); const q = { orgId: toObjectId(orgId), connectorId: k._id, folderId: String(folderId) };
   const pre = prefix ? relativePath(prefix) : null; if (prefix && !pre) fail(400, "prefix is not valid."); if (pre) q.path = { $regex: `^${pre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|$)` };
   const rows = await c.inventory.find(q).sort({ path: 1 }).limit(Math.min(Number(limit) || 200, 500)).toArray();
-  logOrgActivity({ orgId, recordType: "GATEWAY", recordId: k._id, actorEmail: email, action: "FOLDER_BROWSED", previousState: null, newState: null, metadata: { folderId: String(folderId), count: rows.length } }).catch(() => {});
+  finishLater(logOrgActivity({ orgId, recordType: "GATEWAY", recordId: k._id, actorEmail: email, action: "FOLDER_BROWSED", previousState: null, newState: null, metadata: { folderId: String(folderId), count: rows.length } }).catch(() => {}));
   return { effective: { read: eff.read, write: eff.write, delete: eff.delete }, traceability: "Access made through Inaya is recorded here. Access made directly on the customer's network is not visible to Inaya.", items: rows.map((r) => ({ path: r.path, name: r.name, size: r.size, mtime: r.mtime, isDir: r.isDir, classification: r.classification })) };
 }
 /** Folders the person may read, across active gateways. Others are simply absent. */

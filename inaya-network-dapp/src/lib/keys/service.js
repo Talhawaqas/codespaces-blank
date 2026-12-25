@@ -15,6 +15,7 @@ import { getOrgCollections, toObjectId } from "../orgs.js";
 import { canManageOrg } from "../orgGates.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { KeyError, PROVIDER_IDS, getProvider, contextFor, environmentName, localKeys } from "./providers.js";
+import { finishLater } from "../finishLater.js";
 
 const nowIso = () => new Date().toISOString();
 export const PURPOSE = "s3-owner-passphrase";
@@ -22,7 +23,7 @@ const cache = new Map(); const ttlMs = () => Math.max(0, Number(process.env.CMK_
 export const clearCache = (orgId = null) => { if (orgId) cache.delete(String(orgId)); else cache.clear(); };
 
 async function cols() { const { db } = await getOrgCollections(); const config = db.collection("org_key_config"), audit = db.collection("org_key_audit"); if (!cols.done) { await Promise.all([config.createIndex({ orgId: 1 }, { unique: true }), audit.createIndex({ orgId: 1, at: -1 })]); cols.done = true; } return { db, config, audit }; }
-const record = async (orgId, op, { ok, code = null, keyRef = null, keyVersion = null, actor = null }) => { try { if (/^(wrap|unwrap)$/.test(op)) import("../metrics/metrics.js").then((m) => m.metric("keys.operation", { orgId, label: `${op}_${ok ? "ok" : "failed"}` })).catch(() => {}); const { audit } = await cols(); await audit.insertOne({ orgId: toObjectId(orgId), op, ok, code, keyRef, keyVersion, purpose: PURPOSE, environment: environmentName(), actor, at: nowIso() }); } catch { /* telemetry never blocks */ } };
+const record = async (orgId, op, { ok, code = null, keyRef = null, keyVersion = null, actor = null }) => { try { if (/^(wrap|unwrap)$/.test(op)) finishLater(import("../metrics/metrics.js").then((m) => m.metric("keys.operation", { orgId, label: `${op}_${ok ? "ok" : "failed"}` })).catch(() => {})); const { audit } = await cols(); await audit.insertOne({ orgId: toObjectId(orgId), op, ok, code, keyRef, keyVersion, purpose: PURPOSE, environment: environmentName(), actor, at: nowIso() }); } catch { /* telemetry never blocks */ } };
 const ownerOnly = (m) => { if (!canManageOrg(m) || !["owner"].includes(m?.role)) throw new KeyError("FORBIDDEN", "Only the organization owner can change key management.", 403); };
 
 export async function getConfig(orgId) { const { config } = await cols(); const c = await config.findOne({ orgId: toObjectId(orgId) }); return c || { provider: "platform", state: "active", version: 0, keyRef: "platform", history: [] }; }

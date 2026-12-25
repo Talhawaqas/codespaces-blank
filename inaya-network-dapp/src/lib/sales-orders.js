@@ -30,6 +30,7 @@ import { isSupportedCurrency } from "./currency.js";
 import { normalizeLotNumber, normalizeExpiryDate } from "./inventory-lots.js";
 import { validateInvoiceLines, computeInvoiceTotals } from "./documentAutomation/invoiceTerms.js";
 import { getDocumentSettings } from "./documentAutomation/settings.js";
+import { finishLater } from "./finishLater.js";
 
 export const SALES_ORDER_STATES = ["QUOTE", "DRAFT", "CONFIRMED", "BACKORDERED", "FULFILLED", "INVOICED", "CANCELLED", "RETURNED"];
 export const ORDER_STAGES = ["RESERVED", "PICKING", "PACKED", "READY_FOR_PICKUP", "DISPATCHED", "COLLECTED", "DELIVERED"];
@@ -296,7 +297,7 @@ export async function transitionSalesOrder({ orgId, orderId, action, membership,
   }
   const updated = await salesOrders.findOne({ _id: order._id });
   // Online / Shopify / WooCommerce orders: tell the customer and sync the status back to the channel (never blocks the caller)
-  if (updated?.channel && ["ONLINE", "SHOPIFY", "WOOCOMMERCE"].includes(updated.channel) && actorEmail !== "online-store@system") import("./online/orders.js").then((m) => m.afterTransition({ orgId, order: updated, action })).catch(() => {});
+  if (updated?.channel && ["ONLINE", "SHOPIFY", "WOOCOMMERCE"].includes(updated.channel) && actorEmail !== "online-store@system") finishLater(import("./online/orders.js").then((m) => m.afterTransition({ orgId, order: updated, action })).catch(() => {}));
   return { order: serializeSalesOrder(updated) };
 }
 

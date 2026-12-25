@@ -19,6 +19,7 @@ import { listPayments } from "../../../../../lib/online/payments.js";
 import { commerceAccess } from "../../../../../lib/commerce/store.js";
 import { transitionSalesOrder } from "../../../../../lib/sales-orders.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { finishLater } from "../../../../../lib/finishLater.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -87,7 +88,7 @@ export async function POST(req, { params }) {
       const r = await transitionSalesOrder({ orgId, orderId: seg[1], action: "payment", membership: c.membership, actorEmail: c.actorEmail, input: { method: o.onlinePayment.method === "COD" ? "CASH" : "BANK_TRANSFER", amount: due / 100, reference: ref } });
       if (r.error) return out(r);
       await salesOrders.updateOne({ _id: o._id }, { $set: { "onlinePayment.state": "PAID", "onlinePayment.paidAt": new Date().toISOString(), "onlinePayment.confirmedBy": c.actorEmail } });
-      const { notifyCustomer } = await import("../../../../../lib/online/orders.js"); notifyCustomer({ orgId, orderId: seg[1], event: "paid" }).catch(() => {});
+      const { notifyCustomer } = await import("../../../../../lib/online/orders.js"); finishLater(notifyCustomer({ orgId, orderId: seg[1], event: "paid" }).catch(() => {}));
       return json({ ok: true });
     }
     if (path === "channels") return out(await CH.connectChannel({ ...b, input: body }));

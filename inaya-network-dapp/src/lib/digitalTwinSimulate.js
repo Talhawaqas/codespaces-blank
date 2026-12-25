@@ -26,6 +26,7 @@ import { canonicalizeForExport } from "./evidenceExporter.js";
 import { createHash } from "node:crypto";
 import { NAS_SCENARIO_HANDLERS, NAS_SCENARIO_TYPES } from "./nas/twin.js";
 import { BOOKKEEPER_TWIN_HANDLERS, BOOKKEEPER_SCENARIOS } from "./bookkeeper/twin.js";
+import { finishLater } from "./finishLater.js";
 
 // Sovereign NAS SOW Workstream W adds the NAS_* scenarios (nas/twin.js) to this same table.
 export const SCENARIO_TYPES = ["SUPPLIER_UNAVAILABLE", "EMPLOYEE_ACCESS_REMOVED", "PROJECT_DELAYED", "WAREHOUSE_UNAVAILABLE", "STORAGE_RESOURCE_UNAVAILABLE", "BACKUP_POLICY_DISABLED", ...NAS_SCENARIO_TYPES, ...BOOKKEEPER_SCENARIOS];
@@ -272,8 +273,8 @@ export async function simulateDigitalTwinScenario({ orgId, scenarioType, entityI
 
   // AI Business Operations Manager SOW: a completed simulation can start a workflow (never one started by a workflow itself).
   if (params?.source !== "workflow") {
-    import("./workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "twin_complete", key: scenarioType, eventId: event.eventId, payload: { scenarioType, simulationId: event.eventId, resultStatus: result.resultStatus, integrityHash } }))
-      .catch((err) => console.error("workflow twin trigger failed (non-fatal):", err.message));
+    finishLater(import("./workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "twin_complete", key: scenarioType, eventId: event.eventId, payload: { scenarioType, simulationId: event.eventId, resultStatus: result.resultStatus, integrityHash } }))
+      .catch((err) => console.error("workflow twin trigger failed (non-fatal):", err.message)));
   }
 
   return { simulation: { ...result, simulationId: event.eventId, ...provenance, integrityHash, runAt: event.timestamp, runByEmail: actorEmail } };

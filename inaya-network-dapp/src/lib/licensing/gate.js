@@ -15,6 +15,7 @@
 
 import { effectiveState } from "./state.js";
 import { enforcementEnabled, BILLING_TZ_OFFSET_MINUTES } from "./config.js";
+import { finishLater } from "../finishLater.js";
 
 const CACHE_MS = 15 * 1000;
 const cache = new Map(); // orgId -> { at, lic }
@@ -137,6 +138,6 @@ export async function companyMayOperate(orgId, now = new Date()) {
 let denied = 0;
 function noteDenied(orgId, state) {
   denied += 1;
-  import("../metrics/metrics.js").then((m) => m.metric?.("license.entitlement_denied", { orgId: String(orgId), label: state })).catch(() => {});
+  finishLater(import("../metrics/metrics.js").then((m) => m.metric?.("license.entitlement_denied", { orgId: String(orgId), label: state })).catch(() => {}));
 }
 export const deniedCount = () => denied;

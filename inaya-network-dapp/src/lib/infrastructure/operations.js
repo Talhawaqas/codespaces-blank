@@ -17,6 +17,7 @@ import { getOrgCollections } from "../orgs.js";
 import { InfrastructureError, verifyNodeAuth, getCluster, scheduleNode } from "./nodes.js";
 import { appendAuditEntry } from "../auditChain.js";
 import { notifyEvent } from "../notify/router.js";
+import { finishLater } from "../finishLater.js";
 
 const OPERATION_STATUSES = ["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"];
 
@@ -364,7 +365,7 @@ export async function completeOperation({ signedToken, operationId, status, resu
   await operations.updateOne({ orgId, operationId }, { $set: { status, result: result || null, error: error || null, completedAt: new Date() } });
   await appendAuditEntry({ orgId, recordType: "INFRA_OPERATION", recordId: operationId, actorEmail: null, action: `${op.type}_${status}`, previousState: { status: "RUNNING" }, newState: { status }, metadata: { error: error || null } }).catch(() => {});
   if (status === "FAILED") {
-    notifyEvent({ orgId, event: "infra.operation_failed", audience: "admins", title: "Infrastructure operation failed", body: `${op.type} failed on node ${op.nodeId}: ${error || "unknown error"}`, link: null, sourceId: operationId, dedupeKey: `infra-op-failed-${operationId}` }).catch(() => {});
+    finishLater(notifyEvent({ orgId, event: "infra.operation_failed", audience: "admins", title: "Infrastructure operation failed", body: `${op.type} failed on node ${op.nodeId}: ${error || "unknown error"}`, link: null, sourceId: operationId, dedupeKey: `infra-op-failed-${operationId}` }).catch(() => {}));
   }
 
   // Reflect the outcome onto the resource's observed state (SOW §78:

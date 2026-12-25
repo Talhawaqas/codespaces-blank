@@ -13,6 +13,7 @@ import { engagementCollections, ensureEngagementIndexes, engagementAccess } from
 import { openSafe } from "./crypto.js";
 import { getCalendarSettings, manageUrlFor, publicAppointment } from "./appointments.js";
 import * as MSG from "./messages.js";
+import { finishLater } from "../finishLater.js";
 
 export async function processDueReminders({ now = new Date(), limit = 100, sms = null } = {}) {
   await ensureEngagementIndexes();
@@ -64,7 +65,7 @@ export async function processDueReminders({ now = new Date(), limit = 100, sms =
           });
           stats.prompts++;
         }
-        import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: orgKey, type: "event", key: r.channel === "staff_prompt" ? "appointment.ended" : "appointment.reminder_sent", eventId: `appt-rem:${a._id}:${r.id}:${a.sequence || 0}`, payload: { appointment: publicAppointment(a), channel: r.channel } })).catch(() => {});
+        finishLater(import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId: orgKey, type: "event", key: r.channel === "staff_prompt" ? "appointment.ended" : "appointment.reminder_sent", eventId: `appt-rem:${a._id}:${r.id}:${a.sequence || 0}`, payload: { appointment: publicAppointment(a), channel: r.channel } })).catch(() => {}));
       } catch (e) {
         stats.failed++;
         await setResult(String(e?.message || e).slice(0, 300));

@@ -11,6 +11,7 @@ import { checkRateLimit } from "../rateLimit.js";
 import { fail, nowIso, normEmail, isEmail } from "./common.js";
 import { audit } from "./record.js";
 import { getSettings } from "./settings.js";
+import { finishLater } from "../finishLater.js";
 
 export const API_SCOPES = ["tickets:read", "tickets:write", "attachments:write", "knowledge:read", "invoices:read", "ideas:write", "ai:chat", "events:read", "queues:read", "customers:read"];
 
@@ -63,6 +64,6 @@ export async function requireSupportApiKey(req, scope) {
   const settings = await getSettings(key.orgId);
   try { await checkRateLimit({ action: "support-api", key: String(key._id), max: settings.rate.apiPerMinute, windowMs: 60000 }); }
   catch { return fail("Rate limit exceeded. Slow down and retry shortly.", 429, { reasonCode: "RATE_LIMITED" }); }
-  apiKeys.updateOne({ _id: key._id }, { $set: { lastUsedAt: nowIso() } }).catch(() => {});
+  finishLater(apiKeys.updateOne({ _id: key._id }, { $set: { lastUsedAt: nowIso() } }).catch(() => {}));
   return { ctx: { orgId: String(key.orgId), settings, scopes: key.scopes, customerEmail: key.customerEmail || null, keyId: String(key._id), actor: { type: "api", email: key.customerEmail || `api:${key.prefix}` } } };
 }

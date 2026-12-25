@@ -19,6 +19,7 @@ import { toObjectId, getOrgCollections } from "../orgs.js";
 import { zip } from "../bookkeeper/exportFormats.js";
 import { EXPORT_ARTIFACT_TTL_DAYS, EXPORT_FILE_BYTES_CAP, EXPORT_REQUESTS_PER_DAY } from "./config.js";
 import { licenseCollections } from "./service.js";
+import { finishLater } from "../finishLater.js";
 
 export class ExportError extends Error { constructor(status, message, code = "EXPORT_ERROR") { super(message); this.status = status; this.code = code; } }
 const DAY = 86400000;
@@ -113,15 +114,15 @@ export async function processExportJob(jobId, { now = new Date() } = {}) {
     const expiresAt = new Date(now.getTime() + EXPORT_ARTIFACT_TTL_DAYS * DAY).toISOString();
     await ledger.updateOne({ _id: job._id }, { $set: { exportStatus: "ready", completedAt: nowIso(), expiresAt, filename: built.filename, bytes: built.buffer.length, records: built.records, filesIncluded: built.filesIncluded, filesNotIncluded: built.filesNotIncluded, artifact: stored.storage } });
     await audit(ledger, job.orgId, "data_export_completed", "system", { exportId: String(job._id), bytes: built.buffer.length });
-    import("../metrics/metrics.js").then((m) => m.metric?.("license.export_job", { orgId: String(job.orgId), label: "ready" })).catch(() => {});
+    finishLater(import("../metrics/metrics.js").then((m) => m.metric?.("license.export_job", { orgId: String(job.orgId), label: "ready" })).catch(() => {}));
     const { sendEmail } = await import("../email.js");
-    sendEmail({ to: job.requestedBy, subject: "Your company data export is ready", text: `Your company data export is ready to download from Billing in Business OS until ${expiresAt.slice(0, 10)}.\n\nhttps://www.inayanetwork.com/business?view=billing\n\nInaya Network` }).catch(() => {});
+    finishLater(sendEmail({ to: job.requestedBy, subject: "Your company data export is ready", text: `Your company data export is ready to download from Billing in Business OS until ${expiresAt.slice(0, 10)}.\n\nhttps://www.inayanetwork.com/business?view=billing\n\nInaya Network` }).catch(() => {}));
     return { ready: true };
   } catch (e) {
     const safe = /not configured|off during test runs/i.test(e.message) ? "File storage for exports is not available right now. Please try again later or contact support." : "The export could not be built. Please try again.";
     await ledger.updateOne({ _id: job._id }, { $set: { exportStatus: "failed", completedAt: nowIso(), errorCode: e.code || "BUILD_FAILED", errorMessageSafe: safe } });
     await audit(ledger, job.orgId, "data_export_failed", "system", { exportId: String(job._id), code: e.code || "BUILD_FAILED" });
-    import("../metrics/metrics.js").then((m) => m.metric?.("license.export_job", { orgId: String(job.orgId), label: "failed" })).catch(() => {});
+    finishLater(import("../metrics/metrics.js").then((m) => m.metric?.("license.export_job", { orgId: String(job.orgId), label: "failed" })).catch(() => {}));
     console.error("company export failed:", String(e.message || e).slice(0, 200));
     return { ready: false };
   }

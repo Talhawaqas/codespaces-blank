@@ -27,6 +27,7 @@ import { formatDeadline } from "../../../../../lib/licensing/dates.js";
 import { rowView } from "../../../../../lib/licensing/admin.js";
 import { COMMERCE_PRICING, orderBlockAllowance, checkOrderBlockChange, orderMonthKey } from "../../../../../lib/commercePricing.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { finishLater } from "../../../../../lib/finishLater.js";
 
 export const dynamic = "force-dynamic";
 const ADDONS = { FEATURE_COMMERCE: "Inaya Commerce (Point of Sale, orders, reports)", FEATURE_MANAGE_ORDERS: "Manage Orders (work and repair orders, technicians, cheques)", FEATURE_INAYA_CONNECT: "Inaya Connect (WhatsApp Business inbox, assistants, document intake)" };
@@ -127,11 +128,11 @@ export async function POST(req, { params }) {
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     if (err instanceof L.LicenseError || err?.status) {
-      if (err.code === "DUPLICATE_REFERENCE") import("../../../../../lib/metrics/metrics.js").then((m) => m.metric?.("license.payment", { orgId, label: "duplicate_prevented" })).catch(() => {});
+      if (err.code === "DUPLICATE_REFERENCE") finishLater(import("../../../../../lib/metrics/metrics.js").then((m) => m.metric?.("license.payment", { orgId, label: "duplicate_prevented" })).catch(() => {}));
       return NextResponse.json({ error: err.message, code: err.code }, { status: err.status || 400 });
     }
     console.error("admin/licenses POST failed:", err?.message);
-    import("../../../../../lib/metrics/metrics.js").then((m) => m.metric?.("license.payment", { orgId, label: "action_failed" })).catch(() => {});
+    finishLater(import("../../../../../lib/metrics/metrics.js").then((m) => m.metric?.("license.payment", { orgId, label: "action_failed" })).catch(() => {}));
     return NextResponse.json({ error: "The change could not be saved. Nothing was changed." }, { status: 500 });
   }
 }

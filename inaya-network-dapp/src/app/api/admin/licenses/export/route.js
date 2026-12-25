@@ -6,6 +6,7 @@ import { isAdminAuthenticated } from "../../../../../lib/admin-auth";
 import { buildLicenseWorkbook, filtersFrom } from "../../../../../lib/licensing/admin.js";
 import { licenseCollections } from "../../../../../lib/licensing/service.js";
 import { adminActorName } from "../../../../../lib/licensing/config.js";
+import { finishLater } from "../../../../../lib/finishLater.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -20,7 +21,7 @@ export async function GET(req) {
     return new Response(buffer, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("admin/licenses/export failed:", err?.message);
-    import("../../../../../lib/metrics/metrics.js").then((m) => m.metric?.("license.payment", { label: "report_failed" })).catch(() => {});
+    finishLater(import("../../../../../lib/metrics/metrics.js").then((m) => m.metric?.("license.payment", { label: "report_failed" })).catch(() => {}));
     return NextResponse.json({ error: "Could not build the workbook." }, { status: 500 });
   }
 }

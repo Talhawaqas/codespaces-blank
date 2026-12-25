@@ -20,6 +20,7 @@ import { hasAdminRole, canManageOrg } from "../orgGates.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { PROVIDERS, getProvider } from "../pinningProviders/index.js";
 import { sha256Hex } from "../pinningProviders/hash.js";
+import { finishLater } from "../finishLater.js";
 
 export class HaError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const fail = (status, message) => { throw new HaError(status, message); };
@@ -99,7 +100,7 @@ export async function runRecoveryTest({ orgId, membership, actorEmail, secondary
   await tests.insertOne(doc);
   await logOrgActivity({ orgId, recordType: "HA_RECOVERY_TEST", recordId: doc._id, actorEmail, action: result === "PASS" ? "PASSED" : result === "FAIL" ? "FAILED" : "NO_DATA", previousState: null, newState: null, metadata: { secondary, sampled: chosen.length, verified, failures: failures.length, measuredSeconds, rpoMinutes } }).catch(() => {});
   if (result === "FAIL") await import("../notify/router.js").then((r) => r.notifyEvent({ orgId, event: "resilience.failed", audience: "admins", title: "A recovery test against a secondary site failed", body: `${failures.length} of ${chosen.length} sampled files could not be read back from ${secondary}.`, link: "/business?view=settings", sourceId: String(doc._id), dedupeKey: `ha-test:${doc._id}` })).catch(() => {});
-  import("../webhooks/registry.js").then((w) => w.emitWebhookEvent({ orgId, type: "resilience.event", eventId: `ha:${doc._id}`, data: { kind: "ha_recovery_test", secondary, result, sampled: chosen.length, verified } })).catch(() => {});
+  finishLater(import("../webhooks/registry.js").then((w) => w.emitWebhookEvent({ orgId, type: "resilience.event", eventId: `ha:${doc._id}`, data: { kind: "ha_recovery_test", secondary, result, sampled: chosen.length, verified } })).catch(() => {}));
   return testView(doc);
 }
 
