@@ -6,7 +6,7 @@ name: Hard tests (storage server, outside services)
 on:
   push:
     branches: [main-8783hm]
-    paths: [".github/workflows/hard-tests.yml", "scripts/hard-tests/**", "inaya-network-dapp/test/_standins.mjs", "inaya-network-dapp/test/nas*.mjs", "inaya-network-dapp/test/inaya-code.test.mjs", "inaya-network-dapp/src/lib/nas/**"]
+    paths: [".github/workflows/hard-tests.yml", "scripts/hard-tests/**", "inaya-network-dapp/test/_standins.mjs", "inaya-network-dapp/test/nas*.mjs", "inaya-network-dapp/test/inaya-code.test.mjs", "inaya-network-dapp/src/lib/s3-compat/**", "inaya-network-dapp/src/app/api/s3/**", "inaya-network-dapp/src/app/api/azure/**", "inaya-network-dapp/src/lib/nas/**"]
   workflow_dispatch:
   schedule:
     - cron: "37 3 * * 0"   # weekly, Sunday morning

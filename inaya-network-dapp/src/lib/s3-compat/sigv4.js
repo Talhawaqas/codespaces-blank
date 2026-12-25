@@ -34,6 +34,7 @@
 // presigned variant uses the same code path but is UNVERIFIED against a real
 // Google client (gsutil signurl needs a service-account key, not HMAC keys).
 
+import { isChunked, openChunked } from "./chunked.js";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 const SERVICE = "s3";
@@ -194,7 +195,7 @@ export function verifySigV4PresignedRequest({ method, url, headers, secretAccess
  *  strings differ. `bodyBuffer` must be the raw, unparsed request body
  *  (Buffer) -- S3/GCS PUT bodies are arbitrary binary, so this must run
  *  before any JSON/text parsing. Returns { ok: true, accessKeyId } or
- *  { ok: false, reason }. */
+ *  { ok: false, reason }; an "aws-chunked" upload also gets `body`, the file without its wrapping. */
 export function verifySigV4Request({ method, url, headers, bodyBuffer, secretAccessKey, now = Date.now() }) {
   const authHeader = headers.get("authorization");
   const parsed = parseAuthorizationHeader(authHeader);
@@ -214,8 +215,9 @@ export function verifySigV4Request({ method, url, headers, bodyBuffer, secretAcc
   }
 
   const payloadHashHeader = headers.get(scheme.contentSha256Header);
-  const payloadHash = payloadHashHeader === "UNSIGNED-PAYLOAD" ? "UNSIGNED-PAYLOAD" : sha256Hex(bodyBuffer || Buffer.alloc(0));
-  if (payloadHashHeader && payloadHashHeader !== "UNSIGNED-PAYLOAD" && payloadHashHeader !== payloadHash) {
+  const chunked = isChunked(payloadHashHeader); // the header names the wrapping; the pieces are checked below, once the request itself is proven
+  const payloadHash = payloadHashHeader === "UNSIGNED-PAYLOAD" || chunked ? payloadHashHeader : sha256Hex(bodyBuffer || Buffer.alloc(0));
+  if (payloadHashHeader && payloadHashHeader !== payloadHash) {
     return { ok: false, reason: `${scheme.contentSha256Header} does not match the actual request body.` };
   }
 
@@ -239,5 +241,9 @@ export function verifySigV4Request({ method, url, headers, bodyBuffer, secretAcc
   const signaturesMatch = provided.length === expected.length && timingSafeEqual(provided, expected);
 
   if (!signaturesMatch) return { ok: false, reason: "SignatureDoesNotMatch" };
+  if (chunked) {
+    const opened = openChunked({ raw: bodyBuffer || Buffer.alloc(0), headers, contentSha256: payloadHashHeader, seed: parsed.signature, scope: `${requestDate}\n${credentialScope}`, sign: (text) => createHmac("sha256", signingKey).update(text, "utf8").digest("hex") });
+    return opened.body ? { ok: true, accessKeyId: parsed.accessKeyId, body: opened.body } : { ok: false, reason: opened.reason };
+  }
   return { ok: true, accessKeyId: parsed.accessKeyId };
 }
