@@ -14,7 +14,7 @@ A "Continue with Microsoft" button beside Google on the Business OS sign-in page
 1. Open entra.microsoft.com and sign in with a Microsoft account that has a directory.
 2. Entra ID, App registrations, New registration. Name: Inaya Network.
 3. Supported account types: Any Entra ID Tenant + Personal Microsoft accounts.
-4. Redirect URI: Web, `https://www.inayanetwork.com/api/orgs/login/microsoft/callback`. Register.
+4. Redirect URI: Web, `https://www.inayanetwork.com/api/orgs/login/microsoft/callback`. Register. Then add `https://inayanetwork.com/api/orgs/login/microsoft/callback` too (Authentication, Add URI): the site sends the address in `NEXT_PUBLIC_APP_URL`, which has no www.
 5. Copy the Application (client) ID.
 6. App registrations, Inaya Network, Certificates & secrets (not under Enterprise applications), New client secret, 24 months. Copy the value at once. Note the end date: sign-in with Microsoft stops when it ends.
 7. Put both in Vercel and release.
