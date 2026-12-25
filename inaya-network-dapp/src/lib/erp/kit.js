@@ -142,7 +142,7 @@ async function checkRefs(ctx, refs) {
 /** Readable names for every link in these records: { "<id>": "Name" }. */
 export async function namesOf(ctx, type, docs) {
   const want = {}; const walk = (fields, v) => { for (const f of fields) { const x = v?.[f.k]; if (!x) continue; if (f.t === "ref") (want[f.to] ||= new Set()).add(String(x)); else if (f.t === "refs") for (const y of x) (want[f.to] ||= new Set()).add(String(y)); else if (f.t === "lines") for (const row of x) walk(f.of, row); } };
-  for (const d of docs) { walk(TYPES[type].f, d.v); for (const [k, x] of Object.entries(d.s?.refs || {})) if (x) (want[k] ||= new Set()).add(String(x)); }
+  for (const d of docs) { walk(TYPES[type].f, d.v); if (d.s?.po) (want.purchaseOrder ||= new Set()).add(String(d.s.po)); for (const [k, x] of Object.entries(d.s?.refs || {})) if (x) (want[k] ||= new Set()).add(String(x)); }
   const out = {}; const c = await getOrgCollections(); const org = oid(ctx.orgId);
   await Promise.all(Object.entries(want).map(async ([kind, set]) => {
     if (kind === "member") return; if (kind === "account") { const a = await c.ledgerAccounts.find({ orgId: org, code: { $in: [...set] } }).toArray(); for (const x of a) out[x.code] = `${x.code} ${x.name}`; return; }
