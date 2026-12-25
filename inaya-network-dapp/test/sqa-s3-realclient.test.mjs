@@ -21,7 +21,7 @@ if (!process.env.INTEGRATION_ENCRYPTION_KEY) process.env.INTEGRATION_ENCRYPTION_
 const BASE = process.env.SQA_S3_BASE || "http://localhost:3000"; const ENDPOINT = `${BASE}/api/s3`;
 const md5 = (b) => createHash("md5").update(b).digest("hex");
 const hasAws = spawnSync("aws", ["--version"]).status === 0;
-let serverUp = false; try { const r = await fetch(`${ENDPOINT}`, { signal: AbortSignal.timeout(5000) }); serverUp = r.status > 0; } catch { serverUp = false; }
+let serverUp = false; try { const r = await fetch(`${ENDPOINT}`, { signal: AbortSignal.timeout(5000), headers: { connection: "close" } }); serverUp = r.status > 0; } catch { serverUp = false; }
 const skip = !hasAws ? "the aws CLI is not installed" : !serverUp ? `no Inaya server answered at ${BASE}` : false;
 
 const RUN = randomBytes(3).toString("hex"); let orgId; let env; const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sqa-s3-")); const bucket = `sqa-rc-${RUN}`;
@@ -63,7 +63,7 @@ test("021/019: a ranged GET passes the client's validation, a presigned URL work
   ok(aws(["s3api", "get-object", "--bucket", bucket, "--key", "range.bin", "--range", "bytes=1000-1999", out]), "ranged get");
   assert.equal(Buffer.compare(fs.readFileSync(out), body.subarray(1000, 2000)), 0, "exactly the requested bytes");
   const url = aws(["s3", "presign", `s3://${bucket}/range.bin`, "--expires-in", "120"]).stdout.trim();
-  const res = await fetch(url); assert.equal(res.status, 200); assert.equal(Buffer.compare(Buffer.from(await res.arrayBuffer()), body), 0, "a presigned URL downloads the object");
+  const res = await fetch(url, { headers: { connection: "close" } }); assert.equal(res.status, 200); assert.equal(Buffer.compare(Buffer.from(await res.arrayBuffer()), body), 0, "a presigned URL downloads the object");
   const put = await fetch(url, { method: "PUT", body: "x" }); assert.ok(put.status >= 400, "a GET link cannot be used to write");
   const bad = aws(["s3", "ls", `s3://${bucket}/`], { env: { AWS_SECRET_ACCESS_KEY: "wrong".repeat(8) } });
   assert.notEqual(bad.status, 0); assert.match(bad.stderr, /SignatureDoesNotMatch/);
