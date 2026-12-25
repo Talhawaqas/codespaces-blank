@@ -150,6 +150,7 @@ export async function buildOsContext(input) {
 export function getOsToolDeclarations(scope) {
   if (scope === "org") {
     return [
+      DOCS_TOOL_DECLARATION, // "what is Inaya Code", "what does the DevOps add-on cost": the company's own records can't answer these (25 Dec 2026)
       ATTENTION_TOOL_DECLARATION,
       ...withPrefix(BUSINESS_TOOL_DECLARATIONS, "business"),
       ...withPrefix(OPERATIONS_TOOL_DECLARATIONS, "ops"),
@@ -214,6 +215,7 @@ export async function runOsTool(name, args, ctx) {
 export function osSystemInstruction({ scope, orgName, role, isManager, personalization = "" }) {
   if (scope === "org") {
     return businessSystemInstruction({ orgName, role, isManager }) +
+      `\n\nYou ALSO have search_docs (no prefix): Inaya's own product documentation. Use it for any question about what an Inaya product, app, module, add-on or package is, what it costs, or how to do something in it (for example Inaya Code, ERX, storage, the desktop apps). Call it before you say that Inaya has no such feature or that you have no information. Answer from what it returns, in plain words, and keep it apart from this company's own data.` +
       `\n\nYou ALSO have get_attention_items (no prefix) — a single cross-module query for "what needs my attention today"/"what's pending for me" requests. It already merges AI action requests awaiting this person's approval, their overdue tasks, and documents pending review, each already filtered to what they're personally authorized to see — never call several list_* tools to try to build this yourself, and never add anything to its results that it didn't return.` +
       `\n\nYou ALSO have Security Layer tools (prefixed security_) for questions about threat status, security events, and how the Security Layer works — ground those answers only in what the tools return, exactly as strictly as your business tools, and never blend a documented policy claim with a live-data claim without saying which is which. If a question isn't covered by any available tool, say so rather than guessing.` +
       `\n\nYou ALSO have Health OS tools (prefixed health_) and Legal OS tools (prefixed legal_), for organizations running those verticals. ${healthSystemInstruction()}\n\n${legalSystemInstruction()}` +

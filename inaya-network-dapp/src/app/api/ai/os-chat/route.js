@@ -77,6 +77,8 @@ async function runGeminiLoop(ai, contents, systemInstruction, toolDeclarations, 
       config: {
         systemInstruction,
         tools: [{ functionDeclarations: toolDeclarations }],
+        // Last round: answer from what was found so far, no more lookups (it used to run out and give no answer at all)
+        ...(round === MAX_TOOL_ROUNDS - 1 ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
         maxOutputTokens: 800,
         thinkingConfig: { thinkingLevel: "low" },
       },
