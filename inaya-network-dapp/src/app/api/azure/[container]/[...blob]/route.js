@@ -6,6 +6,7 @@
 //   GET    .../blob                                      -> Get Blob (Range header aware)
 //   HEAD   .../blob                                       -> Get Blob Properties
 //   DELETE .../blob                                       -> Delete Blob
+import { sizeHeader } from "@/lib/contentLength";
 import { storedFileHeaders } from "../../../../../lib/s3-compat/safeContent.mjs";
 import { etagOf } from "../../../../../lib/s3-compat/etag.js";
 import { authenticateAzureRequest, AzureAuthError } from "../../../../../lib/s3-compat/azureAuthMiddleware.js";
@@ -101,7 +102,7 @@ export async function GET(req, { params }) {
           headers: {
             ...storedFileHeaders(doc.contentType),
             "Content-Range": `bytes ${start}-${end}/${total}`,
-            "Content-Length": String(slice.length),
+            ...sizeHeader(slice.length),
             "x-ms-blob-type": "BlockBlob",
             "x-ms-version": "2021-08-06",
             ETag: `"${etagOf(doc)}"`,
@@ -114,7 +115,7 @@ export async function GET(req, { params }) {
       status: 200,
       headers: {
         ...storedFileHeaders(doc.contentType),
-        "Content-Length": String(buffer.length),
+        ...sizeHeader(buffer.length),
         "x-ms-blob-type": "BlockBlob",
         "x-ms-version": "2021-08-06",
         "Last-Modified": new Date(doc.createdAt).toUTCString(),
@@ -141,7 +142,7 @@ export async function HEAD(req, { params }) {
       status: 200,
       headers: {
         ...storedFileHeaders(doc.contentType),
-        "Content-Length": String(doc.sizeBytes ?? doc.fileSizeBytes ?? 0),
+        ...sizeHeader(doc.sizeBytes ?? doc.fileSizeBytes ?? 0),
         "x-ms-blob-type": "BlockBlob",
         "x-ms-version": "2021-08-06",
         "Last-Modified": new Date(doc.createdAt).toUTCString(),
