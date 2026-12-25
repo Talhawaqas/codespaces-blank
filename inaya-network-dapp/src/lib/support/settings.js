@@ -37,6 +37,8 @@ export const DEFAULT_SETTINGS = {
   scan: { mode: "static" }, // "static": built-in inspection (+ any engine the platform has configured); "engine_required": refuse files when no antivirus engine answers
   sso: { enabled: false, issuer: "", clientId: "", label: "Company sign-in", allowedDomains: [], requireVerifiedEmail: true },
   customerTiers: ["STANDARD", "PRIORITY", "ENTERPRISE"],
+  // ERP completion SOW item 70: business customers order in the portal at their own prices. Off until the company turns it on.
+  shop: { enabled: false, departmentId: null, warehouseId: null, currency: "USD", priceListId: null, stock: "status", minimum: 0, note: "" },
 };
 
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -100,6 +102,12 @@ export async function updateSettings({ orgId, patch, actorEmail }) {
   for (const [k, v] of Object.entries(next.rate)) if (!Number.isFinite(v) || v < 1 || v > 100000) errors.push(`rate.${k} must be between 1 and 100000.`);
   if (!(next.attachments.maxBytes >= 1024 && next.attachments.maxBytes <= 25 * 1024 * 1024)) errors.push("attachments.maxBytes must be between 1 KB and 25 MB.");
   if (!["static", "engine_required"].includes(next.scan.mode)) errors.push("scan.mode must be static or engine_required.");
+  if (p.shop) {
+    const v = next.shop; const { departments, warehouses, orgs } = await (await import("../orgs.js")).getOrgCollections(); void orgs; const org = toObjectId(orgId); const found = async (col, id) => /^[0-9a-f]{24}$/i.test(String(id || "")) && !!(await col.findOne({ _id: toObjectId(id), orgId: org }, { projection: { _id: 1 } }));
+    if (typeof v.enabled !== "boolean") errors.push("shop.enabled must be true or false."); if (!["status", "number", "none"].includes(v.stock)) errors.push("shop.stock must be status, number or none."); if (!Number.isFinite(v.minimum) || v.minimum < 0 || v.minimum > 1e9) errors.push("The smallest order must be 0 or more."); if (typeof v.note !== "string" || v.note.length > 1000) errors.push("The note for customers is too long.");
+    if (!(await import("../currency.js")).isSupportedCurrency(String(v.currency))) errors.push("Choose a supported currency for orders."); if (v.enabled && !(await found(departments, v.departmentId))) errors.push("Choose the department that gets the orders."); if (v.enabled && !(await found(warehouses, v.warehouseId))) errors.push("Choose the branch the orders ship from.");
+    if (v.priceListId) { const { ccol, KINDS } = await import("../commerce/store.js"); const pl = /^[0-9a-f]{24}$/i.test(String(v.priceListId)) && await (await ccol()).findOne({ _id: toObjectId(v.priceListId), orgId: org, kind: KINDS.priceList }); if (!pl) errors.push("That price list wasn't found."); else if (pl.currency !== v.currency) errors.push(`That price list is in ${pl.currency}. Choose the same currency for orders.`); }
+  }
   if (p.visual) {
     const v = next.visual; const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
     if (typeof v.enabled !== "boolean" || typeof v.aiEnabled !== "boolean") errors.push("visual.enabled and visual.aiEnabled must be true or false.");

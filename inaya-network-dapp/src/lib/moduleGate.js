@@ -16,6 +16,10 @@ const MODULE_PATHS = [
   [/^\/api\/orgs\/(finance|financial)(\/|$)/, "finance"],
   [/^\/api\/orgs\/(inventory|stock|procurement)(\/|$)/, "inventory"],
   [/^\/api\/orgs\/(hr|workforce)(\/|$)/, "hr"],
+  // ERP completion SOW (Dec 2026). Privacy requests and name checks (/erp/privacy) are for every package.
+  [/^\/api\/orgs\/erp\/(finance|projects|reports)(\/|$)/, "finance"],
+  [/^\/api\/orgs\/erp\/(sourcing|logistics|make|quality|service|assets)(\/|$)/, "inventory"],
+  [/^\/api\/orgs\/erp\/people(\/|$)/, "hr"],
   // Industry editions (Financial OS is under "finance" above)
   [/^\/api\/orgs\/(health|legal|education|hospitality|government|private-capital|regulated|regulated-export-packages)(\/|$)/, "industry"],
 ];

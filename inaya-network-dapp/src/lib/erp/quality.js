@@ -22,10 +22,10 @@ H.ncr = {
 H.capa = {
   async check(ctx, v, prev) { if (prev?.status === "ACTION" && !v.rootCause) return fail("The real cause can't be empty any more."); return {}; },
   async created(ctx, doc) { await tell(ctx, { email: doc.v.ownerEmail, title: `Corrective action for you: ${doc.v.title}`, body: `Due ${doc.v.due}`, type: "erp_capa", id: doc._id, view: "qualitySafety", key: `erp:capa:${doc._id}` }); },
-  view: async (ctx, docs) => docs.map((d) => ({ actionsDone: `${d.v.actions.filter((a) => a.done).length} of ${d.v.actions.length}`, late: d.status !== "CLOSED" && d.v.due < today() })),
+  view: async (ctx, docs) => docs.map((d) => ({ actionsDone: `${d.v.steps.filter((a) => a.done).length} of ${d.v.steps.length}`, late: d.status !== "CLOSED" && d.v.due < today() })),
   a: {
-    act: async (ctx, doc) => (!doc.v.rootCause ? fail("Write the real cause first.", 409) : !doc.v.actions.length ? fail("Add at least one action first.", 409) : {}),
-    verify: async (ctx, doc) => { const left = doc.v.actions.filter((a) => !a.done).length; return left ? fail(`${left} action(s) aren't done yet.`, 409) : !doc.v.check ? fail("Write how you will prove that it worked.", 409) : {}; },
+    act: async (ctx, doc) => (!doc.v.rootCause ? fail("Write the real cause first.", 409) : !doc.v.steps.length ? fail("Add at least one action first.", 409) : {}),
+    verify: async (ctx, doc) => { const left = doc.v.steps.filter((a) => !a.done).length; return left ? fail(`${left} action(s) aren't done yet.`, 409) : !doc.v.check ? fail("Write how you will prove that it worked.", 409) : {}; },
     close: async (ctx, doc, i) => (doc.v.checkOn && doc.v.checkOn > today() ? fail(`The check is planned for ${doc.v.checkOn}. Close it after that day.`, 409, "TOO_EARLY") : { set: { "s.proof": i.proof, "s.closedAt": nowIso(), "s.closedBy": ctx.actorEmail }, note: i.proof }),
     notWorking: async () => ({ inc: { "s.rounds": 1 } }),
   },

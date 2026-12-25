@@ -63,7 +63,7 @@ export async function handlePortal({ method, path, query, body, req, org, ip }) 
   // ---------------------------------------------------------------- public
   if (a === "config" && G) {
     const user = await PA.getPortalUser({ req, orgId });
-    return { name: settings.portalName || "Support", welcomeText: settings.welcomeText, signup: settings.signup, sso: settings.sso?.enabled ? { enabled: true, label: settings.sso.label } : { enabled: false }, features: { kb: settings.kb.enabled, ideas: settings.ideas.enabled, votingEnabled: settings.ideas.votingEnabled, chat: settings.ai.chatEnabled, csat: settings.csat.enabled }, ticketTypes: settings.customerSelectableTypes, categories: settings.categories, maxAttachmentBytes: settings.attachments.maxBytes, incidents: (await listIncidents({ orgId, activeOnly: true, forCustomer: true })).incidents, signedIn: !!user, visual: (await import("./visual.js")).publicLimits(settings) };
+    return { name: settings.portalName || "Support", welcomeText: settings.welcomeText, signup: settings.signup, sso: settings.sso?.enabled ? { enabled: true, label: settings.sso.label } : { enabled: false }, features: { kb: settings.kb.enabled, ideas: settings.ideas.enabled, votingEnabled: settings.ideas.votingEnabled, chat: settings.ai.chatEnabled, shop: !!settings.shop?.enabled && (!user || !!user.contactId), csat: settings.csat.enabled }, ticketTypes: settings.customerSelectableTypes, categories: settings.categories, maxAttachmentBytes: settings.attachments.maxBytes, incidents: (await listIncidents({ orgId, activeOnly: true, forCustomer: true })).incidents, signedIn: !!user, visual: (await import("./visual.js")).publicLimits(settings) };
   }
   if (a === "auth" && b === "request" && P) return PA.requestLogin({ orgId, settings, email: body.email, ip, origin: null });
   if (a === "auth" && b === "verify" && P) {
@@ -120,6 +120,15 @@ export async function handlePortal({ method, path, query, body, req, org, ip }) 
   if (a === "invoices" && G) {
     if (!user.contactId) return { invoices: [], note: "Your account is not linked to a billing contact." };
     { const invoices = await C.invoicesForContact(orgId, user.contactId, 50); return { invoices, summary: C.summarizeInvoices(invoices) }; }
+  }
+
+  if (a === "shop") { // business customers order at their own prices (ERP SOW item 70)
+    const S = await import("./shop.js"); const off = S.shopOff({ settings, user }); if (off) return off;
+    if (b === "items" && G) return S.shopItems({ orgId, settings, user, q: query.q, category: query.category, page: query.page, ids: query.ids });
+    if (b === "orders" && !c && G) return S.shopOrders({ orgId, settings, user });
+    if (b === "orders" && !c && P) { const lim = await limited(`support:shop:${orgId}`, user, 60); if (lim) return lim; return S.placeOrder({ orgId, settings, user, body }); }
+    if (b === "orders" && c && !d && G) return S.shopOrder({ orgId, settings, user, id: c });
+    if (b === "orders" && c && ["accept", "cancel"].includes(d) && P) return S.changeOrder({ orgId, settings, user, id: c, action: d });
   }
 
   if (a === "ideas" && settings.ideas.enabled) {
