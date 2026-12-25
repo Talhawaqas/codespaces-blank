@@ -115,6 +115,7 @@ const CloudBackupSchedulerView = dynamic(() => import("../../components/business
 const ChatView = dynamic(() => import("../../components/business/chat/ChatView"), { ssr: false, loading: ScreenLoading });
 const MeetView = dynamic(() => import("../../components/business/meet/MeetView"), { ssr: false, loading: ScreenLoading });
 import OfflineBanner from "../../components/business/OfflineBanner";
+import WorkWaiting from "../../components/business/WorkWaiting";
 import StepUpPrompt, { fetchWithStepUp } from "../../components/StepUpPrompt";
 import { applyChatSignOutPolicy, searchLiveChat } from "../../components/business/chat/signOut";
 const SharesView = dynamic(() => import("../../components/business/shares/SharesView"), { ssr: false, loading: ScreenLoading });
@@ -1805,6 +1806,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   const restrictedContent = (
     <ErpNavContext.Provider value={erpNav}>
       <OfflineBanner />
+      <WorkWaiting orgId={orgId} />
       {activeView === "help" ? <HelpSupportView orgId={orgId} /> : <RestrictedWorkspace orgId={orgId} status={licenseStatus} orgName={membership.orgName} onHelp={() => navigate("help")} billing={canManage ? <BillingView orgId={orgId} canManage={canManage} /> : null} />}
     </ErpNavContext.Provider>
   );
@@ -1812,6 +1814,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   const pageContent = (
     <BrandContext.Provider value={brandEff}><ErpNavContext.Provider value={erpNav}><RecordSpotlight />
       <OfflineBanner />
+      <WorkWaiting orgId={orgId} />
       <StepUpPrompt />
       <LicenseBanner orgId={orgId} status={licenseStatus} onOpenBilling={() => navigate("billing")} />
       {membership.mfaDuty && <MfaDutyBanner from={membership.mfaDuty.from} onOpen={() => navigate("security")} />}

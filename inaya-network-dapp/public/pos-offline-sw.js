@@ -4,13 +4,16 @@
 // Registered ONLY with scope /business/pos-offline, so it controls that one page and nothing else on the site. It stores
 // that page's HTML (a static page: no personal data) and the script/style files it needs. Sales and prices are NOT kept
 // here: they stay encrypted in the till's own store (offlineStore.js). API requests are never cached.
-const CACHE = "inaya-pos-offline-v1";
-const PAGE = "/business/pos-offline";
+// The same worker keeps the "Work offline" page (/business/work-offline, ERP SOW item 69) when it is registered with ?page=work.
+const WORK = new URL(self.location.href).searchParams.get("page") === "work";
+const FAMILY = WORK ? "inaya-work-offline-" : "inaya-pos-offline-";
+const CACHE = `${FAMILY}v1`;
+const PAGE = WORK ? "/business/work-offline" : "/business/pos-offline";
 const MAX_FILES = 400;
 
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(warm()); });
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith("inaya-pos-offline-") && k !== CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith(FAMILY) && k !== CACHE) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener("message", (e) => { if (e.data === "warm") e.waitUntil(warm()); });
@@ -41,7 +44,7 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate" && url.pathname === PAGE) { // fresh when online, the stored copy when not
     e.respondWith((async () => {
       try { const r = await fetch(req); if (r.ok && !r.redirected) e.waitUntil(store(r.clone())); return r; }
-      catch { const hit = await (await caches.open(CACHE)).match(PAGE); return hit || new Response("This till has no offline copy yet. Open Point of Sale once while online.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }); }
+      catch { const hit = await (await caches.open(CACHE)).match(PAGE); return hit || new Response(WORK ? "This device has no offline copy yet. Open the workspace once while online." : "This till has no offline copy yet. Open Point of Sale once while online.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }); }
     })());
     return;
   }

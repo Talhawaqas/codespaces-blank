@@ -257,7 +257,7 @@ export async function act(ctx, type, id, action, input = {}, { system = false, o
   try {
     const h = H[type]?.a?.[action]; const out = h ? await h(ctx, { ...got, type }, v.v, input) : {}; if (out?.error) { await free(); return out; }
     const now = nowIso(); const to = out?.status || a.to || doc.status; const note = out?.note || v.v.reason || v.v.note || null;
-    await patch(ctx, type, id, { $set: { status: to, updatedAt: now, ...(out?.set || {}) }, $unset: { lock: "", lockAt: "", ...(out?.unset || {}) }, $inc: { rev: 1, ...(out?.inc || {}) }, $push: { log: { $each: [{ at: now, by: ctx.actorEmail || "system", what: a.label, act: action, ...(note ? { note: String(note).slice(0, 500) } : {}) }], $slice: -200 }, ...(opId ? { ops: { $each: [opId], $slice: -60 } } : {}), ...(out?.push || {}) } }, { lock });
+    await patch(ctx, type, id, { $set: { status: to, updatedAt: now, ...(out?.set || {}) }, $unset: { lock: "", lockAt: "", ...(out?.unset || {}) }, $inc: { rev: 1, ...(out?.inc || {}) }, $push: { log: { $each: [{ at: now, by: ctx.actorEmail || "system", what: a.label, act: action, ...(ctx.at && Date.parse(now) - Date.parse(ctx.at) > 60000 ? { doneAt: ctx.at } : {}), ...(note ? { note: String(note).slice(0, 500) } : {}) }], $slice: -200 }, ...(opId ? { ops: { $each: [opId], $slice: -60 } } : {}), ...(out?.push || {}) } }, { lock });
     await audit(ctx, type, id, `ERP_${action.toUpperCase()}`, doc.status, to, { number: doc.no, ...(out?.meta || {}) });
     if (out?.after) await out.after();
     if (system) return { ok: true, doc: await raw(ctx, type, id), ...(out?.give || {}) }; const back = await get(ctx, type, id); return { ...(back.error ? { ok: true } : back), ...(out?.give || {}) };

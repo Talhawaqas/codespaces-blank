@@ -41,6 +41,9 @@ async function getSecure(k) {
 }
 const withLock = (name, fn) => (typeof navigator !== "undefined" && navigator.locks?.request ? navigator.locks.request(name, fn) : fn());
 
+/** The same encrypted store for other offline work (lib/erp/workOffline.js). Keys there start with "w". */
+export const deviceStore = { put: putSecure, get: getSecure, del: rawDel, keys: rawKeys, lock: withLock };
+
 const packKey = (orgId, registerId) => `pack:${orgId}:${registerId}`;
 const qPrefix = (orgId) => `q:${orgId}:`;
 
