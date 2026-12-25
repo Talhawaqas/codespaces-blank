@@ -29,10 +29,17 @@ export class Manifest {
   constructor(path) {
     this.path = path;
     this.records = new Map(); // sourceKey -> record
+    // Byte-level resume for large objects: sourceKey -> { uploadId,
+    // partSize, sizeBytes, sourceEtag, parts: Map<partNumber, etag> }.
+    // Kept in a sibling append-only file (<manifest>.parts) so a FAILED
+    // row in the main ledger never wipes the parts that already landed.
+    this.partsPath = path + ".parts";
+    this.checkpoints = new Map();
   }
 
   static async load(path) {
     const m = new Manifest(path);
+    await m.#loadCheckpoints();
     if (!existsSync(path)) return m;
     const rl = createInterface({ input: createReadStream(path, "utf8"), crlfDelay: Infinity });
     for await (const line of rl) {
@@ -62,6 +69,61 @@ export class Manifest {
     await appendFile(this.path, JSON.stringify(rec) + "\n", "utf8");
   }
 
+  async #loadCheckpoints() {
+    if (!existsSync(this.partsPath)) return;
+    const rl = createInterface({ input: createReadStream(this.partsPath, "utf8"), crlfDelay: Infinity });
+    for await (const line of rl) {
+      let ev;
+      try {
+        ev = JSON.parse(line.trim());
+      } catch {
+        continue; // truncated last line from a killed process
+      }
+      if (!ev?.sourceKey) continue;
+      if (ev.op === "begin") {
+        this.checkpoints.set(ev.sourceKey, {
+          uploadId: ev.uploadId,
+          partSize: ev.partSize,
+          sizeBytes: ev.sizeBytes,
+          sourceEtag: ev.sourceEtag ?? null,
+          parts: new Map(),
+        });
+      } else if (ev.op === "part") {
+        const cp = this.checkpoints.get(ev.sourceKey);
+        if (cp && cp.uploadId === ev.uploadId) cp.parts.set(ev.partNumber, ev.etag);
+      } else if (ev.op === "clear") {
+        this.checkpoints.delete(ev.sourceKey);
+      }
+    }
+  }
+
+  async #appendPart(ev) {
+    await appendFile(this.partsPath, JSON.stringify(ev) + "\n", "utf8");
+  }
+
+  /** The in-progress multipart upload for this key, or undefined. */
+  getCheckpoint(sourceKey) {
+    return this.checkpoints.get(sourceKey);
+  }
+
+  async beginCheckpoint(sourceKey, { uploadId, partSize, sizeBytes, sourceEtag }) {
+    this.checkpoints.set(sourceKey, { uploadId, partSize, sizeBytes, sourceEtag: sourceEtag ?? null, parts: new Map() });
+    await this.#appendPart({ op: "begin", sourceKey, uploadId, partSize, sizeBytes, sourceEtag: sourceEtag ?? null });
+  }
+
+  async recordPart(sourceKey, uploadId, partNumber, etag) {
+    const cp = this.checkpoints.get(sourceKey);
+    if (!cp || cp.uploadId !== uploadId) return;
+    cp.parts.set(partNumber, etag);
+    await this.#appendPart({ op: "part", sourceKey, uploadId, partNumber, etag });
+  }
+
+  async clearCheckpoint(sourceKey) {
+    if (!this.checkpoints.has(sourceKey)) return;
+    this.checkpoints.delete(sourceKey);
+    await this.#appendPart({ op: "clear", sourceKey });
+  }
+
   summary() {
     const counts = { [OBJECT_STATUS.MIGRATED]: 0, [OBJECT_STATUS.FAILED]: 0, [OBJECT_STATUS.SKIPPED]: 0 };
     let totalBytes = 0;
@@ -81,5 +143,15 @@ export class Manifest {
     const lines = [...this.records.values()].map((r) => JSON.stringify(r)).join("\n") + (this.records.size ? "\n" : "");
     await writeFile(tmp, lines, "utf8");
     await rename(tmp, this.path);
+    const ptmp = this.partsPath + ".compact.tmp";
+    const plines = [];
+    for (const [sourceKey, cp] of this.checkpoints) {
+      plines.push(JSON.stringify({ op: "begin", sourceKey, uploadId: cp.uploadId, partSize: cp.partSize, sizeBytes: cp.sizeBytes, sourceEtag: cp.sourceEtag }));
+      for (const [partNumber, etag] of cp.parts) plines.push(JSON.stringify({ op: "part", sourceKey, uploadId: cp.uploadId, partNumber, etag }));
+    }
+    if (plines.length || existsSync(this.partsPath)) {
+      await writeFile(ptmp, plines.length ? plines.join("\n") + "\n" : "", "utf8");
+      await rename(ptmp, this.partsPath);
+    }
   }
 }

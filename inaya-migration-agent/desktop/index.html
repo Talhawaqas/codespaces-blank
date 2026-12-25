@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
+<title>Inaya Migration Agent</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header>
+  <img src="build/icon.png" alt="" width="36" height="36" />
+  <div><h1>Inaya Migration Agent</h1><p class="muted">Move files from Amazon S3, Azure or Google Cloud into Inaya storage.</p></div>
+  <span id="version" class="muted small"></span>
+</header>
+
+<main>
+  <section class="card">
+    <h2><span class="num">1</span> Where are the files now?</h2>
+    <div class="tiles" role="radiogroup" aria-label="Where the files are now">
+      <label class="tile"><input type="radio" name="provider" value="aws" checked /><b>Amazon S3</b><span>AWS</span></label>
+      <label class="tile"><input type="radio" name="provider" value="azure" /><b>Azure Blob Storage</b><span>Microsoft</span></label>
+      <label class="tile"><input type="radio" name="provider" value="gcs" /><b>Google Cloud Storage</b><span>Google</span></label>
+    </div>
+    <div class="grid">
+      <label><span id="bucketLabel">Bucket name</span><input id="sourceBucket" autocomplete="off" spellcheck="false" /></label>
+      <label><span>Only this folder (optional)</span><input id="sourcePrefix" placeholder="e.g. invoices/2025/" autocomplete="off" spellcheck="false" /></label>
+    </div>
+    <div class="grid" data-for="aws">
+      <label><span>Access key ID</span><input id="awsAccessKeyId" autocomplete="off" spellcheck="false" /></label>
+      <label><span>Secret access key</span><input id="awsSecretAccessKey" type="password" autocomplete="off" /></label>
+      <label><span>Region</span><input id="awsRegion" placeholder="us-east-1" autocomplete="off" spellcheck="false" /></label>
+      <label><span>Session token (only for temporary keys)</span><input id="awsSessionToken" type="password" autocomplete="off" /></label>
+    </div>
+    <div class="grid" data-for="azure" hidden>
+      <label><span>Storage account name</span><input id="azureAccount" autocomplete="off" spellcheck="false" /></label>
+      <label><span>Account key</span><input id="azureKey" type="password" autocomplete="off" /></label>
+      <label class="wide"><span>Or a connection string instead of the two above</span><input id="azureConnectionString" type="password" autocomplete="off" /></label>
+    </div>
+    <div class="grid" data-for="gcs" hidden>
+      <label><span>HMAC access ID</span><input id="gcsAccessId" autocomplete="off" spellcheck="false" /></label>
+      <label><span>HMAC secret</span><input id="gcsSecret" type="password" autocomplete="off" /></label>
+      <p class="muted small wide">Create HMAC keys in Google Cloud: Cloud Storage, Settings, Interoperability.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span> Where should they go in Inaya?</h2>
+    <p class="muted small">Create the keys in Inaya: Admin, S3-Compatible Storage, then "+ New S3 credential". Copy the secret straight away: it is shown once.</p>
+    <div class="grid">
+      <label><span>Inaya bucket name</span><input id="destBucket" autocomplete="off" spellcheck="false" /></label>
+      <label><span>Inaya access key ID</span><input id="destAccessKeyId" autocomplete="off" spellcheck="false" /></label>
+      <label><span>Inaya secret access key</span><input id="destSecretAccessKey" type="password" autocomplete="off" /></label>
+    </div>
+    <details><summary class="small">Advanced</summary>
+      <label class="block"><span>Inaya storage address</span><input id="destEndpoint" autocomplete="off" spellcheck="false" /></label>
+    </details>
+    <p class="note small">Your keys are used only on this computer, for this run. They are never saved and never sent to Inaya's website.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">3</span> Move the files</h2>
+    <div class="buttons">
+      <button id="btnTest" class="secondary">Test connection</button>
+      <button id="btnDry" class="secondary">Try run (list only, nothing copied)</button>
+      <button id="btnStart">Start moving</button>
+      <button id="btnStop" class="danger" hidden>Stop</button>
+    </div>
+    <div id="message" class="message" role="status" hidden></div>
+
+    <div id="progress" hidden>
+      <div class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><div id="barFill"></div></div>
+      <div class="stats">
+        <div><b id="pct">0%</b><span>done</span></div>
+        <div><b id="objs">0</b><span>files</span></div>
+        <div><b id="bytes">0 B</b><span>moved</span></div>
+        <div><b id="rate">-</b><span>speed</span></div>
+        <div><b id="eta">-</b><span>time left</span></div>
+      </div>
+      <p id="current" class="muted small ellipsis"></p>
+    </div>
+
+    <div id="result" class="result" hidden></div>
+    <details id="logBox"><summary class="small">Details (<span id="logCount">0</span> lines)</summary><ol id="log"></ol></details>
+    <p class="muted small">If a move stops (lost internet, computer asleep, Stop), press Start again with the same details: finished files are skipped and big files carry on from where they stopped. <a href="#" id="openFolder">Open the progress folder</a></p>
+  </section>
+</main>
+<script type="module" src="renderer.js"></script>
+</body>
+</html>

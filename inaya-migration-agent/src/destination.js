@@ -13,7 +13,15 @@
 // AWS Signature Version 4 (proven in the Multi-Cloud Storage Compatibility
 // SOW). No bespoke Inaya wire protocol, no custom signer.
 
-import { S3Client, HeadObjectCommand, CreateBucketCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  HeadObjectCommand,
+  CreateBucketCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
+  CompleteMultipartUploadCommand,
+  AbortMultipartUploadCommand,
+} from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 
 export function createInayaDestination({ endpoint, accessKeyId, secretAccessKey, bucket }) {
@@ -51,6 +59,45 @@ export function createInayaDestination({ endpoint, accessKeyId, secretAccessKey,
         params: { Bucket: bucket, Key: key, Body: body, ContentType: contentType },
       });
       await upload.done();
+    },
+
+    // --- Resumable multipart primitives -------------------------------
+    // Used for large objects so an interrupted transfer continues from the
+    // last part that landed instead of starting the object again. The
+    // completed-part list lives in the local checkpoint file (see
+    // src/manifest.js), because Inaya's endpoint has no ListParts call.
+
+    async createMultipartUpload({ key, contentType }) {
+      const resp = await client.send(
+        new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: contentType })
+      );
+      return resp.UploadId;
+    },
+
+    async uploadPart({ key, uploadId, partNumber, body }) {
+      const resp = await client.send(
+        new UploadPartCommand({ Bucket: bucket, Key: key, UploadId: uploadId, PartNumber: partNumber, Body: body, ContentLength: body.length })
+      );
+      return (resp.ETag || "").replace(/"/g, "");
+    },
+
+    async completeMultipartUpload({ key, uploadId, parts }) {
+      await client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: bucket,
+          Key: key,
+          UploadId: uploadId,
+          MultipartUpload: { Parts: parts.map((p) => ({ PartNumber: p.partNumber, ETag: `"${p.etag}"` })) },
+        })
+      );
+    },
+
+    async abortMultipartUpload({ key, uploadId }) {
+      try {
+        await client.send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId }));
+      } catch {
+        // Best effort: an upload the server already dropped is fine.
+      }
     },
 
     /** Returns { sizeBytes } for integrity verification, or null if the

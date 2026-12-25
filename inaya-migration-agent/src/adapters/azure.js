@@ -44,9 +44,9 @@ export function createAzureSource({ accountName, accountKey, connectionString, c
 
     /** Returns { body, contentType, sizeBytes } -- body is a real Node
      *  Readable stream via the SDK's own streaming download. */
-    async getObject({ key }) {
+    async getObject({ key, range }) {
       const blobClient = containerClient.getBlobClient(key);
-      const resp = await blobClient.download();
+      const resp = range ? await blobClient.download(range.start, range.end - range.start + 1) : await blobClient.download();
       return {
         body: resp.readableStreamBody,
         contentType: resp.contentType || "application/octet-stream",

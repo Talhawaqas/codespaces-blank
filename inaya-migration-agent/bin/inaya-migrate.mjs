@@ -19,12 +19,13 @@ import { createInayaDestination } from "../src/destination.js";
 import { Manifest } from "../src/manifest.js";
 import { runMigration } from "../src/migrate.js";
 import { reportMigrationEvent } from "../src/report.js";
+import { progressLine, formatBytes } from "../src/format.js";
 
 const program = new Command();
 program
   .name("inaya-migrate")
   .description("Migrate data from AWS S3, Azure Blob, or Google Cloud Storage into Inaya.")
-  .version("0.1.0");
+  .version("0.2.0");
 
 program
   .command("migrate")
@@ -39,6 +40,8 @@ program
   .requiredOption("--dest-endpoint <url>", "Inaya S3-compatible endpoint, e.g. http://localhost:3000/api/s3")
   .requiredOption("--dest-bucket <name>", "destination bucket on Inaya")
   .option("--manifest <path>", "resume/idempotency ledger path", "./inaya-migration-manifest.jsonl")
+  .option("--no-progress", "do not show the progress bar / ETA line")
+  .option("--no-scan", "start copying immediately without listing the source first (no totals or ETA)")
   .action(async (opts) => {
     const source = buildSource(opts);
     const destAccessKeyId = process.env.INAYA_ACCESS_KEY_ID;
@@ -76,6 +79,21 @@ program
     if (!opts.dryRun) await report("STARTED", { source: opts.source, sourceBucket: opts.sourceBucket, destBucket: opts.destBucket });
 
     let migrated = 0, failed = 0, skipped = 0, inventoried = 0;
+    // Progress: on a terminal, one line redrawn in place; in a log file
+    // or CI, a plain line every 15 seconds.
+    const tty = process.stdout.isTTY;
+    let lastLogged = 0;
+    let liveLine = false;
+    const clearLive = () => {
+      if (liveLine) {
+        process.stdout.write("\r\x1b[2K");
+        liveLine = false;
+      }
+    };
+    const log = (msg) => {
+      clearLive();
+      console.log(msg);
+    };
     const summary = await runMigration({
       source,
       destination,
@@ -83,31 +101,52 @@ program
       prefix: opts.sourcePrefix,
       objectKeys,
       dryRun: opts.dryRun,
+      scan: opts.scan,
       onEvent: (ev) => {
         switch (ev.type) {
+          case "scanning":
+            log("Listing source objects...");
+            break;
+          case "scanned":
+            log(`Found ${ev.totalObjects} object(s)${ev.totalBytes != null ? `, ${formatBytes(ev.totalBytes)}` : ""}.`);
+            break;
+          case "progress":
+            if (!opts.progress || opts.dryRun) break;
+            if (tty) {
+              process.stdout.write("\r\x1b[2K" + progressLine(ev, 20));
+              liveLine = true;
+            } else if (Date.now() - lastLogged > 15000) {
+              lastLogged = Date.now();
+              console.log("  progress: " + progressLine(ev, 20));
+            }
+            break;
+          case "resume":
+            log(`  RESUME ${ev.key} (${ev.partsReused}/${ev.totalParts} parts were already uploaded)`);
+            break;
           case "inventory":
             inventoried++;
-            console.log(`  [dry-run] ${ev.key} (${ev.sizeBytes ?? "?"} bytes)`);
+            log(`  [dry-run] ${ev.key} (${ev.sizeBytes ?? "?"} bytes)`);
             break;
           case "skip":
             skipped++;
-            console.log(`  SKIP ${ev.key} (${ev.reason})`);
+            log(`  SKIP ${ev.key} (${ev.reason})`);
             break;
           case "retry":
-            console.log(`  retry ${ev.phase} ${ev.key} (attempt ${ev.attempt}, waiting ${ev.delay}ms): ${ev.error}`);
+            log(`  retry ${ev.phase} ${ev.key} (attempt ${ev.attempt}, waiting ${ev.delay}ms): ${ev.error}`);
             break;
           case "migrated":
             migrated++;
-            console.log(`  OK   ${ev.sourceKey} (${ev.byteSize} bytes${ev.retries ? `, ${ev.retries} retr${ev.retries === 1 ? "y" : "ies"}` : ""})`);
+            log(`  OK   ${ev.sourceKey} (${ev.byteSize} bytes${ev.retries ? `, ${ev.retries} retr${ev.retries === 1 ? "y" : "ies"}` : ""})`);
             break;
           case "failed":
             failed++;
-            console.log(`  FAIL ${ev.sourceKey}: ${ev.failureReason}`);
+            log(`  FAIL ${ev.sourceKey}: ${ev.failureReason}`);
             break;
         }
       },
     });
 
+    clearLive();
     console.log("\n--- Migration summary ---");
     if (opts.dryRun) {
       console.log(`Inventoried: ${inventoried} object(s)`);
@@ -116,7 +155,7 @@ program
       console.log(`Manifest totals -- MIGRATED: ${summary.MIGRATED}, FAILED: ${summary.FAILED}, total bytes migrated: ${summary.totalBytes}`);
       await report(failed > 0 ? "FAILED" : "COMPLETED", { migrated, failed, skipped, totalBytes: summary.totalBytes });
       if (failed > 0) {
-        console.log(`\n${failed} object(s) failed. Re-run the same command to retry them -- succeeded objects are skipped automatically.`);
+        console.log(`\n${failed} object(s) failed. Re-run the same command to retry them -- succeeded objects are skipped automatically, and large objects continue from the last uploaded part.`);
         process.exitCode = 1;
       }
     }

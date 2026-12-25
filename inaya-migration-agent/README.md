@@ -94,9 +94,44 @@ only the real failures. Then open Business Workspace's S3-Compatible Storage pan
 the destination bucket to confirm the objects actually landed in Inaya's own storage/
 encryption/redundancy pipeline, not just a local acknowledgment.
 
+## 7a. Resume and progress
+
+- **Resume mid-file.** Files of 4 MB or more go up in 4 MB parts. Each finished part is written
+  to `<manifest>.parts` straight away. If the run stops (network drop, laptop sleep, Ctrl+C),
+  re-running the same command reads the source again only from the first missing part
+  (a ranged read), sends the remaining parts, and completes the upload. If the source file
+  changed in between (different size or ETag), that file starts again from the beginning, so
+  old and new bytes never mix.
+- **Progress and ETA.** The agent lists the source first, then shows one live line on a
+  terminal: percentage, objects done, bytes done, speed and time remaining. Bytes that were
+  already on Inaya (skipped files, resumed parts) count toward "done" but not toward the
+  speed, so the ETA reflects real throughput. In a log file or CI, the same line is printed
+  every 15 seconds. `--no-progress` turns it off; `--no-scan` skips the up-front listing.
+
+## Desktop app (Windows, macOS, Linux)
+
+For people who don't use a command line, the same engine comes as a desktop app:
+pick where the files are now (Amazon S3, Azure Blob Storage or Google Cloud Storage),
+enter the Inaya bucket and keys, then **Test connection**, **Try run** (list only) and
+**Start moving**. It shows a progress bar with speed and time left, has a **Stop** button,
+and resumes automatically: press Start again with the same details and finished files are
+skipped while big files carry on from the last uploaded piece.
+
+- Keys are kept in memory for the run only. The app remembers bucket names and the
+  Inaya key ID between launches, never a secret.
+- Progress records are kept in the app's data folder ("Open the progress folder" in the app).
+- Installers are built by `.github/workflows/build-migration-agent-desktop.yml` on each
+  system: Windows `.exe`, macOS `.dmg` (Apple silicon and Intel), Linux `.AppImage` and `.deb`.
+  They are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning
+  the first time (Windows: More info, Run anyway; macOS: right-click the app, Open).
+- Run from source: `npm install && npm run desktop`. Window test with fake clouds:
+  `xvfb-run node desktop/ui-test.mjs`.
+
 ## 8. Known Limitations
 
-- Not (yet) a resumable *interruption-safe* transfer at the byte level — resumability is at the
-  per-object granularity (an in-flight object that's interrupted is retried whole on the next
-  run, not resumed mid-upload).
-- No progress bar / ETA — output is a real-time per-object log plus a final summary.
+- Byte-level resume covers objects of 4 MB and up (uploaded in 4 MB parts, each part
+  checkpointed in `<manifest>.parts`). Objects under 4 MB are sent in one request and, if
+  interrupted, are simply sent again (at most 4 MB repeated).
+- The progress bar's totals and ETA need the source listing up front. With `--objects`
+  (exact keys) or `--no-scan`, sizes aren't known in advance, so the line shows bytes done
+  and speed but no percentage or ETA.
