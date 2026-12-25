@@ -54,11 +54,11 @@ export const EXTERNAL = [
   { name: "Cloud storage and databases (AWS, Azure, Google, NAS devices)", modules: ["cloudBackup", "storageControlPlane", "nas", "databases", "dataSources", "sqlConsole", "s3Compat", "infrastructure"], use: "Backups, databases", tested: "Stored run results only." },
   { name: "Power BI, ChatGPT and Claude", modules: ["powerBi", "aiAssistants"], use: "Connections people approve", tested: "Stored connections only." },
   { name: "Storage network nodes", modules: ["storageManager"], use: "Company storage nodes", tested: "Stored heartbeats only." },
-  { name: "Code storage", modules: ["inayaCode"], use: "Private code projects", tested: "Access codes and access rules only. Its own private storage isn't set up yet." },
+  { name: "Code storage", modules: ["inayaCode"], use: "Private code projects", tested: "Access codes, events and dates. ERX never reads code, names or logs, which stay encrypted." },
   { name: "AI model", modules: ["ai", "aiActions", "aiSecurity", "actionInbox"], use: "Optional wording of an explanation", tested: "With a stand-in model, and with the model off: every decision works without it." },
 ].map((e) => ({ ...e, modules: e.modules.filter((k) => HERE.has(k)) })).filter((e) => e.modules.length);
 /** Built and tested as far as possible here, but not counted as covered until something outside this work exists. */
-export const BLOCKED = Object.fromEntries(Object.entries({ inayaCode: { dependency: "Its own private storage for encrypted code (the module isn't open to customers without it).", next: "Set up the storage, then run the access code rule against a real code project." } }).filter(([k]) => HERE.has(k)));
+export const BLOCKED = {};
 
 /** Shown end to end on screen in the resettable demo company. The rest passed the same automated run, without a demo story. */
 export const DEMO_VERIFIED = new Set(["procurement.shortfall", "procurement.order_send", "bookkeeper.supplier_bill", "finance.overdue", "inventory.shortage", "bookkeeper.match", "finance.unmatched", "online.fulfillment", "crm.order_due", "workforce.coverage"]);

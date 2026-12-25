@@ -14,6 +14,7 @@
 //   check     the machine says how that work ended.               { check, commit, ok, job, runner, def, artifact }
 //   release   a person allows exactly this deployment.            { job, env, commit, artifact, v, ok, until }
 //   secret    a manager set a deployment secret for some machines. { secret, env, name, boxes: { machine: hash }, off }
+//   goal      a manager planned a date, or says it was reached.      { goal, kind, due, state, v, map, prev }
 //
 // from/to are fingerprints of whole commits, so an approval is worth nothing for any other result, any other starting point, any
 // other branch or project, or after the rules changed. `prev` is the hash of the move before, which ties all moves to a chain.
@@ -34,6 +35,7 @@ const SHAPE = {
   runnerkey: (o) => HEX32.test(o.runner) && PUB.test(o.box) && PUB.test(o.sign),
   job: (o) => HEX32.test(o.job) && HEX32.test(o.run) && HEX32.test(o.check) && ["build", "deploy"].includes(o.kind) && ALIAS.test(o.commit) && ALIAS.test(o.def) && whole(o.v) && TRIGGERS.includes(o.trigger) && list(o.needs, 20, (x) => HEX32.test(x)) && day(o.until) && (o.kind === "build" ? o.env === "" && o.artifact === "" && o.runner === "" : HEX32.test(o.env) && ALIAS.test(o.artifact) && HEX32.test(o.runner) && o.needs.length === 1 && o.trigger === "manual"),
   release: (o) => HEX32.test(o.job) && HEX32.test(o.env) && ALIAS.test(o.commit) && ALIAS.test(o.artifact) && whole(o.v) && typeof o.ok === "boolean" && day(o.until),
+  goal: (o) => HEX32.test(o.goal) && ["milestone", "security"].includes(o.kind) && /^20\d\d-\d\d-\d\d$/.test(o.due) && !Number.isNaN(Date.parse(o.due)) && ["open", "done", "gone"].includes(o.state) && whole(o.v) && hash(o.map) && hash(o.prev),
   secret: (o) => HEX32.test(o.secret) && HEX32.test(o.env) && ALIAS.test(o.name) && o.boxes && typeof o.boxes === "object" && Object.keys(o.boxes).length <= 10 && Object.entries(o.boxes).every(([k, h]) => HEX32.test(k) && ALIAS.test(h)) && typeof o.off === "boolean",
 };
 export async function sayIt(kind, signer, o) { const body = JSON.stringify({ t: kind, at: new Date().toISOString(), ...o }); return { body, by: signer.pub, sig: await signText(signer, kind, body) }; }

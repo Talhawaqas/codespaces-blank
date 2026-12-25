@@ -1885,7 +1885,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "resilienceTesting" && <ResilienceView orgId={orgId} />}
       {activeView === "integrations" && <IntegrationsView orgId={orgId} email={email} />}
       {activeView === "powerBi" && <PowerBiView orgId={orgId} />}
-      {activeView === "inayaCode" && <InayaCodeView orgId={orgId} canManage={canManage} />}
+      {activeView === "inayaCode" && <InayaCodeView orgId={orgId} canManage={canManage} record={activeRecord} />}
       {activeView === "aiAssistants" && <AiAssistantsView orgId={orgId} />}
       {activeView === "payrollTax" && <PayrollTaxView orgId={orgId} />}
       {activeView === "payroll" && <PayrollView orgId={orgId} />}

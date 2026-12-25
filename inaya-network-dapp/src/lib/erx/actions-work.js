@@ -84,6 +84,24 @@ export const WORK = {
     },
   },
 
+  // From a reached milestone of a code project. A draft only: it is never sent, and no owner rule can reach it (delegation.js).
+  "invoice.draft": {
+    label: "Make the invoice draft", record: "invoice draft", doneText: "The draft is in Finance.", lockKey: (a) => `goal:${a.goalId}`,
+    validate: shape({ goalId: (v) => /^[0-9a-f]{32}$/.test(v), contactId: isId, departmentId: isId, currency: cur, amount: (v) => amountOf(v) && v > 0 && v <= 1e9, text: (v) => str(v, 200), days: (v) => Number.isInteger(v) && v >= 0 && v <= 180 }),
+    async execute({ orgId, membership, actorEmail, args, operationId, origin }) {
+      const was = await this.find({ orgId, operationId }); if (was) return { receipt: was, duplicate: true }; const { mayInvoice } = await import("./codeLink.js"); if (!(await mayInvoice({ orgId, member: membership, map: args }))) return fail("You can't make invoices for this customer and department.", 403);
+      const { invoices } = await getOrgCollections(); const o = oid(orgId); const { computeInvoiceTotals } = await import("../documentAutomation/invoiceTerms.js"); const { getDocumentSettings } = await import("../documentAutomation/settings.js"); const { autoInvoiceNumber } = await import("../invoiceNumber.js"); const settings = await getDocumentSettings(orgId); const lineItems = [{ description: args.text, quantity: 1, unitPrice: args.amount }]; const { subtotal, total, taxTotal } = computeInvoiceTotals({ lineItems, currency: args.currency, terms: {}, orgDefaultTaxPercent: settings.billingProfile.defaultTaxPercent }); const at = nowIso();
+      // one draft per milestone, also when two people approve at the same moment: the id comes from the milestone
+      const { createHash } = await import("node:crypto"); const again = await invoices.countDocuments({ orgId: o, codeMilestoneId: args.goalId }); if (again && (await invoices.findOne({ orgId: o, codeMilestoneId: args.goalId, deletedAt: null }))) return fail("There is an invoice for this milestone already.", 409, "CHANGED"); const _id = oid(createHash("sha256").update(`${orgId}:${args.goalId}:invoice:${again}`).digest("hex").slice(0, 24));
+      const doc = { _id, orgId: o, departmentId: oid(args.departmentId), contactId: oid(args.contactId), invoiceNumber: autoInvoiceNumber(), issueDate: at, dueDate: new Date(Date.parse(at) + args.days * 86400000).toISOString(), lineItems, subtotal, total, taxTotal, currency: args.currency, status: "DRAFT", notes: null, codeMilestoneId: args.goalId, operationId, origin, createdByEmail: actorEmail, createdAt: at, updatedAt: at, deletedAt: null };
+      try { await invoices.insertOne(doc); } catch (e) { if (e?.code !== 11000) throw e; const mine = await this.find({ orgId, operationId }); return mine ? { receipt: mine, duplicate: true } : fail("There is an invoice for this milestone already.", 409, "CHANGED"); }
+      await logOrgActivity({ orgId: o, recordType: "INVOICE", recordId: _id, actorEmail, action: "INVOICE_CREATED", previousState: null, newState: "DRAFT", metadata: { action: origin.actionNumber } }).catch(() => {}); return { receipt: this.toReceipt(doc) };
+    },
+    toReceipt: (i) => ({ ...receipt("INVOICE", i._id, i.invoiceNumber, { view: "finance", section: "invoices", id: sid(i._id) }), createdAt: i.createdAt }),
+    async find({ orgId, operationId }) { const { invoices } = await getOrgCollections(); const i = await invoices.findOne({ orgId: oid(orgId), operationId }); return i ? this.toReceipt(i) : null; },
+    async read({ orgId, receipt: rc }) { const { invoices } = await getOrgCollections(); const i = await invoices.findOne({ _id: oid(rc.id), orgId: oid(orgId) }); if (!i || i.deletedAt) return { state: "MISSING", label: "Draft deleted", detail: "The invoice draft was deleted.", closed: true, ok: false }; return { state: `INVOICE_${i.status}`, label: i.status === "DRAFT" ? "Draft made" : `Invoice ${i.status.toLowerCase()}`, detail: `Invoice ${i.invoiceNumber} is in Finance.`, closed: true, ok: true }; },
+  },
+
   "invoice.remind": {
     label: "Send the payment reminder", record: "payment reminder", holdsCase: true, doneText: "The invoice is paid.",
     validate: shape({ invoiceId: isId, invoiceNumber: (v) => str(v, 80), round: (v) => Number.isInteger(v) && v >= 1 && v <= 10, amount: amountOf, currency: cur, ...MESSAGE }),

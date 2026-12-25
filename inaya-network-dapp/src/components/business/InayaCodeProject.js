@@ -9,6 +9,8 @@ import { lookForBigFiles } from "../../lib/code/private/bigfiles.js";
 import { GitObjects, diffLines, hunks, isBinary, lfsPointer, textOf } from "../../lib/code/private/gitread.js";
 import { checkCode } from "../../lib/code/private/trust.js";
 import { remember, seen } from "../../lib/code/private/device.js";
+import { Dates } from "./InayaCodeErx";
+import { Builds } from "./InayaCodeBuilds";
 import { Access, Items, Protection, findNumber } from "./InayaCodeTogether";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 
@@ -16,10 +18,10 @@ const BROWSER_MAX = 250 * 1024 * 1024;
 const when = (t) => new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 function save(parts, name) { const url = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); }
 
-export default function InayaCodeProject({ sign, call, ring, vaultId, project, onBack, onClone, canDelete, onDelete, status, reloadStatus, start }) {
+export default function InayaCodeProject({ orgId, sign, call, ring, vaultId, project, onBack, onClone, canDelete, onDelete, status, reloadStatus, start }) {
   const [state, setState] = useState({ note: "Getting the encrypted project..." });
   const [ref, setRef] = useState("");
-  const [tab, setTab] = useState(start ? (start.kind === "issues" ? "issues" : "reviews") : "files");
+  const [tab, setTab] = useState(start ? (["issues", "builds"].includes(start.kind) ? start.kind : "reviews") : "files");
   const [file, setFile] = useState(null);
   const [commit, setCommit] = useState(null);
   const [again, setAgain] = useState(0);
@@ -44,7 +46,7 @@ export default function InayaCodeProject({ sign, call, ring, vaultId, project, o
   const names = refs ? Object.keys(refs).sort() : []; const short = (r) => r.replace(/^refs\/(heads|tags)\//, "");
   const go = (t) => { setTab(t); setFile(null); setCommit(null); setItem(null); }; const together = !!(status?.reviews && sign?.me && sign.trust && state.head);
   const refresh = useCallback(async () => { const head = await readHead(call, ring, project.id, await seen(vaultId, project.id), sign?.trust); await remember(vaultId, project.id, head); if (head.manifest.packs.every((p) => parts.current.done.has(p.id))) setState((s) => ({ ...s, head, refs: head.manifest.refs })); else setAgain((n) => n + 1); }, [call, ring, vaultId, project.id, sign]);
-  const k = { call, ring, project, sign, git, head: state.head, refresh, reloadStatus, Changes, item, openItem: setItem, canWrite: project.access !== "read" && !project.archived, canManage: !!status?.canManage, owner: !!status?.owner, goTo: async (n) => { try { const f = await findNumber(call, project.id, n); if (f) { setTab(f.type === "review" ? "reviews" : "issues"); setItem(f.id); } } catch { /* stays where it is */ } } };
+  const k = { builds: !!(together && status?.runners), call, ring, project, sign, git, head: state.head, refresh, reloadStatus, Changes, item, openItem: setItem, canWrite: project.access !== "read" && !project.archived, canManage: !!status?.canManage, owner: !!status?.owner, goTo: async (n) => { try { const f = await findNumber(call, project.id, n); if (f) { setTab(f.type === "review" ? "reviews" : "issues"); setItem(f.id); } } catch { /* stays where it is */ } } };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 justify-between">
@@ -59,9 +61,10 @@ export default function InayaCodeProject({ sign, call, ring, vaultId, project, o
         <>
           <div className="flex flex-wrap gap-2 items-center">
             <select className={field} aria-label="Branch or version" value={ref} onChange={(e) => { setRef(e.target.value); setFile(null); setCommit(null); }}>{names.map((r) => <option key={r} value={r}>{short(r)}{r.startsWith("refs/tags/") ? " (version)" : ""}</option>)}</select>
-            <div role="tablist" className="flex flex-wrap gap-1">{[["files", "Files"], ["history", "History"], ["compare", "Compare"], ["search", "Search"], ...(together ? [["reviews", "Reviews"], ["issues", "Issues"]] : [])].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`${ghost} ${tab === k ? "!border-[var(--inaya-accent)] font-semibold" : ""}`} onClick={() => go(k)}>{l}</button>)}</div>
+            <div role="tablist" className="flex flex-wrap gap-1">{[["files", "Files"], ["history", "History"], ["compare", "Compare"], ["search", "Search"], ...(together ? [["reviews", "Reviews"], ["issues", "Issues"]] : []), ...(together && status?.runners ? [["builds", "Builds"]] : [])].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`${ghost} ${tab === k ? "!border-[var(--inaya-accent)] font-semibold" : ""}`} onClick={() => go(k)}>{l}</button>)}</div>
           </div>
           {together && (tab === "reviews" || tab === "issues") ? <Items key={tab} k={k} type={tab === "reviews" ? "review" : "issue"} />
+            : k.builds && tab === "builds" ? <Builds k={k} tip={tip} at={ref} />
             : file ? <FileView git={git} file={file} onBack={() => setFile(null)} call={call} ring={ring} repoId={project.id} />
             : commit ? <Changes git={git} from={commit.parents[0] && git.has(commit.parents[0]) ? git.commit(commit.parents[0]).tree : null} to={commit.tree} title={commit.message.split("\n")[0]} sub={`${commit.author}, ${when(commit.at)}`} rest={commit.message.split("\n").slice(1).join("\n").trim()} onBack={() => setCommit(null)} />
               : tab === "files" ? <Tree key={tip.oid} git={git} tip={tip} onOpen={setFile} />
@@ -70,6 +73,7 @@ export default function InayaCodeProject({ sign, call, ring, vaultId, project, o
                     : <Search git={git} tip={tip} onOpen={setFile} />}
         </>
       )}
+      {together && status?.erx && <Dates k={k} orgId={orgId} />}
       {together && canDelete && !project.archived && sign.manager && <Protection k={k} />}
       {status?.reviews && canDelete && sign && <Access k={k} />}
       {canDelete && !project.archived && !state.empty && <Versions trust={sign?.trust} me={sign?.me} call={call} ring={ring} repoId={project.id} onDone={() => { setState({ note: "Getting the encrypted project..." }); setFile(null); setCommit(null); setAgain((n) => n + 1); }} />}
