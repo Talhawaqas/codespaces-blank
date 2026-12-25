@@ -2,7 +2,7 @@
 
 // app/business/pricing/page.js
 //
-// Public marketing page for Inaya Business OS's 4 pricing tiers —
+// Public marketing page for Inaya Business OS's packages —
 // content comes from GET /api/orgs/billing's `availablePlans` shape
 // (src/lib/orgPlans.js is the single source of truth both this page and
 // the in-app Billing switcher render from). No auth required to view it.
@@ -26,7 +26,7 @@ import { DESK_CHANNELS, DESK_HOURS_SHORT } from "../../../lib/supportHours.js";
 const PENDING_PLAN_KEY = "inaya_pending_plan";
 
 import { COMMERCE_PRICING as CP } from "../../../lib/commercePricing";
-import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES } from "../../../lib/regionalPricing";
+import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES, USD_EXTRA_USER_MONTHLY } from "../../../lib/regionalPricing";
 // Inaya Commerce pricing (owner approved 23 Nov 2026): back office + front office + online selling.
 function CommercePricing({ region, onPick }) {
   const pk = region === "PK"; const cur = currencyOfRegion(region); const m = (x) => formatMoney(cur, priceIn(x, cur));
@@ -85,7 +85,7 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-screen bg-[#060913] text-[#e2e8f0] font-sans px-4 py-10 md:px-10">
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-10">
           <div>
             <a href="/business" className="inline-block text-[#94a3b8] hover:text-slate-300 text-xs font-mono mb-4">← Business OS</a>
@@ -119,7 +119,7 @@ export default function PricingPage() {
         {!plans && !error && <p className="text-[#94a3b8] text-sm text-center">Loading plans…</p>}
 
         {plans && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
             {plans.map((plan) => (
               <PricingCard key={plan.id} plan={plan} onSelect={() => handleSelect(plan)} />
             ))}
@@ -127,7 +127,7 @@ export default function PricingPage() {
         )}
 
         {plans && addOns && [["professional", "Add-ons for Professional", "Need one Business feature, not all of them? Add it to Professional. Choose add-ons when you request your package, or later in Billing. If you need several, Business usually costs less and includes them all."],
-          ["business", "Add-ons for Business", "Enterprise includes Inaya Code DevOps and Microsoft Power BI. Business companies can add them on their own. Private code storage in Inaya Code is already part of Business."]].map(([pid, title, blurb]) => {
+          ["business", "Add-ons for Business and Business ERP", "Enterprise includes Inaya Code DevOps and Microsoft Power BI. Business companies can add them on their own. Private code storage in Inaya Code is already part of Business."]].map(([pid, title, blurb]) => {
           const items = addOns.filter((a) => (a.plans || ["professional"]).includes(pid));
           return items.length > 0 && (
           <section className="mt-12" id={pid === "professional" ? "add-ons" : "business-add-ons"} aria-label={title} key={pid}>
@@ -189,11 +189,11 @@ export default function PricingPage() {
         <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-[#090d16]/60 border border-white/5 rounded-2xl p-5 text-xs text-[#94a3b8]">
           <div>
             <p className="text-white font-bold mb-1">Additional Users</p>
-            <p>$3 / user / month, up to a limit per plan</p>
+            <p>${USD_EXTRA_USER_MONTHLY} / user / month, up to a limit per plan</p>
           </div>
           <div>
             <p className="text-white font-bold mb-1">Additional Storage</p>
-            <p>$19.99 / TB / month</p>
+            <p>$30 / TB / month, as an add-on to Professional</p>
           </div>
           <div>
             <p className="text-white font-bold mb-1">Payment</p>

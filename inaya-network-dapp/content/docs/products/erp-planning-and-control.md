@@ -31,7 +31,7 @@ Open **All apps** in Inaya Business OS. These eleven screens use the records you
 | Reports & Forms | Your own reports, forms for your website, predictions, data warehouse |
 | Privacy & Screening | Privacy requests, consents, data breaches, name checks |
 
-Manufacturing, Quality & Safety, Project Control, Shipping & Stock Planning and Maintenance, Fleet & Map are part of Business and Enterprise. The others are part of Professional, Business and Enterprise, and Privacy & Screening is in every package. The customer shop and the open API need Business or Enterprise.
+Manufacturing, Quality & Safety, Project Control, Shipping & Stock Planning and Maintenance, Fleet & Map are part of Business ERP and Enterprise. The others are part of Business, Business ERP and Enterprise, and Privacy & Screening is in every package. The customer shop and the open API need Business or Enterprise.
 
 People see what their role and department allow. Approving is always done by a manager, and nobody approves their own hours or their own request.
 

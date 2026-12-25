@@ -79,6 +79,15 @@ export async function renameOrg({ orgId, name: rawName, actorEmail, membership }
   return { name };
 }
 
+const EDITION_TRIAL_DAYS = 30;
+/** Pure: why this company can't move to another industry edition, or null. Founder decision 25 Dec 2026: below Business a company has one
+ *  edition of its choice. It can still change its mind for 30 days after the first choice; Business and up switch whenever they like. */
+export function editionRefusal(org, next, now = Date.now()) {
+  if (!["starter", "professional"].includes(org.plan) || org.planGrandfatheredAt || !org.edition) return null;
+  if (next === org.edition.value || now - Date.parse(org.edition.at) < EDITION_TRIAL_DAYS * 86400000) return null;
+  return `Your package includes one industry edition, and your company chose ${VERTICAL_LABELS[org.edition.value] || org.edition.value}. Business and larger packages can switch between all of them. If this was a mistake, write to contact@inayanetwork.com.`;
+}
+
 export async function updateOrgProfile({ orgId, updates, actorEmail, membership }) {
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can update organization settings.", status: 403 };
   if (updates.vertical && !ORG_VERTICALS.includes(updates.vertical)) {
@@ -90,6 +99,11 @@ export async function updateOrgProfile({ orgId, updates, actorEmail, membership 
   const { orgs } = await getOrgCollections();
   const allowedFields = Object.keys(DEFAULT_PROFILE);
   const setDoc = {};
+  if (updates.vertical && updates.vertical !== "general") {
+    const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { plan: 1, planGrandfatheredAt: 1, vertical: 1, edition: 1 } });
+    const refused = org && editionRefusal(org, updates.vertical); if (refused) return { error: refused, status: 403, code: "PLAN_UPGRADE_REQUIRED" };
+    if (org && org.edition?.value !== updates.vertical) setDoc.edition = { value: updates.vertical, at: org.edition?.at || new Date().toISOString() };
+  }
   for (const key of allowedFields) {
     if (updates[key] !== undefined) setDoc[key] = updates[key];
   }

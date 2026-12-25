@@ -79,7 +79,7 @@ test("business modules (30 Nov 2026): finance, inventory and HR start at Profess
   assert.equal(moduleForPath("/api/orgs/private-capital/funds"), "industry");
   assert.equal(moduleForPath("/api/orgs/regulated-export-packages"), "industry");
   for (const a of ["projects", "logistics", "make", "quality", "assets"]) assert.equal(moduleForPath(`/api/orgs/erp/${a}/records/x`), "erpOps", a);
-  for (const [a, k] of [["finance", "finance"], ["reports", "finance"], ["sourcing", "inventory"], ["service", "inventory"], ["people", "hr"], ["privacy", null]]) assert.equal(moduleForPath(`/api/orgs/erp/${a}`), k, a);
+  for (const [a, k] of [["finance", "erpMore"], ["reports", "erpMore"], ["sourcing", "erpMore"], ["service", "erpMore"], ["people", "erpMore"], ["privacy", null]]) assert.equal(moduleForPath(`/api/orgs/erp/${a}`), k, a);
   assert.equal(moduleForPath("/api/orgs/trust-health"), null, "trust health is not Health OS");
   for (const k of ["finance", "inventory", "hr", "industry"]) {
     assert.equal(planAllows({ plan: "starter" }, k), false);
@@ -91,9 +91,11 @@ test("business modules (30 Nov 2026): finance, inventory and HR start at Profess
     assert.equal(planAllows({ plan: "starter", planGrandfatheredAt: "2026-11-26" }, k), true, "grandfathered");
     assert.equal(planAllows({}, k), true, "legacy");
   }
-  // Founder decision 25 Dec 2026: the five big ERP screens need Business, for everybody.
-  for (const o of [{ plan: "starter" }, { plan: "professional" }, { plan: "starter", billingRegion: "PK" }, { plan: "professional", planGrandfatheredAt: "2026-11-26" }, { plan: "starter", pilotModulesAt: "2026-11-30" }]) assert.equal(planAllows(o, "erpOps"), false, JSON.stringify(o));
-  for (const o of [{ plan: "business" }, { plan: "enterprise" }, {}]) assert.equal(planAllows(o, "erpOps"), true, JSON.stringify(o));
+  // Founder decision 25 Dec 2026: the other ERP screens need Business, and the five big ones Business ERP or Enterprise, for everybody.
+  for (const o of [{ plan: "starter" }, { plan: "professional" }, { plan: "starter", billingRegion: "PK" }, { plan: "professional", planGrandfatheredAt: "2026-11-26" }, { plan: "starter", pilotModulesAt: "2026-11-30" }]) for (const k of ["erpOps", "erpMore"]) assert.equal(planAllows(o, k), false, JSON.stringify(o));
+  for (const o of [{ plan: "business" }, { plan: "business", planGrandfatheredAt: "2026-11-26" }, { plan: "business", addOns: { erp: "yes" } }]) { assert.equal(planAllows(o, "erpOps"), false, JSON.stringify(o)); assert.equal(planAllows(o, "erpMore"), true); }
+  for (const o of [{ plan: "professional", addOns: { erp: true } }, { plan: "starter", addOns: { erp: true } }]) assert.equal(planAllows(o, "erpOps"), false, "the ERP part counts on Business only");
+  for (const o of [{ plan: "business", addOns: { erp: true } }, { plan: "enterprise" }, {}]) for (const k of ["erpOps", "erpMore"]) assert.equal(planAllows(o, k), true, JSON.stringify(o));
   // Real gate on the test database: a Starter company is refused; one whose domain was emailed the pilot offer is let in and stamped.
   const d = await db(); const req = (p) => ({ url: `https://www.inayanetwork.com${p}` });
   const plain = await mkOrg("starter"); await mkMember(plain, `a-${RUN}@plain-${RUN}.test`);
@@ -101,8 +103,8 @@ test("business modules (30 Nov 2026): finance, inventory and HR start at Profess
   assert.equal(g.status, 403); assert.equal(g.requiredPlan, "professional"); assert.match(g.error, /Professional, Business and Enterprise packages/);
   assert.equal(await moduleGate(req("/api/orgs/crm/contacts"), plain), null);
   const pro = await mkOrg("professional"); const m = await moduleGate(req("/api/orgs/erp/make/records/routing"), pro);
-  assert.equal(m.status, 403); assert.equal(m.requiredPlan, "business"); assert.match(m.error, /Business and Enterprise packages/); assert.equal(await moduleGate(req("/api/orgs/erp/finance/records/budget"), pro), null);
-  assert.equal(await moduleGate(req("/api/orgs/erp/make/records/routing"), await mkOrg("business")), null);
+  assert.equal(m.status, 403); assert.equal(m.requiredPlan, "business_erp"); assert.match(m.error, /Business ERP and Enterprise packages/); const m2 = await moduleGate(req("/api/orgs/erp/finance/records/budget"), pro); assert.equal(m2.requiredPlan, "business"); assert.match(m2.error, /Business and Enterprise packages/); assert.equal(await moduleGate(req("/api/orgs/finance/invoices"), pro), null);
+  const biz = await mkOrg("business"); assert.equal((await moduleGate(req("/api/orgs/erp/make/records/routing"), biz)).status, 403); assert.equal(await moduleGate(req("/api/orgs/erp/finance/records/budget"), biz), null);
   const pilot = await mkOrg("starter"); await mkMember(pilot, `owner-${RUN}@pilot-${RUN}.test`);
   const leadId = new ObjectId();
   await d.collection("sales_leads").insertOne({ _id: leadId, email: `ops-${RUN}@pilot-${RUN}.test`, company: `Pilot ${RUN}`, status: "EMAILED", emailedAt: "2026-11-20T10:00:00.000Z", planCapTest: RUN });
@@ -286,7 +288,7 @@ test("add-ons: they unlock features and storage only on Professional", async () 
   assert.equal(planAllows(pro, "customDomain"), true); assert.equal(planAllows(pro, "apiAccess"), true);
   assert.equal(planAllows(pro, "clientPortal"), false); assert.equal(planAllows(pro, "adminDashboard"), false, "Business-defining features are never add-ons");
   assert.equal(planAllows({ plan: "starter", addOns: { customDomain: true } }, "customDomain"), false);
-  assert.equal(getOrgPlan(pro).maxStorageGB, 3000);
+  assert.equal(getOrgPlan(pro).maxStorageGB, 2500);
   assert.equal(getOrgPlan({ plan: "business", addOns: { storageTB: 4 } }).maxStorageGB, 5000);
   assert.equal(entitledFromOrg({ plan: "professional", addOns: { connect: true } }, { FEATURE_INAYA_CONNECT: "on" }), true);
   assert.equal(entitledFromOrg({ plan: "professional" }, { FEATURE_INAYA_CONNECT: "on" }), false);

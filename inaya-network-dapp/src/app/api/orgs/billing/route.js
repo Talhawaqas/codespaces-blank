@@ -7,7 +7,7 @@
 
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canManageOrg, toObjectId } from "../../../../lib/orgs.js";
-import { getOrgPlan, getOrgUsage, PLANS, PLAN_ORDER } from "../../../../lib/orgPlans.js";
+import { getOrgPlan, getOrgUsage, PACKAGES, PACKAGE_ORDER } from "../../../../lib/orgPlans.js";
 import { pricingRegion, toPkPlan } from "../../../../lib/pkPricing.js";
 import { currencyOfRegion, toIntlPlan } from "../../../../lib/regionalPricing.js";
 import { ADD_ON_PLANS, addOnForPlan } from "../../../../lib/addOns.js";
@@ -43,6 +43,7 @@ export async function GET(req) {
     return NextResponse.json({
       plan: {
         id: plan.id,
+        packageId: plan.packageId || plan.id,
         name: plan.name,
         maxUsers: plan.maxUsers === Infinity ? null : plan.maxUsers,
         includedUsers: plan.includedUsers || null,
@@ -72,10 +73,11 @@ export async function GET(req) {
         : null,
       canManage: canManageOrg(auth.membership),
       region,
-      availablePlans: PLAN_ORDER.map((id) => {
-        const p = PLANS[id];
+      availablePlans: PACKAGE_ORDER.map((id) => {
+        const p = PACKAGES[id];
         return {
           id: p.id,
+          base: p.base || p.id, // the plan its add-ons belong to
           name: p.name,
           tagline: p.tagline,
           color: p.color,

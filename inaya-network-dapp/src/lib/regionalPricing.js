@@ -16,6 +16,9 @@ export const REGION_CURRENCY = { PK: "PKR", EU: "EUR", GB: "GBP", INTL: "USD" };
 export const REGIONS = Object.keys(REGION_CURRENCY);
 export const currencyOfRegion = (region) => REGION_CURRENCY[region] || "USD";
 
+/** One extra user a month in USD (founder decision 25 Dec 2026: 9, was 3). */
+export const USD_EXTRA_USER_MONTHLY = 9;
+
 // Monthly / yearly (= 10 x monthly, two months free) / one-time setup, per package. EUR uses the same numbers as USD;
 // GBP is set a little lower to sit at natural sterling price points.
 export const INTL_PRICES = {
@@ -24,9 +27,10 @@ export const INTL_PRICES = {
       starter: { monthly: 7.99, yearly: 79, setupFee: 99 },
       professional: { monthly: 39, yearly: 390, setupFee: 299 },
       business: { monthly: 199, yearly: 1990, setupFee: 599 },
+      business_erp: { monthly: 299, yearly: 2990, setupFee: 599 },
       enterprise: { monthly: 799, yearly: 7990, setupFee: 1499 },
     },
-    extraUserMonthly: 3,
+    extraUserMonthly: 9,
     earlierSetupFee: { starter: 29, other: 49 },
   },
   GBP: {
@@ -34,9 +38,10 @@ export const INTL_PRICES = {
       starter: { monthly: 6.99, yearly: 69, setupFee: 89 },
       professional: { monthly: 35, yearly: 350, setupFee: 259 },
       business: { monthly: 169, yearly: 1690, setupFee: 519 },
+      business_erp: { monthly: 255, yearly: 2550, setupFee: 519 },
       enterprise: { monthly: 699, yearly: 6990, setupFee: 1299 },
     },
-    extraUserMonthly: 2.5,
+    extraUserMonthly: 8,
     earlierSetupFee: { starter: 25, other: 42 },
   },
 };

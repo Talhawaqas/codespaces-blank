@@ -13,8 +13,9 @@ Inaya Business OS is one system for your whole business: the office (accounts, s
 | Package | Users | Storage | USD a month | EUR a month | GBP a month | PKR a month (Pakistan) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Starter | 2 | 250 GB | $7.99 | €7.99 | £6.99 | PKR 8,000 |
-| Professional | 5 | 1 TB | $39 | €39 | £35 | PKR 20,000 |
+| Professional | 5 | 500 GB | $39 | €39 | £35 | PKR 20,000 |
 | Business | 10 | 5 TB | $199 | €199 | £169 | PKR 30,000 |
+| Business ERP | 10 | 5 TB | $299 | €299 | £255 | PKR 45,000 |
 | Enterprise | 25 | 10 TB | $799 | €799 | £699 | PKR 60,000 |
 
 The pricing page shows your own currency: euros in Europe, pounds in the UK, rupees in Pakistan and US dollars everywhere else. Prices exclude VAT.
@@ -49,11 +50,11 @@ The pricing page shows your own currency: euros in Europe, pounds in the UK, rup
 3. Passkey (fastest): press "Sign in with a passkey" and confirm with your fingerprint, face or phone PIN. Add a passkey first under Account Security (see IT and Security).
 4. Company sign-in (SSO, Enterprise): type your work email and press "Sign in with company SSO". You sign in on your company's Microsoft, Google or Okta page and come straight back.
 
-> Finance, inventory, HR and the industry editions start at Professional for USD customers; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) includes every module.
+> Finance, inventory and HR start at Professional for USD customers, with one industry edition of your choice (you can change your mind for 30 days). Business and larger packages can switch between all the editions; Starter covers documents, storage and CRM. In Pakistan, Starter (PKR 8,000) includes every module.
 
 > On Professional you can add single Business features as add-ons: appointments, email campaigns, Inaya Connect (WhatsApp), a client portal, a custom domain, API access or extra storage. Choose them on the request form or later in Billing. Prices are in the Billing section of this guide.
 
-> Every package has a one-time setup fee: $99 / €99 / £89 for Starter, $299 / €299 / £259 for Professional, $599 / €599 / £519 for Business and $1,499 / €1,499 / £1,299 for Enterprise. In Pakistan it is PKR 10,000 for Starter and PKR 25,000 for the others. Yearly billing costs 10 months instead of 12.
+> Every package has a one-time setup fee: $99 / €99 / £89 for Starter, $299 / €299 / £259 for Professional, $599 / €599 / £519 for Business and Business ERP, and $1,499 / €1,499 / £1,299 for Enterprise. In Pakistan it is PKR 10,000 for Starter and PKR 25,000 for the others. Yearly billing costs 10 months instead of 12.
 
 > Paying by card: card payments have a minimum amount, so a small monthly package such as Starter is paid by card a few months at a time. The request form tells you how many.
 
@@ -634,7 +635,7 @@ Help is always one click away.
 | Package | First reply from Inaya support |
 | --- | --- |
 | Starter | Within 48 hours |
-| Professional and Business | Within 24 hours (priority) |
+| Professional, Business and Business ERP | Within 24 hours (priority) |
 | Enterprise | Within 8 hours, plus a named onboarding contact |
 
 **Ask for help**
@@ -785,7 +786,7 @@ Open a card and press the What if question, for example "What if this supplier c
 
 **For:** Owners, admins and managers, and staff in their own department. Approving is always done by a manager.
 
-Eleven screens under All apps complete Inaya Business OS. They use the products, customers, invoices, projects and employees you already have, so nothing is entered twice. Shipping, Manufacturing, Quality, Project Control and Maintenance need Business or Enterprise. The others start at Professional. Privacy & Screening is in every package.
+Eleven screens under All apps complete Inaya Business OS. They use the products, customers, invoices, projects and employees you already have, so nothing is entered twice. Shipping, Manufacturing, Quality, Project Control and Maintenance need Business ERP or Enterprise. The others start at Business. Privacy & Screening is in every package.
 
 **Budgets, Assets & Close**
 

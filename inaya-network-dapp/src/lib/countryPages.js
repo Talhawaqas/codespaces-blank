@@ -3,15 +3,14 @@
 // read it. Prices are never typed here: they come from the canonical pricing code. Each page shows ONE price list only.
 // ERX is described as an open beta without a price (forSale: false keeps it out of the add-ons).
 // Tax wording follows the product guides (payroll.md, payroll-tax-providers.md): never "FBR compliant / integrated".
-import { PLANS, PLAN_ORDER } from "./orgPlans.js";
+import { PLANS, PACKAGES, PACKAGE_ORDER } from "./orgPlans.js";
 import { PK_PACKAGES, PK_EXTRA_USER_MONTHLY } from "./pkPricing.js";
-import { INTL_PRICES, REGION_CURRENCY, formatMoney, priceIn } from "./regionalPricing.js";
+import { INTL_PRICES, USD_EXTRA_USER_MONTHLY, REGION_CURRENCY, formatMoney, priceIn } from "./regionalPricing.js";
 import { ADD_ONS } from "./addOns.js";
 import { COMMERCE_PRICING as CP } from "./commercePricing.js";
 import { DESK_CHANNELS, DESK_HOURS_TEXT } from "./supportHours.js";
 import { phoneConfig } from "./supportPhone.js";
 
-const USD_EXTRA_USER = 3;
 const SITE = "https://www.inayanetwork.com";
 const NO_FILING = "Inaya calculates pay from rules your team reviews and confirms first. It does not file tax returns or pay tax authorities for you.";
 const USD_PAY = "Bank transfer or NayaPay, against an emailed invoice in US dollars.";
@@ -77,6 +76,7 @@ const BEST_FOR = {
   starter: "One or two people who need encrypted documents, customers and file sharing",
   professional: "A small team that also needs accounts, stock, HR or an industry edition",
   business: "A company that needs payroll, client portals, appointments and stronger admin controls",
+  business_erp: "A company that manufactures, runs projects, ships goods or looks after machines and vehicles",
   enterprise: "A larger team that needs single sign-on, Inaya Commerce, Power BI and priority help",
 };
 // In Pakistan accounts, stock and HR already come with Starter, so its first two packages read differently.
@@ -85,13 +85,13 @@ const PK_BEST_FOR = {
   professional: "A growing team that needs more users and storage, staff permissions and optional add-ons",
 };
 
-/** All four packages in one region's own price list. */
+/** Every package in one region's own price list. */
 export function packagesFor(region) {
   const currency = REGION_CURRENCY[region] || "USD";
   const list = region === "PK" ? PK_PACKAGES : INTL_PRICES[currency]?.plans;
-  const extra = region === "PK" ? PK_EXTRA_USER_MONTHLY : INTL_PRICES[currency]?.extraUserMonthly ?? USD_EXTRA_USER;
-  return PLAN_ORDER.map((id) => {
-    const p = PLANS[id]; const x = list ? list[id] : { monthly: p.priceMonthly, yearly: p.priceYearly, setupFee: p.setupFeeUsd };
+  const extra = region === "PK" ? PK_EXTRA_USER_MONTHLY : INTL_PRICES[currency]?.extraUserMonthly ?? USD_EXTRA_USER_MONTHLY;
+  return PACKAGE_ORDER.map((id) => {
+    const p = PACKAGES[id]; const x = list ? list[id] : { monthly: p.priceMonthly, yearly: p.priceYearly, setupFee: p.setupFeeUsd };
     return {
       id, name: p.name, currency, monthly: x.monthly, yearly: x.yearly, setupFee: x.setupFee, extraUser: extra,
       users: p.maxUsers, maxUsers: p.maxUsers + p.maxExtraUsers, storage: size(p.maxStorageGB), maxFile: `${p.maxFileSizeMB / 1024} GB`,
@@ -104,7 +104,7 @@ export function packagesFor(region) {
 /** Add-ons that are on sale, in one region's currency. */
 export function addOnsFor(region) {
   const currency = REGION_CURRENCY[region] || "USD";
-  const own = Object.values(ADD_ONS).filter((a) => a.forSale).map((a) => ({ name: a.name, price: formatMoney(currency, priceIn(a, currency)), plans: a.plans.map((p) => PLANS[p].name).join(" and ") }));
+  const own = Object.values(ADD_ONS).filter((a) => a.forSale && !a.asPackage).map((a) => ({ name: a.name, price: formatMoney(currency, priceIn(a, currency)), plans: a.plans.map((p) => PLANS[p].name).join(" and ") }));
   const m = (x) => formatMoney(currency, priceIn(x, currency));
   return [
     { name: "Commerce Starter: 1 branch, 1 till, your own web store and 1 connected store", price: m(CP.starter), plans: PLANS.professional.name },
@@ -122,12 +122,12 @@ export const USES = [
 
 /** Questions people ask, answered from the same facts as the page. */
 export function faqsFor(c) {
-  const pk = packagesFor(c.region); const [s, p, b, e] = pk;
+  const pk = packagesFor(c.region); const [s, p, b, x, e] = pk;
   const phone = c.phone ? phoneConfig() : null;
   return [
     { q: `How much does Inaya Business OS cost ${c.inName}?`, a: `${pk.map((x) => `${x.name} is ${x.money.monthly}`).join(", ")} a month. A year costs the same as 10 months. There is also a one-time setup fee, from ${s.money.setupFee} for Starter.` },
-    { q: "How many people can use it?", a: `Starter includes ${s.users} users, Professional ${p.users}, Business ${b.users} and Enterprise ${e.users}. Each extra user costs ${s.money.extraUser} a month, up to ${s.maxUsers}, ${p.maxUsers}, ${b.maxUsers} and ${e.maxUsers} users in total.` },
-    { q: `Does it handle payroll ${c.inName}?`, a: `${c.payroll} ${NO_FILING} Payroll is included in Business and Enterprise, and is an add-on for Professional.` },
+    { q: "How many people can use it?", a: `Starter includes ${s.users} users, Professional ${p.users}, Business and Business ERP ${b.users}, and Enterprise ${e.users}. Each extra user costs ${s.money.extraUser} a month, up to ${s.maxUsers}, ${p.maxUsers}, ${b.maxUsers} and ${e.maxUsers} users in total.` },
+    { q: `Does it handle payroll ${c.inName}?`, a: `${c.payroll} ${NO_FILING} Payroll is included in Business, ${x.name} and Enterprise, and is an add-on for Professional.` },
     { q: "What about sales tax and invoices?", a: c.tax },
     { q: "How do I pay?", a: `${c.pay} Your workspace opens once the payment arrives.` },
     { q: "Do I need a crypto wallet?", a: "No. You sign in with your email or a passkey and pay in ordinary money." },

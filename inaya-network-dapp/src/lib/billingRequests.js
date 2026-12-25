@@ -10,7 +10,7 @@
 import { INTL_PRICES, formatMoney } from "./regionalPricing.js";
 import { getOrgCollections, toObjectId, canManageOrg } from "./orgs.js";
 import { PK_PACKAGES, PK_EXTRA_USER_MONTHLY, PK_PILOT, formatPkr, pkPilotPrice, pkSetupFee } from "./pkPricing.js";
-import { PLANS, planChangeError, EXTRA_USER_MONTHLY_USD } from "./orgPlans.js";
+import { PLANS, planChangeError, splitPackage, packageIdOf, packageName, EXTRA_USER_MONTHLY_USD } from "./orgPlans.js";
 import { sendEmail } from "./email.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { cleanAddOns, addOnsPrice, describeAddOns, addOnForPlan } from "./addOns.js";
@@ -111,6 +111,7 @@ async function codeSeats(org, addOns) {
 }
 
 export async function requestUsdPlan({ orgId, planId, interval = "month", extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer", currency = "USD" }) {
+  ({ planId, addOns: addOnsInput } = splitPackage(planId, addOnsInput));
   if (!["USD", "EUR", "GBP"].includes(currency)) return { error: "Unsupported currency.", status: 400 };
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
   const plan = PLANS[planId];
@@ -127,8 +128,8 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   const ao = cleanAddOns(addOnsInput, planId); if (ao.error) return { error: ao.error, status: 400 };
   const few = await codeSeats(org, ao.addOns); if (few) return { error: few, status: 400 };
   const blocked = planChangeError({
-    currentPlanId: org.plan, currentExtraUsers: org.extraUsers || 0, active,
-    renewalDue: active && periodEnd - Date.now() <= RENEWAL_WINDOW_DAYS * 86400000, planId, extraUsers: extra,
+    currentPlanId: packageIdOf(org.plan, org.addOns), currentExtraUsers: org.extraUsers || 0, active,
+    renewalDue: active && periodEnd - Date.now() <= RENEWAL_WINDOW_DAYS * 86400000, planId: packageIdOf(planId, ao.addOns), extraUsers: extra,
     addOnsChanged: org.plan === planId && !sameAddOns(org.addOns, ao.addOns),
   });
   if (blocked) return { error: blocked, status: 409 };
@@ -169,8 +170,8 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
 
   const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
   const extras = describeAddOns(ao.addOns);
-  const what = `${plan.name} (${users})${extras ? ` with add-ons: ${extras}` : ""}, ${formatMoney(currency, doc.amount)} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of ${formatMoney(currency, setupFeeUsd)}` : ""}`;
-  if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: method, currency });
+  const what = `${packageName(planId, ao.addOns)} (${users})${extras ? ` with add-ons: ${extras}` : ""}, ${formatMoney(currency, doc.amount)} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of ${formatMoney(currency, setupFeeUsd)}` : ""}`;
+  if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan: { ...plan, name: packageName(planId, ao.addOns) }, what, actorEmail, contact, paymentMethod: method, currency });
   return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, currency, amount: doc.amount, setupFee: setupFeeUsd, ...(currency === "USD" ? { amountUsd: doc.amount, setupFeeUsd } : {}), paymentMethod: method, status: "pending" } };
 }
 
@@ -204,6 +205,7 @@ async function setupPromisedTo(emails) {
 
 /** Records a PKR package request for a company. One pending request per company; a new one replaces it. */
 export async function requestPkPlan({ orgId, planId, interval = "month", pilot = false, extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer" }) {
+  ({ planId, addOns: addOnsInput } = splitPackage(planId, addOnsInput));
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
   if (!PK_PACKAGES[planId]) return { error: `Unknown package "${planId}".`, status: 400 };
   if (!INTERVALS.includes(interval)) return { error: "interval must be 'month' or 'year'.", status: 400 };
@@ -221,8 +223,8 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   const ao = cleanAddOns(addOnsInput, planId); if (ao.error) return { error: ao.error, status: 400 };
   const few = await codeSeats(org, ao.addOns); if (few) return { error: few, status: 400 };
   const blocked = planChangeError({
-    currentPlanId: org.plan, currentExtraUsers: org.extraUsers || 0, active,
-    renewalDue: active && periodEnd - Date.now() <= RENEWAL_WINDOW_DAYS * 86400000, planId, extraUsers: extra,
+    currentPlanId: packageIdOf(org.plan, org.addOns), currentExtraUsers: org.extraUsers || 0, active,
+    renewalDue: active && periodEnd - Date.now() <= RENEWAL_WINDOW_DAYS * 86400000, planId: packageIdOf(planId, ao.addOns), extraUsers: extra,
     addOnsChanged: org.plan === planId && !sameAddOns(org.addOns, ao.addOns),
   });
   if (blocked) return { error: blocked, status: 409 };
@@ -246,7 +248,9 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   }
   const now = new Date().toISOString();
   // Add-ons are charged at the standard PKR price, never pilot-discounted (src/lib/addOns.js).
-  const amount = pkAmountFor(planId, interval, isPilot, extra) + addOnsPrice(ao.addOns, { currency: "PKR", interval });
+  // The ERP part of Business ERP is part of a package, so the pilot discount counts for it.
+  const erpOff = isPilot && ao.addOns.erp ? PK_PACKAGES.business_erp.monthly - PK_PACKAGES.business.monthly - (pkPilotPrice(PK_PACKAGES.business_erp.monthly) - pkPilotPrice(PK_PACKAGES.business.monthly)) : 0;
+  const amount = pkAmountFor(planId, interval, isPilot, extra) + addOnsPrice(ao.addOns, { currency: "PKR", interval }) - erpOff;
   const doc = {
     orgId: toObjectId(orgId), orgName: org.name || null, planId, interval, pilot: isPilot,
     extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now,
@@ -263,8 +267,8 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   const plan = PLANS[planId];
   const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
   const extrasPk = describeAddOns(ao.addOns);
-  const what = `${plan.name} (${users})${extrasPk ? ` with add-ons: ${extrasPk}` : ""}, ${formatPkr(amount)} per ${interval}${doc.pilot ? " (pilot price, 30% off)" : ""}${setupFeePkr ? `, plus a one-time setup fee of ${formatPkr(setupFeePkr)}` : ""}`;
-  if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan, what, actorEmail, contact, paymentMethod: doc.paymentMethod, currency: "PKR" });
+  const what = `${packageName(planId, ao.addOns)} (${users})${extrasPk ? ` with add-ons: ${extrasPk}` : ""}, ${formatPkr(amount)} per ${interval}${doc.pilot ? " (pilot price, 30% off)" : ""}${setupFeePkr ? `, plus a one-time setup fee of ${formatPkr(setupFeePkr)}` : ""}`;
+  if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan: { ...plan, name: packageName(planId, ao.addOns) }, what, actorEmail, contact, paymentMethod: doc.paymentMethod, currency: "PKR" });
 
   return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, pilot: doc.pilot, pilotFull: !!pilot && pilotFull, status: "pending" } };
 }
@@ -318,13 +322,14 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
   const perPeriod = currency === "PKR" ? Number(reqDoc.amountPkr) : Number(reqDoc.amount ?? reqDoc.amountUsd);
   const method = reqDoc.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const reference = String(paymentReference || "").slice(0, 120) || `activation-request-${reqDoc._id}`;
+  const packageLabel = packageName(reqDoc.planId, reqDoc.addOns);
   let license;
   try {
     const existing = await L.getLicense(String(reqDoc.orgId));
     if (!existing || ["cancelled", "expired"].includes(existing.licenseStatus)) {
-      await L.assignLicense({ orgId: String(reqDoc.orgId), planId: reqDoc.planId, billingCycle: cycle, currency, amount: perPeriod, startDate: billingDateOf(new Date()), firstPayment: { status: "awaiting" }, note: `From activation request ${reqDoc._id}`, actor: adminLabel });
+      await L.assignLicense({ orgId: String(reqDoc.orgId), planId: reqDoc.planId, packageLabel, billingCycle: cycle, currency, amount: perPeriod, startDate: billingDateOf(new Date()), firstPayment: { status: "awaiting" }, note: `From activation request ${reqDoc._id}`, actor: adminLabel });
     } else if (existing.planId !== reqDoc.planId || existing.billingCycle !== cycle || existing.amount !== perPeriod) {
-      await L.changeSubscription({ orgId: String(reqDoc.orgId), planId: reqDoc.planId, billingCycle: cycle, amount: perPeriod, applyAt: "now", reason: `Activation request ${reqDoc._id}`, actor: adminLabel });
+      await L.changeSubscription({ orgId: String(reqDoc.orgId), planId: reqDoc.planId, packageLabel, billingCycle: cycle, amount: perPeriod, applyAt: "now", reason: `Activation request ${reqDoc._id}`, actor: adminLabel });
     }
     const pay = await L.recordPayment({ orgId: String(reqDoc.orgId), amount: perPeriod * periods, currency, method, reference, periods, note: `Activation request ${reqDoc._id}`, actor: adminLabel });
     try {
@@ -351,7 +356,7 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
     await sendEmail({
       to: reqDoc.requestedByEmail,
       subject: "Your Inaya package is active",
-      text: `Thank you for your payment. Your ${PLANS[reqDoc.planId].name} package is now active, paid until ${paidUntil.toISOString().slice(0, 10)}.\n\nInaya Network`,
+      text: `Thank you for your payment. Your ${packageName(reqDoc.planId, reqDoc.addOns)} package is now active, paid until ${paidUntil.toISOString().slice(0, 10)}.\n\nInaya Network`,
     }).catch(() => {});
   }
   return { activated: true, paidUntil: paidUntil.toISOString() };

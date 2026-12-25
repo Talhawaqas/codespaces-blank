@@ -70,6 +70,8 @@ const clean = (v, max = 500) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ")
 const money = (v) => { const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) ? n : NaN; };
 const requireReason = (reason, what) => { const r = clean(reason, 500); if (r.length < 3) fail(400, `A reason is required to ${what}.`, "REASON_REQUIRED"); return r; };
 
+/** The snapshot with the package name the customer bought (Business ERP is the Business plan with the ERP part). */
+const named = (snapshot, label) => (label ? { ...snapshot, name: label } : snapshot);
 export function planSnapshot(planId) {
   const p = PLANS[planId];
   if (!p || p.noBilling) fail(400, `Unknown Business OS package "${planId}".`, "UNKNOWN_PLAN");
@@ -129,14 +131,14 @@ export function publicLicenseView(lic, now = new Date()) {
  *   { status: "confirmed", method, reference, receivedAt }   -> payment received: recorded, confirmed, license active
  * Founder decision 2: a license is active only after payment is confirmed.
  */
-export async function assignLicense({ orgId, planId, billingCycle, currency, amount, startDate, firstPayment, note = null, billingCountry = null, actor = adminActorName(), idempotencyKey = null }) {
+export async function assignLicense({ orgId, planId, packageLabel = null, billingCycle, currency, amount, startDate, firstPayment, note = null, billingCountry = null, actor = adminActorName(), idempotencyKey = null }) {
   const { subs, ledger } = await licenseCollections();
   let country; try { country = normalizeCountry(billingCountry); } catch (e) { fail(400, e.message, "BAD_COUNTRY"); }
   const { orgs } = await getOrgCollections();
   const oid = toObjectId(orgId);
   const org = await orgs.findOne({ _id: oid }, { projection: { name: 1 } });
   if (!org) fail(404, "No company with that id.", "ORG_NOT_FOUND");
-  const snapshot = planSnapshot(planId);
+  const snapshot = named(planSnapshot(planId), packageLabel);
   if (!BILLING_CYCLES.includes(billingCycle)) fail(400, "Billing cycle must be monthly or yearly.", "BAD_CYCLE");
   if (!CURRENCIES.includes(currency)) fail(400, "Currency must be USD, PKR, EUR or GBP.", "BAD_CURRENCY");
   const amt = money(amount);
@@ -329,13 +331,13 @@ export async function reversePayment({ orgId, paymentId, reason, actor = adminAc
  * renewal uses the new cycle/amount) or "next_renewal" (applied when the next payment is confirmed). No proration is
  * invented: the agreed amount is entered by the admin. History is kept as a new subscription version.
  */
-export async function changeSubscription({ orgId, planId = null, billingCycle = null, amount = null, applyAt = "now", reason, actor = adminActorName() }) {
+export async function changeSubscription({ orgId, planId = null, packageLabel = null, billingCycle = null, amount = null, applyAt = "now", reason, actor = adminActorName() }) {
   const why = requireReason(reason, "change the subscription");
   const { subs, ledger } = await licenseCollections();
   const lic = await getLicense(orgId);
   if (!lic) fail(404, "This company has no license.", "NO_LICENSE");
   if (["cancelled", "expired"].includes(lic.licenseStatus)) fail(409, "Assign a new license to a cancelled company instead.", "LICENSE_ENDED");
-  const nextPlan = planId || lic.planId; const snapshot = planSnapshot(nextPlan);
+  const nextPlan = planId || lic.planId; const snapshot = named(planSnapshot(nextPlan), packageLabel || (nextPlan === lic.planId ? lic.planSnapshot?.name : null));
   const cycle = billingCycle || lic.billingCycle;
   if (!BILLING_CYCLES.includes(cycle)) fail(400, "Billing cycle must be monthly or yearly.", "BAD_CYCLE");
   const amt = amount === null || amount === undefined || amount === "" ? lic.amount : money(amount);

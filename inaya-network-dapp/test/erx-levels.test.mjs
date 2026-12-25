@@ -17,7 +17,7 @@ uses("calendar_records");
 suite([], { more() {
   test("prices are fixed but nothing is on sale: not in a price list, not in a request, for any package or currency", () => {
     assert.equal(ADD_ONS.actions.usd, 49); assert.equal(ADD_ONS.actionsPlus.usd, 99); assert.equal(addOnsPrice({ actions: true }), 49); assert.equal(addOnsPrice({ actionsPlus: true }, { interval: "year" }), 990);
-    assert.ok(!addOnCatalogue().some((a) => /^actions/.test(a.id))); assert.equal(addOnCatalogue().length, Object.keys(ADD_ONS).length - 2, "every other add-on is still listed");
+    assert.ok(!addOnCatalogue().some((a) => /^actions/.test(a.id))); assert.equal(addOnCatalogue().length, Object.keys(ADD_ONS).length - 3, "every other add-on is still listed (Business ERP is a package, not an add-on)");
     for (const plan of ["starter", "professional", "business", "enterprise"]) for (const k of ["actions", "actionsPlus"]) assert.match(cleanAddOns({ [k]: true }, plan).error, /isn't on sale yet/);
     for (const plan of ["professional", "business", "enterprise"]) assert.equal(maySwitchOn({ plan }), true, `${plan}: open beta`); for (const plan of ["starter", "free", null]) assert.equal(maySwitchOn({ plan }), false, `${plan}: not in the beta`); assert.equal(resolveFeature("FEATURE_ERX", {}, {}, "enterprise", { plan: "enterprise" }), false, "off until the company turns it on");
     ADD_ONS.actions.forSale = ADD_ONS.actionsPlus.forSale = true; try {

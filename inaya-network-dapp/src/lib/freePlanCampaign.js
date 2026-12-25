@@ -14,7 +14,7 @@
 import { connectToDatabase } from "./mongodb.js";
 import { getOrgCollections } from "./orgs.js";
 import { buildTransitionReport, FREE_ACCESS_ENDS } from "./freePlanTransition.js";
-import { PLANS, PLAN_ORDER } from "./orgPlans.js";
+import { PACKAGES, PACKAGE_ORDER } from "./orgPlans.js";
 import { INTL_PRICES, formatMoney } from "./regionalPricing.js";
 import { PK_PACKAGES } from "./pkPricing.js";
 
@@ -41,9 +41,9 @@ const origin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://www.inayanetwo
 /** Monthly prices for every package in the company's billing currency (from the one price table per currency). */
 export function packagePrices(billingRegion) {
   const cur = { PK: "PKR", EU: "EUR", GB: "GBP" }[billingRegion] || "USD";
-  return PLAN_ORDER.map((id) => {
-    const monthly = cur === "PKR" ? PK_PACKAGES[id]?.monthly : cur === "USD" ? PLANS[id].priceMonthly : INTL_PRICES[cur].plans[id].monthly;
-    return { id, name: PLANS[id].name, tagline: PLANS[id].tagline, monthly: formatMoney(cur, monthly) };
+  return PACKAGE_ORDER.map((id) => {
+    const monthly = cur === "PKR" ? PK_PACKAGES[id]?.monthly : cur === "USD" ? PACKAGES[id].priceMonthly : INTL_PRICES[cur].plans[id].monthly;
+    return { id, name: PACKAGES[id].name, tagline: PACKAGES[id].tagline, monthly: formatMoney(cur, monthly) };
   }).map((p) => ({ ...p, currency: cur }));
 }
 

@@ -31,11 +31,12 @@ Inaya Business OS launches publicly on 1 January 2027. A new company starts on t
 | Package | Users included | Storage | USD a month | EUR a month | GBP a month | PKR a month (Pakistan) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Starter | 2 | 250 GB | $7.99 | €7.99 | £6.99 | PKR 8,000 |
-| Professional | 5 | 1 TB | $39 | €39 | £35 | PKR 20,000 |
+| Professional | 5 | 500 GB | $39 | €39 | £35 | PKR 20,000 |
 | Business | 10 | 5 TB | $199 | €199 | £169 | PKR 30,000 |
+| Business ERP | 10 | 5 TB | $299 | €299 | £255 | PKR 45,000 |
 | Enterprise | 25 | 10 TB | $799 | €799 | £699 | PKR 60,000 |
 
-Packages are requested from inside Business OS ("Request activation") and paid against an emailed, numbered invoice: by bank transfer, by NayaPay (USD and PKR), or with the card payment link printed on larger invoices (card payments have a minimum amount, so a small monthly package such as Starter is paid by card a few months at a time). Yearly billing costs 10 months instead of 12. Extra users cost $3 / €3 / £2.50 a month (PKR 2,500), up to 3 on Starter, 10 on Professional, 15 on Business and 20 on Enterprise. Every package has a one-time setup fee: $99 / €99 / £89 for Starter, $299 / €299 / £259 for Professional, $599 / €599 / £519 for Business and $1,499 / €1,499 / £1,299 for Enterprise; in Pakistan PKR 10,000 for Starter and PKR 25,000 otherwise. For USD, EUR and GBP customers, finance, inventory, HR and the industry editions start at Professional. The [step-by-step setup guide](/docs/business-workspace-guide.md) walks through creating a company, choosing a package and the first week.
+Packages are requested from inside Business OS ("Request activation") and paid against an emailed, numbered invoice: by bank transfer, by NayaPay (USD and PKR), or with the card payment link printed on larger invoices (card payments have a minimum amount, so a small monthly package such as Starter is paid by card a few months at a time). Yearly billing costs 10 months instead of 12. Extra users cost $9 / €9 / £8 a month (PKR 2,500), up to 3 on Starter, 10 on Professional, 15 on Business and Business ERP, and 20 on Enterprise. Every package has a one-time setup fee: $99 / €99 / £89 for Starter, $299 / €299 / £259 for Professional, $599 / €599 / £519 for Business and Business ERP, and $1,499 / €1,499 / £1,299 for Enterprise; in Pakistan PKR 10,000 for Starter and PKR 25,000 otherwise. For USD, EUR and GBP customers, finance, inventory and HR start at Professional, which also includes one industry edition of your choice (you can change your mind for 30 days). Business and larger packages can switch between all the industry editions. **Business ERP** is Business plus manufacturing, quality and safety, project control, shipping and stock planning, and maintenance and vehicles. The [step-by-step setup guide](/docs/business-workspace-guide.md) walks through creating a company, choosing a package and the first week.
 
 ## Your data and help
 
@@ -79,7 +80,7 @@ Tasks, CRM, Procurement, Inventory, Finance, and HR are real, shipped, integrate
 
 Alongside them:
 
-- [Planning & Control](/docs/products/erp-planning-and-control): budgets and month-end, quotes and contracts, shipping, manufacturing, quality, project control, service contracts, vehicles and maps, hiring and reviews, reports and forms, and privacy requests (Professional, Business and Enterprise packages).
+- [Planning & Control](/docs/products/erp-planning-and-control): budgets and month-end, quotes and contracts, shipping, manufacturing, quality, project control, service contracts, vehicles and maps, hiring and reviews, reports and forms, and privacy requests (Business, Business ERP and Enterprise packages).
 - [Appointments & Email Marketing](/docs/products/appointments-email-marketing): a public booking page, team calendars and reminders, plus approved email campaigns and follow-up sequences to CRM contacts (Business and Enterprise packages).
 - [Inaya Connect](/docs/products/inaya-connect): your own WhatsApp Business number connected to the workspace: a shared team inbox, a business assistant staff can ask about sales, stock and orders, an optional customer assistant, and bills sent on WhatsApp landing in AI Bookkeeper (Business and Enterprise packages).
 - [AI Bookkeeper](/docs/products/ai-bookkeeper), [Document & Invoice Automation](/docs/products/document-automation), [Automations](/docs/products/ai-business-operations-manager) and the [Customer Portal](/docs/products/customer-portal).

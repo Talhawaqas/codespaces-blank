@@ -28,17 +28,18 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
     : `${formatMoney(plan.currency || "USD", plan.priceMonthly)} / month`;
 
   // Add-ons sold on this package (src/lib/addOns.js: Professional, and Power BI on Business): catalogue in the company's currency, pre-filled with what it already has.
+  const base = plan.base || plan.id; const sellsAddOns = ["professional", "business"].includes(base); // Business ERP sells the add-ons of Business
   const [catalogue, setCatalogue] = useState(null); const [businessMonthly, setBusinessMonthly] = useState(null); const [addOns, setAddOns] = useState({});
   useEffect(() => {
-    if (!["professional", "business"].includes(plan.id)) return;
+    if (!sellsAddOns) return;
     // Both answers first, then the list appears: what the company already has used to arrive late and wipe out the ticks made in the meantime.
     let gone = false; const read = (url) => fetch(url, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     Promise.all([read(`/api/orgs/billing/plans${orgId ? `?orgId=${orgId}` : ""}`), orgId ? read(`/api/orgs/billing?orgId=${orgId}`) : null]).then(([d, mine]) => {
-      if (gone) return; setAddOns(mine?.plan?.id === plan.id && mine.plan.addOns ? mine.plan.addOns : {});
-      setCatalogue((d?.addOns?.items || []).filter((a) => (a.plans || ["professional"]).includes(plan.id))); setBusinessMonthly(d?.plans?.find((p) => p.id === "business")?.priceMonthly ?? null);
+      if (gone) return; setAddOns(mine?.plan?.id === base && mine.plan.addOns ? mine.plan.addOns : {});
+      setCatalogue((d?.addOns?.items || []).filter((a) => (a.plans || ["professional"]).includes(base))); setBusinessMonthly(d?.plans?.find((p) => p.id === "business")?.priceMonthly ?? null);
     });
     return () => { gone = true; };
-  }, [plan.id, orgId]);
+  }, [plan.id, base, sellsAddOns, orgId]);
   const money = (n) => formatMoney(plan.currency || "USD", n);
   const addOnTotal = (catalogue || []).reduce((sum, a) => sum + (a.perUnit ? Number(addOns[a.id] || 0) : addOns[a.id] ? 1 : 0) * a.priceMonthly, 0);
   const baseMonthly = pilot && isPkr && plan.pilotMonthly ? plan.pilotMonthly : plan.priceMonthly;
@@ -54,7 +55,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          orgId, planId: plan.id, interval: "month", extraUsers, pilot, paymentMethod: form.paymentMethod, addOns: ["professional", "business"].includes(plan.id) ? addOns : {},
+          orgId, planId: plan.id, interval: "month", extraUsers, pilot, paymentMethod: form.paymentMethod, addOns: sellsAddOns ? addOns : {},
           ...(form.referralCode.trim() ? { referralCode: form.referralCode.trim().toUpperCase() } : {}),
           contact: { name: form.name, phone: form.phone, companySize: form.companySize || null, preferredContact: form.preferredContact, message: form.message },
         }),

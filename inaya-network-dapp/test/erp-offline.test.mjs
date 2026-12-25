@@ -23,7 +23,7 @@ test("the lists for the device hold only names and numbers this person may see",
   const orgProject = await A.c.projects.insertOne({ orgId: A.orgId, departmentId: A.dep, name: "House", createdAt: day() }); const pid = String(orgProject.insertedId); await A.c.projects.insertOne({ orgId: A.orgId, departmentId: A.dep2, name: "Secret", createdAt: day() });
   await A.add("plan", { projectId: pid, managerEmail: A.M.lead.email, startDate: day(-5), endDate: day(5), billing: "TIME", contactId: String(await A.contact("Site client")), defaultRate: 77 });
   car = await A.add("vehicle", { name: "Van", plate: "ABC-1", kind: "VAN", fuel: "DIESEL", odometer: 1000, purchaseCost: 45678 }); eq = await A.add("equipment", { name: "Press", purchaseCost: 98765, limits: [{ name: "Heat", unit: "C", low: 0, high: 80 }] });
-  P = { pid }; const p = ok(await A.api("staff", "GET", "offline/pack")); assert.equal(p.email, A.M.staff.email); assert.deepEqual(p.projects.map((x) => x.name), ["House"]); assert.equal(p.vehicles[0].plate, "ABC-1"); assert.equal(p.equipment[0].limits[0].name, "Heat"); assert.doesNotMatch(JSON.stringify(p), /45678|98765|"rate|defaultRate|77/, "no costs or prices on the device");
+  P = { pid }; const p = ok(await A.api("staff", "GET", "offline/pack")); assert.equal(p.email, A.M.staff.email); assert.deepEqual(p.projects.map((x) => x.name), ["House"]); assert.equal(p.vehicles[0].plate, "ABC-1"); assert.equal(p.equipment[0].limits[0].name, "Heat"); assert.doesNotMatch(JSON.stringify(p), /45678|98765|"rate|defaultRate|:"?77\b/, "no costs or prices on the device");
 });
 
 test("an entry that is sent twice is saved once, also when both arrive together", async () => {

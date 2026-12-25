@@ -23,16 +23,16 @@ const L = (k, l, fields, extra = {}) => ({ k, l, t: "lines", of: F(...fields), .
 const A = (from, to, need, label, ask) => ({ from, to, need, label, ...(ask ? { ask: F(...ask) } : {}) });
 
 export const AREAS = {
-  finance: { label: "Budgets, Assets & Close", view: "finPlan", gate: "finance" },
-  sourcing: { label: "Quotes & Contracts", view: "sourcing", gate: "inventory" },
+  finance: { label: "Budgets, Assets & Close", view: "finPlan", gate: "erpMore" },
+  sourcing: { label: "Quotes & Contracts", view: "sourcing", gate: "erpMore" },
   logistics: { label: "Shipping & Stock Planning", view: "logistics", gate: "erpOps" },
   make: { label: "Manufacturing", view: "manufacturing", gate: "erpOps" },
   quality: { label: "Quality & Safety", view: "qualitySafety", gate: "erpOps" },
   projects: { label: "Project Control", view: "projectControl", gate: "erpOps" },
-  people: { label: "Hiring & Performance", view: "talent", gate: "hr" },
-  service: { label: "Service Contracts & Social", view: "serviceContracts", gate: "inventory" },
+  people: { label: "Hiring & Performance", view: "talent", gate: "erpMore" },
+  service: { label: "Service Contracts & Social", view: "serviceContracts", gate: "erpMore" },
   assets: { label: "Maintenance, Fleet & Map", view: "fleet", gate: "erpOps" },
-  reports: { label: "Reports & Forms", view: "reportBuilder", gate: "finance" },
+  reports: { label: "Reports & Forms", view: "reportBuilder", gate: "erpMore" },
   privacy: { label: "Privacy & Screening", view: "privacyDesk", gate: "finance" },
 };
 
