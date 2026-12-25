@@ -142,8 +142,8 @@ export async function provenResult(ring, repoId, x, trust, runner) {
 export async function openJob(ring, repoId, x, trust, machines) {
   const j = await readIt("job", x.job, { vaultId: ring.vaultId, repoId }); let said = { task: "Can't be opened" }; let out = null; try { said = await openJson(ring, repoId, `job/${x.id}`, 0, x.sealed); } catch { /* shown as it is */ } if (x.out) try { out = await openJson(ring, repoId, `result/${x.id}`, x.attempt || 1, x.out); } catch { /* shown as it is */ }
   const asked = !!j && j.job === x.id && theirs(trust, j.by, x.job.by) && j.commit === (await commitAlias(ring, repoId, said.oid || "")); let proven = false;
-  if (x.result) { const r = await provenResult(ring, repoId, x, trust, machines.find((m) => m.id === JSON.parse(x.result.body).runner)); proven = asked && !!r && r.job === x.id && r.commit === j.commit && r.check === j.check && r.machine.kind === j.kind && r.ok === (x.state === "succeeded") && (!out?.artifact || r.artifact === (await artifactAlias(ring, repoId, out.artifact.sha256))); }
-  return { ...x, said, out, asked, proven };
+  let removed = false; if (x.result) { const by = machines.find((m) => m.id === JSON.parse(x.result.body).runner); removed = !by; const r = await provenResult(ring, repoId, x, trust, by); proven = asked && !!r && r.job === x.id && r.commit === j.commit && r.check === j.check && r.machine.kind === j.kind && r.ok === (x.state === "succeeded") && (!out?.artifact || r.artifact === (await artifactAlias(ring, repoId, out.artifact.sha256))); }
+  return { ...x, said, out, asked, proven, /** its machine was removed since: the result doesn't count any more */ removed };
 }
 /** Control characters in a log could change what a terminal or a page shows. */
 export const plainLog = (t) => t.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|$)/g, "").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
