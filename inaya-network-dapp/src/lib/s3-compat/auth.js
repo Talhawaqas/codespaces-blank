@@ -8,6 +8,7 @@
 
 import { resolveS3Credential, checkScope } from "./credentials.js";
 import { verifySigV4Request, verifySigV4PresignedRequest, parsePresignedCredential } from "./sigv4.js";
+import { isChunked, openChunked } from "./chunked.js";
 import { verifyGoogleIdToken } from "../googleAuth.js";
 import { verifySignedUrl } from "./signedUrl.js";
 import { getOrgCollections, normalizeEmail } from "../orgs.js";
@@ -88,7 +89,8 @@ async function authenticateViaGoogleOAuth(idToken) {
 }
 
 /** `bodyBuffer` must be the raw request body read BEFORE any parsing -- S3
- *  payloads are arbitrary binary. Returns { owner, accessKeyId } where owner
+ *  payloads are arbitrary binary. Returns { owner, accessKeyId, body } -- body is the
+ *  file itself, unwrapped if it came "aws-chunked" (chunked.js) -- where owner
  *  is { type: "org", orgId } or { type: "wallet", walletAddress }. Enforces
  *  the credential's stored scope (if any) server-side, in addition to
  *  signature verification -- a valid signature alone is no longer
@@ -141,7 +143,10 @@ async function authenticateS3RequestUnlicensed(req, bodyBuffer, routeParams) {
   const key = routeParams && "key" in routeParams ? routeParams.key : derived.key;
   const operation = OPERATION_BY_METHOD[req.method] || "READ";
 
-  let credential, owner, accessKeyId;
+  let credential, owner, accessKeyId, body = bodyBuffer;
+  // A link or a Google sign-in carries no signing key, so here only the unsigned kind of "aws-chunked" upload can be unwrapped.
+  const contentSha256 = req.headers.get("x-amz-content-sha256");
+  const unwrap = () => { if (!isChunked(contentSha256)) return; const r = openChunked({ raw: bodyBuffer, headers: req.headers, contentSha256 }); if (!r.body) throw new S3AuthError("InvalidRequest", r.reason, 400); body = r.body; };
 
   if (url.searchParams.has("X-Inaya-Algorithm")) {
     const result = await verifySignedUrl(url, { method: req.method, bucket, key });
@@ -151,7 +156,7 @@ async function authenticateS3RequestUnlicensed(req, bodyBuffer, routeParams) {
     }
     credential = result.credential;
     owner = credential.owner;
-    accessKeyId = credential.accessKeyId;
+    accessKeyId = credential.accessKeyId; unwrap();
   } else if (parsePresignedCredential(url)) {
     // SQA-019: SigV4/GOOG4 presigned URL (`aws s3 presign`, SDK presigners, GCS V4 signed URLs). Resolves the SAME credential a header-signed request
     // would, verifies expiry + method + path + signature, then falls through to the same scope enforcement below.
@@ -161,7 +166,7 @@ async function authenticateS3RequestUnlicensed(req, bodyBuffer, routeParams) {
     const result = verifySigV4PresignedRequest({ method: req.method, url, headers: req.headers, secretAccessKey: credential.secretAccessKey });
     if (!result.ok) throw new S3AuthError(result.reason === "SignedUrlExpired" ? "ExpiredToken" : "SignatureDoesNotMatch", result.reason === "SignedUrlExpired" ? "Request has expired." : (result.reason || "The request signature does not match."), 403);
     owner = credential.owner;
-    accessKeyId = credential.accessKeyId;
+    accessKeyId = credential.accessKeyId; unwrap();
   } else {
     const authHeader = req.headers.get("authorization");
     if (!authHeader) throw new S3AuthError("AccessDenied", "Missing Authorization header.", 403);
@@ -173,7 +178,7 @@ async function authenticateS3RequestUnlicensed(req, bodyBuffer, routeParams) {
       // no s3_credentials row (and therefore no stored .scope) to check a
       // narrower grant against, matching how Entra auth already bypasses
       // the credential store entirely.
-      return { owner, accessKeyId };
+      unwrap(); return { owner, accessKeyId, body };
     }
 
     const accessKeyIdMatch = authHeader.match(/Credential=([^/]+)/);
@@ -185,7 +190,7 @@ async function authenticateS3RequestUnlicensed(req, bodyBuffer, routeParams) {
     const result = verifySigV4Request({ method: req.method, url, headers: req.headers, bodyBuffer, secretAccessKey: credential.secretAccessKey });
     if (!result.ok) throw new S3AuthError("SignatureDoesNotMatch", result.reason || "The request signature does not match.", 403);
     owner = credential.owner;
-    accessKeyId = credential.accessKeyId;
+    accessKeyId = credential.accessKeyId; body = result.body ?? bodyBuffer;
   }
 
   // A bucket/prefix-scoped credential has no legitimate reason to enumerate
@@ -199,5 +204,5 @@ async function authenticateS3RequestUnlicensed(req, bodyBuffer, routeParams) {
     throw new S3AuthError(scopeCheck.reason === "CredentialExpired" ? "ExpiredToken" : "AccessDenied", `Denied by credential scope: ${scopeCheck.reason}.`, 403);
   }
 
-  return { owner, accessKeyId };
+  return { owner, accessKeyId, body };
 }

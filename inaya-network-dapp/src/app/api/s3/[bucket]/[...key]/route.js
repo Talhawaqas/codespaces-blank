@@ -88,9 +88,9 @@ function checksumHeaders(doc) {
 export async function PUT(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
-    const bodyBuffer = Buffer.from(await req.arrayBuffer());
+    const raw = Buffer.from(await req.arrayBuffer());
     const key = joinKey(params.key);
-    const { owner, accessKeyId } = await authenticateS3Request(req, bodyBuffer, { bucket: params.bucket, key });
+    const { owner, accessKeyId, body: bodyBuffer } = await authenticateS3Request(req, raw, { bucket: params.bucket, key });
     const store = storeFor(owner);
     const url = new URL(req.url);
     const uploadId = url.searchParams.get("uploadId");
@@ -155,9 +155,9 @@ export async function PUT(req, { params }) {
 export async function POST(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
-    const bodyBuffer = Buffer.from(await req.arrayBuffer());
+    const raw = Buffer.from(await req.arrayBuffer());
     const key = joinKey(params.key);
-    const { owner, accessKeyId } = await authenticateS3Request(req, bodyBuffer, { bucket: params.bucket, key });
+    const { owner, accessKeyId, body: bodyBuffer } = await authenticateS3Request(req, raw, { bucket: params.bucket, key });
     const store = storeFor(owner);
     const url = new URL(req.url);
 
