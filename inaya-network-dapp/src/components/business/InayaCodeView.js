@@ -12,7 +12,7 @@ import { TellErx } from "./InayaCodeErx";
 import ConfirmButton from "./ConfirmButton";
 import InayaCodeProject from "./InayaCodeProject";
 import InayaCodeStorage from "./InayaCodeStorage";
-import InayaCodeLevel, { mayStart } from "./InayaCodeLevel";
+import InayaCodeLevel, { mayStart, Space } from "./InayaCodeLevel";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 import { refreshMachines } from "../../lib/code/private/pipeline.js";
 import { createProject, deleteProject, epochOf, invite, makeBackup, openBackup, openInvitation, openProjects, parseInvite, prepareVault, recover, rehearse, rotate, switchOn, unlock } from "../../lib/code/private/client.js";
@@ -79,7 +79,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
   if (!status.configured) return <EmptyState title="Inaya Code" description="Inaya Code is not available yet. We'll let you know when it is." />;
   const team = word !== "company"; const shared = { status, call, act, load, orgId };
   return (
-    <Word.Provider value={word}><div className="space-y-4 text-[var(--inaya-text-primary)]">
+    <Word.Provider value={word}><Space.Provider value={!!status.space}><div className="space-y-4 text-[var(--inaya-text-primary)]">
       {error && <p className={danger} role="alert">{forWord(error, word)}</p>}
       {done && <p className="text-sm" role="status">{done}</p>}
       {stepUp && <StepUp orgId={orgId} onCancel={() => { stepUp.no(new Error("Nothing was changed: no code was given.")); setStepUp(null); }} onDone={() => { stepUp.ok(); setStepUp(null); }} />}
@@ -87,7 +87,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
         : !keys ? <Unlock {...shared} />
           : open ? <InayaCodeProject orgId={orgId} status={status} reloadStatus={load} sign={sign} call={call} ring={open.ring} vaultId={status.vaultId} project={open} start={open.id === link.project && link.item ? link : null} canDelete={status.canManage} onDelete={async (typed) => { const r = await deleteProject(call, open, typed); setOpen(null); await load(); setDone(r.cleaned ? `"${open.name}" was deleted: its files are gone from our storage and its key was destroyed.` : `"${open.name}" was deleted and its key was destroyed. Some files are still being removed; we keep trying until none are left.`); }} onBack={() => setOpen(null)} onClone={() => { setOpen(null); setTimeout(() => document.getElementById("inaya-code-computer")?.scrollIntoView(), 50); }} />
             : <Home {...shared} sign={sign} keys={keys} projects={projects} onOpen={(p) => { setDone(""); setOpen(p); }} team={team} />}
-    </div></Word.Provider>
+    </div></Space.Provider></Word.Provider>
   );
 }
 
@@ -176,7 +176,7 @@ function Home({ status, call, act, load, orgId, keys, sign, projects, onOpen, te
       </section>
       <Computer {...kit} projects={projects} />
       {status.canManage && <People {...kit} team={team} />}
-      <InayaCodeLevel status={status} />
+      <InayaCodeLevel {...kit} />
       {status.prices && <InayaCodeStorage status={status} call={call} run={run} busy={busy} load={load} />}
       <Keys {...kit} />
       <section className={panel}><h2 className="font-semibold">Who can see what</h2><Facts /><p className={muted}>{team ? "Your encrypted files are stored on IPFS, where anyone with a file's address could fetch the scrambled copy but not open it. Each project also has its own key part, which we keep apart from the files and destroy when you delete the project. Our own database backups are kept for 14 days." : "No AI reads your code. AI help in Inaya Business OS has no access to it."}</p></section>
@@ -213,7 +213,7 @@ function People({ status, call, load, keys, sign, run, busy, team }) {
   const [made, setMade] = useState(null); const [who, setWho] = useState("");
   return (
     <section className={panel}>
-      <h2 className="font-semibold">People</h2><p className="text-sm">{team ? "Work with up to 10 people. Add someone by email or wallet address, then invite them: the invite gives them the team key." : "Being in your company is not enough to read the code: each person also needs the company key. Invite them here."}{status.covers ? ` Your package covers ${status.covers} developers.` : ""}</p>
+      <h2 className="font-semibold">People</h2><p className="text-sm">{team ? `Work with up to ${Math.max(10, status.covers || 0)} people. Add someone by email or wallet address, then invite them: the invite gives them the team key.` : "Being in your company is not enough to read the code: each person also needs the company key. Invite them here."}{status.covers ? ` Your package covers ${status.covers} developers.` : ""}</p>
       {team && <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await call("person.add", { who }); setWho(""); await load(); }); }}><input className={`${field} flex-1 min-w-0`} placeholder="Email or wallet address (0x...)" aria-label="Email or wallet address" value={who} onChange={(e) => setWho(e.target.value)} autoComplete="off" /><button className={btn} disabled={busy || !who.trim()}>Add person</button></form>}
       {made && <div className="rounded-lg border border-amber-400 bg-amber-400/10 p-3 text-sm space-y-2 [overflow-wrap:anywhere]"><p className="font-medium">Send this code to {made.email} yourself, for example in a private message.</p><code className="block break-all">{made.code}</code><div className="flex gap-3"><Copy text={made.code} /><button type="button" className="underline" onClick={() => setMade(null)}>Done</button></div><p>We can&apos;t send it for you, because then we could read it. It works once, only for {made.email}, until {day(made.expiresAt)}. {team ? "They sign in at inayanetwork.com/code with that email or wallet and paste it." : "They sign in, open Inaya Code and paste it."}</p></div>}
       <ul className="divide-y divide-[var(--inaya-overlay-10)]">{(status.people || []).map((p) => <li key={p.memberId} className="py-2 flex flex-wrap justify-between items-center gap-2 text-sm"><span className="break-all">{p.email} <span className={muted}>{p.state === "joined" ? "Has the key" : p.state === "invited" ? "Invited, not joined yet" : "No access to the code"}</span></span>{p.memberId !== status.memberId && <span className="flex gap-3 items-center">{team && <ConfirmButton onConfirm={() => run(async () => { await call("person.remove", { memberId: p.memberId }); await load(); })}>Remove</ConfirmButton>}<button type="button" className="underline" disabled={busy} onClick={() => run(async () => { setMade({ ...(await invite(call, keys.ring, p.memberId, sign?.root)), email: p.email }); await load(); })}>{p.state === "none" ? "Invite" : "New invite"}</button></span>}</li>)}</ul>

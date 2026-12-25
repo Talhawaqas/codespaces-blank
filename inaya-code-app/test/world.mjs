@@ -15,6 +15,7 @@ function matches(d, q, hit = {}) {
   return Object.entries(q).every(([k, c]) => {
     if (k === "$expr") { const v = (e) => (typeof e === "string" && e[0] === "$" ? get(d, e.slice(1)) : e?.$add ? e.$add.reduce((n, x) => n + v(x), 0) : e?.$ifNull ? v(e.$ifNull[0]) ?? e.$ifNull[1] : e); return v(c.$lte[0]) <= v(c.$lte[1]); }
     const val = get(d, k); const parent = k.split(".").slice(0, -1).join("."); const arr = parent && get(d, parent);
+    if (c?.$not) return !matches(d, { [k]: c.$not });
     if (c?.$elemMatch) { const i = (val || []).findIndex((x) => matches(x, c.$elemMatch)); hit.i = i; return i >= 0; }
     if (c && typeof c === "object" && Object.keys(c)[0]?.startsWith("$")) return Object.entries(c).every(([op, x]) => (op === "$exists" ? (val !== undefined && !(Array.isArray(val) && !val.length && Array.isArray(arr))) === x : op === "$gt" ? val > x : op === "$gte" ? val >= x : op === "$lt" ? val < x : op === "$lte" ? val <= x : op === "$in" ? x.includes(val) : op === "$ne" ? val !== x : false));
     if (Array.isArray(arr)) { hit.i = arr.findIndex((x) => same(x[k.split(".").at(-1)], c)); return hit.i >= 0; } return c === null ? val == null : same(val, c) && val !== undefined;
@@ -30,6 +31,12 @@ export function memory(rows = [], unique) {
     updateOne: async (q, u, o) => { const hit = {}; let r = rows.find((x) => matches(x, q, hit)); const made = !r; if (made) { if (!o?.upsert) return { matchedCount: 0 }; await insertOne({ ...q, ...u.$setOnInsert }); r = rows.at(-1); } for (const k of Object.keys(u.$unset || {})) set(r, k, () => undefined, hit); for (const [k, v] of Object.entries(u.$set || {})) set(r, k, () => clone(v), hit); for (const [k, v] of Object.entries(u.$inc || {})) set(r, k, (n) => (n || 0) + v, hit); for (const [k, v] of Object.entries(u.$pull || {})) set(r, k, (a) => (a || []).filter((x) => (v && typeof v === "object" ? !matches(x, v) : x !== v)), hit); for (const [k, v] of Object.entries(u.$push || {})) set(r, k, (a) => [...(a || []), clone(v)], hit); return { matchedCount: made ? 0 : 1 }; } };
 }
 
+async function spaceOver(c, more) {
+  process.env.NEXT_PUBLIC_INAYA_CODE_DAPP = "on"; const { spaceDeps } = await import(new URL("spaces.js", site)); const activity = { aggregate: () => ({ toArray: async () => [] }), insertOne: async () => {} };
+  const d = await spaceDeps({ meta: c.items, activity, apiKeys: c.apiKeys, toObjectId: c.toObjectId, sales: null, ...more });
+  // Tests freeze, remove or change a member directly; here a member lives inside the space.
+  d.orgMembers.updateOne = (q, u) => c.items.updateOne({ kind: "codeSpace", "members._id": q._id }, { $set: Object.fromEntries(Object.entries(u.$set || {}).map(([k, v]) => [`members.$.${k}`, v])) }); return d;
+}
 export async function world({ db } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "inaya-code-server-")); const heard = []; const audit = []; let store; let hooks = {};
   const server = http.createServer(async (req, res) => {
@@ -40,12 +47,15 @@ export async function world({ db } = {}) {
     catch (e) { if (!(e instanceof Refused)) console.error("test server:", e); reply(e.status || 500, { error: e.message, code: e.code }); }
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r)); const url = `http://127.0.0.1:${server.address().port}`; store = folderStore(dir, url);
-  const c = db || { orgs: memory(), orgMembers: memory(), items: memory(), apiKeys: memory([], "tokenHash"), toObjectId: (x) => String(x) };
-  const deps = { ...c, store, now: () => new Date(world.now || Date.now()), log: async (e) => audit.push(e) };
-  const { insertedId: orgId } = await c.orgs.insertOne({ name: "Acme Software Ltd", plan: "enterprise" }); const person = async (email, role = "member") => { const r = { orgId, email, role, status: "active" }; const { insertedId } = await c.orgMembers.insertOne(r); return { ...r, _id: insertedId }; };
+  const space = !!process.env.INAYA_TEST_SPACE; // the same tests, on a dApp space with the DevOps package instead of a company
+  const c = (!space || db?.items) && db ? db : { // a test that brings a database without `items` runs in memory here
+     orgs: memory(), orgMembers: memory(), items: memory(), apiKeys: memory([], "tokenHash"), toObjectId: (x) => String(x) };
+  const deps = space ? await spaceOver(c, { store, now: () => new Date(world.now || Date.now()), log: async (e) => audit.push(e) }) : { ...c, store, now: () => new Date(world.now || Date.now()), log: async (e) => audit.push(e) };
+  const { insertedId: orgId } = space ? await deps.items.insertOne({ _id: deps.toObjectId(randomBytes(12).toString("hex")), kind: "codeSpace", name: "Acme Software Ltd", owner: "email:ana@acme.test", members: [], code: { pack: { id: "devops", devs: 15, month: 499, paidUntil: "2099-01-01T00:00:00.000Z", order: "T-1" } } }) : await c.orgs.insertOne({ name: "Acme Software Ltd", plan: "enterprise" }); const person = async (email, role = "member") => {
+    if (space) { const m = { _id: deps.toObjectId(randomBytes(12).toString("hex")), who: `email:${email}`, role, status: "active", addedAt: new Date().toISOString() }; await deps.items.updateOne({ _id: orgId }, { $push: { members: m } }); return { _id: m._id, orgId, email, role, status: "active" }; } const r = { orgId, email, role, status: "active" }; const { insertedId } = await c.orgMembers.insertOne(r); return { ...r, _id: insertedId }; };
   /** What the website does for a signed-in person: the same service without an access code. */
-  const web = (m) => async (action, body = {}) => { const b = { ...body, action }; heard.push(Buffer.from(JSON.stringify(b))); const fresh = await c.orgMembers.findOne({ _id: m._id }); if (fresh.status !== "active") throw new Error("not a member"); return handlePrivate({ orgId: String(orgId), membership: fresh, email: m.email }, JSON.parse(JSON.stringify(b)), deps); };
+  const web = (m) => async (action, body = {}) => { const b = { ...body, action }; heard.push(Buffer.from(JSON.stringify(b))); const fresh = await deps.orgMembers.findOne({ _id: m._id, orgId }); if (fresh?.status !== "active") throw new Error("not a member"); return handlePrivate({ orgId: String(orgId), membership: fresh, email: m.email }, JSON.parse(JSON.stringify(b)), deps); };
   const files = () => readdirSync(dir, { recursive: true }).map((f) => path.join(dir, f)).filter((f) => statSync(f).isFile());
   return { url, dir, heard, audit, deps, orgId, person, web, files, hook: (h) => { hooks = h; }, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
-    everything: async () => Buffer.concat([...heard, ...files().map((f) => readFileSync(f)), Buffer.from(JSON.stringify([await c.orgs.find({ _id: orgId }).toArray(), await c.orgMembers.find({ orgId }).toArray(), await c.apiKeys.find({ orgId }).toArray(), c.items ? await c.items.find({ orgId }).toArray() : [], audit]))]) };
+    everything: async () => Buffer.concat([...heard, ...files().map((f) => readFileSync(f)), Buffer.from(JSON.stringify([await deps.orgs.find({ _id: orgId }).toArray(), await deps.orgMembers.find({ orgId }).toArray(), await c.apiKeys.find({ orgId }).toArray(), c.items ? await c.items.find({ orgId }).toArray() : [], audit]))]) };
 }

@@ -74,6 +74,13 @@ For one person or a small team (up to 10). Same encryption, same app and command
 | Free storage | Default 20 GB (`INAYA_CODE_DEFAULT_LIMIT_GB`) | 1 GB. At most 200 free spaces (`INAYA_CODE_FREE_SPACES`) |
 | People | Company members | Added by the owner, by email or wallet address |
 
+**Team and DevOps on the dApp** (founder decision 25 Dec 2026: the same dollar prices as the Business add-ons). A space buys a pack for a month or a year
+through the same orders as storage (`plans.js`, `pack.order`), confirmed in Admin > Billing. It is kept in the space as `code.pack` and read by `levels.js`.
+A change turns the rest of the old pack into days by its price. Seven days of grace, then only starting new things is refused. Reviews, issues, build machines
+and jobs use the same rows in `_meta` as companies do, with the space as `orgId`; `machineAuth` accepts a machine only on the side its owner exists on.
+ERX, invoices and the company's notification list stay in Business OS (`tellSpace` in `tell.js` writes to the wallet's list or sends a short email).
+Tests: `inaya-code-app/test/spaces.test.mjs`, and the usual suites with `INAYA_TEST_SPACE=1`.
+
 Say "encrypted and stored on IPFS". Don't say "fully decentralized": our copy depends on Filebase. Some IPFS nodes may keep
 the encrypted copy after we remove ours, which is why the key part is destroyed.
 

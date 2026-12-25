@@ -41,7 +41,7 @@ no statistics, and it doesn't run in folders the person hasn't trusted. Test in 
 - "Nobody approves their own change" and "who may open this project" are kept by our server. Devices check the number of approvals, that they come from different people, and their role. A dishonest server working with an approver could hide who wrote a change.
 - Everyone in the company holds the company key. Project access stops our server from handing out a project; it isn't a separate key per project. Someone who loses access keeps what is already on their computer.
 - Reviews, issues and merges are written on the website. An access code can read them, not write them.
-- Dapp Code spaces belong to one person, so they have no reviews.
+- Dapp Code spaces: Team and DevOps are sold there since 25 Dec 2026, see `private-mode.md`.
 
 ## Tests
 | SOW acceptance | Test |

@@ -27,7 +27,9 @@ const at = (c, ms) => new Date(+c.d.now() + ms).toISOString();
 
 /** Join proof or machine token -> { orgId, runner, joining } or null. */
 export async function machineAuth(raw, deps) {
-  const m = TOKEN.exec(String(raw || "")); if (!m || !runnersOn() || !deps?.items) return null; const row = await deps.items.findOne({ _id: `codeRunner:${m[1]}`, kind: "codeRunner" }); if (!row) return null; const h = sha(m[2]);
+  const m = TOKEN.exec(String(raw || "")); if (!m || !runnersOn() || !deps?.items) return null; const row = await deps.items.findOne({ _id: `codeRunner:${m[1]}`, kind: "codeRunner" }); if (!row) return null;
+  if (!(await deps.orgs.findOne({ _id: row.orgId }, { projection: { _id: 1 } }))) return null; // companies and dApp spaces keep their machines in one collection: each side only knows its own
+  const h = sha(m[2]);
   if (row.join && equal(row.join.hash, h) && row.join.until > deps.now().toISOString()) return { orgId: String(row.orgId), runner: row, joining: true }; return row.token && equal(row.token, h) ? { orgId: String(row.orgId), runner: row } : null;
 }
 export const JOIN_ACTIONS = new Set(["runner.open", "runner.join"]);

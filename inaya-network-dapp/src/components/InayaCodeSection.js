@@ -1,10 +1,10 @@
 // src/components/InayaCodeSection.js -- Inaya Code on the main landing page: the 60-second video and where it can be used.
-// Wording rules: say what is encrypted and where. The dApp version has no reviews or builds, so the two are kept apart.
+// Wording rules: say what is encrypted and where. Files of the dApp version are on IPFS, those of Business OS in private storage, so the two are kept apart.
 
 const POINTS = ["Encrypted on your own device before it is sent", "Full history, with every save signed", "Bring projects from GitHub, GitLab or Bitbucket", "Apps for Windows, Mac and Linux"];
 
 const PLACES = [
-  { tag: "Inaya dApp · testnet", tagClass: "text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20", title: "For you or a small team", desc: "1 GB free for up to 10 people, stored encrypted on IPFS. Sign in with a wallet or an email link.", link: "Open Inaya Code", href: "/code", primary: true, dapp: true },
+  { tag: "Inaya dApp · testnet", tagClass: "text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20", title: "For you or a small team", desc: "1 GB free for up to 10 people, stored encrypted on IPFS. Sign in with a wallet or an email link. Add reviews and issues, or builds on your own Linux machine.", link: "Open Inaya Code", href: "/code", primary: true, dapp: true },
   { tag: "Inaya Business OS", tagClass: "text-violet-300 bg-violet-400/10 border-violet-400/20", title: "For software teams", desc: "20 GB of private storage comes with Business. Add reviews and issues, or builds on your own Linux machine where a person approves every deployment.", link: "See packages", href: "/business/pricing" },
 ];
 
