@@ -9,6 +9,7 @@ import NotificationsBell from '../components/NotificationsBell';
 import CommandPalette from '../components/CommandPalette';
 import ActivityCenterView from '../components/ActivityCenterView';
 import OsHomeSection from '../components/OsHomeSection';
+import InayaCodeSection from '../components/InayaCodeSection';
 import SupportTicketLink from '../components/SupportTicketLink';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -6121,6 +6122,9 @@ export default function Home() {
                 </p>
                 </details>
               </div>
+
+              {/* Inaya Code: its own section below the headline, never the headline itself. */}
+              <InayaCodeSection />
 
               {/* ============================================================
                   🏆 WHY CHOOSE INAYA — every figure below is a real, sourced
