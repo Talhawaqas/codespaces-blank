@@ -1,6 +1,6 @@
 // lib/microsoftAuth.js -- "Sign in with Microsoft" (work, school and personal accounts), next to Google.
 //
-// Off until NEXT_PUBLIC_MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET are set (docs/microsoft-sign-in.md).
+// Off until NEXT_PUBLIC_MICROSOFT_CLIENT_ID and MICROSOFT_SIGNIN_CLIENT_SECRET are set (docs/microsoft-sign-in.md).
 // Why the first sign-in asks for a code by email: the administrator of any Microsoft company account can write any address
 // into the token, also somebody else's. So the address in it is never believed. The first time, a code goes to that address and
 // is typed into the same browser; from then on the Microsoft account itself (tenant + object id, which nobody can choose) is
@@ -18,7 +18,7 @@ const BASE = "https://login.microsoftonline.com"; const TTL = 10 * 60 * 1000; co
 export const MICROSOFT_CALLBACK = "/api/orgs/login/microsoft/callback";
 export class MicrosoftError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const fail = (status, message) => { throw new MicrosoftError(status, message); };
-const config = () => ({ id: process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID || "", secret: process.env.MICROSOFT_CLIENT_SECRET || "" });
+const config = () => ({ id: process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID || "", secret: process.env.MICROSOFT_SIGNIN_CLIENT_SECRET || "" });
 export const microsoftOn = () => { const c = config(); return GUID.test(c.id) && !!c.secret; };
 const cols = async () => { const { db } = await connectToDatabase(); return { pending: db.collection("mfa_pending"), people: db.collection("member_mfa") }; };
 const row = (token, purpose, more) => ({ tokenHash: hashToken(token), purpose, usedAt: null, attempts: 0, expiresAt: new Date(Date.now() + TTL).toISOString(), createdAt: new Date().toISOString(), ...more });
