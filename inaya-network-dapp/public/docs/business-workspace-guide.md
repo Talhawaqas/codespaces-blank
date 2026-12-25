@@ -779,3 +779,209 @@ Open a card and press the What if question, for example "What if this supplier c
 
 1. Pause one workflow in Settings, or stop one rule in Rules.
 2. Stop all actions in Settings stops everything in the company at once.
+
+
+## 23. Planning & Control: Eleven Screens That Complete Your ERP (New, 25 December 2026)
+
+**For:** Owners, admins and managers, and staff in their own department. Approving is always done by a manager.
+
+Eleven screens under All apps complete Inaya Business OS. They use the products, customers, invoices, projects and employees you already have, so nothing is entered twice. They belong to Professional, Business and Enterprise. Privacy & Screening is in every package.
+
+**Budgets, Assets & Close**
+
+Make a budget:
+
+1. Open Budgets and press New budget. Choose the year, add income and cost accounts, and type an amount for the year or for each month.
+2. A manager presses Approve.
+3. Open Budget and reality to see what was planned, what was really booked, and what the year will probably end with.
+
+Look at the coming weeks:
+
+1. Open Cash forecast. It adds up your open invoices, bills, orders and regular costs for the next 13 weeks.
+
+Close a month:
+
+1. Open Close a month and work through the list of what is still open.
+2. Close the month. Nobody can book into it afterwards. Opening it again needs a reason.
+
+Follow what you own:
+
+1. Open Asset register and add the machine, car or computer with its cost, date and how long it lasts.
+2. A manager presses Put in the books. Inaya then books the depreciation every month.
+
+> More tabs here: Cash flow, Income over time, Group accounts and Companies for owners of more than one company, Tax dates, Tax returns, Credit limits and Bank connections. Inaya adds up a tax return. You send it to the tax office yourself.
+
+**Quotes & Contracts**
+
+Ask suppliers for prices:
+
+1. Open Requests for quotes. Add the products and the suppliers.
+2. Press Send to suppliers. Each supplier gets an email with a private page and can’t see the others.
+3. Compare the answers and press Choose next to the best one. Inaya makes the purchase order.
+
+Keep contracts in view:
+
+1. Open Contracts, add the partner and the dates, and press Send for review.
+2. A manager presses Signed: make active. Dates shows what ends soon.
+
+Give a supplier a page:
+
+1. Open Supplier pages, choose the supplier and make the link. They need no password, and you can switch it off at any time.
+
+> Supplier shops is for suppliers with their own web shop: fill the basket there and send it back to Inaya (OCI or cXML).
+
+**Shipping & Stock Planning**
+
+Send a parcel:
+
+1. Open Delivery companies and add yours with their prices.
+2. Open Shipments, make one, press Get prices, then Book. Send the customer the tracking page.
+
+Plan your own van:
+
+1. Open Delivery trips and add the stops.
+2. Press Find a short order, then Start. The driver presses Delivered or Not delivered at each stop.
+
+Balance your branches:
+
+1. Open Between branches. It shows which branch runs out first and which has enough.
+2. Press Request transfer next to a line.
+
+> More tabs here: On the way, Important and dead stock, RFID scan, Consignment, Direct shipments and Customs papers. Live prices and labels need your own EasyPost account.
+
+**Manufacturing**
+
+Plan the work:
+
+1. Add your Machines and the Work steps of each product.
+2. Open What to make and buy. It looks at orders, stock and every level of your parts lists. Tick the lines and press Make the orders.
+3. Open Schedule and press Plan again. Each machine gets its jobs one after the other.
+
+Work on the shop floor:
+
+1. Open Shop floor on a tablet and press Start on your job.
+2. Type the good pieces and the scrap, and press Report. When the machine stands still, press the reason: Break, Machine broken or No material.
+3. Open Machine performance to see the result.
+
+> More tabs here: Outside work, Design changes, Old versions, and Choose options for products a customer puts together.
+
+**Quality & Safety**
+
+Handle a quality problem:
+
+1. Open Quality problems and write down what is wrong.
+2. Press Start looking into it, then Decide: use, repair, send back or throw away.
+3. For a serious problem, start a Corrective action and follow the buttons until it worked.
+
+Watch a measurement:
+
+1. Open Control charts and enter what is allowed.
+2. Workers press Add a measurement. Inaya warns before pieces are bad.
+
+Follow a safety plan:
+
+1. Open Safety and ISO plans and take a starter plan (HACCP, ISO 9001, 14001 or 45001). Change it to fit.
+2. A manager presses Approve. Staff write down each check.
+
+> Inaya helps you prepare for a certificate. The certificate itself comes from an auditor.
+
+**Project Control**
+
+Plan and follow a project:
+
+1. Open Plans and open the project’s plan. Give tasks dates and say which task waits for which.
+2. Press Save as the agreed plan to compare later.
+3. Open All projects to see which project needs attention, and why.
+
+Write down hours:
+
+1. Open My time, choose the project, the date and the hours, and press Send for approval. Nobody approves their own hours.
+
+Send the invoice:
+
+1. Open the plan and press Make the invoice. It takes the approved hours and costs, or a reached milestone. Nothing is billed twice.
+
+> Who has time? counts holidays and leave. Subcontracts shows what is agreed, paid and held back.
+
+**Service Contracts & Social**
+
+Run a service contract:
+
+1. Open Service contracts, add the customer, the visits and the answer time, and press Start.
+2. Press Record a visit after each visit, and Make the next invoice when it is due.
+3. While the customer is on the phone, open Is it covered?
+
+Answer Facebook and Instagram:
+
+1. Open Social accounts and connect your own page.
+2. Open Facebook and Instagram. Answer, make a task or save the person as a contact.
+
+**Maintenance, Fleet & Map**
+
+Look after machines:
+
+1. Open Equipment and open a machine. Press Inspect or Add a reading.
+2. Open What needs attention. Inaya shows which machine comes next, and why. Press Work order.
+
+Look after vehicles:
+
+1. Open Vehicles and add each one with its papers. Drivers press Add fuel.
+2. Open Compare vehicles for the cost per kilometre and the papers that end soon.
+
+> Map shows your buildings, equipment and today’s deliveries. A sensor can send readings by itself: press Connect a sensor and give the address to your technician.
+
+**Hiring & Performance**
+
+Hire somebody:
+
+1. Open Open positions, add one and press Publish. Share the link.
+2. Open Candidates and follow each person: Shortlist, Plan an interview, Give a score, Make an offer.
+3. Press Accepted: make the employee. Nothing is typed twice.
+
+Hold reviews:
+
+1. Open Start a review round and start it for everyone.
+2. People press Send my answers and managers press Send my review.
+
+> More tabs here: Goals, Courses, Benefits, Cost of benefits and Staff plan.
+
+**Reports & Forms**
+
+Build your own report:
+
+1. Open Build a report. Start from a ready report or choose the data yourself.
+2. Add conditions, groups and calculations, and choose a chart.
+3. Press Save the report. Under Saved reports you can share it or get it by email every day, week or month.
+
+Put a form on your website:
+
+1. Open Forms, add the questions and press Publish.
+2. Copy the link or the code for your website. The answers arrive under Answers.
+
+> Predictions shows expected sales, invoices that will probably be paid late, and stock that runs out, each with its reason. Data warehouse sends your data to your own storage every night.
+
+**Privacy & Screening**
+
+Answer a privacy request:
+
+1. Open Privacy requests and add the person. Press Identity checked when you are sure who it is.
+2. Press Find everything to see what you keep about this person. Then press Finish.
+
+Check names:
+
+1. Open Check names. Check one name, or all customers, suppliers and staff at once, against the public sanctions lists of the US, the UN and the UK.
+2. A similar name is only a hint. A manager looks and decides.
+
+> Consents and Data breaches have their own tabs. For a breach Inaya shows the 72 hour date.
+
+**Orders from your customers, and work without internet**
+
+Let customers order by themselves:
+
+1. Open Customer Support, then Settings, then Ordering in the portal, and switch it on. This needs Business or Enterprise.
+2. The customer signs in to the portal, fills the basket and orders at their own price. You confirm the order.
+
+Work where there is no internet:
+
+1. Open Project Control, Manufacturing or Maintenance once while you are online.
+2. Later press Enter work on the offline screen. Hours, machine jobs, readings and fuel are sent by themselves when the internet is back.

@@ -110,7 +110,7 @@ Publish an **open position** and get a public page where people apply. After you
 
 ## Privacy & Screening
 
-When someone asks what you know about them, or wants to be deleted, make a **privacy request**. Inaya finds the person in your contacts, invoices, tickets and other records, makes a file for them, and deletes what may be deleted. Invoices the law makes you keep stay. **Check names** compares customers and suppliers with the public US and UN lists. A person always decides. This helps you with your duties; it is not legal advice.
+When someone asks what you know about them, or wants to be deleted, make a **privacy request**. Inaya finds the person in your contacts, invoices, tickets and other records, makes a file for them, and deletes what may be deleted. Invoices the law makes you keep stay. **Check names** compares customers and suppliers with the public sanctions lists of the US, the UN and the UK. A person always decides. This helps you with your duties; it is not legal advice.
 
 ## Working without internet
 
