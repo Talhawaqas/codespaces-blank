@@ -79,6 +79,7 @@ Tasks, CRM, Procurement, Inventory, Finance, and HR are real, shipped, integrate
 
 Alongside them:
 
+- [Planning & Control](/docs/products/erp-planning-and-control): budgets and month-end, quotes and contracts, shipping, manufacturing, quality, project control, service contracts, vehicles and maps, hiring and reviews, reports and forms, and privacy requests (Professional, Business and Enterprise packages).
 - [Appointments & Email Marketing](/docs/products/appointments-email-marketing): a public booking page, team calendars and reminders, plus approved email campaigns and follow-up sequences to CRM contacts (Business and Enterprise packages).
 - [Inaya Connect](/docs/products/inaya-connect): your own WhatsApp Business number connected to the workspace: a shared team inbox, a business assistant staff can ask about sales, stock and orders, an optional customer assistant, and bills sent on WhatsApp landing in AI Bookkeeper (Business and Enterprise packages).
 - [AI Bookkeeper](/docs/products/ai-bookkeeper), [Document & Invoice Automation](/docs/products/document-automation), [Automations](/docs/products/ai-business-operations-manager) and the [Customer Portal](/docs/products/customer-portal).

@@ -3,7 +3,7 @@
 import { can, lookup, list, sid, nowIso } from "./kit.js";
 import { getOrgCollections, toObjectId } from "../orgs.js";
 
-const MAX = 300;
+const MAX = 200;
 export async function offlinePack(ctx) {
   const m = ctx.membership; const may = (a) => can(m, a, "self") || can(m, a, "view"); const org = await (await getOrgCollections()).orgs.findOne({ _id: toObjectId(ctx.orgId) }, { projection: { name: 1 } });
   const rows = async (type, map, query = {}) => { const r = await list(ctx, type, { limit: MAX, ...query }); return r.error ? [] : r.items.map((x) => map(x, r.names || {})); };
