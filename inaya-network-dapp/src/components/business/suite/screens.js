@@ -7,7 +7,7 @@ const R = (key, label, type, intro, more = {}) => ({ key, label, type, intro, ..
 export const SCREENS = {
   finPlan: { area: "finance", tabs: [
     V("budgetReport", "Budget and reality", P.BudgetReport), R("budgets", "Budgets", "budget", "One line for each account of your books: the amount for the whole year, or month by month."), V("forecast", "Cash forecast", P.Forecast), V("cashflow", "Cash flow", P.CashFlow), V("monthEnd", "Close a month", P.MonthEnd),
-    V("assetBooks", "Assets", P.AssetBooks), R("assets", "Asset register", "asset", "Machines, cars, computers. After \"Put in use\" the depreciation goes into your books every month by itself."), R("income", "Income over time", "revrec", "For money you get now but earn over months, such as a yearly contract."),
+    V("assetBooks", "Assets", P.AssetBooks), R("assets", "Asset register", "asset", "Machines, cars, computers. After \"Put in the books\" the depreciation goes into your books every month by itself."), R("income", "Income over time", "revrec", "For money you get now but earn over months, such as a yearly contract."),
     V("group", "Group accounts", P.GroupAccounts), R("companies", "Companies", "company", "If you own more than one company: add each one, and choose which departments belong to it."), V("taxDates", "Tax dates", P.TaxDates), R("taxReturns", "Tax returns", "taxreturn", "Adds up the tax you took from customers and the tax you paid to suppliers. You send the return yourself."),
     V("credit", "Credit limits", P.Credit), R("bankFeeds", "Bank connections", "bankfeed", "New bank transactions come in by themselves every day. It needs your own Plaid account; the bank sign-in happens on Plaid's page, never here.")] },
   sourcing: { area: "sourcing", tabs: [

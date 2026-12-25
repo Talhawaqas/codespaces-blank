@@ -26,7 +26,7 @@ export default function WorkOfflinePage() {
     {w === undefined ? <p className={mu}>Loading…</p> : !p ? <div className={card}><p className="font-semibold">This device isn&apos;t ready yet.</p><p className={mu}>Open Project Control, Manufacturing or Maintenance, Fleet & Map once while online. After that this page works without internet.</p></div> : w.old ? <div className={card}><p className="font-semibold">The lists on this device are more than 14 days old.</p><p className={mu}>Go online and open the workspace once.</p></div> : <>
       <p role="status" className={`rounded-lg border px-3 py-2 text-sm ${net ? "border-emerald-500" : "border-amber-500 bg-amber-500/10"}`}>{net ? "Online: what you enter is sent right away." : "No internet: what you enter is kept encrypted on this device and sent later."}</p><WorkList k={k} all />
       <div role="tablist" className="flex gap-2 overflow-x-auto pb-1">{tabs.map(([id, l]) => <button key={id} role="tab" aria-selected={on === id} className={`${big} whitespace-nowrap ${on === id ? "!border-[var(--inaya-accent)] text-[var(--inaya-accent)]" : ""}`} onClick={() => { setTab(id); setMsg(null); }}>{l}</button>)}</div>
-      {msg?.ok && <p role="status" className="text-sm text-emerald-600">{msg.ok}</p>}{msg?.err && <p role="alert" className="text-sm text-red-500">{msg.err}</p>}
+      {msg?.ok && <p role="status" className="text-sm text-[var(--inaya-success)]">{msg.ok}</p>}{msg?.err && <p role="alert" className="text-sm text-[var(--inaya-danger)]">{msg.err}</p>}
       {on === "hours" && <Hours p={p} save={save} />}{on === "jobs" && <Jobs p={p} save={save} w={w} />}{on === "check" && <Check p={p} save={save} />}{on === "fuel" && <Fuel p={p} save={save} />}</>}
   </div></main>;
 }

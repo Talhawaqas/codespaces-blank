@@ -21,7 +21,7 @@ async function api(path, { orgId, method = "GET", body } = {}) {
 }
 const Msg = ({ ok, err }) => <>{ok && <p className="text-sm text-emerald-600">{ok}</p>}{err && <p className="text-sm text-red-500" role="alert">{err}</p>}</>;
 const H = ({ children }) => <h3 className="font-bold text-sm text-[var(--inaya-text-primary)] mb-2">{children}</h3>;
-const L = ({ t, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-secondary)] space-y-1"><span>{t}</span>{children}</label>;
+const L = ({ t, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-muted)] space-y-1"><span>{t}</span>{children}</label>;
 // One action at a time: a second click while a slow request is still running is ignored (a double click once connected the
 // same WooCommerce store twice). The server also refuses duplicate connections.
 function useAction() { const [ok, setOk] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const lock = useRef(false); const run = async (fn, msg) => { if (lock.current) return null; lock.current = true; setBusy(true); setOk(""); setErr(""); try { const r = await fn(); if (msg) setOk(typeof msg === "function" ? msg(r) : msg); return r; } catch (e) { setErr(e.message); return null; } finally { lock.current = false; setBusy(false); } }; return { ok, err, run, busy }; }

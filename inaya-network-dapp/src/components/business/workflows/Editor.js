@@ -256,7 +256,7 @@ export default function Editor({ orgId, workflow, catalog, onSaved, onClose }) {
           {sel ? <NodeConfig key={sel.key} orgId={orgId} node={sel} info={typeInfo.get(sel.type)} catalog={catalog} disabled={!canEdit}
             onChange={(patch) => mutate((d) => { Object.assign(d.nodes.find((n) => n.key === sel.key), patch); })}
             onDuplicate={() => duplicateNode(sel.key)} onDelete={() => removeNode(sel.key)} problems={errorsByNode.get(sel.key)} />
-            : <div className="space-y-2 text-xs text-[var(--inaya-text-muted)]"><div className="font-semibold text-[var(--inaya-text)]">Select a node</div><p>Click a node to configure it. Drag nodes to move them. Click the coloured dot on a node’s right edge, then click another node, to connect them. Click the × on a connection to delete it (double-click to reconnect).</p><p>Nothing runs until you publish. The server validates every workflow and refuses to publish an invalid one.</p></div>}
+            : <div className="space-y-2 text-xs text-[var(--inaya-text-muted)]"><div className="font-semibold text-[var(--inaya-text-primary)]">Select a node</div><p>Click a node to configure it. Drag nodes to move them. Click the coloured dot on a node’s right edge, then click another node, to connect them. Click the × on a connection to delete it (double-click to reconnect).</p><p>Nothing runs until you publish. The server validates every workflow and refuses to publish an invalid one.</p></div>}
         </aside>
       </div>
 
@@ -314,7 +314,7 @@ function NodeConfig({ orgId, node, info, catalog, disabled, onChange, onDuplicat
   const enums = { severity: ["info", "warning", "critical"], audience: ["managers", "all"], method: ["GET", "POST", "PUT", "PATCH", "DELETE"], reportType: catalog?.reportTypes || [], tool: catalog?.proposeTools || [], scenarioType: catalog?.twinScenarios || [], period: ["daily", "weekly", "monthly", "yearly"], direction: ["asc", "desc"] };
   return (
     <div className="space-y-3 text-xs">
-      <div className="flex items-center justify-between"><div className="font-semibold text-[var(--inaya-text)]">{info?.label || node.type}</div>{info && <span className="rounded px-1.5 py-0.5 text-[10px]" style={{ background: `${COLORS[info.category]}22`, color: COLORS[info.category] }}>{CATEGORY_LABEL[info.category]} · {info.risk} risk</span>}</div>
+      <div className="flex items-center justify-between"><div className="font-semibold text-[var(--inaya-text-primary)]">{info?.label || node.type}</div>{info && <span className="rounded px-1.5 py-0.5 text-[10px]" style={{ background: `${COLORS[info.category]}22`, color: COLORS[info.category] }}>{CATEGORY_LABEL[info.category]} · {info.risk} risk</span>}</div>
       {info?.scope && <Note>Needs the “{info.scope}” data scope (declared in Settings; the person running it must hold it).</Note>}
       {problems?.map((p, i) => <div key={i} className="text-red-400">✖ {p}</div>)}
       <label className="block"><span className="text-[var(--inaya-text-muted)]">Name</span><input value={node.name} disabled={disabled} onChange={(e) => onChange({ name: e.target.value })} className="mt-1 w-full rounded border border-white/10 bg-transparent px-2 py-1" /></label>

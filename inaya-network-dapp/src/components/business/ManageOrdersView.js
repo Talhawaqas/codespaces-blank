@@ -14,7 +14,7 @@ const db = "min-h-[38px] px-3 rounded-lg text-sm font-semibold border border-red
 const card = "bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-xl p-3";
 const mu = "text-[var(--inaya-text-muted)]";
 const chip = "inline-block text-xs px-2 py-0.5 rounded-md border border-[var(--inaya-border)]";
-const th = "text-left text-xs font-semibold text-[var(--inaya-text-secondary)] px-2 py-1.5 border-b border-[var(--inaya-border)]";
+const th = "text-left text-xs font-semibold text-[var(--inaya-text-muted)] px-2 py-1.5 border-b border-[var(--inaya-border)]";
 const td = "px-2 py-1.5 text-sm border-b border-[var(--inaya-border)] align-top";
 const key = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID().replace(/-/g, "") : `${Date.now()}${Math.random().toString(36).slice(2)}`);
 const dt = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "–");
@@ -32,7 +32,7 @@ function mkApi(orgId) {
 }
 const Msg = ({ ok, err }) => <>{ok && <p className="text-sm text-emerald-600">{ok}</p>}{err && <p className="text-sm text-red-500" role="alert">{err}</p>}</>;
 const H = ({ children }) => <h3 className="font-bold text-sm text-[var(--inaya-text-primary)] mb-2">{children}</h3>;
-const L = ({ t, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-secondary)] space-y-1"><span>{t}</span>{children}</label>;
+const L = ({ t, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-muted)] space-y-1"><span>{t}</span>{children}</label>;
 function useAction() {
   const [ok, setOk] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const run = async (fn, msg) => { setOk(""); setErr(""); setBusy(true); try { const r = await fn(); if (msg) setOk(typeof msg === "function" ? msg(r) : msg); return r; } catch (e) { setErr(e.message); return { __error: e }; } finally { setBusy(false); } };
