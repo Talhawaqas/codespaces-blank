@@ -29,7 +29,8 @@ export async function GET(req) {
     });
     if (!res.ok) return NextResponse.redirect(RELEASE_PAGE);
     const rel = await res.json();
-    const asset = pick && rel.assets?.find((a) => pick(a.name));
+    // Older versions stay on the release, so take the installer added last.
+    const asset = pick && rel.assets?.filter((a) => pick(a.name)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
     return NextResponse.redirect(asset ? asset.browser_download_url : RELEASE_PAGE);
   } catch {
     return NextResponse.redirect(RELEASE_PAGE);
