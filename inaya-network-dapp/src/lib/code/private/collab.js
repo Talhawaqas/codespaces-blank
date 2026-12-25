@@ -13,6 +13,7 @@ import { signingOn } from "./trustServer.js";
 import { checksFor, jobFiles } from "./runServer.js";
 import { openRunnerRow } from "./runnerProof.js";
 import { clean, fits, hashOf, readIt } from "./statements.js";
+import { finishLater } from "../../finishLater.js";
 
 export const reviewsOn = () => signingOn() && process.env.INAYA_CODE_REVIEWS === "on";
 const SEALED_MAX = 90_000; const MAX_ITEMS = 5000; const MAX_NOTES = 1000; const MAX_GUARDS = 10; const MAX_FILES = 10;
@@ -52,7 +53,7 @@ async function files(c, r, list) { if (list === undefined) return []; if (!Array
 const item = async (c, r, id = c.body.id) => (await c.d.items.findOne({ kind: "codeItem", repoId: r.id, id: id32(c, id, "item") })) || c.no(404, "This is no longer there.", "NOT_FOUND");
 const view = ({ id, n, type, state, rev, by, assignees, sealed: s, review, decisions, notes, createdAt, updatedAt }) => ({ id, n, type, state, rev, by, assignees, sealed: s, ...(review ? { review, decisions: decisions || [] } : {}), notes: notes || 0, createdAt, updatedAt });
 async function people(c, r, list) { if (!Array.isArray(list) || list.length > 20) c.no(400, "Choose at most 20 people."); const known = new Set(c.vault.members.map((m) => m.memberId)); const live = new Map((await c.d.orgMembers.find({ orgId: c._id, status: "active" }).limit(500).toArray()).map((m) => [String(m._id), m])); for (const m of list) if (!known.has(m) || !live.has(m) || !accessOf(r, live.get(m))) c.no(400, "Someone on the list can't open this project.", "NO_ACCESS"); return [...new Set(list)]; }
-const tell = (c, to, what) => { const l = [...new Set(to)].filter((x) => x && x !== c.me); if (l.length) Promise.resolve(c.d.tell?.({ orgId: c.orgId, memberIds: l, what })).catch(() => {}); };
+const tell = (c, to, what) => { const l = [...new Set(to)].filter((x) => x && x !== c.me); if (l.length) finishLater(Promise.resolve(c.d.tell?.({ orgId: c.orgId, memberIds: l, what })).catch(() => {})); };
 async function save(c, it, set, extra = {}) { const u = await c.d.items.updateOne({ _id: it._id, rev: it.rev }, { $set: { ...set, updatedAt: c.now }, $inc: { rev: 1 }, ...extra }); if (!u.matchedCount) c.no(409, "Someone changed this at the same time. Try again.", "CONFLICT"); return { rev: it.rev + 1 }; }
 /** If the branch already moved for this review but we stopped before noting it, note it now. */
 async function settle(c, r, it) { if (it.type !== "review" || it.state === "merged" || !(r.guards || []).includes(it.review.branchId)) return it; const b = await c.d.items.findOne({ _id: `codeBranch:${it.review.branchId}`, kind: "codeBranch" }); const m = b && JSON.parse(b.move.body); if (m?.review !== it.id) return it; const set = { state: "merged", merged: { gen: m.gen, by: m.by, at: m.at } }; await c.d.items.updateOne({ _id: it._id, rev: it.rev }, { $set: { ...set, updatedAt: c.now }, $inc: { rev: 1 } }); return { ...it, ...set, rev: it.rev + 1 }; }
