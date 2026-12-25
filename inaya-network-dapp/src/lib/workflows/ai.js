@@ -27,6 +27,7 @@ import { evaluate } from "./expr.js";
 import { readMemory, writeMemory } from "./memory.js";
 import { TOOLS, invokeTool, geminiDeclarations } from "./tools.js";
 import { withTimeout, redact, bounded } from "./common.js";
+import { finishLater } from "../finishLater.js";
 
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const CLASSIFICATIONS = ["normal", "attention", "urgent", "critical"];
@@ -59,7 +60,7 @@ export async function withModelFile({ buffer, mimeType, timeoutMs = 45000 }, fn)
     if (f.state === "FAILED") throw Object.assign(new Error("The AI file service could not process the file."), { code: "AI_ERROR" });
     return await fn({ fileData: { fileUri: f.uri, mimeType: f.mimeType || mimeType } });
   } finally {
-    ai.files.delete({ name: f.name }).catch(() => {});
+    finishLater(ai.files.delete({ name: f.name }).catch(() => {}));
   }
 }
 

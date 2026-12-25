@@ -41,6 +41,7 @@ import { emitObjectEvent } from "./notifications.js";
 import { assertUpload } from "../governance/uploads.js";
 import { assertDlp } from "../governance/dlp.js";
 import { assertNotContained, noteActivity, entropyOf } from "../ransomware/cloud.js";
+import { finishLater } from "../finishLater.js";
 
 /** Runs the org's governance (upload rules, antivirus, DLP) for API-driven reads and writes. Only callers that pass `governance` are checked:
  *  internal generators (bookkeeper, document intelligence...) are not user uploads. A refusal is reported as an ObjectProtectedError with
@@ -263,7 +264,7 @@ export async function putObjectLegalHold({ orgId, bucket, key, versionId, legalH
   const doc = await orgDocuments.findOne(query);
   if (!doc) throw new Error("Object/version not found.");
   await orgDocuments.updateOne({ _id: doc._id }, { $set: { legalHold: !!legalHold } });
-  import("../governance/events.js").then((m) => m.emitFileEvent(orgId, "legal_hold_changed", { documentId: String(doc._id), legalHold: !!legalHold })).catch(() => {});
+  finishLater(import("../governance/events.js").then((m) => m.emitFileEvent(orgId, "legal_hold_changed", { documentId: String(doc._id), legalHold: !!legalHold })).catch(() => {}));
   await logOrgActivity({
     orgId, recordType: "s3_object", recordId: doc._id, actorEmail: actorEmail || "s3-compat",
     action: legalHold ? "LEGAL_HOLD_PLACED" : "LEGAL_HOLD_RELEASED",
@@ -1194,7 +1195,7 @@ export async function completeMultipartUpload({ orgId, uploadId, actorEmail }) {
   const { db, orgDocuments } = await getOrgCollections();
   const uploads = db.collection("s3_multipart_uploads");
   // housekeeping: completed upload records are kept for a day so a retried Complete request still gets its answer (SQA-018)
-  uploads.deleteMany({ completionState: "completed", completedAt: { $lt: new Date(Date.now() - 24 * 3600 * 1000).toISOString() } }).catch(() => {});
+  finishLater(uploads.deleteMany({ completionState: "completed", completedAt: { $lt: new Date(Date.now() - 24 * 3600 * 1000).toISOString() } }).catch(() => {}));
   return completeOnce({
     uploads, ownerFilter: { orgId: toObjectId(orgId) }, uploadId,
     readResult: (id) => orgDocuments.findOne({ _id: id }),

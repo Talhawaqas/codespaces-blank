@@ -24,6 +24,7 @@ import { connectToDatabase } from "../mongodb.js";
 import { planAllows, PLAN_GATE_PROJECTION } from "../planGates.js";
 import { isFeatureEnabled } from "../featureFlags.js";
 import { logOrgActivity } from "../org-activity-log.js";
+import { finishLater } from "../finishLater.js";
 
 export const CLIENT_ID = "inaya-powerbi";
 // Power Query's OAuth redirect for custom connectors (Power BI Desktop, the gateway and the Service all use it).
@@ -183,7 +184,7 @@ export async function requireAnalyticsToken(req) {
   const { slidingWindowCheck } = await import("../rateLimit.js");
   const rl = await slidingWindowCheck({ action: "analytics-api", key: String(g._id), max: 600, windowMs: 10 * 60 * 1000 }).catch(() => ({ allowed: true }));
   if (rl && rl.allowed === false) fail(429, "rate_limited", "Too many requests. Power BI will retry; spread refreshes out or contact Inaya to raise the limit.");
-  grants.updateOne({ _id: g._id }, { $set: { lastUsedAt: nowIso() } }).catch(() => {});
+  finishLater(grants.updateOne({ _id: g._id }, { $set: { lastUsedAt: nowIso() } }).catch(() => {}));
   return { orgId: String(g.orgId), email: g.email, membership: e.membership, grant: g };
 }
 

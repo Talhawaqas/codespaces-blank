@@ -21,6 +21,7 @@ import { logOrgActivity } from "../org-activity-log.js";
 import { BILLING_CYCLES, CURRENCIES, LICENSE_PAYMENT_METHODS, MAX_GRACE_EXTENSION_DAYS, adminActorName } from "./config.js";
 import { addCycles, billingDateOf, graceEndsAt, parseBillingDate, paymentDueAt } from "./dates.js";
 import { assertTransition, effectiveState } from "./state.js";
+import { finishLater } from "../finishLater.js";
 
 export class LicenseError extends Error {
   constructor(status, message, code = "LICENSE_ERROR") { super(message); this.status = status; this.code = code; }
@@ -98,7 +99,7 @@ async function event(ledger, session, { lic, orgId, type, actor = adminActorName
 
 function activityLog(orgId, action, metadata) {
   // Company-visible activity (Owner/Admin activity feed); never includes internal notes.
-  logOrgActivity({ orgId: String(orgId), recordType: "ORGANIZATION", recordId: String(orgId), actorEmail: "Inaya billing", action, previousState: null, newState: null, metadata }).catch(() => {});
+  finishLater(logOrgActivity({ orgId: String(orgId), recordType: "ORGANIZATION", recordId: String(orgId), actorEmail: "Inaya billing", action, previousState: null, newState: null, metadata }).catch(() => {}));
 }
 
 // ------------------------------------------------------------------------------------------- reads
@@ -275,7 +276,7 @@ export async function confirmPayment({ orgId, paymentId, actor = adminActorName(
   await import("../help.js").then((h) => h.requestEnterpriseOnboarding({ orgId: String(out.license.orgId), planId: out.license.planId })).catch(() => {});
   activityLog(orgId, "LICENSE_PAYMENT_CONFIRMED", { paidThroughDate: out.license.paidThroughDate });
   const { notifyLicenseEvent } = await import("./notices.js");
-  notifyLicenseEvent({ orgId, type: out.prevState === "suspended" ? "reactivated" : "payment_confirmed", license: out.license }).catch((e) => console.error("license notice failed:", e.message));
+  finishLater(notifyLicenseEvent({ orgId, type: out.prevState === "suspended" ? "reactivated" : "payment_confirmed", license: out.license }).catch((e) => console.error("license notice failed:", e.message)));
   return { license: out.license, paidThroughDate: out.license.paidThroughDate };
 }
 
@@ -361,7 +362,7 @@ export async function changeSubscription({ orgId, planId = null, billingCycle = 
     await import("../help.js").then((h) => h.requestEnterpriseOnboarding({ orgId: String(lic.orgId), planId: nextPlan })).catch(() => {});
     activityLog(orgId, "LICENSE_PLAN_CHANGED", { plan: snapshot.name });
     const { notifyLicenseEvent } = await import("./notices.js");
-    notifyLicenseEvent({ orgId, type: "plan_changed", license: await getLicense(orgId) }).catch(() => {});
+    finishLater(notifyLicenseEvent({ orgId, type: "plan_changed", license: await getLicense(orgId) }).catch(() => {}));
   }
   return { license: await getLicense(orgId) };
 }
@@ -405,7 +406,7 @@ export async function suspendLicense({ orgId, reason, actor = adminActorName(), 
   await event(ledger, null, { lic, orgId, type: "license_suspended", actor, source, previousState: lic.licenseStatus, newState: "suspended", reason: why });
   const { invalidateLicenseCache } = await import("./gate.js"); invalidateLicenseCache(orgId);
   const { notifyLicenseEvent } = await import("./notices.js");
-  notifyLicenseEvent({ orgId, type: "suspended", license: { ...next, suspendedAt: now.toISOString() } }).catch(() => {});
+  finishLater(notifyLicenseEvent({ orgId, type: "suspended", license: { ...next, suspendedAt: now.toISOString() } }).catch(() => {}));
   return { license: next };
 }
 
@@ -430,7 +431,7 @@ export async function reactivateLicense({ orgId, reason, untilDate, actor = admi
   await event(ledger, null, { lic, orgId, type: "admin_override_applied", actor, previousState: lic.licenseStatus, newState: "admin_override", newValues: { overrideUntil: until.toISOString() }, reason: why });
   const { invalidateLicenseCache } = await import("./gate.js"); invalidateLicenseCache(orgId);
   const { notifyLicenseEvent } = await import("./notices.js");
-  notifyLicenseEvent({ orgId, type: "reactivated", license: next }).catch(() => {});
+  finishLater(notifyLicenseEvent({ orgId, type: "reactivated", license: next }).catch(() => {}));
   return { license: next };
 }
 

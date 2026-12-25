@@ -40,6 +40,7 @@ import { getPolicy, evaluateRtoRpo } from "./resilience-policy.js";
 import { ensureCanaryAssets } from "./resilience-canary.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { createNotification } from "./notifications.js";
+import { finishLater } from "./finishLater.js";
 
 export const ENGINE_VERSION = "1.0.0";
 
@@ -184,7 +185,7 @@ export async function runResilienceTest({ orgId, policyId, membership, actorEmai
     }).catch((err) => console.error("resilience-orchestrator: notification failed (non-fatal):", err.message));
   }
 
-  import("./webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: "resilience.event", eventId: testRunId, data: { policyId: policyId.toString(), testRunId, overallResult, actualRTOMinutes, actualRPOMinutes } })).catch(() => {});
+  finishLater(import("./webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: "resilience.event", eventId: testRunId, data: { policyId: policyId.toString(), testRunId, overallResult, actualRTOMinutes, actualRPOMinutes } })).catch(() => {}));
   return { testRun: serializeTestRun(updated) };
 }
 

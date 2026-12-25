@@ -22,6 +22,7 @@ import { LIMITS, b64, chatDb, fail, getOrgCollections, isId, nowIso, normEmail, 
 import { applyLeafChanges, inspectCommit, inspectPrivateMessage, inspectWelcome, keyPackageRefHex } from "./mlsServer.js";
 import { claimKeyPackagesForDevices, getActiveDevice, touchDevice } from "./devices.js";
 import { isBlockedEitherWay } from "./contacts.js";
+import { finishLater } from "../finishLater.js";
 
 // "meeting" (Internxt-inspired SOW, Workstream C, §7.16): Meet's in-call chat reuses this exact
 // conversation model rather than a second message system -- the only addition is the kind value
@@ -385,7 +386,7 @@ export async function submitCommit({ orgId, email, deviceId, conversationId, bas
   });
   if (!result) fail(409, "The conversation moved on. Sync and try again.", "STALE_EPOCH");
   await touchDevice(deviceId);
-  import("../metrics/metrics.js").then((m) => m.metric("chat.key_rotation", { orgId: conv.orgId })).catch(() => {});
+  finishLater(import("../metrics/metrics.js").then((m) => m.metric("chat.key_rotation", { orgId: conv.orgId })).catch(() => {}));
   await logOrgActivity({ orgId: conv.orgId, recordType: "CHAT_CONVERSATION", recordId: conversationId, actorEmail: em, action: "EPOCH_ADVANCED", previousState: { epoch: conv.epoch }, newState: { epoch: newEpoch }, metadata: { adds: addDeviceIds.length, removes: info.removes.length } });
   return { ...result, adds: addDeviceIds.length, removes: info.removes.length };
 }
@@ -492,8 +493,8 @@ export async function submitMessage({ orgId, membership = null, email, deviceId,
   // (Next's after(), which keeps the work alive on serverless), and before returning everywhere else (tests, scripts).
   await afterAck(async () => { await Promise.all([touchDevice(deviceId), sub === "msg" ? notifyNewMessage({ conv, fromEmail: em, seq: out.seq }) : null]); });
   // Metadata only, and only to endpoints that explicitly opted in: who sent, which conversation, when. Never the ciphertext, never a title.
-  if (sub === "msg" && !out.duplicate) import("../metrics/metrics.js").then((m) => m.metric("chat.message_sent", { orgId })).catch(() => {});
-  if (sub === "msg" && !out.duplicate) import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: "chat.metadata", eventId: `chat:${conversationId}:${out.seq}`, data: { conversationId: String(conversationId), seq: out.seq, sender: em } })).catch(() => {});
+  if (sub === "msg" && !out.duplicate) finishLater(import("../metrics/metrics.js").then((m) => m.metric("chat.message_sent", { orgId })).catch(() => {}));
+  if (sub === "msg" && !out.duplicate) finishLater(import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: "chat.metadata", eventId: `chat:${conversationId}:${out.seq}`, data: { conversationId: String(conversationId), seq: out.seq, sender: em } })).catch(() => {}));
   return out;
 }
 

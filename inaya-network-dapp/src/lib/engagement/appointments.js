@@ -23,11 +23,12 @@ import { seal, openSafe } from "./crypto.js";
 import { isValidTimeZone } from "./time.js";
 import { DEFAULT_WEEKLY, normalizeWeekly, normalizeTypeRules, computeSlots, pickRoundRobin } from "./availability.js";
 import * as MSG from "./messages.js";
+import { finishLater } from "../finishLater.js";
 
 export const STATUSES = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"];
 const ACTIVE = ["PENDING", "CONFIRMED"];
 // Two-way Google/Outlook sync for the people involved (calendarSync.js); best effort, the cron catches up.
-const calSync = (orgId, emails) => { import("./calendarSync.js").then((m) => m.syncAppointmentPeople(orgId, emails)).catch(() => {}); };
+const calSync = (orgId, emails) => { finishLater(import("./calendarSync.js").then((m) => m.syncAppointmentPeople(orgId, emails)).catch(() => {})); };
 export const LOCATION_KINDS = ["inaya_meet", "video_url", "phone", "in_person"];
 export const USE_CASES = {
   healthcare: { label: "Healthcare: patient visits", typeName: "Patient consultation", durationMinutes: 20, location: "in_person" },

@@ -32,6 +32,7 @@ import { cachedObjectBody } from "./objectBodyCache.js";
 import { getOwnerS3Passphrase } from "./credentials.js";
 import { claimId, releaseClaim } from "./namespaceClaim.js";
 import { replicateShard, getBackupStatus } from "../backupEngine.js";
+import { finishLater } from "../finishLater.js";
 
 export class ObjectProtectedError extends Error {
   constructor(message, reason) {
@@ -644,7 +645,7 @@ export async function uploadPart({ walletAddress, uploadId, partNumber, bodyBuff
 export async function completeMultipartUpload({ walletAddress, uploadId }) {
   const { db } = await connectToDatabase();
   const uploads = db.collection("s3_wallet_multipart_uploads");
-  uploads.deleteMany({ completionState: "completed", completedAt: { $lt: new Date(Date.now() - 24 * 3600 * 1000).toISOString() } }).catch(() => {});
+  finishLater(uploads.deleteMany({ completionState: "completed", completedAt: { $lt: new Date(Date.now() - 24 * 3600 * 1000).toISOString() } }).catch(() => {}));
   return completeOnce({
     uploads, ownerFilter: { walletAddress: walletAddress.toLowerCase() }, uploadId,
     readResult: (id) => db.collection("metadata_files").findOne({ _id: id }),

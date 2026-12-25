@@ -13,6 +13,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { accessOf, isManager, keysOf, reviewsOn, saidByMe } from "./collab.js";
 import { allows, clean, hashOf, readIt } from "./statements.js";
+import { finishLater } from "../../finishLater.js";
 
 export const runnersOn = () => reviewsOn() && process.env.INAYA_CODE_RUNNERS === "on";
 const LEASE = 90_000; const HOUR = 3600_000; const DAY = 86400_000; const MAX_ACTIVE = 60; const MAX_MACHINES = 10; const MAX_SECRETS = 60; const KEEP_JOBS = 90 * DAY; const KEEP_FILES = 30 * DAY; const KEEP_DEPLOYS = 10;
@@ -40,7 +41,7 @@ const proof = (m) => (m ? { id: m.id, cert: m.cert, keys: m.keys } : null);
 const job = async (c, r, id) => (await c.d.items.findOne({ _id: `codeJob:${id32(c, id, "job")}`, repoId: r.id })) || c.no(404, "This is no longer there.", "NOT_FOUND");
 const view = (x) => ({ id: x.id, run: x.run, type: x.type, state: x.state, check: x.check, trigger: x.trigger, by: x.by, commit: x.commit, env: x.env, target: x.target, needs: x.needs, job: x.job, sealed: x.sealed, approvals: x.approvals || [], need: x.need || 0, attempt: x.attempt, result: x.result || null, out: x.out || null, machine: x.lock?.runner || null, reason: x.reason || null, cancel: !!x.cancel, gone: !!x.gone, createdAt: x.createdAt, startedAt: x.startedAt || null, endedAt: x.endedAt || null });
 const put = async (c, x, set, more = {}) => (await c.d.items.updateOne({ _id: x._id, rev: x.rev, ...more }, { $set: { ...set, updatedAt: c.now }, $inc: { rev: 1 } })).matchedCount > 0;
-const tell = (c, x, what, to) => { const l = [...new Set(to || [x.by])].filter((m) => m && m !== c.me); if (l.length) Promise.resolve(c.d.tell?.({ orgId: c.orgId, memberIds: l, what })).catch(() => {}); };
+const tell = (c, x, what, to) => { const l = [...new Set(to || [x.by])].filter((m) => m && m !== c.me); if (l.length) finishLater(Promise.resolve(c.d.tell?.({ orgId: c.orgId, memberIds: l, what })).catch(() => {})); };
 /** For ERX: what happened, in random numbers. The receiver decides whether it is switched on. */
 const event = (c, x, type) => Promise.resolve(c.d.event?.({ orgId: c.orgId, repoId: x.repoId, id: x.id, type, at: c.now, by: x.by })).catch((e) => console.error("inaya-code event failed:", e?.message));
 const bosses = (c) => JSON.parse(c.vault.trust.chain.at(-1).body).list.map(([id]) => id).filter((id) => id !== "recovery");

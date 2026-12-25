@@ -8,10 +8,11 @@
 //              file.share_expiring, file.legal_hold_changed, file.vdr_accessed, file.backup_failed
 
 import { randomUUID } from "node:crypto";
+import { finishLater } from "../finishLater.js";
 
 export const FILE_EVENTS = ["file.uploaded", "file.upload_blocked", "file.classified", "file.classification_suggested", "file.dlp_blocked", "file.shared", "file.share_opened", "file.share_expiring", "file.legal_hold_changed", "file.vdr_accessed", "file.backup_failed"];
 
 export function emitFileEvent(orgId, name, payload = {}) {
   const key = `file.${name}`; if (!FILE_EVENTS.includes(key)) return;
-  import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "event", key, eventId: `${key}:${randomUUID()}`, payload: { file: payload } })).catch(() => {});
+  finishLater(import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "event", key, eventId: `${key}:${randomUUID()}`, payload: { file: payload } })).catch(() => {}));
 }

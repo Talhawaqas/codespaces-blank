@@ -13,6 +13,7 @@
 // the orgId requireApiKey() resolves, never one read from the request.
 
 import { getOrgCollections, toObjectId, hashToken, generateToken } from "./orgs.js";
+import { finishLater } from "./finishLater.js";
 
 // Security Review 8 Dec 2026: keys used to be owner-level, never expire and have no limit. New keys now carry an
 // expiry (default 90 days, at most 365), a scope ("full" or "read": a read key can only make GET requests) and every
@@ -91,7 +92,7 @@ export async function requireApiKey(req) {
   const rl = await countKeyRequest(key._id);
   if (rl.count > API_KEY_RATE_PER_MINUTE) return { error: "Too many requests for this API key. Slow down and retry.", status: 429, code: "RATE_LIMITED", retryAfterSeconds: rl.retryAfterSeconds };
   if (!key.lastUsedAt || Date.now() - new Date(key.lastUsedAt).getTime() > LAST_USED_WRITE_EVERY_MS) {
-    apiKeys.updateOne({ _id: key._id }, { $set: { lastUsedAt: new Date().toISOString() } }).catch(() => {});
+    finishLater(apiKeys.updateOne({ _id: key._id }, { $set: { lastUsedAt: new Date().toISOString() } }).catch(() => {}));
   }
   // Company license (License Manager SOW 9.3): API keys stop working while the license is restricted.
   const { companyMayOperate } = await import("./licensing/gate.js");

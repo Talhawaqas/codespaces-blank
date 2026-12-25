@@ -16,6 +16,7 @@ import { getOrgCollections, toObjectId } from "../orgs.js";
 import { createNotification } from "../notifications.js";
 import { sendEmail } from "../email.js";
 import { brandedEmail } from "../branding/branding.js";
+import { finishLater } from "../finishLater.js";
 
 export const CHANNELS = ["inApp", "email", "push", "desktop", "webhook"];
 const HIGH_TRUST = new Set(["inApp", "desktop"]);
@@ -116,7 +117,7 @@ export async function notifyEvent({ orgId, event, targetEmail = null, audience =
       try { const m = await brandedEmail({ orgId, orgName: await orgNameP, title: safeTitle, lines: safeBody ? [safeBody] : [], ctaUrl: link ? new URL(link, process.env.NEXT_PUBLIC_APP_URL || "https://inaya.network").href : null, ctaLabel: "Open in Inaya" }); const r = await sender({ to: email, subject: safeTitle, html: m.html, text: m.text }); rec("email", r?.sent === false ? "NOT_CONFIGURED" : "SENT", r?.sent === false ? { reason: r.reason } : {}); } catch (e) { rec("email", "FAILED", { error: String(e.message).slice(0, 80) }); }
     }
     if (ch.push) rec("push", pushConfigured() ? "QUEUED" : "NOT_CONFIGURED", { note: pushConfigured() ? "A generic text would be sent." : "No push credentials are configured for this deployment." });
-    if (ch.webhook && ev.webhook) { import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: ev.webhook, eventId: `notify:${dedupeKey}`, data: { event, recipient: email, generic: ev.generic } })).catch(() => {}); rec("webhook", "QUEUED"); }
+    if (ch.webhook && ev.webhook) { finishLater(import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId, type: ev.webhook, eventId: `notify:${dedupeKey}`, data: { event, recipient: email, generic: ev.generic } })).catch(() => {})); rec("webhook", "QUEUED"); }
   }
   try { if (results.length) await deliveries.insertOne({ orgId: toObjectId(orgId), event, dedupeKey, createdAt: new Date(), results: results.map(({ email, channel, state }) => ({ email, channel, state })) }); } catch { /* history is best effort */ }
   return { results };

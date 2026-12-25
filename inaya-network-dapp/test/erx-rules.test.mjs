@@ -35,7 +35,7 @@ async function firm(workflows, mode = "POLICY") {
 const SUP = (s, f = {}) => ({ supplierId: String(s.sup), currency: "USD", perAction: 50, perDayCount: 2, ...f });
 
 test("which actions a rule may ever run: nothing about offers to staff, campaigns or recording bills", () => {
-  const no = WORKFLOWS.filter((w) => !kindOfWorkflow(w)).map((w) => w.action); assert.deepEqual([...new Set(no)].sort(), ["bill.record", "campaign.draft", "shift.offer"]); assert.equal(WORKFLOWS.filter((w) => /pay|payroll\.run|access\.grant/.test(w.action)).length, 0);
+  const no = WORKFLOWS.filter((w) => !kindOfWorkflow(w)).map((w) => w.action); assert.deepEqual([...new Set(no)].sort(), ["bill.record", "campaign.draft", "invoice.draft", "shift.offer"]); assert.equal(WORKFLOWS.filter((w) => /pay|payroll\.run|access\.grant/.test(w.action)).length, 0);
 });
 
 test("small supplier orders: written and emailed by themselves below the amount, once; above it a person decides", { timeout: 120000 }, async () => {

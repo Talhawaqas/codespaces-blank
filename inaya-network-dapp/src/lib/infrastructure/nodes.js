@@ -29,6 +29,7 @@ import { getOrgCollections } from "../orgs.js";
 import { signNodeCsr, getOrCreateClusterCa, SIGNING_ALGORITHM } from "./nodeCerts.js";
 import { appendAuditEntry } from "../auditChain.js";
 import { notifyEvent } from "../notify/router.js";
+import { finishLater } from "../finishLater.js";
 
 x509.cryptoProvider.set(globalThis.crypto);
 
@@ -207,7 +208,7 @@ export async function revokeNode({ orgId, membership, nodeId }) {
   if (!node) throw new InfrastructureError("Node not found.", { status: 404 });
   await nodes.updateOne({ orgId, nodeId }, { $set: { status: "REVOKED", revokedAt: new Date(), revokedBy: membership?.email || null } });
   await appendAuditEntry({ orgId, recordType: "INFRA_NODE", recordId: nodeId, actorEmail: membership?.email || null, action: "NODE_REVOKED", previousState: { status: node.status }, newState: { status: "REVOKED" }, metadata: {} }).catch(() => {});
-  notifyEvent({ orgId, event: "infra.node_revoked", audience: "admins", title: "Infrastructure node revoked", body: `Node "${node.hostname}" was revoked and can no longer connect.`, link: null, sourceId: nodeId, dedupeKey: `infra-node-revoked-${nodeId}` }).catch(() => {});
+  finishLater(notifyEvent({ orgId, event: "infra.node_revoked", audience: "admins", title: "Infrastructure node revoked", body: `Node "${node.hostname}" was revoked and can no longer connect.`, link: null, sourceId: nodeId, dedupeKey: `infra-node-revoked-${nodeId}` }).catch(() => {}));
   return { ...node, status: "REVOKED", revokedAt: new Date() };
 }
 

@@ -11,6 +11,7 @@ import { ccol, oid, sid, clean, nowIso, toMinor, fromMinor, fail } from "../comm
 import { OK, countVisit } from "./stores.js";
 import { seal, openSafe } from "./crypto.js";
 import { ensureCustomer, linesFromPriced, placeOrder, notifyCustomer } from "./orders.js";
+import { finishLater } from "../finishLater.js";
 
 export const PAYMENT_METHODS = ["BANK_TRANSFER", "COD", "STRIPE", "SAFEPAY"];
 const CARD_HOLD_MINUTES = 60;
@@ -121,6 +122,6 @@ export async function placeCheckout({ store, input = {}, baseUrl, fetchImpl = fe
       return done(fail(`Card payment couldn't start (${e.message}). Your order was not placed; try again or choose another way to pay.`, 502, "PAYMENT_START"));
     }
   }
-  notifyCustomer({ orgId: sid(store.orgId), orderId: placed.orderId, event: "placed" }).catch(() => {});
+  finishLater(notifyCustomer({ orgId: sid(store.orgId), orderId: placed.orderId, event: "placed" }).catch(() => {}));
   return done({ orderNumber: placed.orderNumber, orderId: placed.orderId, token: placed.publicToken, redirectUrl, total: fromMinor(totalMinor), currency: q.priced.currency, paymentMethod: method }, { tokenSealed: seal(placed.publicToken), orderId: oid(placed.orderId) });
 }

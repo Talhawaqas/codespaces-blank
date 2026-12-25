@@ -19,6 +19,7 @@ import { seal, openSafe, last4, safeEqual } from "./crypto.js";
 import { ensureCustomer, placeOrder, recordProviderPayment, systemMembership, SYSTEM_ACTOR } from "./orders.js";
 import { recordStockMovement } from "../inventory.js";
 import { levelsBatch } from "../stock-control/atp.js";
+import { finishLater } from "../finishLater.js";
 
 export const PLATFORMS = ["SHOPIFY", "WOOCOMMERCE"];
 const SHOPIFY_API = "2026-10"; // newest stable version (Dev Dashboard offered 2026-01..2026-10 on 22 Nov 2026); re-verify live on each bump
@@ -537,7 +538,7 @@ export async function pushOrderStatus({ orgId, orderId, action, fetchImpl = fetc
   const { salesOrders } = await getOrgCollections(); const so = await salesOrders.findOne({ _id: oid(orderId), orgId: oid(orgId) }); if (!so?.channelId) return;
   const c = await ccol(); const ch = await c.findOne({ _id: so.channelId, kind: OK.channel, deletedAt: null }); if (!ch || ch.status !== "ACTIVE") return;
   await pushStatusFor({ ch, orderId, action, fetchImpl }).catch(() => {}); // failures stay on the retry dashboard
-  if (action === "fulfil" || action === "cancel") pushStock({ ch, fetchImpl }).catch(() => {});
+  if (action === "fulfil" || action === "cancel") finishLater(pushStock({ ch, fetchImpl }).catch(() => {}));
 }
 
 // ---------------------------------------------------------------- inbound webhooks

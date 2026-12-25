@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { checkRateLimit } from "../../../../lib/rateLimit.js";
+import { finishLater } from "../../../../lib/finishLater.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,11 +18,11 @@ export async function POST(req) {
   let body; try { body = JSON.parse(raw || "{}") ?? {}; } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
   if (body?.consent !== true) return NextResponse.json({ error: "Please agree to the AI explanation first.", code: "CONSENT_REQUIRED" }, { status: 400 });
   try { await checkRateLimit({ action: "why-inaya-explain", key: visitorKey(req), max: 8, windowMs: 60 * 60 * 1000 }); }
-  catch { import("../../../../lib/metrics/metrics.js").then((m) => m.metric?.("why_inaya.rate_limited", { label: "explain" })).catch(() => {}); return NextResponse.json({ error: "You've made several explanations in the last hour. Please try again a little later.", code: "RATE_LIMITED" }, { status: 429 }); }
+  catch { finishLater(import("../../../../lib/metrics/metrics.js").then((m) => m.metric?.("why_inaya.rate_limited", { label: "explain" })).catch(() => {})); return NextResponse.json({ error: "You've made several explanations in the last hour. Please try again a little later.", code: "RATE_LIMITED" }, { status: 429 }); }
   try {
     const { explain } = await import("../../../../lib/whyInaya/explainer.server.js");
     const out = await explain(body.answers && typeof body.answers === "object" ? body.answers : {});
-    import("../../../../lib/metrics/metrics.js").then((m) => m.metric?.("why_inaya.explain", { label: out.source })).catch(() => {});
+    finishLater(import("../../../../lib/metrics/metrics.js").then((m) => m.metric?.("why_inaya.explain", { label: out.source })).catch(() => {}));
     return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("why-inaya explain failed:", String(err?.message || err).slice(0, 120));

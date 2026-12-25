@@ -17,6 +17,7 @@ import { LIMITS, evaluateShareAccess, hashPassword, publicShareView, requiresEma
 import { enforceShareCreation, dlpForShareAccess } from "../governance/enforce.js";
 import { GovError } from "../governance/policies.js";
 import { emitFileEvent } from "../governance/events.js";
+import { finishLater } from "../finishLater.js";
 
 /** Turn a governance refusal into the share error the routes already render. */
 async function governed(fn) {
@@ -93,11 +94,11 @@ export async function createLinkShare({ orgId, documentId, actorEmail, expiresAt
     notifyOnAccess: o.notifyOnAccess, watermark: o.watermark, label: o.label, note: o.note, managerEmails: o.managerEmails, lastAccessAt: null,
   };
   const r = await documentShares.insertOne(doc);
-  import("../metrics/metrics.js").then((m) => m.metric("storage.share_created", { orgId, label: "link" })).catch(() => {});
+  finishLater(import("../metrics/metrics.js").then((m) => m.metric("storage.share_created", { orgId, label: "link" })).catch(() => {}));
   await logDocumentActivity({ organizationId: orgId, documentId, actorId: normEmail(actorEmail), action: "DOCUMENT_SHARE_CREATED", previousState: null, newState: null,
     metadata: { shareId: String(r.insertedId), v: 2, permission: o.permission, expiresAt, passwordProtected: !!o.password, ipRestricted: o.ipAllow.length > 0, domainRestricted: o.domainAllow.length > 0, recipientRestricted: o.emailAllow.length > 0, oneTime: o.oneTime } });
-  import("../ransomware/cloud.js").then((m) => m.noteActivity({ orgId, actorKey: actorEmail, kind: "share_create" })).catch(() => {});
-  import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId: orgId, type: "share.created", data: { shareId: String(r.insertedId), documentId: String(documentId), permission: o.permission, passwordProtected: !!o.password, expiresAt, createdBy: normEmail(actorEmail) } })).catch(() => {});
+  finishLater(import("../ransomware/cloud.js").then((m) => m.noteActivity({ orgId, actorKey: actorEmail, kind: "share_create" })).catch(() => {}));
+  finishLater(import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId: orgId, type: "share.created", data: { shareId: String(r.insertedId), documentId: String(documentId), permission: o.permission, passwordProtected: !!o.password, expiresAt, createdBy: normEmail(actorEmail) } })).catch(() => {}));
   emitFileEvent(orgId, "shared", { documentId: String(documentId), shareId: String(r.insertedId), permission: o.permission, passwordProtected: !!o.password, expiresAt });
   return { shareId: String(r.insertedId), token, share: publicShareView({ ...doc, _id: r.insertedId }) };
 }
@@ -179,7 +180,7 @@ export async function revokeShare({ orgId, shareId, actorEmail, membership }) {
     await c.sessions.updateMany({ shareId: String(share._id), revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
     await logDocumentActivity({ organizationId: orgId, documentId: share.documentId, actorId: normEmail(actorEmail), action: "DOCUMENT_SHARE_REVOKED", previousState: null, newState: null, metadata: { shareId: String(share._id) } });
     await logEvent({ orgId, share, type: "REVOKED", email: actorEmail });
-    import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId: orgId, type: "share.revoked", data: { shareId: String(share._id), documentId: String(share.documentId), revokedBy: normEmail(actorEmail) } })).catch(() => {});
+    finishLater(import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId: orgId, type: "share.revoked", data: { shareId: String(share._id), documentId: String(share.documentId), revokedBy: normEmail(actorEmail) } })).catch(() => {}));
   }
   return { revoked: true, alreadyRevoked: !r };
 }

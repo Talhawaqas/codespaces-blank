@@ -14,6 +14,7 @@ import { ACTIVATION_INBOX } from "../billingRequests.js";
 import { formatBillingDateLong, formatDeadline, remaining } from "./dates.js";
 import { GRACE_DAYS } from "./config.js";
 import { licenseCollections } from "./service.js";
+import { finishLater } from "../finishLater.js";
 
 const APP = () => (process.env.NEXT_PUBLIC_APP_URL || "https://www.inayanetwork.com").replace(/\/$/, "");
 const MAX_ATTEMPTS = 5;
@@ -97,7 +98,7 @@ export async function sendLicenseNotice({ orgId, type, license, now = new Date()
   const anySent = results.some((r) => r.sent);
   const status = recipients.length === 0 ? "no_recipients" : anySent ? "sent" : "failed";
   await ledger.updateOne({ dedupeKey }, { $set: { noticeStatus: status, sentAt: anySent ? now.toISOString() : null, recipients: results, updatedAt: now.toISOString() } });
-  import("../metrics/metrics.js").then((m) => m.metric?.("license.notice", { orgId: String(orgId), label: `${type}:${status}` })).catch(() => {});
+  finishLater(import("../metrics/metrics.js").then((m) => m.metric?.("license.notice", { orgId: String(orgId), label: `${type}:${status}` })).catch(() => {}));
   return { sent: anySent, failed: status === "failed", status, dedupeKey, recipients: results.length };
 }
 

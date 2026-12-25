@@ -15,6 +15,7 @@ import { seal } from "./crypto.js";
 import { isValidTimeZone } from "./time.js";
 import { getCalendarSettings, getType, availableSlots, bookAppointment, ensureCrmContact, USE_CASES } from "./appointments.js";
 import * as MSG from "./messages.js";
+import { finishLater } from "../finishLater.js";
 
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$/;
 const RESERVED = new Set(["manage", "api", "admin", "new", "edit", "inaya", "book", "support", "login"]);
@@ -208,7 +209,7 @@ export async function publicEnquiry(slug, { name, email, phone, company, message
     const { recordConsent } = await import("./suppression.js");
     await recordConsent({ orgId, email: e, source: `enquiry form ${p.slug}` }).catch(() => {});
   }
-  import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "event", key: "enquiry.received", eventId: `enquiry.received:${r.insertedId}`, payload: { enquiry: { id: String(r.insertedId), name: n, email: e, company: doc.company, pageSlug: p.slug }, contactId: crm?.contact ? String(crm.contact._id) : null, contactCreated: !!crm?.created } })).catch(() => {});
+  finishLater(import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "event", key: "enquiry.received", eventId: `enquiry.received:${r.insertedId}`, payload: { enquiry: { id: String(r.insertedId), name: n, email: e, company: doc.company, pageSlug: p.slug }, contactId: crm?.contact ? String(crm.contact._id) : null, contactCreated: !!crm?.created } })).catch(() => {}));
   return { ok: true, welcomeSent };
 }
 

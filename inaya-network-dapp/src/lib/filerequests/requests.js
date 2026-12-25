@@ -17,6 +17,7 @@ import { logOrgActivity } from "../org-activity-log.js";
 import { isValidPublicKeyJwk } from "./clientCrypto.js";
 import { governUpload } from "../governance/uploads.js";
 import { emitFileEvent } from "../governance/events.js";
+import { finishLater } from "../finishLater.js";
 
 export class RequestError extends Error { constructor(status, message, extra = {}) { super(message); this.status = status; Object.assign(this, extra); } }
 const fail = (status, message, extra) => { throw new RequestError(status, message, extra); };
@@ -244,7 +245,7 @@ export async function completeUpload({ token, uploadId, uploadKey }) {
   if (r.notifyOwner) {
     try { const m = await import("../notify/router.js"); await m.notifyEvent({ orgId: r.orgId, event: "customer.upload", targetEmail: r.createdByEmail, title: "A file was received", body: `${u.uploaderName || u.uploaderEmail || "Someone"} sent a file to "${r.title}" (${slot.received} of ${slot.maxFiles}).`, link: "/business?view=fileRequests", sourceId: String(r._id), dedupeKey: `freq:${u._id}`, protectedContent: true }); } catch { /* the upload is recorded either way */ }
   }
-  import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId: r.orgId, type: "file_request.received", eventId: String(u._id), data: { requestId: String(r._id), uploadId: String(u._id) } })).catch(() => {});
+  finishLater(import("../webhooks/registry.js").then((m) => m.emitWebhookEvent({ orgId: r.orgId, type: "file_request.received", eventId: String(u._id), data: { requestId: String(r._id), uploadId: String(u._id) } })).catch(() => {}));
   emitFileEvent(r.orgId, "uploaded", { source: "file_request", requestId: String(r._id), uploadId: String(u._id), size: u.size ?? null });
   return { receiptId: String(u._id), receivedAt };
 }

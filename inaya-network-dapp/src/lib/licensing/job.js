@@ -16,6 +16,7 @@ import { effectiveState } from "./state.js";
 import { licenseCollections, systemTransition } from "./service.js";
 import { sendLicenseNotice } from "./notices.js";
 import { toObjectId } from "../orgs.js";
+import { finishLater } from "../finishLater.js";
 
 const DAY = 86400000;
 
@@ -79,7 +80,7 @@ export async function runLicenseJob({ now = new Date(), autoSuspend = autoSuspen
     try { const { processExportJobs, expireExportArtifacts } = await import("./exports.js"); out.exports = await processExportJobs({ now }); out.expiredExports = await expireExportArtifacts({ now }); }
     catch (e) { out.errors.push({ step: "exports", error: String(e.message || e).slice(0, 200) }); }
   }
-  import("../metrics/metrics.js").then((m) => m.metric?.("license.job_run", { label: out.errors.length ? "failed" : "ok" })).catch(() => {});
+  finishLater(import("../metrics/metrics.js").then((m) => m.metric?.("license.job_run", { label: out.errors.length ? "failed" : "ok" })).catch(() => {}));
   return out;
 }
 

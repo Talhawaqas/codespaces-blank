@@ -25,6 +25,7 @@ import { getOrgProfile } from "../../../../../../lib/industry-config.js";
 import { logGovernmentDocumentRead } from "../../../../../../lib/government-audit.js";
 import { chunkedForReader } from "../../../../../../lib/chunkedStorage.js";
 import { badInput } from "../../../../../../lib/badInput.js";
+import { finishLater } from "../../../../../../lib/finishLater.js";
 
 export async function GET(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
@@ -49,12 +50,12 @@ export async function GET(req, { params }) {
     // chainSafely().
     const profile = await getOrgProfile(orgId);
     if (profile?.vertical === "government") {
-      logGovernmentDocumentRead({ orgId, documentId, actorEmail: auth.session.email, metadata: { filename: access.doc.filename } })
-        .catch((err) => console.error("government document read audit failed (non-fatal):", err.message));
+      finishLater(logGovernmentDocumentRead({ orgId, documentId, actorEmail: auth.session.email, metadata: { filename: access.doc.filename } })
+        .catch((err) => console.error("government document read audit failed (non-fatal):", err.message)));
     }
 
     // Government security profile (Competitive Expansion SOW P5): when the organization chose a government profile, every read gets the enhanced access record. Non-blocking.
-    import("../../../../../../lib/compliance/governmentProfile.js").then((g) => g.recordAccess({ orgId, actorEmail: auth.session.email, membership: auth.membership, documentId, filename: access.doc.filename, departmentId: access.doc.departmentId, action: "READ", policyDecision: "permission " + access.accessLevel, ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null })).catch(() => {});
+    finishLater(import("../../../../../../lib/compliance/governmentProfile.js").then((g) => g.recordAccess({ orgId, actorEmail: auth.session.email, membership: auth.membership, documentId, filename: access.doc.filename, departmentId: access.doc.departmentId, action: "READ", policyDecision: "permission " + access.accessLevel, ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null })).catch(() => {}));
 
     return NextResponse.json({
       filename: access.doc.filename,

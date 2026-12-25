@@ -7,6 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { connectToDatabase } from "../mongodb.js";
 import { getOrgCollections, toObjectId } from "../orgs.js";
+import { finishLater } from "../finishLater.js";
 
 export const CHAT_SUITE = "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519";
 
@@ -124,7 +125,7 @@ export async function recordSecurityEvent({ orgId, email, deviceId = null, conve
   try {
     const { securityEvents } = await chatDb();
     await securityEvents.insertOne({ orgId: String(orgId), email: normEmail(email), deviceId, conversationId, type, detail: detail ? String(detail).slice(0, 200) : null, createdAt: new Date() });
-    import("../metrics/metrics.js").then((m) => m.metric("chat.security_event", { orgId, label: m.CATALOG["chat.security_event"].labels.includes(type) ? type : "OTHER" })).catch(() => {});
+    finishLater(import("../metrics/metrics.js").then((m) => m.metric("chat.security_event", { orgId, label: m.CATALOG["chat.security_event"].labels.includes(type) ? type : "OTHER" })).catch(() => {}));
   } catch { /* best effort: never block the caller */ }
 }
 

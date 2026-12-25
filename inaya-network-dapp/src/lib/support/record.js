@@ -16,6 +16,7 @@ import { createBusinessEvent, addBusinessEventRelationship } from "../businessEv
 import { getSupportCollections } from "./db.js";
 import { nowIso, SUPPORT_EVENTS } from "./common.js";
 import { enqueueDeliveries } from "./webhooks.js";
+import { finishLater } from "../finishLater.js";
 
 const SYNTH = { role: "owner" };
 
@@ -41,7 +42,7 @@ export async function emit({ orgId, type, ticket = null, data = {}, actor = null
     const r = await supportEvents.insertOne(doc);
     const payload = { id: String(r.insertedId), type, createdAt: doc.createdAt, organizationId: String(orgId), ticket: ticket ? ticketSummary(ticket) : null, data };
     await enqueueDeliveries({ orgId, event: payload }).catch((e) => console.error("support webhook enqueue failed (non-fatal):", e.message));
-    import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "event", key: `support.${type}`, eventId: String(r.insertedId), payload: { ticket: payload.ticket, data } })).catch(() => {});
+    finishLater(import("../workflows/queue.js").then((m) => m.emitWorkflowEvent({ orgId, type: "event", key: `support.${type}`, eventId: String(r.insertedId), payload: { ticket: payload.ticket, data } })).catch(() => {}));
     return { ...doc, _id: r.insertedId };
   } catch (err) { console.error("support emit failed (non-fatal):", err.message); return null; }
 }
