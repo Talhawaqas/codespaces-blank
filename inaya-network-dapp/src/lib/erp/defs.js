@@ -38,7 +38,7 @@ export const AREAS = {
 
 export const TYPES = {
   // ------------------------------------------------------------------------------------------------ finance
-  budget: { area: "finance", label: "Budget", plural: "Budgets", pre: "BUD", list: ["name", "year", "currency", "total"], edit: ["DRAFT"],
+  budget: { area: "finance", label: "Budget", plural: "Budgets", pre: "BUD", list: ["name", "year", "currency", "income", "costs"], edit: ["DRAFT"],
     f: F("name|Name|text!", "year|Year|int!", "currency|Currency|cur=USD", "departmentId|Department|ref:department|Empty means the whole company", "companyId|Company|ref:company", L("lines", "Accounts", ["accountCode|Account|ref:account!", "annual|Amount for the year|money!", "months|12 months, separated by commas|text|Empty spreads the year evenly"], { req: true }), "notes|Notes|long"),
     start: "DRAFT", a: { approve: A(["DRAFT"], "APPROVED", "approve", "Approve"), revise: A(["APPROVED"], "DRAFT", "approve", "Change again", ["reason|Reason|text!"]) } },
   company: { area: "finance", label: "Company", plural: "Companies", pre: "CO", list: ["code", "name", "currency", "ownership"], need: "approve",

@@ -30,7 +30,7 @@ H.budget = {
   async check(ctx, v, prev, { s }) {
     if (v.year < 2000 || v.year > 2100) return fail("The year isn't valid."); const seen = new Set(); let total = 0;
     for (const l of v.lines) { if (seen.has(l.accountCode)) return fail(`Account ${l.accountCode} is in the list twice.`); seen.add(l.accountCode); const m = monthsOf(l); if (!m) return fail(`Account ${l.accountCode}: enter 12 numbers for the months, separated by commas.`); const sum = r2(m.reduce((a, b) => a + b, 0)); if (Math.abs(sum - l.annual) > 0.01) return fail(`Account ${l.accountCode}: the 12 months add up to ${sum}, not ${l.annual}.`); total = r2(total + l.annual); }
-    s.total = total; return {};
+    const kinds = new Map((await listAccounts(ctx.orgId)).map((x) => [x.code, x.type])); s.total = total; s.income = r2(v.lines.reduce((x, l) => x + (kinds.get(l.accountCode) === "REVENUE" ? l.annual : 0), 0)); s.costs = r2(total - s.income); return {};
   },
   a: { async approve(ctx, doc) { const other = (await find(ctx, "budget", { status: "APPROVED", "v.year": doc.v.year, "v.departmentId": doc.v.departmentId, "v.companyId": doc.v.companyId }))[0]; return other ? fail(`${other.no} is already the approved budget for this year. Open it for changes first.`, 409) : {}; } },
 };
