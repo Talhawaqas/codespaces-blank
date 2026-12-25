@@ -17,3 +17,6 @@ odbc-driver/test/*.o
 .env*
 /.next-prod/
 /.next-build2/
+
+# files the storage server tests leave behind on Linux
+\\\\*
