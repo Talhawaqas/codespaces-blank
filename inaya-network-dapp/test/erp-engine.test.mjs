@@ -88,3 +88,9 @@ test("no action saves its result under the name of a field, so nothing a person 
   for (const [t, d] of Object.entries(TYPES)) { const i = src.indexOf(`H.${t} = {`); if (i < 0) continue; const ends = ["\nH.", "\nREPORTS."].map((x) => src.indexOf(x, i + 5)).filter((x) => x > 0); const body = src.slice(i, Math.min(...ends, src.length)); const saved = new Set([...body.matchAll(/"s\.([a-zA-Z]+)/g)].map((m) => m[1])); const hit = d.f.map((x) => x.k).filter((k) => saved.has(k) && !fine[t]?.includes(k)); assert.deepEqual(hit, [], `${t} hides a field`); }
   const pre = Object.values(TYPES).map((d) => d.pre); assert.equal(new Set(pre).size, pre.length, "every kind of record has its own number");
 });
+test("every alert leads to a screen and section that exist", async () => {
+  const fs = await import("node:fs"); const path = await import("node:path"); const { NAV_ITEMS } = await import("../src/lib/navigation/navItems.js"); const { linkTo } = await import("../src/lib/erp/kit.js"); const keys = new Set(NAV_ITEMS.map((x) => x.key)); const files = [...fs.readdirSync("src/lib/erp").map((f) => path.join("src/lib/erp", f)), "src/lib/support/shop.js"].filter((f) => f.endsWith(".js")); let n = 0;
+  const sections = { crm: "src/components/business/CRMView.js", procurement: "src/components/business/ProcurementView.js" };
+  for (const f of files) for (const m of fs.readFileSync(f, "utf8").matchAll(/view: "([A-Za-z:]+)"/g)) { const [v, part] = m[1].split(":"); assert.ok(keys.has(v), `${f}: ${m[1]}`); if (part) assert.match(fs.readFileSync(sections[v], "utf8"), new RegExp(`useErpSection\\([^)]*"${part}"`), m[1]); n += 1; }
+  assert.ok(n > 30); assert.equal(linkTo("crm:orders", "ab"), "/business?view=crm&section=orders&record=ab"); assert.equal(linkTo("fleet"), "/business?view=fleet"); assert.equal(linkTo(null, "ab"), "/business");
+});

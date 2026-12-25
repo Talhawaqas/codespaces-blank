@@ -264,8 +264,10 @@ export async function act(ctx, type, id, action, input = {}, { system = false, o
   } catch (e) { await free(); throw e; }
 }
 /** A message in the bell of one person, or of everyone who may see it. Never carries personal data of customers. */
+/** "crm:orders" = the Orders section of that screen; with an id the screen opens that record. */
+export const linkTo = (view, id = null) => { if (!view) return "/business"; const [v, part] = view.split(":"); return `/business?view=${v}${part ? `&section=${part}` : ""}${id ? `&record=${sid(id)}` : ""}`; };
 export async function tell(ctx, { email, title, body, type = "erp_notice", id = null, view = null, key = null, severity = "info" }) {
-  try { const { createNotification } = await import("../notifications.js"); await createNotification({ scope: "org", orgId: sid(ctx.orgId), targetEmail: email || null, category: "business", severity, type, title: String(title).slice(0, 140), body: String(body || "").slice(0, 300), sourceModule: "erp", sourceId: sid(id), actionUrl: view ? `/business?view=${view}` : "/business", dedupeKey: `${sid(ctx.orgId)}:${key || newToken()}` }); } catch (e) { console.error("erp notice failed:", e?.message); }
+  try { const { createNotification } = await import("../notifications.js"); await createNotification({ scope: "org", orgId: sid(ctx.orgId), targetEmail: email || null, category: "business", severity, type, title: String(title).slice(0, 140), body: String(body || "").slice(0, 300), sourceModule: "erp", sourceId: sid(id), actionUrl: linkTo(view, id), dedupeKey: `${sid(ctx.orgId)}:${key || newToken()}` }); } catch (e) { console.error("erp notice failed:", e?.message); }
 }
 /** Amounts in any currency as US dollars of that day: the books are kept in US dollars. */
 export async function usd(amount, currency, date) { const cur = String(currency || "USD").toUpperCase(); if (cur === "USD") return { usd: r2(amount) }; const { convertAt } = await import("../fx-rates.js"); const c = await convertAt(Number(amount), cur, "USD", date ? String(date).slice(0, 10) : undefined); return c.error ? { error: c.error, status: 400 } : { usd: r2(c.convertedAmount), extra: { originalAmount: r2(amount), originalCurrency: cur, fxRate: c.rate, ratesAsOf: c.ratesAsOf, fxSource: c.source } }; }

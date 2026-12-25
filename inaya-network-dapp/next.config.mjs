@@ -163,7 +163,7 @@ const nextConfig = {
       {
         // X-Frame-Options goes to every path except the Outlook add-in, which Office frames (its CSP frame-ancestors below
         // names the Office hosts). Security Review 8 Dec 2026: replaces the invalid "ALLOWALL" value that path used to send.
-        source: "/((?!outlook(?:/|$)).*)",
+        source: "/((?!outlook(?:/|$)|f/).*)",
         headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
       },
       {
@@ -187,6 +187,8 @@ const nextConfig = {
       ...["/business/powerbi-authorize", "/business/ai-authorize", "/api/orgs/login/:path*"].map((source) => ({ source, headers: [{ key: "Cross-Origin-Opener-Policy", value: "unsafe-none" }] })),
       // Stored customer files (S3 and Azure addresses) are never allowed to run as a page of this site: src/lib/s3-compat/safeContent.mjs.
       ...["/api/s3/:path*", "/api/azure/:path*"].map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FILE_POLICY }] })),
+      // A company's own web form (/f/{token}) is made to be placed on that company's website. It has no sign-in and no private data.
+      { source: "/f/:path*", headers: [{ key: "Content-Security-Policy", value: buildContentSecurityPolicy({ frameAncestors: ["*"] }) }] },
       {
         // The Outlook add-in task pane (public/outlook) is shown by Outlook inside an iframe, so it may be framed by Microsoft's own Office hosts and nobody else.
         source: "/outlook/:path*",
