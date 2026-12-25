@@ -78,7 +78,7 @@ If your company has **offline selling** turned on, the till keeps working for **
 - Don't sign out or clear website data while sales are waiting to sync.
 
 **If you open the app with no connection**
-- If you open Inaya with no connection, you'll see an offline screen with a link to the offline till.
+- If you open Inaya with no connection, you'll see an offline screen with a link to the offline till and to **Enter work** (hours, machine jobs, readings and fuel; see [Planning & Control](/docs/products/erp-planning-and-control)).
 - Other parts of Inaya need a connection. Inaya doesn't store your documents, invoices or reports on the tablet.
 
 ## Shared tablets

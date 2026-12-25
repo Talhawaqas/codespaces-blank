@@ -1,0 +1,861 @@
+[
+ {
+  "item": 1,
+  "name": "Budgets, forecasts and cash flow",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "budgetReport",
+  "code": [
+   "src/lib/erp/finance.js#REPORTS.finance.budget",
+   "src/lib/erp/finance.js#REPORTS.finance.cashflow"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "budgets: 12 months"
+ },
+ {
+  "item": 2,
+  "name": "Several companies",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "companies",
+  "code": [
+   "src/lib/erp/defs.js#  company: {",
+   "src/lib/erp/finance.js#H.company"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "group: two companies"
+ },
+ {
+  "item": 3,
+  "name": "Revenue recognition",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "income",
+  "code": [
+   "src/lib/erp/finance.js#H.revrec"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "income over time"
+ },
+ {
+  "item": 4,
+  "name": "Tax returns and tax dates",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "taxReturns",
+  "code": [
+   "src/lib/erp/finance.js#H.taxreturn",
+   "src/lib/erp/finance.js#REPORTS.finance.taxCalendar"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "tax: the return",
+  "needs": "An official connection to file by itself. The customer sends the return."
+ },
+ {
+  "item": 5,
+  "name": "Group accounts",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "group",
+  "code": [
+   "src/lib/erp/finance.js#REPORTS.finance.group"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "group: two companies"
+ },
+ {
+  "item": 6,
+  "name": "Month-end lock",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "monthEnd",
+  "code": [
+   "src/lib/erp/finance.js#REPORTS.finance.months"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "closing a month"
+ },
+ {
+  "item": 7,
+  "name": "Requests for quotes",
+  "phase": 2,
+  "screen": "sourcing",
+  "tab": "rfqs",
+  "code": [
+   "src/lib/erp/sourcing.js#H.rfq"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "quotes: suppliers answer"
+ },
+ {
+  "item": 8,
+  "name": "Contracts",
+  "phase": 2,
+  "screen": "sourcing",
+  "tab": "contracts",
+  "code": [
+   "src/lib/erp/sourcing.js#H.contract"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "contracts: reviewed"
+ },
+ {
+  "item": 9,
+  "name": "Spending analysis",
+  "phase": 2,
+  "screen": "sourcing",
+  "tab": "spend",
+  "code": [
+   "src/lib/erp/sourcing.js#REPORTS.sourcing.spend"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "spend analysis"
+ },
+ {
+  "item": 10,
+  "name": "Supplier portal",
+  "phase": 2,
+  "screen": "sourcing",
+  "tab": "supplierPages",
+  "code": [
+   "src/components/erpPublic/SupplierPage.js#SupplierPage"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "the supplier sees expected needs"
+ },
+ {
+  "item": 11,
+  "name": "Shopping in the supplier's own shop",
+  "phase": 2,
+  "screen": "sourcing",
+  "tab": "shops",
+  "code": [
+   "src/lib/erp/sourcing.js#H.punchout"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "supplier shop",
+  "needs": "The login the supplier gives the customer."
+ },
+ {
+  "item": 12,
+  "name": "Credit limit",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "credit",
+  "code": [
+   "src/lib/erp/finance.js#REPORTS.finance.credit"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "credit limit"
+ },
+ {
+  "item": 13,
+  "name": "RFID",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "rfidScan",
+  "code": [
+   "src/lib/erp/logistics.js#H.rfid"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "RFID"
+ },
+ {
+  "item": 14,
+  "name": "Consignment",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "consign",
+  "code": [
+   "src/lib/erp/logistics.js#H.consign"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "consignment"
+ },
+ {
+  "item": 15,
+  "name": "Important and dead stock",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "abc",
+  "code": [
+   "src/lib/erp/logistics.js#REPORTS.logistics.abc"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "ABC and dead stock"
+ },
+ {
+  "item": 16,
+  "name": "Versions of parts lists",
+  "phase": 3,
+  "screen": "manufacturing",
+  "tab": "versions",
+  "code": [
+   "src/lib/erp/make.js#REPORTS.make.versions"
+  ],
+  "test": "test/erp-make.test.mjs",
+  "title": "versions: every change"
+ },
+ {
+  "item": 17,
+  "name": "Material planning on all levels",
+  "phase": 3,
+  "screen": "manufacturing",
+  "tab": "plan",
+  "code": [
+   "src/lib/erp/make.js#REPORTS.make.plan"
+  ],
+  "test": "test/erp-make.test.mjs",
+  "title": "planning: an order for 10 bikes"
+ },
+ {
+  "item": 18,
+  "name": "Schedule by machine",
+  "phase": 3,
+  "screen": "manufacturing",
+  "tab": "schedule",
+  "code": [
+   "src/lib/erp/make.js#REPORTS.make.schedule"
+  ],
+  "test": "test/erp-make.test.mjs",
+  "title": "schedule and shop floor"
+ },
+ {
+  "item": 19,
+  "name": "Shop floor",
+  "phase": 3,
+  "screen": "manufacturing",
+  "tab": "floor",
+  "code": [
+   "src/lib/erp/make.js#H.mjob",
+   "src/lib/erp/make.js#REPORTS.make.oee"
+  ],
+  "test": "test/erp-make.test.mjs",
+  "title": "schedule and shop floor"
+ },
+ {
+  "item": 20,
+  "name": "Outside work",
+  "phase": 3,
+  "screen": "manufacturing",
+  "tab": "outside",
+  "code": [
+   "src/lib/erp/make.js#H.subcon"
+  ],
+  "test": "test/erp-make.test.mjs",
+  "title": "outside work"
+ },
+ {
+  "item": 21,
+  "name": "Design changes",
+  "phase": 3,
+  "screen": "manufacturing",
+  "tab": "changes",
+  "code": [
+   "src/lib/erp/make.js#H.eco"
+  ],
+  "test": "test/erp-make.test.mjs",
+  "title": "design changes"
+ },
+ {
+  "item": 22,
+  "name": "Products with options",
+  "phase": 3,
+  "screen": "manufacturing",
+  "tab": "configure",
+  "code": [
+   "src/lib/erp/make.js#H.config"
+  ],
+  "test": "test/erp-make.test.mjs",
+  "title": "products with options"
+ },
+ {
+  "item": 23,
+  "name": "Time chart",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "plans",
+  "code": [
+   "src/lib/erp/projects.js#REPORTS.projects.gantt"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "time chart"
+ },
+ {
+  "item": 24,
+  "name": "Project hours and costs",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "time",
+  "code": [
+   "src/lib/erp/projects.js#H.ptime",
+   "src/lib/erp/projects.js#H.pcost"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "hours: own hours"
+ },
+ {
+  "item": 25,
+  "name": "Project invoices",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "plans",
+  "code": [
+   "src/lib/erp/projects.js#invoice"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "invoice for time"
+ },
+ {
+  "item": 26,
+  "name": "Who works on what",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "workload",
+  "code": [
+   "src/lib/erp/projects.js#REPORTS.projects.people"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "who is free"
+ },
+ {
+  "item": 27,
+  "name": "Project budget",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "plans",
+  "code": [
+   "src/lib/erp/projects.js#REPORTS.projects.money"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "costs and subcontractors"
+ },
+ {
+  "item": 28,
+  "name": "Income of long projects",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "plans",
+  "code": [
+   "src/lib/erp/projects.js#REPORTS.projects.income"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "fixed price"
+ },
+ {
+  "item": 29,
+  "name": "Project profit",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "plans",
+  "code": [
+   "src/lib/erp/projects.js#REPORTS.projects.money"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "fixed price"
+ },
+ {
+  "item": 30,
+  "name": "Subcontractors",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "subs",
+  "code": [
+   "src/lib/erp/projects.js#H.psub"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "costs and subcontractors"
+ },
+ {
+  "item": 31,
+  "name": "All projects together",
+  "phase": 4,
+  "screen": "projectControl",
+  "tab": "portfolio",
+  "code": [
+   "src/lib/erp/projects.js#REPORTS.projects.portfolio"
+  ],
+  "test": "test/erp-projects.test.mjs",
+  "title": "fixed price"
+ },
+ {
+  "item": 32,
+  "name": "Benefits",
+  "phase": 4,
+  "screen": "talent",
+  "tab": "benefits",
+  "code": [
+   "src/lib/erp/people.js#H.benefit"
+  ],
+  "test": "test/erp-people.test.mjs",
+  "title": "benefits"
+ },
+ {
+  "item": 33,
+  "name": "Hiring",
+  "phase": 4,
+  "screen": "talent",
+  "tab": "hiring",
+  "code": [
+   "src/lib/erp/people.js#H.candidate",
+   "src/components/erpPublic/JobPage.js#JobPage"
+  ],
+  "test": "test/erp-people.test.mjs",
+  "title": "hiring"
+ },
+ {
+  "item": 34,
+  "name": "Performance reviews",
+  "phase": 4,
+  "screen": "talent",
+  "tab": "reviews",
+  "code": [
+   "src/lib/erp/people.js#H.review"
+  ],
+  "test": "test/erp-people.test.mjs",
+  "title": "reviews"
+ },
+ {
+  "item": 35,
+  "name": "Course builder",
+  "phase": 4,
+  "screen": "talent",
+  "tab": "courses",
+  "code": [
+   "src/lib/erp/people.js#H.course"
+  ],
+  "test": "test/erp-people.test.mjs",
+  "title": "courses"
+ },
+ {
+  "item": 36,
+  "name": "Staff plan",
+  "phase": 4,
+  "screen": "talent",
+  "tab": "staffPlan",
+  "code": [
+   "src/lib/erp/people.js#REPORTS.people.staffPlan"
+  ],
+  "test": "test/erp-people.test.mjs",
+  "title": "staff plan"
+ },
+ {
+  "item": 37,
+  "name": "Facebook and Instagram inbox",
+  "phase": 4,
+  "screen": "serviceContracts",
+  "tab": "inbox",
+  "code": [
+   "src/lib/erp/service.js#H.chat",
+   "src/lib/erp/service.js#H.social"
+  ],
+  "test": "test/erp-service.test.mjs",
+  "title": "social inbox",
+  "needs": "The customer's own Meta app and page."
+ },
+ {
+  "item": 38,
+  "name": "Service contracts",
+  "phase": 4,
+  "screen": "serviceContracts",
+  "tab": "contracts",
+  "code": [
+   "src/lib/erp/service.js#H.svc"
+  ],
+  "test": "test/erp-service.test.mjs",
+  "title": "a service contract"
+ },
+ {
+  "item": 39,
+  "name": "Asset register",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "assets",
+  "code": [
+   "src/lib/erp/finance.js#H.asset"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "assets: straight line"
+ },
+ {
+  "item": 40,
+  "name": "Depreciation",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "assetBooks",
+  "code": [
+   "src/lib/erp/finance.js#REPORTS.finance.assets"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "assets: straight line"
+ },
+ {
+  "item": 41,
+  "name": "Lifetime cost",
+  "phase": 4,
+  "screen": "fleet",
+  "tab": "equipment",
+  "code": [
+   "src/lib/erp/assets.js#H.equipment"
+  ],
+  "test": "test/erp-assets.test.mjs",
+  "title": "equipment: lifetime cost"
+ },
+ {
+  "item": 42,
+  "name": "Inspections, condition and sensors",
+  "phase": 4,
+  "screen": "fleet",
+  "tab": "equipment",
+  "code": [
+   "src/lib/erp/assets.js#reading",
+   "src/lib/erp/assets.js#sensor"
+  ],
+  "test": "test/erp-assets.test.mjs",
+  "title": "sensors"
+ },
+ {
+  "item": 43,
+  "name": "Vehicles",
+  "phase": 4,
+  "screen": "fleet",
+  "tab": "vehicles",
+  "code": [
+   "src/lib/erp/assets.js#H.vehicle"
+  ],
+  "test": "test/erp-assets.test.mjs",
+  "title": "fleet"
+ },
+ {
+  "item": 44,
+  "name": "Maps",
+  "phase": 4,
+  "screen": "fleet",
+  "tab": "map",
+  "code": [
+   "src/lib/erp/assets.js#REPORTS.assets.map"
+  ],
+  "test": "test/erp-assets.test.mjs",
+  "title": "maps"
+ },
+ {
+  "item": 45,
+  "name": "Planning together with suppliers",
+  "phase": 2,
+  "screen": "sourcing",
+  "tab": "supplierPages",
+  "code": [
+   "src/lib/erp/sourcing.js#shareForecast"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "the supplier sees expected needs"
+ },
+ {
+  "item": 46,
+  "name": "Delivery trips",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "trips",
+  "code": [
+   "src/lib/erp/logistics.js#H.trip"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "trips"
+ },
+ {
+  "item": 47,
+  "name": "Delivery companies",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "carriers",
+  "code": [
+   "src/lib/erp/logistics.js#H.shipment"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "shipments",
+  "needs": "The customer's own EasyPost account, only for live prices and labels."
+ },
+ {
+  "item": 48,
+  "name": "Where goods are",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "tower",
+  "code": [
+   "src/lib/erp/logistics.js#REPORTS.logistics.tower",
+   "src/components/erpPublic/TrackPage.js#TrackPage"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "shipments"
+ },
+ {
+  "item": 49,
+  "name": "Stock planning between branches",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "branches",
+  "code": [
+   "src/lib/erp/logistics.js#REPORTS.logistics.branches"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "branches"
+ },
+ {
+  "item": 50,
+  "name": "Direct shipment",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "direct",
+  "code": [
+   "src/lib/erp/logistics.js#H.dropship"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "direct shipment"
+ },
+ {
+  "item": 51,
+  "name": "Customs papers",
+  "phase": 2,
+  "screen": "logistics",
+  "tab": "customs",
+  "code": [
+   "src/lib/erp/logistics.js#H.tradeDoc"
+  ],
+  "test": "test/erp-supply.test.mjs",
+  "title": "customs"
+ },
+ {
+  "item": 52,
+  "name": "Quality problems",
+  "phase": 3,
+  "screen": "qualitySafety",
+  "tab": "problems",
+  "code": [
+   "src/lib/erp/quality.js#H.ncr"
+  ],
+  "test": "test/erp-quality.test.mjs",
+  "title": "a quality problem"
+ },
+ {
+  "item": 53,
+  "name": "Corrective actions",
+  "phase": 3,
+  "screen": "qualitySafety",
+  "tab": "actions",
+  "code": [
+   "src/lib/erp/quality.js#H.capa"
+  ],
+  "test": "test/erp-quality.test.mjs",
+  "title": "a quality problem"
+ },
+ {
+  "item": 54,
+  "name": "Control charts",
+  "phase": 3,
+  "screen": "qualitySafety",
+  "tab": "charts",
+  "code": [
+   "src/lib/erp/quality.js#H.spc"
+  ],
+  "test": "test/erp-quality.test.mjs",
+  "title": "control chart"
+ },
+ {
+  "item": 55,
+  "name": "Measuring tools",
+  "phase": 3,
+  "screen": "qualitySafety",
+  "tab": "tools",
+  "code": [
+   "src/lib/erp/quality.js#H.gauge"
+  ],
+  "test": "test/erp-quality.test.mjs",
+  "title": "calibration"
+ },
+ {
+  "item": 56,
+  "name": "Food safety and ISO plans",
+  "phase": 3,
+  "screen": "qualitySafety",
+  "tab": "safety",
+  "code": [
+   "src/lib/erp/quality.js#H.safetyplan"
+  ],
+  "test": "test/erp-quality.test.mjs",
+  "title": "food safety plan"
+ },
+ {
+  "item": 57,
+  "name": "Privacy requests",
+  "phase": 5,
+  "screen": "privacyDesk",
+  "tab": "requests",
+  "code": [
+   "src/lib/erp/privacy.js#H.dsar",
+   "src/lib/erp/privacy.js#H.breach"
+  ],
+  "test": "test/erp-privacy.test.mjs",
+  "title": "privacy requests"
+ },
+ {
+  "item": 58,
+  "name": "Sanctions checks",
+  "phase": 5,
+  "screen": "privacyDesk",
+  "tab": "names",
+  "code": [
+   "src/lib/erp/privacy.js#screening"
+  ],
+  "test": "test/erp-privacy.test.mjs",
+  "title": "names match"
+ },
+ {
+  "item": 59,
+  "name": "Report builder",
+  "phase": 5,
+  "screen": "reportBuilder",
+  "tab": "build",
+  "code": [
+   "src/lib/erp/reports.js#REPORTS.reports.data"
+  ],
+  "test": "test/erp-reports.test.mjs",
+  "title": "reports: grouped totals"
+ },
+ {
+  "item": 60,
+  "name": "Own reports for everyone",
+  "phase": 5,
+  "screen": "reportBuilder",
+  "tab": "saved",
+  "code": [
+   "src/lib/erp/reports.js#H.report"
+  ],
+  "test": "test/erp-reports.test.mjs",
+  "title": "saved reports"
+ },
+ {
+  "item": 61,
+  "name": "Data warehouse",
+  "phase": 5,
+  "screen": "reportBuilder",
+  "tab": "warehouse",
+  "code": [
+   "src/lib/erp/reports.js#H.dwh"
+  ],
+  "test": "test/erp-reports.test.mjs",
+  "title": "data warehouse"
+ },
+ {
+  "item": 62,
+  "name": "Predictions",
+  "phase": 5,
+  "screen": "reportBuilder",
+  "tab": "predictions",
+  "code": [
+   "src/lib/erp/reports.js#REPORTS.reports.predictions"
+  ],
+  "test": "test/erp-reports.test.mjs",
+  "title": "predictions"
+ },
+ {
+  "item": 63,
+  "name": "Cash forecast",
+  "phase": 1,
+  "screen": "finPlan",
+  "tab": "forecast",
+  "code": [
+   "src/lib/erp/finance.js#REPORTS.finance.forecast"
+  ],
+  "test": "test/erp-finance.test.mjs",
+  "title": "cash flow adds up"
+ },
+ {
+  "item": 64,
+  "name": "Repair in time",
+  "phase": 4,
+  "screen": "fleet",
+  "tab": "outlook",
+  "code": [
+   "src/lib/erp/assets.js#REPORTS.assets.outlook"
+  ],
+  "test": "test/erp-assets.test.mjs",
+  "title": "predictions"
+ },
+ {
+  "item": 65,
+  "name": "Open API",
+  "phase": 5,
+  "screen": "apiKeys",
+  "code": [
+   "src/lib/erp/openApi.js#export",
+   "src/app/api/public/v1/erp/[[...path]]/route.js#export"
+  ],
+  "test": "test/erp-connect.test.mjs",
+  "title": "open API"
+ },
+ {
+  "item": 66,
+  "name": "Bank connections",
+  "phase": 5,
+  "screen": "finPlan",
+  "tab": "bankFeeds",
+  "code": [
+   "src/lib/erp/bankfeed.js#H.bankfeed"
+  ],
+  "test": "test/erp-connect.test.mjs",
+  "title": "bank connection",
+  "needs": "The customer's own Plaid account. Statement files (CAMT.053, MT940, CSV) need nothing."
+ },
+ {
+  "item": 67,
+  "name": "Form builder",
+  "phase": 5,
+  "screen": "reportBuilder",
+  "tab": "forms",
+  "code": [
+   "src/lib/erp/reports.js#H.form",
+   "src/components/erpPublic/FormPage.js#FormPage"
+  ],
+  "test": "test/erp-reports.test.mjs",
+  "title": "forms"
+ },
+ {
+  "item": 68,
+  "name": "Phones and tablets",
+  "phase": 5,
+  "screen": "manufacturing",
+  "tab": "floor",
+  "code": [
+   "src/app/business/work-offline/page.js#WorkOfflinePage",
+   "src/components/business/suite/SuiteView.js#overflow-x-auto"
+  ],
+  "test": "test-ui/erpSuite.test.js",
+  "title": "the ERP screens fit a phone",
+  "needs": "The Apple Developer account in March, for the App Store. The screens already work in the browser and the installed web app."
+ },
+ {
+  "item": 69,
+  "name": "Work without internet",
+  "phase": 5,
+  "screen": "projectControl",
+  "tab": "time",
+  "code": [
+   "src/lib/erp/workOffline.js#sendWork",
+   "src/lib/erp/offlinePack.js#offlinePack"
+  ],
+  "test": "test/erp-offline.test.mjs",
+  "title": "an entry that is sent twice"
+ },
+ {
+  "item": 70,
+  "name": "Customer shop (B2B)",
+  "phase": 5,
+  "screen": "support",
+  "code": [
+   "src/lib/support/shop.js#sell",
+   "src/components/portal/PortalShop.js#PortalShop"
+  ],
+  "test": "test/erp-connect.test.mjs",
+  "title": "portal ordering"
+ }
+]

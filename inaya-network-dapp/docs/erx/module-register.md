@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 94 of 94 modules (100%).** 0 blocked. 117 rules, 10 of them shown end to end in the demo company.
+**Covered: 105 of 105 modules (100%).** 0 blocked. 129 rules, 10 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -33,10 +33,10 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Microsoft 365 and Outlook | Collaboration | Built and tested | 1 | API: office |
 | Customer Requests | Collaboration | Built and tested | 2 | API: portal-requests |
 | Departments | Operations | Built and tested | 1 | API: departments |
-| Projects | Operations | Built and tested | 2 | API: projects |
+| Projects | Operations | Built and tested | 3 | API: projects |
 | Documents | Operations | Built and tested | 7 | API: documents, export-zip, file-locks, file-prefs, uploads; switch: FEATURE_FILE_WORKFLOW_AUTOMATION |
 | Tasks | Operations | Built and tested | 2 | API: tasks |
-| CRM | Operations | Demo-verified | 5 | API: crm, sales |
+| CRM | Operations | Demo-verified | 6 | API: crm, sales |
 | Appointments | Operations | Built and tested | 1 | API: appointments |
 | Email Campaigns | Operations | Built and tested | 2 | API: campaigns; jobs: engagement |
 | Manage Orders | Operations | Built and tested | 1 | API: ops; jobs: ops; switch: FEATURE_MANAGE_ORDERS |
@@ -46,13 +46,24 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Point of Sale | Operations | Demo-verified | 2 | API: commerce |
 | Customer Growth | Operations | Built and tested | 1 | API: growth |
 | Online Store | Operations | Demo-verified | 1 | API: online; jobs: online-commerce; switch: FEATURE_COMMERCE |
-| Finance | Operations | Demo-verified | 5 | API: finance; jobs: invoices-mark-overdue |
+| Finance | Operations | Demo-verified | 6 | API: finance; jobs: invoices-mark-overdue |
 | AI Bookkeeper | Operations | Demo-verified | 3 | jobs: bookkeeper |
 | Document Automation | Operations | Built and tested | 3 | API: documents-automation; jobs: document-automation |
-| HR | Operations | Demo-verified | 5 | API: hr, training |
+| HR | Operations | Demo-verified | 6 | API: hr, training |
 | Time & Rota | Operations | Demo-verified | 3 | API: workforce |
 | Payroll | Operations | Built and tested | 3 | API: payroll |
 | My payslips | Operations | Built and tested | 1 | - |
+| Budgets, Assets & Close | Operations | Built and tested | 1 | - |
+| Quotes & Contracts | Operations | Built and tested | 1 | - |
+| Shipping & Stock Planning | Operations | Built and tested | 1 | - |
+| Manufacturing | Operations | Built and tested | 1 | - |
+| Quality & Safety | Operations | Built and tested | 2 | - |
+| Project Control | Operations | Built and tested | 1 | - |
+| Service Contracts & Social | Operations | Built and tested | 1 | - |
+| Maintenance, Fleet & Map | Operations | Built and tested | 1 | - |
+| Hiring & Performance | Operations | Built and tested | 1 | - |
+| Reports & Forms | Operations | Built and tested | 1 | - |
+| Privacy & Screening | Trust & Security | Built and tested | 1 | - |
 | Inaya Sign | Operations | Built and tested | 1 | API: sign |
 | Milestone Escrow | Operations | Built and tested | 1 | API: escrow |
 | DePIN Storage | Operations | Built and tested | 1 | API: data-residency-policy |
@@ -170,7 +181,7 @@ Tracked apart from module coverage. The rules read results these services leave 
 
 ## Shared parts
 
-Used by every module, with no screen of their own: app-handoff, create, demo-reset, guide, guided-tasks, login, logout, notifications, notify, search, session. They take part through the module that calls them.
+Used by every module, with no screen of their own: app-handoff, create, demo-reset, erp, guide, guided-tasks, login, logout, notifications, notify, search, session. They take part through the module that calls them.
 
 Scheduled jobs of the storage network and wallet app, outside Inaya Business OS: /api/cron/ha-gateway, /api/nodes/settlements/release, /api/cron/watcher-backup, /api/security/cron/checkpoint-reputation, /api/cron/db-backup, /api/bridge/cron/index-events, /api/bridge/cron/relay-messages, /api/interop/wtt/relay, /api/backup/cron/check-pins, /api/backup/cron/verify-integrity, /api/backup/cron/recover, /api/cron/nodes-snapshot, /api/cron/proof-spotcheck, /api/cron/founders-journey, /api/cron/uptime.
 
@@ -395,6 +406,16 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 - **Tests:** erx-modules-trust.test.mjs
 
 - **Many records deleted in one day** (`activity.many_deleted`): see Activity.
+
+### Privacy & Screening
+
+**Privacy request with a legal deadline** (`erp.privacy_due`) - Built and tested
+
+- Finds people who asked for their data, or asked to be deleted, and whose legal deadline is near.
+- **When:** The deadline is within the chosen number of days. **Does:** Open a task (makes one task, private). No data is sent or deleted from here.
+- **Owner:** Privacy or compliance. **Seen by:** owner, admin. **Approved by:** owner, admin; or by a limited rule the company owner made.
+- **Solved when:** The request is finished or refused with a reason. Checked again after 24 hours if it isn't.
+- **Tests:** erx-modules-erp.test.mjs
 
 ### Account Security
 
@@ -859,6 +880,8 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 - **Solved when:** A task in the project moves, or its open tasks are closed. Checked again after 72 hours if it isn't.
 - **Tests:** erx-modules-people.test.mjs
 
+- **Hours waiting for approval** (`erp.hours_waiting`): see Project Control.
+
 ### Documents
 
 - **Office edit that never came back** (`office.not_saved`): see Microsoft 365 and Outlook.
@@ -926,6 +949,8 @@ Outside services: Email delivery.
 - **Tests:** erx-demo.test.mjs, erx-modules-sales.test.mjs, erx-more.test.mjs
 
 - **Cancelled appointment to a new date** (`appointments.reschedule`): see Appointments.
+
+- **Service contract that is about to end** (`erp.service_ending`): see Service Contracts & Social.
 
 ### Appointments
 
@@ -1099,6 +1124,8 @@ Outside services: Bank feeds and statement files; Payment providers (Stripe, man
 
 - **Financial statement that isn't verified** (`attestations.unproven`): see Attestations.
 
+- **Tax return that has to be filed** (`erp.tax_return`): see Budgets, Assets & Close.
+
 ### AI Bookkeeper
 
 Outside services: Bank feeds and statement files.
@@ -1168,6 +1195,8 @@ Outside services: Bank feeds and statement files.
 
 - **Missing payroll details** (`payroll.inputs`): see Payroll.
 
+- **Applicant nobody answered** (`erp.candidate_waiting`): see Hiring & Performance.
+
 ### Time & Rota
 
 - **Leave request waiting for an answer** (`hr.leave_waiting`): see HR.
@@ -1215,6 +1244,125 @@ Outside services: Bank feeds and statement files.
 - **Solved when:** The employee's email belongs to an active member. Checked again after 72 hours if it isn't.
 - **Needs:** package: payroll.
 - **Tests:** erx-modules-people.test.mjs
+
+### Budgets, Assets & Close
+
+**Tax return that has to be filed** (`erp.tax_return`) - Built and tested
+
+- Finds tax returns whose filing date is near or over and that aren't marked as filed.
+- **When:** The filing date is within the chosen number of days. **Does:** Open a task (makes one task, private). Nothing is sent to the tax office.
+- **Owner:** Finance. **Seen by:** owner, admin, finance manager. **Approved by:** owner, admin, finance manager; or by a limited rule the company owner made.
+- **Solved when:** The return is marked as filed. Checked again after 72 hours if it isn't.
+- **Needs:** package: finance.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Quotes & Contracts
+
+**Contract that needs a decision** (`erp.contract_ending`) - Built and tested
+
+- Finds contracts whose notice date is near: renew, change or end them before they run out or renew by themselves.
+- **When:** The last day to give notice is within the chosen number of days. **Does:** Open a task (makes one task). The contract isn't renewed or ended from here.
+- **Owner:** Owner of the contract. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** The contract is renewed or ended. Checked again after 72 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Shipping & Stock Planning
+
+**Shipment that is late** (`erp.shipment_late`) - Built and tested
+
+- Finds parcels that should have arrived by now.
+- **When:** Still not delivered after the expected date. **Does:** Open a task (makes one task). The customer isn't told from here.
+- **Owner:** Shipping. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** The parcel is delivered, or a new date is written down. Checked again after 24 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Manufacturing
+
+**Machine that stands still** (`erp.machine_down`) - Built and tested
+
+- Finds jobs that stopped because a machine broke down or material is missing, and that nobody started again.
+- **When:** Stopped for the chosen number of hours. **Does:** Open a task (makes one task). No repair and no material is ordered from here.
+- **Owner:** Production. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** The job runs again or is finished. Checked again after 12 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Quality & Safety
+
+**Corrective action that is late** (`erp.corrective_late`) - Built and tested
+
+- Finds corrective actions that should be finished by now.
+- **When:** The due date is over. **Does:** Open a task (makes one task). The action isn't closed from here.
+- **Owner:** Owner of the action. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** The action is closed, or it gets a new date. Checked again after 72 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-modules-erp.test.mjs
+
+**Serious quality problem without a decision** (`erp.quality_problem`) - Built and tested
+
+- Finds serious and critical quality problems nobody has decided about.
+- **When:** Open for the chosen number of days. **Does:** Open a task (makes one task). No goods are blocked, scrapped or sent back from here.
+- **Owner:** Quality manager. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** Someone decides what happens to the goods. Checked again after 24 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Project Control
+
+**Hours waiting for approval** (`erp.hours_waiting`) - Built and tested
+
+- Finds hours people sent for approval and nobody looked at. They can't be invoiced before that.
+- **When:** Waiting for the chosen number of days. **Does:** Open a task (makes one task). Hours are never approved from here.
+- **Owner:** Project manager. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** The hours are approved or sent back. Checked again after 72 hours if it isn't.
+- **Needs:** package: finance.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Service Contracts & Social
+
+**Service contract that is about to end** (`erp.service_ending`) - Built and tested
+
+- Finds customers whose service contract ends soon, so somebody can offer a new one in time.
+- **When:** It ends within the chosen number of days. **Does:** Open a task (makes one task). No offer is sent from here.
+- **Owner:** Service. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** The contract is renewed, or it has ended. Checked again after 72 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Maintenance, Fleet & Map
+
+**Vehicle papers that run out** (`erp.vehicle_papers`) - Built and tested
+
+- Finds vehicles whose insurance, registration or inspection ends soon or has ended.
+- **When:** It ends within the chosen number of days. **Does:** Open a task (makes one task). Nothing is bought or renewed from here.
+- **Owner:** Fleet. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** The new date is written down. Checked again after 72 hours if it isn't.
+- **Needs:** package: inventory.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Hiring & Performance
+
+**Applicant nobody answered** (`erp.candidate_waiting`) - Built and tested
+
+- Finds people who applied and heard nothing.
+- **When:** New for the chosen number of days. **Does:** Open a task (makes one task, private). Nothing is sent to the applicant.
+- **Owner:** HR. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
+- **Solved when:** The applicant is shortlisted or told no. Checked again after 72 hours if it isn't.
+- **Needs:** package: hr.
+- **Tests:** erx-modules-erp.test.mjs
+
+### Reports & Forms
+
+**Data warehouse that isn't filled** (`erp.warehouse_failed`) - Built and tested
+
+- Finds data warehouses where the nightly copy failed, so other programs work with old numbers.
+- **When:** The last copy failed. **Does:** Open a task (makes one task). The storage and its keys aren't touched.
+- **Owner:** The person who set it up. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
+- **Solved when:** A copy goes through, or the data warehouse is stopped. Checked again after 24 hours if it isn't.
+- **Needs:** package: finance.
+- **Tests:** erx-modules-erp.test.mjs
 
 ### Inaya Sign
 
