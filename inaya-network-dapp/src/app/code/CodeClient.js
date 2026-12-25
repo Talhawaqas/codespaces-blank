@@ -50,7 +50,7 @@ export default function CodeClient() {
               {here && <InayaCodeView key={space} orgId={space} endpoint="/api/code" idField="spaceId" word="team" onSignedOut={signedOut} />}
               {!mine && <NewSpace first={!here} who={me.who} act={act} done={async (id) => { await load(); setSpace(id); }} />}
             </>}
-        <footer className={muted}>Need this for a company, with users, roles and support? It is part of <a className="underline" href="/business">Inaya Business OS</a>. Questions: contact@inayanetwork.com</footer>
+        <footer className={muted}>Need this for a company, with departments, roles and support? It is part of <a className="underline" href="/business">Inaya Business OS</a>. Questions: contact@inayanetwork.com</footer>
       </div>
     </main>
   );
@@ -64,7 +64,7 @@ function SignIn({ waiting, act, done }) {
     <div className="space-y-4">
       <section className={panel}>
         <h2 className="font-semibold">What you get</h2>
-        <ul className="text-sm list-disc pl-5 space-y-1"><li>1 GB free, for you or a team of up to 10 people.</li><li>Full history, branches, comparing versions and search, with an app for Windows, Mac and Linux.</li><li>We don&apos;t have your key, so we can&apos;t read your code. We also can&apos;t reset a lost key, so you save two backup files at the start.</li><li>Delete a project and its files are removed and its key is destroyed.</li></ul>
+        <ul className="text-sm list-disc pl-5 space-y-1"><li>1 GB free, for you or a team of up to 10 people.</li><li>Add Inaya Code Team ($79 a month) for project access, protected branches, reviews and issues, or DevOps ($199 a month) for builds on your own Linux machine and deployments a person approves. Each covers up to 10 developers.</li><li>Full history, branches, comparing versions and search, with an app for Windows, Mac and Linux.</li><li>We don&apos;t have your key, so we can&apos;t read your code. We also can&apos;t reset a lost key, so you save two backup files at the start.</li><li>Delete a project and its files are removed and its key is destroyed.</li></ul>
       </section>
       <div className="grid gap-4 md:grid-cols-2">
         <section className={panel}><h2 className="font-semibold">Sign in with a wallet</h2><p className="text-sm">You sign a short message. It moves no funds and costs nothing.</p><div className="flex flex-wrap gap-2">{hasWallet && <button type="button" className={btn} disabled={busy} onClick={() => go(async () => { await walletSignIn(false); await done(); })}>Use this browser&apos;s wallet</button>}<button type="button" className={hasWallet ? ghost : btn} disabled={busy} onClick={() => go(async () => { await walletSignIn(true); await done(); })}>Use a phone wallet</button></div></section>

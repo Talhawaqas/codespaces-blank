@@ -2,7 +2,7 @@
 
 Built and tested. Off until the founder says yes: `INAYA_CODE_RUNNERS=on` (needs `INAYA_CODE_REVIEWS=on` and `INAYA_CODE_SIGNING=on`).
 Without it there is no Builds page, the commands say so, and a machine's access code is refused. No new collections (`_meta`).
-Business OS only: the dApp's Code spaces don't have it.
+Also for the dApp's Code spaces with the DevOps package (25 Dec 2026), see `private-mode.md`. ERX events stay in Business OS.
 
 **Who does what.** The work runs on a Linux computer of the customer, with Docker. We run nothing, and we can't start anything: every job is
 made and signed on a person's device. We keep encrypted jobs, logs and results, and hand them out.

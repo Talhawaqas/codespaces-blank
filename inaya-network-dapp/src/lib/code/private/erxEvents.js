@@ -44,7 +44,7 @@ export async function provenGoal(row, vault, { strict = false } = {}) {
   if (strict) { let k; try { k = keysOf({ vault, no: () => { throw new Error("no keys"); } }).get(o.by); } catch { return null; } if (!k?.manager || k.pub !== row.said.by) return null; } return o;
 }
 
-const on = (c) => (erxOn() && c.d.items) || c.no(404, "ERX for Inaya Code is not switched on.", "OFF");
+const on = (c) => (erxOn() && c.d.items && !c.space) || c.no(404, "ERX for Inaya Code is not switched on.", "OFF");
 const CUR = /^[A-Z]{3}$/; const ID = /^[0-9a-f]{24}$/;
 /** What a milestone turns into on an invoice draft. The person typed or chose every part of it; nothing comes from the project. */
 function mapping(c, m) {

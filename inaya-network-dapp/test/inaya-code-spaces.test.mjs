@@ -2,7 +2,7 @@
 // free limit, paid storage and the wall between this and Business OS. Run with TEST_MONGODB_URI (a throwaway database).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -10,6 +10,7 @@ import { ethers } from "ethers";
 import { MongoClient, ObjectId } from "mongodb";
 import * as S from "../src/lib/code/private/spaces.js";
 import * as P from "../src/lib/code/private/plans.js";
+import * as L from "../src/lib/code/private/levels.js";
 import { handlePrivate, sweepPrivate, tokenAuth } from "../src/lib/code/private/server.js";
 import { folderStore } from "../src/lib/code/private/store.js";
 import { walletMessage } from "../src/lib/code/private/walletMessage.js";
@@ -69,4 +70,9 @@ go("paid storage: order, payment received, extending, ending, reminder", async (
   const c2 = (await web("plan.order", { plan: "1tb", interval: "month" })).order; assert.equal(c2.amount, 71); assert.equal((await P.closeOrder(books, { number: c2.number, paid: true }, new Date("2027-02-01T00:00:00Z"))).paidUntil, "2028-02-29T10:00:00.000Z", "paid early: nothing lost, and a short month doesn't skip one"); assert.equal((await web("status")).storage.limitBytes, 1024 ** 4);
   const due = await P.dueReminders(books, new Date("2028-02-25T00:00:00Z")); assert.equal(due.filter((d) => d.to === mail("buyer")).length, 1); assert.equal((await P.dueReminders(books, new Date("2028-02-26T00:00:00Z"))).filter((d) => d.to === mail("buyer")).length, 0);
   clock = +new Date("2028-03-05T00:00:00Z") - Date.now(); assert.equal((await web("status")).plan.active, true, "a week of grace"); clock = +new Date("2028-03-09T00:00:00Z") - Date.now(); st = await web("status"); clock = 0; assert.equal(st.plan.active, false); assert.equal(st.storage.limitBytes, 1024 ** 3);
+});
+
+test("Team and DevOps cost the same on the dApp as the add-ons of Business OS", () => {
+  const row = (key) => { const line = readFileSync(new URL("../src/lib/addOns.js", import.meta.url), "utf8").split("\n").find((l) => l.trim().startsWith(`${key}: {`)); return { usd: Number(/usd: (\d+)/.exec(line)[1]), max: Number(/max: (\d+)/.exec(line)?.[1]) }; };
+  assert.deepEqual(L.PACKS.map((p) => [p.USD, p.dev]), [[row("codeTeam").usd, row("codeTeamDevs").usd], [row("codeDevops").usd, row("codeDevopsDevs").usd]]); assert.equal(L.MAX_EXTRA, row("codeTeamDevs").max);
 });

@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { handlePrivate, Refused } from "../../../lib/code/private/server.js";
 import { makeTicket, WEB_COOKIE, webSession } from "../../../lib/code/private/enter.js";
 import { codeSite, isCodeHost } from "../../../lib/code/private/host.js";
-import { addPerson, createSpace, enter, labelOf, LINK_COOKIE, listSpaces, newLink, removePerson, SESSION_COOKIE, SESSION_DAYS, sessionOf, sessionRow, signOut, spaceDeps, spacesOn, useLink, walletLogin } from "../../../lib/code/private/spaces.js";
+import { addPerson, createSpace, enter, forTeam, labelOf, LINK_COOKIE, listSpaces, newLink, removePerson, SESSION_COOKIE, SESSION_DAYS, sessionOf, sessionRow, signOut, spaceDeps, spacesOn, useLink, walletLogin } from "../../../lib/code/private/spaces.js";
 import { getClientIp, slidingWindowCheck } from "../../../lib/rateLimit.js";
 import { counted } from "../../../lib/code/private/health.js";
 import { badInput } from "../../../lib/badInput.js";
@@ -48,7 +48,7 @@ export async function POST(req) {
     if (action === "enter") { if (there || !codeSite()) return json({ error: "Not found." }, 404); return json({ url: `${codeSite()}/#space.${await makeTicket({ kind: "space", session: await sessionRow(token), place: body.spaceId })}` }); }
     if (action === "person.add") { await limit("people", who, 60); return json(await addPerson(auth, body.who)); }
     if (action === "person.remove") return json(await removePerson(auth, body.memberId));
-    if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "plan.order", "big.remove", "branch.protect", "branch.policy", "repo.people"].includes(action)) await limit("sensitive", who, 60);
+    if (["token.create", "setup", "rejoin", "invite", "rotate", "repo.delete", "plan.order", "pack.order", "big.remove", "branch.protect", "branch.policy", "repo.people", "rules.set", "runner.create", "runner.off", "runner.grant", "secret.set", "job.approve"].includes(action)) await limit("sensitive", who, 60);
     const deps = await spaceDeps(); return json(await counted(action, () => handlePrivate(auth, body, deps), async () => (await import("../../../lib/orgs.js")).getOrgCollections().then((c) => c.db.collection("_meta")), Refused));
   } catch (e) {
     const bad = badInput(e); if (bad) return bad;
@@ -56,4 +56,3 @@ export async function POST(req) {
     console.error(`code ${action.replace(/[^a-z.]/g, "")} failed:`, e?.name || "Error", String(e?.message || "").slice(0, 200)); return json({ error: "Something went wrong. Try again." }, 500);
   }
 }
-const forTeam = (t) => t.replace(/\bcompany's\b/g, "team's").replace(/\bcompany\b/g, "team").replace(/\bCompany\b/g, "Team").replace(/the owner or an admin|your admin/g, "the owner");

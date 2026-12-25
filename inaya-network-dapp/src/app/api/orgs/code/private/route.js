@@ -4,7 +4,7 @@
 // Bodies are never logged. They hold encrypted text only; anything that looks like a key is refused by the service.
 import { codeGate, json } from "../_lib.js";
 import { handlePrivate, tokenAuth, Refused } from "../../../../../lib/code/private/server.js";
-import { spaceDeps, spacesOn } from "../../../../../lib/code/private/spaces.js";
+import { forTeam, spaceDeps, spacesOn } from "../../../../../lib/code/private/spaces.js";
 import { requireFeature } from "../../../../../lib/featureFlags.js";
 import { companyMayOperate } from "../../../../../lib/licensing/gate.js";
 import { getMfaStatus } from "../../../../../lib/mfa.js";
@@ -17,7 +17,7 @@ const meta = async () => (await import("../../../../../lib/orgs.js")).getOrgColl
 export const maxDuration = 60;
 
 export async function POST(req) {
-  let action = "";
+  let action = "", team = false;
   try {
     let body; try { body = (await req.json()) ?? {}; } catch { return json({ error: "Invalid request." }, 400); }
     if (!body || typeof body !== "object") return json({ error: "Invalid request." }, 400);
@@ -25,7 +25,7 @@ export async function POST(req) {
     const bearer = req.headers.get("authorization")?.match(/^Bearer ((?:inc|inr)_\S+)$/)?.[1]; let auth;
     if (bearer) {
       auth = await tokenAuth(bearer);
-      if (!auth && spacesOn()) { const deps = await spaceDeps(); const a = await tokenAuth(bearer, deps); if (a) return json(await counted(action, () => handlePrivate(a, body, deps), meta, Refused)); } // an access code from the dApp version
+      if (!auth && spacesOn()) { const deps = await spaceDeps(); const a = await tokenAuth(bearer, deps); if (a) team = true; if (a) return json(await counted(action, () => handlePrivate(a, body, deps), meta, Refused)); } // an access code from the dApp version
       if (!auth) {
         const rl = await slidingWindowCheck({ action: "code-private-bad-token", key: getClientIp(req), max: 60, windowMs: 3600_000 });
         return rl.allowed ? json({ error: "This access code has expired or was removed. Create a new one in Inaya Code on the website.", code: "BAD_TOKEN" }, 401) : json({ error: "Too many attempts. Try again later." }, 429);
@@ -45,7 +45,7 @@ export async function POST(req) {
     return json(await counted(action, () => handlePrivate(auth, body), meta, Refused));
   } catch (e) {
     const bad = badInput(e); if (bad) return bad;
-    if (e instanceof Refused) return json({ error: e.message, ...(e.code ? { code: e.code } : {}) }, e.status);
+    if (e instanceof Refused) return json({ error: team ? forTeam(e.message) : e.message, ...(e.code ? { code: e.code } : {}) }, e.status);
     console.error(`orgs/code/private ${action.replace(/[^a-z.]/g, "")} failed:`, e?.name || "Error", String(e?.message || "").slice(0, 200));
     return json({ error: "Something went wrong. Try again." }, 500);
   }

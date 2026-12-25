@@ -204,20 +204,20 @@ function CodeStorage() {
   );
 }
 
-/** Inaya Code storage, ordered by companies and on the dApp. Hidden until there is an order. */
+/** Inaya Code storage and packages, ordered by companies and on the dApp. Hidden until there is an order. */
 function CodeOrders() {
   const [orders, setOrders] = useState([]); const [refs, setRefs] = useState({}); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState("");
   const load = useCallback(async () => { try { const r = await fetch("/api/admin/code-orders"); if (r.ok) setOrders((await r.json()).orders); } catch { /* the next refresh shows them */ } }, []);
   useEffect(() => { load(); }, [load]);
   async function close(o, paid) {
-    if (!window.confirm(paid ? `Is $${o.amount} for ${o.number} in Payoneer? This opens the storage.` : `Cancel order ${o.number}?`)) return;
+    if (!window.confirm(paid ? `Is $${o.amount} for ${o.number} in Payoneer? This opens the ${o.pack ? "package" : "storage"}.` : `Cancel order ${o.number}?`)) return;
     setBusy(o.number); setMsg("");
-    try { const r = await fetch("/api/admin/code-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number: o.number, paid, reference: refs[o.number] || "" }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Failed."); setMsg(paid ? `${o.number}: storage is open until ${d.paidUntil.slice(0, 10)}.` : `${o.number} was cancelled.`); await load(); } catch (e) { setMsg(e.message); } finally { setBusy(""); }
+    try { const r = await fetch("/api/admin/code-orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ number: o.number, paid, reference: refs[o.number] || "" }) }); const d = await r.json(); if (!r.ok) throw new Error(d.error || "Failed."); setMsg(paid ? `${o.number} (${d.planName}) is open until ${d.paidUntil.slice(0, 10)}.` : `${o.number} was cancelled.`); await load(); } catch (e) { setMsg(e.message); } finally { setBusy(""); }
   }
   if (!orders.length) return null;
   return (
     <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 mb-6">
-      <p className="text-white text-sm font-bold">Inaya Code storage: {orders.filter((o) => o.status === "waiting").length} waiting for payment</p>
+      <p className="text-white text-sm font-bold">Inaya Code orders: {orders.filter((o) => o.status === "waiting").length} waiting for payment</p>
       {msg && <p className="text-[#94a3b8] text-xs mt-2" role="status">{msg}</p>}
       <ul className="divide-y divide-white/5 mt-2">{orders.map((o) => (
         <li key={o.number} className="py-3 flex flex-wrap items-center gap-3 justify-between text-[12px]">
