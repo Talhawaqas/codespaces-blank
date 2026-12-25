@@ -178,3 +178,13 @@ test("a stop signal ends the run after the object in flight", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a caller's own small manifest, without checkpoints, still works (the website's scheduled cloud backup)", async () => {
+  const destination = fakeDestination(); const recorded = [];
+  const manifest = { isDone: () => false, record: async (r) => { recorded.push(r); }, summary: () => ({}) };
+  await runMigration({ source: fakeSource({ "small.txt": Buffer.alloc(10, 1), "large.bin": Buffer.alloc(PART * 3, 2) }), destination, manifest, partSize: PART, resumableThreshold: PART * 2 });
+  assert.deepEqual(recorded.map((r) => [r.sourceKey, r.status]), [["small.txt", "MIGRATED"], ["large.bin", "MIGRATED"]]); assert.deepEqual(destination.state.partsUploaded, []);
+  recorded.length = 0; const broken = fakeDestination(); broken.putObject = async () => { throw new Error("no room"); };
+  await runMigration({ source: fakeSource({ "small.txt": Buffer.alloc(10, 1) }), destination: broken, manifest, retry: { retries: 0, maxAttempts: 1, attempts: 1, baseDelayMs: 1 } });
+  assert.equal(recorded[0].status, "FAILED"); assert.equal(recorded[0].failureReason, "no room"); assert.equal(recorded[0].resumable, false);
+});

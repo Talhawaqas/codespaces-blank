@@ -201,6 +201,7 @@ export async function runMigration({
   signal,
   onEvent = () => {},
 }) {
+  const keepsCheckpoints = typeof manifest.getCheckpoint === "function";
   if (!dryRun) await destination.ensureBucket();
 
   const progress = new Progress(onEvent);
@@ -252,7 +253,8 @@ export async function runMigration({
     });
     try {
       let expectedSize = entry.sizeBytes;
-      const useResumable = expectedSize != null && expectedSize >= resumableThreshold;
+      // Only with a manifest that keeps checkpoints: the website's scheduled cloud backup passes its own small one, without them.
+      const useResumable = keepsCheckpoints && expectedSize != null && expectedSize >= resumableThreshold;
 
       if (useResumable) {
         await migrateResumable({
@@ -302,7 +304,7 @@ export async function runMigration({
         retries,
       };
       await manifest.record(rec);
-      await manifest.clearCheckpoint(key);
+      if (keepsCheckpoints) await manifest.clearCheckpoint(key);
       onEvent({ type: "migrated", ...rec });
     } catch (err) {
       const rec = {
@@ -317,7 +319,7 @@ export async function runMigration({
         completedAt: new Date().toISOString(),
         retries,
         failureReason: err.message,
-        resumable: !!manifest.getCheckpoint(key),
+        resumable: keepsCheckpoints && !!manifest.getCheckpoint(key),
       };
       await manifest.record(rec);
       onEvent({ type: "failed", ...rec });

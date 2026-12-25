@@ -37,6 +37,8 @@ let indexesEnsured = false;
 export async function ensureIndexes() {
   if (indexesEnsured) return;
   const { ragChunks } = await getRagCollections();
+  // On a brand-new database a search index can't be made before the collection itself exists.
+  await ragChunks.createIndex({ sourceId: 1 });
 
   const existing = await ragChunks.listSearchIndexes().toArray().catch(() => []);
   const existingNames = new Set(existing.map((idx) => idx.name));

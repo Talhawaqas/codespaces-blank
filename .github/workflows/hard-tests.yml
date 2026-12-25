@@ -1,0 +1,144 @@
+name: Hard tests (storage server, outside services)
+
+# The tests that can't run on an ordinary development computer or in the cloud workspace: a real storage server (RAID, Btrfs, Samba, NFS),
+# a Windows computer connecting to it, Docker, and outside services. No secret keys here: the logs are public, so outside services are
+# answered by local stand-ins (test/_standins.mjs), which check our side only.
+on:
+  push:
+    branches: [main-8783hm]
+    paths: [".github/workflows/hard-tests.yml", "scripts/hard-tests/**", "inaya-network-dapp/test/_standins.mjs", "inaya-network-dapp/test/nas*.mjs", "inaya-network-dapp/src/lib/nas/**"]
+  workflow_dispatch:
+  schedule:
+    - cron: "37 3 * * 0"   # weekly, Sunday morning
+concurrency: { group: hard-tests, cancel-in-progress: true }
+permissions: { contents: read }
+
+env:
+  INAYA_USE_TEST_DB: "1"
+  MONGODB_URI: mongodb://127.0.0.1:27017/inaya_test?directConnection=true
+  TEST_MONGODB_URI: mongodb://127.0.0.1:27017/inaya_test?directConnection=true
+  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy
+  SUPABASE_SERVICE_ROLE_KEY: dummy
+  NODE_FLAGS: --no-warnings --import ./test/_delete-guard.mjs --import ./test/_next-loader.mjs --import ./test/_standins.mjs --experimental-test-module-mocks --test --test-force-exit --test-reporter=spec
+
+jobs:
+  services:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [rag-ingestion, rag-retrieval, watcher-backup, didit-session-resume, ssrf-safe-fetch, sqa-points-auth, cloud-backup-scheduler, nas-azure-target]
+    defaults: { run: { working-directory: inaya-network-dapp } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Packages
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm install --prefix ../inaya-migration-agent --omit=dev --no-audit --no-fund
+      - name: Database with search, dummy keys
+        run: |
+          docker run -d --name db --hostname localhost -p 27017:27017 mongodb/mongodb-atlas-local:8.0
+          for i in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && break; sleep 2; done
+          for k in NAS_ENCRYPTION_KEY S3_COMPAT_ENCRYPTION_KEY ERP_ENCRYPTION_KEY; do echo "$k=$(openssl rand -hex 32)" >> "$GITHUB_ENV"; done
+      - name: Azure storage stand-in
+        if: matrix.test == 'nas-azure-target'
+        run: |
+          mkdir -p /tmp/az && (cd /tmp/az && npm install --no-audit --no-fund azurite@3 >/dev/null && nohup npx azurite-blob --blobHost 127.0.0.1 --blobPort 10000 --location /tmp/az/data --skipApiVersionCheck --loose > /tmp/az/log 2>&1 &)
+          for i in $(seq 1 60); do nc -z 127.0.0.1 10000 && break; sleep 2; done
+      - name: Test
+        run: node $NODE_FLAGS test/${{ matrix.test }}.test.mjs
+
+  storage-server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [nas, nas-access, nas-directory, nas-protection, nas-storage, nas-security, protection-defaults, nas-backup-retention, nas-watchdog, nas-unit]
+    defaults: { run: { working-directory: inaya-network-dapp } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Packages
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm install --prefix ../inaya-migration-agent --omit=dev --no-audit --no-fund
+      - name: Database, dummy keys
+        run: |
+          docker run -d --name db --hostname localhost -p 27017:27017 mongodb/mongodb-atlas-local:8.0
+          for i in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && break; sleep 2; done
+          for k in NAS_ENCRYPTION_KEY S3_COMPAT_ENCRYPTION_KEY ERP_ENCRYPTION_KEY; do echo "$k=$(openssl rand -hex 32)" >> "$GITHUB_ENV"; done
+          echo "NAS_WSL_HOST=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
+      - name: Turn this machine into the storage server
+        run: |
+          sudo apt-get update -q >/dev/null
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q samba smbclient nfs-kernel-server nfs-common mdadm btrfs-progs acl quota rsync smartmontools avahi-daemon cifs-utils openssh-server "linux-modules-extra-$(uname -r)" >/dev/null
+          sudo modprobe -a raid1 raid456 raid10 btrfs nfsd quota_v2 || true
+          sudo systemctl start smbd nfs-kernel-server avahi-daemon ssh
+          sudo install -m 755 ../scripts/hard-tests/wsl.exe /usr/local/bin/wsl.exe
+          uname -r; cat /proc/mdstat; systemctl is-active smbd nfs-kernel-server avahi-daemon
+      - name: S3 storage (MinIO) in place of the paid provider
+        if: matrix.test == 'nas-protection'
+        run: |
+          KEY=test$(openssl rand -hex 8); SECRET=$(openssl rand -hex 20)
+          docker run -d --name s3 -p 9000:9000 -e MINIO_ROOT_USER=$KEY -e MINIO_ROOT_PASSWORD=$SECRET --entrypoint sh minio/minio -c 'mkdir -p /data/nas-test && minio server /data'
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9000/minio/health/live && break; sleep 1; done
+          { echo "FILEBASE_ACCESS_KEY=$KEY"; echo "FILEBASE_SECRET_KEY=$SECRET"; echo "FILEBASE_BUCKET=nas-test"; echo "S3_STANDIN=http://127.0.0.1:9000"; } >> "$GITHUB_ENV"
+      - name: Test
+        run: sudo -E env "PATH=/usr/local/bin:$PATH" node $NODE_FLAGS test/${{ matrix.test }}.test.mjs
+
+  windows-client:
+    # A real Windows computer using the storage server through Windows' own file sharing; the server is Ubuntu inside WSL2.
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults: { run: { working-directory: inaya-network-dapp, shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Ubuntu inside Windows
+        run: |
+          $env:WSL_UTF8 = "1"
+          wsl --update --web-download; wsl --set-default-version 2
+          wsl --install -d Ubuntu --web-download --no-launch
+          wsl -d Ubuntu -u root -- uname -r
+          if ($LASTEXITCODE) { ubuntu.exe install --root }
+          wsl -d Ubuntu -u root -- sh -c "printf '[boot]\nsystemd=true\n' > /etc/wsl.conf"
+          wsl --terminate Ubuntu
+          wsl -d Ubuntu -u root -- sh -c "apt-get update -q >/dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -q samba smbclient nfs-kernel-server nfs-common mdadm btrfs-progs acl quota rsync smartmontools avahi-daemon cifs-utils >/dev/null; uname -r; modprobe -a raid1 btrfs nfsd; systemctl is-active smbd nfs-kernel-server avahi-daemon"
+          wsl -l -v
+          exit 0
+      - name: Packages
+        run: npm ci --ignore-scripts --no-audit --no-fund; npm install --prefix ../inaya-migration-agent --omit=dev --no-audit --no-fund
+      - name: Database and test
+        shell: bash
+        run: |
+          M=$(ls -d /c/Program\ Files/MongoDB/Server/*/bin/mongod.exe 2>/dev/null | tail -1); [ -n "$M" ] || { choco install mongodb.install -y >/dev/null; M=$(ls -d /c/Program\ Files/MongoDB/Server/*/bin/mongod.exe | tail -1); }
+          mkdir -p "$RUNNER_TEMP/db"; "$M" --replSet rs0 --bind_ip 127.0.0.1 --port 27018 --dbpath "$(cygpath -w "$RUNNER_TEMP/db")" > "$RUNNER_TEMP/db.log" 2>&1 &
+          export MONGODB_URI="mongodb://127.0.0.1:27018/inaya_test?directConnection=true"; export TEST_MONGODB_URI="$MONGODB_URI"
+          for i in $(seq 1 20); do node -e 'const{MongoClient}=require("mongodb");const c=new MongoClient("mongodb://127.0.0.1:27018/?directConnection=true",{serverSelectionTimeoutMS:3000});c.connect().then(()=>c.db("admin").command({replSetInitiate:{_id:"rs0",members:[{_id:0,host:"127.0.0.1:27018"}]}})).catch(e=>{if(!/already/.test(e.message))throw e}).then(()=>process.exit(0),e=>{console.log(e.message);process.exit(1)})' && break; sleep 2; done; sleep 5
+          export NAS_ENCRYPTION_KEY=$(openssl rand -hex 32) S3_COMPAT_ENCRYPTION_KEY=$(openssl rand -hex 32)
+          node $NODE_FLAGS test/nas-realclient.test.mjs
+
+  inaya-code:
+    # Inaya Code: the build machine in Docker, and an older app next to the new one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { test: [machine, upgrade] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm install --prefix ../inaya-migration-agent --omit=dev --no-audit --no-fund
+        working-directory: inaya-network-dapp
+      - run: |
+          docker run -d --name db --hostname localhost -p 27017:27017 mongodb/mongodb-atlas-local:8.0
+          for i in $(seq 1 60); do [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && break; sleep 2; done
+          mkdir -p /tmp/old && git archive e71c239b inaya-code-app | tar -x -C /tmp/old
+      - run: node --test --test-reporter=spec test/${{ matrix.test }}.test.mjs
+        working-directory: inaya-code-app
+        env: { OLD_APP: /tmp/old/inaya-code-app }

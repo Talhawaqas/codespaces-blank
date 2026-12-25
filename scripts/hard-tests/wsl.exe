@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stand-in for Windows' wsl.exe on a Linux test machine: this machine IS the storage server, so run the command here. The tests run as root.
+[ "$1" = "--terminate" ] && exit 0
+while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done; shift
+exec "$@"
