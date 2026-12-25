@@ -24,8 +24,13 @@ export const useSuite = () => useContext(Suite);
 export function mkApi(orgId, area) {
   const call = async (path, { method = "GET", query, body } = {}) => {
     const qs = new URLSearchParams(Object.entries({ orgId, ...(query || {}) }).filter(([, v]) => v !== undefined && v !== null && v !== "")).toString();
-    let r; try { r = await fetch(`/api/orgs/erp/${area}/${path}${method === "GET" ? `?${qs}` : ""}`, { method, credentials: "include", headers: { "Content-Type": "application/json" }, ...(method === "GET" ? {} : { body: JSON.stringify({ orgId, ...(body || {}) }) }) }); } catch { throw new Error("No connection. Please try again."); }
+    let r; try { r = await fetch(`/api/orgs/erp/${area}/${path}${method === "GET" ? `?${qs}` : ""}`, { method, credentials: "include", headers: { "Content-Type": "application/json" }, ...(method === "GET" ? {} : { body: JSON.stringify({ orgId, ...(body || {}) }) }) }); } catch { return noNet(area, path, method, body); }
     const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(d.error || `Something went wrong (${r.status}).`), { code: d.code, status: r.status }); return d;
+  };
+  /** Without internet, plain field work (hours, machine jobs, readings, fuel) waits on this device and is sent later. */
+  const noNet = async (a, path, method, body) => {
+    if (method === "POST" && body?.opId) { const W = await import("../../../lib/erp/workOffline.js").catch(() => null); if (W?.canWait(a, path)) { await W.queueWork({ orgId, area: a, path, values: body.values || {}, opId: body.opId, label: path.split("/").pop() }); throw Object.assign(new Error("Saved on this device. It is sent by itself when you're online again."), { code: "QUEUED" }); } }
+    throw new Error("No connection. Please try again.");
   };
   const picks = new Map();
   return {
@@ -103,7 +108,7 @@ export function FieldVal({ d, v, names = {}, item }) {
 // ---------------------------------------------------------------------------------------------------- forms
 export function useAction() {
   const [ok, setOk] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const live = useRef(true); useEffect(() => { live.current = true; return () => { live.current = false; }; }, []); const on = useRef(false);
-  const run = useCallback(async (fn, msg) => { if (on.current) return { __error: true }; on.current = true; setOk(""); setErr(""); setBusy(true); try { const r = await fn(); if (live.current) { if (r?.warning) setErr(r.warning); if (msg) setOk(typeof msg === "function" ? msg(r) || "" : msg); } return r ?? {}; } catch (e) { if (live.current) setErr(e.message); return { __error: e }; } finally { on.current = false; if (live.current) setBusy(false); } }, []);
+  const run = useCallback(async (fn, msg) => { if (on.current) return { __error: true }; on.current = true; setOk(""); setErr(""); setBusy(true); try { const r = await fn(); if (live.current) { if (r?.warning) setErr(r.warning); if (msg) setOk(typeof msg === "function" ? msg(r) || "" : msg); } return r ?? {}; } catch (e) { if (e.code === "QUEUED") { if (live.current) setOk(e.message); return { queued: true }; } if (live.current) setErr(e.message); return { __error: e }; } finally { on.current = false; if (live.current) setBusy(false); } }, []);
   return { ok, err, busy, run, setErr, setOk };
 }
 /** Loads something and keeps it up to date with `deps`. An answer that comes too late is dropped. */
@@ -152,7 +157,7 @@ export function Form({ fields, start, names, item, submit, button = "Save", canc
   const [v, setV] = useState(() => startValues(fields, start)); const a = useAction(); const id = useRef(opId());
   const go = async (e) => { e.preventDefault(); const out = Object.fromEntries(Object.entries(v).filter(([k, x]) => !(fields.find((d) => d.k === k)?.t === "secret" && !x))); const r = await a.run(() => submit(out, id.current)); if (!r.__error) id.current = opId(); };
   return <form onSubmit={go} className="space-y-3"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">{fields.filter((d) => d.t !== "json").map((d) => <div key={d.k} className={["lines", "long"].includes(d.t) ? "sm:col-span-2 lg:col-span-3" : ""}>{d.t === "lines" ? <div className="text-xs font-semibold text-[var(--inaya-text-secondary)] space-y-1"><span>{d.l}{d.req && " *"}</span><Input d={d} v={v[d.k]} names={names} set={(x) => setV((p) => ({ ...p, [d.k]: x }))} /></div> : <L t={d.l} req={d.req} h={d.h}><Input d={d} v={v[d.k]} names={names} item={item} set={(x) => setV((p) => ({ ...p, [d.k]: x }))} /></L>}</div>)}</div>
-    <Hint>{note}</Hint><Msg err={a.err} /><div className="flex flex-wrap gap-2"><button className={danger ? db : pb} disabled={a.busy}>{a.busy ? "Please wait…" : button}</button>{cancel && <button type="button" className={gb} onClick={cancel}>Back</button>}</div></form>;
+    <Hint>{note}</Hint><Msg ok={a.ok} err={a.err} /><div className="flex flex-wrap gap-2"><button className={danger ? db : pb} disabled={a.busy}>{a.busy ? "Please wait…" : button}</button>{cancel && <button type="button" className={gb} onClick={cancel}>Back</button>}</div></form>;
 }
 /** A button that asks once more before something that can't be undone. */
 export function Sure({ children, ask, onYes, className = db, disabled }) { const [on, setOn] = useState(false); return on ? <span className="inline-flex flex-wrap items-center gap-2"><span className="text-sm">{ask}</span><button type="button" className={db} disabled={disabled} onClick={() => { setOn(false); onYes(); }}>Yes</button><button type="button" className={gb} onClick={() => setOn(false)}>No</button></span> : <button type="button" className={className} disabled={disabled} onClick={() => setOn(true)}>{children}</button>; }

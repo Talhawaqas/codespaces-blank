@@ -37,6 +37,7 @@ export async function wipeLocalAppData() {
  *  idempotency makes a repeat send harmless. Returns how many offline sales were still unsent, or null if unknown. */
 export async function sendOfflineSalesBeforeWipe(orgId) {
   try {
+    await import("../../../lib/erp/workOffline.js").then((m) => m.sendWork(orgId)).catch(() => {}); // hours, machine jobs, readings and fuel
     const { syncQueue, queueCount } = await import("../../../lib/commerce/offlineStore");
     if (!(await queueCount(orgId))) return 0;
     const post = async (body) => { const r = await fetch("/api/orgs/commerce/offline/sync", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, ...body }) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || String(r.status)); return d; };
