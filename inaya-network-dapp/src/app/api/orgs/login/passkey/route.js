@@ -16,7 +16,7 @@ export async function POST(req) {
     if (body.step === "start") return json(await startLogin({ origin: req.headers.get("origin") }));
     if (body.step !== "finish") return json({ error: "step must be start or finish." }, 400);
     const { email } = await finishLogin({ requestToken: body.requestToken, response: body.response });
-    const { sessionToken } = await createSession(email);
+    const { sessionToken } = await createSession(email, { via: "passkey" });
     const res = json({ authenticated: true, email, sessionToken });
     res.cookies.set(SESSION_COOKIE, sessionToken, { httpOnly: true, secure: process.env.NODE_ENV !== "development", sameSite: "lax", maxAge: SESSION_TTL_MS / 1000, path: "/" });
     return res;

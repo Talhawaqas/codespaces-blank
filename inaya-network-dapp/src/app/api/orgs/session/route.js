@@ -11,6 +11,7 @@ import { NextResponse } from "next/server";
 import { entitledFromOrg } from "../../../../lib/ops/core.js";
 import { entitledFromOrg as connectEntitledFromOrg } from "../../../../lib/connect/core.js";
 import { resolveFeature } from "../../../../lib/featureFlags.js";
+import { mfaDuty } from "../../../../lib/companyMfa.js";
 import { getOrgCollections, getSession, getRawSessionToken } from "../../../../lib/orgs.js";
 
 export async function GET(req) {
@@ -24,6 +25,8 @@ export async function GET(req) {
   const memberships = await orgMembers.find({ email: session.email, status: "active" }).toArray();
   const orgDocs = await orgs.find({ _id: { $in: memberships.map((m) => m.orgId) } }).toArray();
   const orgById = new Map(orgDocs.map((o) => [o._id.toString(), o]));
+
+  const duties = new Map(await Promise.all(orgDocs.filter((o) => o.mfaPolicy?.required).map(async (o) => [String(o._id), await mfaDuty({ org: o, session })])));
 
   return NextResponse.json({
     authenticated: true,
@@ -49,6 +52,8 @@ export async function GET(req) {
         inayaConnect: connectEntitledFromOrg(org),
         // ERX (beta): menu entry only when the company switched it on.
         erx: resolveFeature("FEATURE_ERX", org?.features, process.env, org?.plan || null, org || {}),
+        // The company asks for an authenticator app and this person has none yet: { from, now } (lib/companyMfa.js).
+        mfaDuty: duties.get(m.orgId.toString()) || null,
         opsRole: m.opsRole || null,
         // Restricted members work in their own portal (e.g. /ops); the Business OS client sends them there.
         accessScope: m.accessScope || null,

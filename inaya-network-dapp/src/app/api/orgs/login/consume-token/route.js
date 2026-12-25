@@ -23,12 +23,7 @@ import { consumeLoginToken } from "../../../../../lib/orgs.js";
 import { isMfaEnrolled, issueMfaPendingToken } from "../../../../../lib/mfa.js";
 import { badInput } from "../../../../../lib/badInput.js";
 
-// KNOWN GAP: inaya-mobile has no UI yet for the mfaRequired response shape
-// below — this route change is additive for the API, but a mobile member
-// who enrolls MFA via the web app will hit an unhandled response on their
-// next mobile login until inaya-mobile's own login screen is updated
-// separately. Not silently ignored — flagged directly here and in the
-// feature's summary.
+// The phone app shows its own code screen for the mfaRequired answer below (BusinessAuthScreen.js in inaya-mobile).
 
 export async function POST(req) {
   try {

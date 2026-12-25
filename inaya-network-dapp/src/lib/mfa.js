@@ -31,6 +31,7 @@ const ISSUER = "Inaya Network";
 const MFA_PENDING_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_VERIFY_ATTEMPTS = 5;
 const RECOVERY_CODE_COUNT = 10;
+const FRESH_SIGN_IN_MS = 10 * 60 * 1000;
 
 async function collections() {
   const { db } = await connectToDatabase();
@@ -64,11 +65,20 @@ export async function isMfaEnrolled(email) {
   return status.totpEnabled || status.smsEnabled;
 }
 
+/** Someone who already has a second step may only add or replace one shortly after signing in (which asked for the old one) or
+ *  after confirming a code. Otherwise a computer left open would be enough to swap the owner's authenticator for another. */
+export async function mayChangeFactors(session) {
+  if (!(await isMfaEnrolled(session.email))) return true;
+  if (session.createdAt && Date.now() - new Date(session.createdAt).getTime() < FRESH_SIGN_IN_MS) return true;
+  const { hasStepUp } = await import("./stepup.js"); return hasStepUp(session.email);
+}
+export const FACTOR_CHANGE_REFUSED = "To change your two-step verification, sign out, sign in again and do it within 10 minutes.";
+
 // ============================================================
 // TOTP enrollment
 // ============================================================
 
-/** Generates a new secret, stores it encrypted as verified:false (pending confirmTotp()).
+/** Generates a new secret, stores it encrypted as pending until confirmTotp(); an app that already works keeps working until then.
  *  Returns the otpauth:// URI and a scannable QR code data URI — the RAW base32 secret is also
  *  returned once here so an authenticator app can be set up by manual entry as a fallback to
  *  scanning, but it is NEVER stored in plaintext (encryptSecret() below) or logged. */
@@ -82,7 +92,7 @@ export async function enrollTotp(email) {
   const { memberMfa } = await collections();
   await memberMfa.updateOne(
     { _id: normalized },
-    { $set: { totp: { secretEncrypted: encryptSecret(secret.base32), verified: false, enrolledAt: new Date().toISOString() } } },
+    { $set: { totpPending: { secretEncrypted: encryptSecret(secret.base32), enrolledAt: new Date().toISOString() } } },
     { upsert: true }
   );
 
@@ -96,15 +106,16 @@ export async function confirmTotp(email, code) {
   const normalized = normalizeEmail(email);
   const { memberMfa } = await collections();
   const doc = await memberMfa.findOne({ _id: normalized });
-  if (!doc?.totp || doc.totp.verified) throw new Error("No pending TOTP enrollment for this account — call enrollTotp() first.");
+  const pending = doc?.totpPending || (doc?.totp && !doc.totp.verified ? doc.totp : null); // the second form: started before 25 Dec 2026
+  if (!pending) throw new Error("No pending TOTP enrollment for this account — call enrollTotp() first.");
 
-  const secretBase32 = decryptSecret(doc.totp.secretEncrypted);
+  const secretBase32 = decryptSecret(pending.secretEncrypted);
   const totp = buildTotp(secretBase32, normalized);
   if (totp.validate({ token: String(code || "").trim(), window: 1 }) === null) {
     throw new Error("That code doesn't match — check your authenticator app and try again.");
   }
 
-  const update = { $set: { "totp.verified": true } };
+  const update = { $set: { totp: { ...pending, verified: true } }, $unset: { totpPending: "", totpLastStep: "" } };
   let recoveryCodes = null;
   if (!doc.recoveryCodesHashed?.length) {
     const generated = generateRecoveryCodes();
@@ -146,11 +157,20 @@ export async function enrollSms(email, idToken) {
 
 export async function disableMfa(email, code) {
   const normalized = normalizeEmail(email);
+  const { slidingWindowCheck } = await import("./rateLimit.js");
+  if (!(await slidingWindowCheck({ action: "mfa-disable", key: normalized, max: 5, windowMs: 15 * 60 * 1000 })).allowed) throw new Error("Too many attempts. Wait 15 minutes and try again.");
   const result = await checkFactor(normalized, code);
   if (!result.ok) throw new Error("Incorrect code — MFA was not disabled.");
   const { memberMfa } = await collections();
-  await memberMfa.deleteOne({ _id: normalized });
+  await clearFactors(normalized);
   return { disabled: true };
+}
+
+/** Takes away the app, the phone number and the recovery codes. Passkeys and a tied Microsoft account live in the same document and stay. */
+export async function clearFactors(email) {
+  const { memberMfa } = await collections(); const _id = normalizeEmail(email);
+  await memberMfa.updateOne({ _id }, { $unset: { totp: "", totpPending: "", totpLastStep: "", sms: "", recoveryCodesHashed: "" } });
+  await memberMfa.deleteOne({ _id, "passkeys.0": { $exists: false }, "microsoft.0": { $exists: false } });
 }
 
 // ============================================================
@@ -162,7 +182,7 @@ export async function disableMfa(email, code) {
 // verification here and falls through to the other branches untouched.
 // ============================================================
 
-async function checkFactor(normalizedEmail, code) {
+async function checkFactor(normalizedEmail, code, { once = false } = {}) {
   const { memberMfa } = await collections();
   const doc = await memberMfa.findOne({ _id: normalizedEmail });
   if (!doc) return { ok: false };
@@ -170,7 +190,13 @@ async function checkFactor(normalizedEmail, code) {
 
   if (doc.totp?.verified) {
     const secretBase32 = decryptSecret(doc.totp.secretEncrypted);
-    if (buildTotp(secretBase32, normalizedEmail).validate({ token: trimmed, window: 1 }) !== null) return { ok: true, method: "totp" };
+    const at = Date.now(); const delta = buildTotp(secretBase32, normalizedEmail).validate({ token: trimmed, window: 1, timestamp: at });
+    if (delta !== null) {
+      if (!once) return { ok: true, method: "totp" };
+      const step = Math.floor(at / 30000) + delta; // a code signs in once, even when somebody saw it being typed
+      const first = await memberMfa.updateOne({ _id: normalizedEmail, $or: [{ totpLastStep: { $exists: false } }, { totpLastStep: { $lt: step } }] }, { $set: { totpLastStep: step } });
+      return first.modifiedCount ? { ok: true, method: "totp" } : { ok: false, used: true };
+    }
   }
   if (doc.sms?.verified) {
     try {
@@ -181,9 +207,9 @@ async function checkFactor(normalizedEmail, code) {
     }
   }
   if (doc.recoveryCodesHashed?.includes(hashToken(trimmed))) {
-    // Recovery codes are single-use — consume it immediately so it can never be replayed.
-    await memberMfa.updateOne({ _id: normalizedEmail }, { $pull: { recoveryCodesHashed: hashToken(trimmed) } });
-    return { ok: true, method: "recovery" };
+    // Recovery codes are single-use: only the request that removes it counts, also when two arrive at the same moment.
+    const gone = await memberMfa.updateOne({ _id: normalizedEmail, recoveryCodesHashed: hashToken(trimmed) }, { $pull: { recoveryCodesHashed: hashToken(trimmed) } });
+    return gone.modifiedCount ? { ok: true, method: "recovery" } : { ok: false };
   }
   return { ok: false };
 }
@@ -222,8 +248,9 @@ export async function verifyMfaPending({ token, code }) {
   const claimed = await mfaPending.findOneAndUpdate({ _id: pending._id, usedAt: null, attempts: { $lt: MAX_VERIFY_ATTEMPTS } }, { $inc: { attempts: 1 } }, { returnDocument: "after" });
   if (!claimed) return { ok: false, error: "Too many incorrect attempts — please sign in again." };
 
-  const result = await checkFactor(pending.email, code);
+  const result = await checkFactor(pending.email, code, { once: true });
   if (!result.ok) {
+    if (result.used && claimed.attempts < MAX_VERIFY_ATTEMPTS) return { ok: false, error: "That code was already used. Wait for the next one." };
     const remaining = MAX_VERIFY_ATTEMPTS - claimed.attempts;
     return { ok: false, error: remaining > 0 ? `Incorrect code — ${remaining} attempt${remaining === 1 ? "" : "s"} left.` : "Too many incorrect attempts — please sign in again." };
   }

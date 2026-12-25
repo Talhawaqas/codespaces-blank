@@ -550,7 +550,8 @@ html[data-theme="white"]:not([data-erp-theme]) .bw main :is([class~="bg-white/5"
 
 /* Tablet/PWA SOW, Phase B: installed web app (viewport-fit=cover) keeps content clear of the home indicator and
    rounded corners, and the workspace uses the real visible height when the browser bars or keyboard come and go. */
-.bw { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+/* In the base layer, so a page that sets its own padding (sign-in, plan choice, scanner) keeps it. */
+@layer base { .bw { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); } }
 @supports (min-height: 100dvh) { .bw.min-h-screen { min-height: 100dvh; } }
 .bw { -webkit-tap-highlight-color: transparent; }
 /* In-page receipt printing (installed iPad app / blocked pop-up): only the receipt goes to the printer. */

@@ -45,6 +45,7 @@ export async function identityRoute(req, ctx) {
       if (!session) return NextResponse.json({ error: "Not signed in." }, { status: 401, headers: H });
       let membership = null;
       try { membership = await getMembership(requested, session.email); } catch { return NextResponse.json({ error: "Invalid organization id." }, { status: 400, headers: H }); }
+      if (membership) { const { companyMfaGate } = await import("../../../../lib/companyMfa.js"); const stop = await companyMfaGate({ orgId: requested, session }); if (stop) return NextResponse.json({ error: stop.error, reasonCode: stop.code }, { status: stop.status, headers: H }); }
       if (membership && canManageOrg(membership)) A = { orgId: requested, kind: "human", email: session.email, label: session.email, caps: capsForHuman(membership), humanAdmin: true, membership };
       else {
         const msp = await resolveMspAccess({ email: session.email, customerOrgId: requested });

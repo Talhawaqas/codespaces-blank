@@ -8,12 +8,13 @@
 
 import { NextResponse } from "next/server";
 import { getRawSessionToken, getSession } from "../../../../../../lib/orgs.js";
-import { enrollTotp } from "../../../../../../lib/mfa.js";
+import { enrollTotp, FACTOR_CHANGE_REFUSED, mayChangeFactors } from "../../../../../../lib/mfa.js";
 
 export async function POST(req) {
   try {
     const session = await getSession(getRawSessionToken(req));
     if (!session) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+    if (!(await mayChangeFactors(session))) return NextResponse.json({ error: FACTOR_CHANGE_REFUSED, code: "SIGN_IN_AGAIN" }, { status: 403 });
 
     const result = await enrollTotp(session.email);
     return NextResponse.json(result);

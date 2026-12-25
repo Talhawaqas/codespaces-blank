@@ -11,8 +11,8 @@ export async function POST(req) {
   const back = (msg) => NextResponse.redirect(`${appUrl()}/business?ssoError=${encodeURIComponent(msg)}`, 303);
   let form; try { form = await req.formData(); } catch { return back("The sign-in response was not valid."); }
   try {
-    const { email, returnTo, base } = await finishWorkforceSaml({ samlResponse: String(form.get("SAMLResponse") || ""), relayState: String(form.get("RelayState") || "") });
-    const { sessionToken } = await createSession(email);
+    const { email, orgId, returnTo, base } = await finishWorkforceSaml({ samlResponse: String(form.get("SAMLResponse") || ""), relayState: String(form.get("RelayState") || "") });
+    const { sessionToken } = await createSession(email, { via: "sso", ssoOrgId: orgId });
     const res = NextResponse.redirect(`${base}${returnTo}`, 303);
     res.cookies.set(SESSION_COOKIE, sessionToken, { httpOnly: true, secure: process.env.NODE_ENV !== "development", sameSite: "lax", maxAge: SESSION_TTL_MS / 1000, path: "/" });
     return res;

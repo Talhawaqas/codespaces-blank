@@ -88,6 +88,10 @@ const ActivityCenterView = dynamic(() => import("../../components/ActivityCenter
 import OsHomeView from "../../components/business/OsHomeView";
 import SimpleHomeView from "../../components/business/SimpleHomeView";
 import MfaVerifyScreen from "../../components/business/MfaVerifyScreen";
+const MicrosoftSignIn = dynamic(() => import("../../components/business/MicrosoftSignIn"), { ssr: false, loading: () => null });
+const CompanyMfa = dynamic(() => import("../../components/business/CompanyMfa"), { ssr: false, loading: () => null });
+const MfaDutyScreen = dynamic(() => import("../../components/business/CompanyMfa").then((m) => m.MfaDutyScreen), { ssr: false, loading: () => null });
+const MfaDutyBanner = dynamic(() => import("../../components/business/CompanyMfa").then((m) => m.MfaDutyBanner), { ssr: false, loading: () => null });
 const MfaSettings = dynamic(() => import("../../components/business/MfaSettings"), { ssr: false, loading: () => null });
 import ThemeSwitcher from "../../components/ThemeSwitcher";
 import { useTheme } from "../../components/ThemeProvider";
@@ -362,6 +366,15 @@ export default function BusinessPage({ initialSignedOut = false }) {
   }
 
   const currentMembership = session.orgs.find((o) => o.orgId === selectedOrgId) || session.orgs.find((o) => !(o.requiresPlanSelection && !o.plan)) || session.orgs[0];
+
+  // The company asks for an authenticator app and the day has come: nothing else opens until it is set up (the server refuses too).
+  if (currentMembership?.mfaDuty?.now) {
+    return (
+      <div className="bw min-h-screen bg-[#060913] text-[#e2e8f0] font-sans">
+        <MfaDutyScreen orgName={currentMembership.orgName} orgs={session.orgs} orgId={currentMembership.orgId} onSwitchOrg={setSelectedOrgId} onReady={refreshSession} onLogout={handleLogout} />
+      </div>
+    );
+  }
 
   const needsPlanSelection = currentMembership?.requiresPlanSelection && !currentMembership?.plan;
 
@@ -835,7 +848,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
             <button type="button" className="mt-1 underline text-[var(--inaya-text-muted)]" onClick={() => { try { localStorage.removeItem(PENDING_PLAN_KEY); } catch { /* */ } setPendingChoice(null); }}>Change my choice</button>
           </div>}
           <h2 className="text-lg font-extrabold text-[var(--inaya-text-primary)] mb-1">{mode === "create" ? "Create your company" : "Sign in to Inaya Business OS"}</h2>
-          <p className="text-[var(--inaya-text-muted)] text-xs mb-5">{mode === "create" ? "Free to start. You'll get a sign-in link by email." : "Use Google or get a sign-in link by email."}</p>
+          <p className="text-[var(--inaya-text-muted)] text-xs mb-5">{mode === "create" ? "Free to start. You'll get a sign-in link by email." : process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID ? "Use Google or Microsoft, or get a sign-in link by email." : "Use Google or get a sign-in link by email."}</p>
 
           {notice && <div className="bg-amber-400/10 border border-amber-400/20 text-amber-300 text-xs rounded-lg p-3 mb-4">{notice}</div>}
 
@@ -846,7 +859,8 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
 
           <div ref={googleButtonRef} className="flex justify-center mb-2" />
           {googleError && <p className="text-red-400 text-xs text-center mb-3">{googleError}</p>}
-          {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+          {process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID && <MicrosoftSignIn onAuthed={onAuthed} onMfaRequired={onMfaRequired} />}
+          {(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID) && (
             <div className="flex items-center gap-3 mb-4">
               <div className="flex-1 h-px bg-[var(--inaya-overlay-10)]" />
               <span className="text-[12px] text-[#8a96ab] uppercase font-bold">or</span>
@@ -1787,6 +1801,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       <OfflineBanner />
       <StepUpPrompt />
       <LicenseBanner orgId={orgId} status={licenseStatus} onOpenBilling={() => navigate("billing")} />
+      {membership.mfaDuty && <MfaDutyBanner from={membership.mfaDuty.from} onOpen={() => navigate("security")} />}
       {membership.erx && !["actionInbox", "apps", "moduleOverview"].includes(activeView) && <ModuleActions key={activeView === "browse" ? browseSection : activeView} orgId={orgId} module={activeView === "browse" ? browseSection : activeView} onNavigate={navigate} />}
       {activeView === "osHome" && (erp.active ? (
         <ErpHomeView
@@ -1814,7 +1829,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "insights" && <InsightsView orgId={orgId} canManage={canManage} onNavigate={navigate} />}
       {activeView === "brief" && <BriefView orgId={orgId} />}
       {activeView === "whatChanged" && <ActivityCenterView baseUrl={`/api/orgs/activity-center?orgId=${orgId}`} />}
-      {activeView === "security" && <div className="space-y-8"><PasskeySettings /><MfaSettings /></div>}
+      {activeView === "security" && <div className="space-y-8"><PasskeySettings /><MfaSettings onChange={onSessionChanged} />{canManage && <CompanyMfa orgId={orgId} />}</div>}
       {activeView === "browse" && (
         <OrgWorkspace
           key={`${browseTarget?.deptId || ""}:${browseTarget?.projectId || ""}`}
