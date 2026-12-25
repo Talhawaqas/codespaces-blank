@@ -27,7 +27,7 @@ async function api(path, { orgId, method = "GET", body } = {}) {
 const csvHref = (path, orgId) => `/api/orgs/workforce/${path}${path.includes("?") ? "&" : "?"}orgId=${orgId}`;
 const Msg = ({ ok, err }) => <>{ok && <p className="text-sm text-emerald-600">{ok}</p>}{err && <p className="text-sm text-red-500" role="alert">{err}</p>}</>;
 const H = ({ children }) => <h3 className="font-bold text-sm text-[var(--inaya-text-primary)] mb-2">{children}</h3>;
-const L = ({ t, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-secondary)] space-y-1"><span>{t}</span>{children}</label>;
+const L = ({ t, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-muted)] space-y-1"><span>{t}</span>{children}</label>;
 function useAction() { const [ok, setOk] = useState(""); const [err, setErr] = useState(""); const run = async (fn, msg) => { setOk(""); setErr(""); try { const r = await fn(); if (msg) setOk(typeof msg === "function" ? msg(r) : msg); return r; } catch (e) { setErr(e.message); return null; } }; return { ok, err, run }; }
 const PUNCH_LABEL = { CLOCK_IN: "Clock in", BREAK_START: "Start break", BREAK_END: "End break", CLOCK_OUT: "Clock out" };
 const STATE_LABEL = { WORKING: "Working", ON_BREAK: "On break", OFF: "Not clocked in" };
@@ -177,7 +177,7 @@ function Users({ orgId, me }) {
         <L t="HR"><select className={f} value={edit.hrRole || ""} onChange={(e) => setEdit({ ...edit, hrRole: e.target.value })}>{opt(["staff", "manager"]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></L>
         <L t="Quality"><select className={f} value={edit.qualityRole || ""} onChange={(e) => setEdit({ ...edit, qualityRole: e.target.value })}>{opt(["inspector", "manager"]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></L>
       </div>}
-      <div><p className="text-xs font-semibold text-[var(--inaya-text-secondary)] mb-1">Branches this person works at</p>
+      <div><p className="text-xs font-semibold text-[var(--inaya-text-muted)] mb-1">Branches this person works at</p>
         <div className="flex flex-wrap gap-3">{d.locations.map((l) => <label key={l.id} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={edit.locationIds.includes(l.id)} onChange={(e) => setEdit({ ...edit, locationIds: e.target.checked ? [...edit.locationIds, l.id] : edit.locationIds.filter((x) => x !== l.id), defaultLocationId: !e.target.checked && edit.defaultLocationId === l.id ? null : edit.defaultLocationId })} />{l.name}</label>)}</div></div>
       {edit.locationIds.length > 1 && <L t="Opens at"><select className={f + " sm:w-64"} value={edit.defaultLocationId || ""} onChange={(e) => setEdit({ ...edit, defaultLocationId: e.target.value })}><option value="">First branch</option>{d.locations.filter((l) => edit.locationIds.includes(l.id)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></L>}
       <div className="flex gap-2"><button className={pb} onClick={save}>Save access</button><button className={gb} onClick={() => setEdit(null)}>Cancel</button></div>
@@ -276,6 +276,6 @@ function Reports({ orgId, branch }) {
     {d && <div className={card + " overflow-x-auto"}><table className="w-full text-sm min-w-[600px]"><thead><tr className={`text-left text-xs ${mu}`}><th>Staff</th><th>Worked h</th><th>Scheduled h</th><th>Late days</th><th>Sales</th><th>Sales total</th><th>Per hour</th></tr></thead>
       <tbody>{d.people.map((p) => <tr key={p.email} className="border-t border-[var(--inaya-border)]"><td className="py-1 break-all">{p.email}</td><td>{n(p.workedHours)}</td><td>{n(p.scheduledHours)}</td><td>{p.lateDays}</td><td>{p.sales}</td><td>{n(p.salesTotal)}</td><td>{n(p.salesPerHour)}</td></tr>)}</tbody></table>
       {d.notes.map((x) => <p key={x} className={`text-xs ${mu} mt-1`}>{x}</p>)}</div>}
-    {brief && <div className={card + " space-y-1"}><H>Today at this branch (suggestions only)</H>{brief.summary.map((s) => <p key={s} className="text-sm">{s}</p>)}{brief.suggestions.map((s) => <p key={s} className="text-sm text-[var(--inaya-text-secondary)]">• {s}</p>)}<p className={`text-xs ${mu}`}>Inaya only suggests; a manager decides.</p></div>}
+    {brief && <div className={card + " space-y-1"}><H>Today at this branch (suggestions only)</H>{brief.summary.map((s) => <p key={s} className="text-sm">{s}</p>)}{brief.suggestions.map((s) => <p key={s} className="text-sm text-[var(--inaya-text-muted)]">• {s}</p>)}<p className={`text-xs ${mu}`}>Inaya only suggests; a manager decides.</p></div>}
   </div>;
 }

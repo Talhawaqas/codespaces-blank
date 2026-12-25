@@ -40,7 +40,7 @@ People see what their role and department allow. Approving is always done by a m
 - **Budgets**: choose the accounts and the amount for the year, or type 12 months. A manager approves it. *Budget and reality* then shows, per account, what was planned, what was really booked, and what the year will probably end with.
 - **Cash forecast**: the next 13 weeks from your open invoices, bills, orders and regular costs. It is an estimate.
 - **Close a month**: a list of what is still open. After closing, nobody can book into that month. Opening it again needs a reason.
-- **Asset register**: add a machine, car or computer, press *Put in use*, and the depreciation is booked every month. You can choose equal amounts, a falling amount or by use.
+- **Asset register**: add a machine, car or computer, press *Put in the books*, and the depreciation is booked every month. You can choose equal amounts, a falling amount or by use.
 - **Income over time**: for money you get now and earn over months, such as a yearly contract.
 - **Tax returns**: adds up the tax you took from customers and the tax you paid to suppliers. You send the return to the tax office yourself.
 - **Group accounts**: if you own more than one company, see them together, without the sales between them.

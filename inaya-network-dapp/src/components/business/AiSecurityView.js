@@ -308,7 +308,7 @@ export default function AiSecurityView({ orgId }) {
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`px-3 py-2 text-sm border-b-2 -mb-px ${tab === key ? "border-[var(--inaya-accent)] text-[var(--inaya-text)]" : "border-transparent text-[var(--inaya-text-muted)]"}`}
+            className={`px-3 py-2 text-sm border-b-2 -mb-px ${tab === key ? "border-[var(--inaya-accent)] text-[var(--inaya-text-primary)]" : "border-transparent text-[var(--inaya-text-muted)]"}`}
           >
             {label}
           </button>

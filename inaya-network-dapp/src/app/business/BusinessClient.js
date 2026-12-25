@@ -891,7 +891,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
                   <option value="education">School / college (Education OS)</option>
                   <option value="hospitality">Restaurant / cafe / catering (Hospitality OS)</option>
                 </select>
-                {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-secondary)] underline">Referred by an Inaya partner?</button>}
+                {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-muted)] underline">Referred by an Inaya partner?</button>}
               </>
             )}
             <input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="you@company.com" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
@@ -1173,7 +1173,7 @@ function CreateCompanyPrompt({ email, onCreated, onLogout }) {
           <option value="education">School / college (Education OS)</option>
                 <option value="hospitality">Restaurant / cafe / catering (Hospitality OS)</option>
         </select>
-        {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-secondary)] underline">Referred by an Inaya partner?</button>}
+        {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-muted)] underline">Referred by an Inaya partner?</button>}
         <button disabled={submitting} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">
           {submitting ? "Creating…" : "Create company"}
         </button>
@@ -3341,7 +3341,7 @@ function BillingView({ orgId, canManage }) {
         <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-overlay-5)] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Add-ons</p>
-            <p className="text-[var(--inaya-text-secondary)] text-xs mt-1">
+            <p className="text-[var(--inaya-text-muted)] text-xs mt-1">
               {Object.keys(plan.addOns || {}).length
                 ? `Active: ${[plan.addOns.appointments && "Appointments", plan.addOns.campaigns && "Email campaigns", plan.addOns.connect && "Inaya Connect", plan.addOns.clientPortal && "Client portal", plan.addOns.customDomain && "Custom domain", plan.addOns.apiAccess && "API access", plan.addOns.storageTB && `${plan.addOns.storageTB} TB extra storage`, plan.addOns.powerBi && "Microsoft Power BI", plan.addOns.payroll && "Payroll", plan.addOns.aiGateway && "AI Gateway", plan.addOns.qualityAtp && "Quality control", plan.addOns.actions && "ERX", plan.addOns.actionsPlus && "ERX Plus", plan.addOns.codeTeam && `Inaya Code Team (${10 + (plan.addOns.codeTeamDevs || 0)} developers)`, plan.addOns.codeDevops && `Inaya Code DevOps (${10 + (plan.addOns.codeDevopsDevs || 0)} developers)`].filter(Boolean).join(", ")}.`
                 : plan.id === "business" ? "Add Inaya Code Team or DevOps for your developers, or Microsoft Power BI reporting. Enterprise includes DevOps and Power BI." : "Add Business features one at a time: payroll, appointments, email campaigns, Inaya Connect, a client portal, a custom domain, API access or extra storage."}
@@ -3357,11 +3357,11 @@ function BillingView({ orgId, canManage }) {
         <form onSubmit={handleExtraUsers} className="bg-[var(--inaya-surface)] border border-[var(--inaya-overlay-5)] rounded-2xl p-5 flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Extra users</p>
-            <p className="text-[var(--inaya-text-secondary)] text-xs mt-1">
+            <p className="text-[var(--inaya-text-muted)] text-xs mt-1">
               {plan.name} includes {plan.includedUsers || plan.maxUsers} users{plan.extraUsers ? ` and you have ${plan.extraUsers} extra` : ""}. Add up to {plan.maxExtraUsers} extra users at {data.region === "PK" ? "PKR 2,500" : formatMoney(currencyOfRegion(data.region), INTL_PRICES[currencyOfRegion(data.region)]?.extraUserMonthly ?? 3)} per user per month; for more, choose a larger package.
             </p>
           </div>
-          <label className="text-xs text-[var(--inaya-text-secondary)]">
+          <label className="text-xs text-[var(--inaya-text-muted)]">
             Extra users in total
             <input
               type="number"

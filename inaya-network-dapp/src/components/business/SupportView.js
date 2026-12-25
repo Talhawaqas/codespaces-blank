@@ -196,7 +196,7 @@ function TicketWorkspace({ orgId, ticketId, has, me, onClose, onOpen }) {
               {d.messages.map((m) => (
                 <li key={m.id} className={`rounded border p-3 text-sm ${m.visibility === "INTERNAL" ? "border-amber-400/40 bg-amber-400/5" : m.author?.type === "customer" || m.author?.type === "email" ? "border-white/10" : "border-[var(--inaya-accent)]/30"}`}>
                   <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-[var(--inaya-text-muted)]">
-                    <strong className="text-[var(--inaya-text)]">{m.author?.name || m.author?.email}</strong>
+                    <strong className="text-[var(--inaya-text-primary)]">{m.author?.name || m.author?.email}</strong>
                     {m.visibility === "INTERNAL" && <Pill value="ATTENTION" label="Internal note — customer cannot see" />}
                     {m.aiGenerated && <span>AI-drafted, sent by a person</span>}
                     <span>{fmtTime(m.createdAt)}</span>

@@ -10,10 +10,10 @@ import { TYPES } from "../../../lib/erp/defs.js";
 export const f = "w-full min-h-[40px] bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-lg px-2.5 py-1.5 text-sm text-[var(--inaya-text-primary)]";
 export const pb = "min-h-[40px] px-3 rounded-lg text-sm font-bold bg-[var(--inaya-accent)] text-[var(--inaya-on-accent)] disabled:opacity-40";
 export const gb = "min-h-[40px] px-3 rounded-lg text-sm font-semibold border border-[var(--inaya-border)] bg-[var(--inaya-surface)] text-[var(--inaya-text-primary)] disabled:opacity-40";
-export const db = "min-h-[40px] px-3 rounded-lg text-sm font-semibold border border-red-400 text-red-600 bg-[var(--inaya-surface)] disabled:opacity-40";
+export const db = "min-h-[40px] px-3 rounded-lg text-sm font-semibold border border-red-400 text-[var(--inaya-danger)] bg-[var(--inaya-surface)] disabled:opacity-40";
 export const card = "bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-xl p-3";
 export const mu = "text-[var(--inaya-text-muted)]";
-const th = "text-left text-xs font-semibold text-[var(--inaya-text-secondary)] px-2 py-1.5 border-b border-[var(--inaya-border)] whitespace-nowrap";
+const th = "text-left text-xs font-semibold text-[var(--inaya-text-muted)] px-2 py-1.5 border-b border-[var(--inaya-border)] whitespace-nowrap";
 const td = "px-2 py-1.5 text-sm border-b border-[var(--inaya-border)] align-top";
 
 export const opId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID().replace(/-/g, "") : `${Date.now()}${Math.random().toString(36).slice(2)}`);
@@ -60,15 +60,15 @@ export const day = (s) => (s ? new Date(`${String(s).slice(0, 10)}T00:00:00`).to
 export const time = (s) => (s ? new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "–");
 export const monthName = (m) => (/^\d{4}-\d{2}$/.test(m || "") ? new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : m || "–");
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const BADGE = { good: "border-emerald-500 text-emerald-700", warn: "border-amber-500 text-amber-700", bad: "border-red-500 text-red-600", plain: "border-[var(--inaya-border)]" };
+const BADGE = { good: "border-emerald-500 text-[var(--inaya-success)]", warn: "border-amber-500 text-[var(--inaya-warning)]", bad: "border-red-500 text-[var(--inaya-danger)]", plain: "border-[var(--inaya-border)]" };
 const TONE = { ACTIVE: "good", APPROVED: "good", PAID: "good", DONE: "good", CLOSED: "plain", LIVE: "good", OPEN: "warn", OUT: "warn", BLOCKED: "bad", REVIEW: "warn", REJECTED: "bad", CANCELLED: "bad", EXPIRED: "bad", RUNNING: "good", PAUSED: "warn", DELIVERED: "good", IN_TRANSIT: "warn", HIRED: "good", GREEN: "good", AMBER: "warn", RED: "bad", CLEARED: "good", SUBMITTED: "warn" };
 export const Chip = ({ s, tone }) => <span className={`inline-block text-xs px-2 py-0.5 rounded-md border whitespace-nowrap ${BADGE[tone || TONE[s] || "plain"]}`}>{/^[A-Z][A-Z0-9_]+$/.test(String(s)) ? human(s) : s}</span>;
 export const H = ({ children, right }) => <div className="flex flex-wrap items-center gap-2 mb-2"><h3 className="font-bold text-sm text-[var(--inaya-text-primary)] mr-auto">{children}</h3>{right}</div>;
 export const Hint = ({ children }) => (children ? <p className={`text-xs ${mu}`}>{children}</p> : null);
-export const Msg = ({ ok, err }) => <>{ok && <p className="text-sm text-emerald-600" role="status">{ok}</p>}{err && <p className="text-sm text-red-500" role="alert">{err}</p>}</>;
-export const L = ({ t, req, h, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-secondary)] space-y-1"><span className="block">{t}{req && <span aria-hidden="true"> *</span>}</span>{children}{h && <span className={`block font-normal ${mu}`}>{h}</span>}</label>;
-export const Tiles = ({ list }) => <div className="grid grid-cols-2 md:grid-cols-4 gap-2">{list.filter(Boolean).map(([l, v, tone]) => <div key={l} className={card}><div className={`text-xs ${mu}`}>{l}</div><div className={`text-lg font-bold break-words ${tone === "bad" ? "text-red-500" : tone === "good" ? "text-emerald-600" : ""}`}>{v ?? "–"}</div></div>)}</div>;
-export const Warn = ({ children, tone = "warn" }) => (children ? <p className={`text-sm rounded-lg border px-3 py-2 ${tone === "bad" ? "border-red-400 text-red-600" : "border-amber-500 text-amber-700"}`}>{children}</p> : null);
+export const Msg = ({ ok, err }) => <>{ok && <p className="text-sm text-[var(--inaya-success)]" role="status">{ok}</p>}{err && <p className="text-sm text-[var(--inaya-danger)]" role="alert">{err}</p>}</>;
+export const L = ({ t, req, h, children }) => <label className="block text-xs font-semibold text-[var(--inaya-text-muted)] space-y-1"><span className="block">{t}{req && <span aria-hidden="true"> *</span>}</span>{children}{h && <span className={`block font-normal ${mu}`}>{h}</span>}</label>;
+export const Tiles = ({ list }) => <div className="grid grid-cols-2 md:grid-cols-4 gap-2">{list.filter(Boolean).map(([l, v, tone]) => <div key={l} className={card}><div className={`text-xs ${mu}`}>{l}</div><div className={`text-lg font-bold break-words ${tone === "bad" ? "text-[var(--inaya-danger)]" : tone === "good" ? "text-[var(--inaya-success)]" : ""}`}>{v ?? "–"}</div></div>)}</div>;
+export const Warn = ({ children, tone = "warn" }) => (children ? <p className={`text-sm rounded-lg border px-3 py-2 ${tone === "bad" ? "border-red-400 text-[var(--inaya-danger)]" : "border-amber-500 text-[var(--inaya-warning)]"}`}>{children}</p> : null);
 
 /** cols: [key, label, (value, row) => shown, "r"] */
 export function Tbl({ rows, cols, onRow, empty = "Nothing here yet.", max = 200 }) {
@@ -130,7 +130,7 @@ export function Pick({ kind, value, onChange, names = {}, many = false, req = fa
     {long && <input className={f} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type to search…" aria-label={`Search ${label || kind}`} />}
     {many && picked.length > 0 && <span className="flex flex-wrap gap-1">{picked.map((id) => <button type="button" key={id} className="text-xs px-2 py-1 rounded-md border border-[var(--inaya-border)]" onClick={() => onChange(picked.filter((x) => x !== id))}>{nameOf(id)} ×</button>)}</span>}
     <select className={f} required={req && !picked.length} value={many ? "" : value || ""} onChange={(e) => onChange(many ? [...picked, e.target.value].filter(Boolean) : e.target.value || null)}><option value="">{list === null && !err ? "Loading…" : many ? "Add…" : !shown.length ? (q ? "Nothing found" : "Nothing to choose yet") : "Choose…"}</option>{shown.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-    {err && <span className="block font-normal text-red-500">{err}</span>}
+    {err && <span className="block font-normal text-[var(--inaya-danger)]">{err}</span>}
   </span>;
 }
 const toLocal = (iso) => { if (!iso) return ""; const d = new Date(iso); if (Number.isNaN(d.getTime())) return ""; return `${localDay(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -156,7 +156,7 @@ export const startValues = (fields, from = {}) => Object.fromEntries(fields.map(
 export function Form({ fields, start, names, item, submit, button = "Save", cancel, note, danger }) {
   const [v, setV] = useState(() => startValues(fields, start)); const a = useAction(); const id = useRef(opId());
   const go = async (e) => { e.preventDefault(); const out = Object.fromEntries(Object.entries(v).filter(([k, x]) => !(fields.find((d) => d.k === k)?.t === "secret" && !x))); const r = await a.run(() => submit(out, id.current)); if (!r.__error) id.current = opId(); };
-  return <form onSubmit={go} className="space-y-3"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">{fields.filter((d) => d.t !== "json").map((d) => <div key={d.k} className={["lines", "long"].includes(d.t) ? "sm:col-span-2 lg:col-span-3" : ""}>{d.t === "lines" ? <div className="text-xs font-semibold text-[var(--inaya-text-secondary)] space-y-1"><span>{d.l}{d.req && " *"}</span><Input d={d} v={v[d.k]} names={names} set={(x) => setV((p) => ({ ...p, [d.k]: x }))} /></div> : <L t={d.l} req={d.req} h={d.h}><Input d={d} v={v[d.k]} names={names} item={item} set={(x) => setV((p) => ({ ...p, [d.k]: x }))} /></L>}</div>)}</div>
+  return <form onSubmit={go} className="space-y-3"><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">{fields.filter((d) => d.t !== "json").map((d) => <div key={d.k} className={["lines", "long"].includes(d.t) ? "sm:col-span-2 lg:col-span-3" : ""}>{d.t === "lines" ? <div className="text-xs font-semibold text-[var(--inaya-text-muted)] space-y-1"><span>{d.l}{d.req && " *"}</span><Input d={d} v={v[d.k]} names={names} set={(x) => setV((p) => ({ ...p, [d.k]: x }))} /></div> : <L t={d.l} req={d.req} h={d.h}><Input d={d} v={v[d.k]} names={names} item={item} set={(x) => setV((p) => ({ ...p, [d.k]: x }))} /></L>}</div>)}</div>
     <Hint>{note}</Hint><Msg ok={a.ok} err={a.err} /><div className="flex flex-wrap gap-2"><button className={danger ? db : pb} disabled={a.busy}>{a.busy ? "Please wait…" : button}</button>{cancel && <button type="button" className={gb} onClick={cancel}>Back</button>}</div></form>;
 }
 /** A button that asks once more before something that can't be undone. */
