@@ -19,11 +19,11 @@ const begin = async () => { const { url, state } = await MS.startMicrosoft(); re
 const enter = async (c, more = {}) => { const { state } = await begin(); return MS.finishMicrosoft({ code: "x", state, cookieState: state, exchangeCode: async () => c, sender, ...more }); };
 const digits = () => mails.at(-1).subject.match(/\d{6}/)[0];
 before(async () => { await setup(); db = (await getOrgCollections()).db; org = await makeChatOrg("ms", { people: ["victim", "second"] }); victim = org.victim; });
-after(async () => { const e = [victim.email, org.second.email]; await db.collection("member_mfa").deleteMany({ _id: { $in: e } }); await db.collection("mfa_pending").deleteMany({ purpose: { $in: ["microsoft", "microsoft-link"] } }); await db.collection("rate_limit_hits").deleteMany({ action: { $in: ["microsoft-code", "microsoft-login"] } }); delete process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID; delete process.env.MICROSOFT_CLIENT_SECRET; await teardown(); });
+after(async () => { const e = [victim.email, org.second.email]; await db.collection("member_mfa").deleteMany({ _id: { $in: e } }); await db.collection("mfa_pending").deleteMany({ purpose: { $in: ["microsoft", "microsoft-link"] } }); await db.collection("rate_limit_hits").deleteMany({ action: { $in: ["microsoft-code", "microsoft-login"] } }); delete process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID; delete process.env.MICROSOFT_SIGNIN_CLIENT_SECRET; await teardown(); });
 
 test("off until it is set up", async () => {
   assert.equal(MS.microsoftOn(), false); assert.equal((await start.POST(new NextRequest("http://localhost/api/orgs/login/microsoft", { method: "POST", body: "{}" }))).status, 404);
-  process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID = APP; process.env.MICROSOFT_CLIENT_SECRET = "s"; const res = await start.POST(new NextRequest("http://localhost/api/orgs/login/microsoft", { method: "POST", body: "{}" }));
+  process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID = APP; process.env.MICROSOFT_SIGNIN_CLIENT_SECRET = "s"; const res = await start.POST(new NextRequest("http://localhost/api/orgs/login/microsoft", { method: "POST", body: "{}" }));
   assert.equal(res.status, 200); const c = res.cookies.get("inaya_ms"); assert.ok(c.httpOnly); const u = new URL((await res.json()).url); assert.equal(u.host, "login.microsoftonline.com"); assert.equal(u.searchParams.get("state"), c.value); assert.equal(u.searchParams.get("code_challenge_method"), "S256"); assert.ok(!u.search.includes("secret"));
 });
 
