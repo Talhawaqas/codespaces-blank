@@ -131,7 +131,7 @@ test("end to end against a sandbox Forgejo", { skip: !URL_ || !TOK ? "no INAYA_C
   assert.ok(w.token && w.gitUsername);
   const stored = deps.collections.apiKeys.rows.find((k) => String(k._id) === w.tokenId);
   assert.ok(!JSON.stringify(stored).includes(w.token), "the raw token is never stored");
-  assert.equal(stored.tokenHash, undefined, "no hash: a git token can never pass as an API key");
+  assert.match(stored.tokenHash, /^code-engine:/, "a marker, not a hash: a git token can never pass as an API key");
   const dir = mkdtempSync(join(tmpdir(), "icode-"));
   try {
     git(w.token, "clone", "-q", repo.cloneUrl, join(dir, "a"));
