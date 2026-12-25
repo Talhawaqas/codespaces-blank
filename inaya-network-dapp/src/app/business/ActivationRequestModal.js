@@ -31,10 +31,13 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
   const [catalogue, setCatalogue] = useState(null); const [businessMonthly, setBusinessMonthly] = useState(null); const [addOns, setAddOns] = useState({});
   useEffect(() => {
     if (!["professional", "business"].includes(plan.id)) return;
-    fetch(`/api/orgs/billing/plans${orgId ? `?orgId=${orgId}` : ""}`, { credentials: "include" }).then((r) => r.json()).then((d) => {
-      setCatalogue((d.addOns?.items || []).filter((a) => (a.plans || ["professional"]).includes(plan.id))); setBusinessMonthly(d.plans?.find((p) => p.id === "business")?.priceMonthly ?? null);
-    }).catch(() => setCatalogue([]));
-    if (orgId) fetch(`/api/orgs/billing?orgId=${orgId}`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.plan?.id === plan.id && d.plan.addOns) setAddOns(d.plan.addOns); }).catch(() => {});
+    // Both answers first, then the list appears: what the company already has used to arrive late and wipe out the ticks made in the meantime.
+    let gone = false; const read = (url) => fetch(url, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([read(`/api/orgs/billing/plans${orgId ? `?orgId=${orgId}` : ""}`), orgId ? read(`/api/orgs/billing?orgId=${orgId}`) : null]).then(([d, mine]) => {
+      if (gone) return; setAddOns(mine?.plan?.id === plan.id && mine.plan.addOns ? mine.plan.addOns : {});
+      setCatalogue((d?.addOns?.items || []).filter((a) => (a.plans || ["professional"]).includes(plan.id))); setBusinessMonthly(d?.plans?.find((p) => p.id === "business")?.priceMonthly ?? null);
+    });
+    return () => { gone = true; };
   }, [plan.id, orgId]);
   const money = (n) => formatMoney(plan.currency || "USD", n);
   const addOnTotal = (catalogue || []).reduce((sum, a) => sum + (a.perUnit ? Number(addOns[a.id] || 0) : addOns[a.id] ? 1 : 0) * a.priceMonthly, 0);
