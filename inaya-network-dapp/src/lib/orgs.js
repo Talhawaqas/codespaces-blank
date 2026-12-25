@@ -1165,6 +1165,8 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
     const verdict = await deviceGate({ orgId, session });
     if (verdict) return { error: verdict.error, status: verdict.status, code: verdict.code };
   }
+  // The company requires an authenticator app (lib/companyMfa.js). Inaya Code's own address is only reached from here, already checked.
+  if (!codeHost) { const { companyMfaGate } = await import("./companyMfa.js"); const stop = await companyMfaGate({ orgId, session }); if (stop) return stop; }
   // Company license (License Manager SOW section 9): a suspended / cancelled / expired company keeps only Billing,
   // its data export, read-only document download and the session; every other API is refused here, centrally.
   const { licenseGate } = await import("./licensing/gate.js");
@@ -1180,8 +1182,9 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
 
 /** Issues a fresh session for an email whose identity has already been verified by the
  *  caller — a consumed magic-link token, or a verified Google ID token. Returns
- *  { email, sessionToken }. Does NOT set a cookie — callers decide how to hand it back. */
-export async function createSession(email) {
+ *  { email, sessionToken }. Does NOT set a cookie — callers decide how to hand it back.
+ *  `via` "passkey", or "sso" with the company whose sign-in it was, is kept for companies that require a second step (companyMfa.js). */
+export async function createSession(email, { via = null, ssoOrgId = null } = {}) {
   const { sessions } = await getOrgCollections();
   const sessionToken = generateToken();
   await sessions.insertOne({
@@ -1189,6 +1192,7 @@ export async function createSession(email) {
     email,
     expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
     createdAt: new Date().toISOString(),
+    ...(via && { via }), ...(ssoOrgId && { ssoOrgId: String(ssoOrgId) }),
   });
   return { email, sessionToken };
 }

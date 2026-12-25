@@ -20,6 +20,7 @@ const API = path.join(ROOT, "src", "app", "api");
 
 // Routes that serve company data without a member session but are justified (see the permission matrix doc).
 export const JUSTIFIED = {
+  "orgs/login/sso/callback": "Finishing a company sign-in: it only makes the session, every company API then goes through the gate.",
   code: "Inaya Code on the dApp: people and small teams with a wallet or an email link. It has its own sign-in, its own spaces and plans, and no way to a company's records.",
   "help/ticket": "Help & Support to Inaya: must stay open for a suspended company (SOW 9.2 'Contact support').",
   "help/config": "Help & Support configuration (no company data).",

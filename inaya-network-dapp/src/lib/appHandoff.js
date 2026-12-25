@@ -36,12 +36,12 @@ export const isAppRedirect = (r) => APP_REDIRECTS.includes(String(r || "")) || D
 export const challengeFor = (verifier) => createHash("sha256").update(String(verifier)).digest("base64url");
 
 /** Signed in on the website: make a one-time code for the app. */
-export async function createHandoff({ email, challenge, sessionCreatedAt = null, now = Date.now() }) {
+export async function createHandoff({ email, challenge, sessionCreatedAt = null, via = null, ssoOrgId = null, now = Date.now() }) {
   if (!email) fail(401, "Not signed in.");
   if (!sessionCreatedAt || now - new Date(sessionCreatedAt).getTime() > FRESH_MS) fail(401, "Please sign in again on this page to continue to the app.");
   if (!CHALLENGE.test(String(challenge || ""))) fail(400, "The app's sign-in request was not valid. Close this page and try again from the app.");
   const code = generateToken();
-  await (await col()).insertOne({ tokenHash: hashToken(code), purpose: "app-handoff", email, challenge, usedAt: null, attempts: 0, expiresAt: new Date(Date.now() + TTL_MS).toISOString(), createdAt: new Date().toISOString() });
+  await (await col()).insertOne({ tokenHash: hashToken(code), purpose: "app-handoff", email, challenge, via, ssoOrgId, usedAt: null, attempts: 0, expiresAt: new Date(Date.now() + TTL_MS).toISOString(), createdAt: new Date().toISOString() });
   return { code };
 }
 
@@ -51,6 +51,6 @@ export async function exchangeHandoff({ code, verifier }) {
   const row = await (await col()).findOneAndUpdate({ tokenHash: hashToken(code), purpose: "app-handoff", usedAt: null }, { $set: { usedAt: new Date().toISOString() } });
   if (!row || new Date(row.expiresAt).getTime() < Date.now()) fail(400, "This sign-in expired or was already used. Please sign in again.");
   if (challengeFor(verifier) !== row.challenge) fail(400, "This sign-in code belongs to a different request.");
-  const { sessionToken } = await createSession(row.email);
+  const { sessionToken } = await createSession(row.email, { via: row.via, ssoOrgId: row.ssoOrgId });
   return { email: row.email, sessionToken };
 }

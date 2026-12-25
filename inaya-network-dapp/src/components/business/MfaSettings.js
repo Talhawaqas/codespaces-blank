@@ -18,7 +18,9 @@ async function api(path, options) {
   return data;
 }
 
-export default function MfaSettings() {
+/** onChange: told after something was set up or taken away. appFirst: the authenticator app only, the phone number behind a click. */
+export default function MfaSettings({ onChange = null, appFirst = false }) {
+  const [showPhone, setShowPhone] = useState(!appFirst);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState("");
 
@@ -30,11 +32,12 @@ export default function MfaSettings() {
 
   const load = useCallback(async () => {
     try {
-      setStatus(await api("/api/orgs/mfa/status"));
+      const s = await api("/api/orgs/mfa/status"); setStatus(s); return s;
     } catch (err) {
       setError(err.message);
     }
   }, []);
+  const changed = async () => { const s = await load(); if (s) onChange?.(s); };
 
   useEffect(() => { load(); }, [load]);
 
@@ -56,7 +59,7 @@ export default function MfaSettings() {
       if (result.recoveryCodes) setRecoveryCodes(result.recoveryCodes);
       setTotpEnrollment(null);
       setTotpCode("");
-      await load();
+      await changed();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -69,7 +72,7 @@ export default function MfaSettings() {
     try {
       const result = await api("/api/orgs/mfa/sms/enroll", { method: "POST", body: JSON.stringify({ idToken }) });
       if (result.recoveryCodes) setRecoveryCodes(result.recoveryCodes);
-      await load();
+      await changed();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -82,7 +85,7 @@ export default function MfaSettings() {
     try {
       await api("/api/orgs/mfa/disable", { method: "POST", body: JSON.stringify({ code: disableCode.trim() }) });
       setDisableCode("");
-      await load();
+      await changed();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -126,7 +129,7 @@ export default function MfaSettings() {
           <p className="text-[var(--inaya-text-primary)] text-sm font-bold">Authenticator App (QR Code)</p>
           {status.totpEnabled && <span className="text-[11px] font-bold uppercase text-emerald-400 bg-emerald-400/10 border border-emerald-400/30 rounded-full px-2 py-0.5">Enabled</span>}
         </div>
-        <p className="text-[var(--inaya-text-muted)] text-xs mt-1">Google Authenticator, Authy, or any standard authenticator app.</p>
+        <p className="text-[var(--inaya-text-muted)] text-xs mt-1">Google Authenticator, Microsoft Authenticator, Authy or any other authenticator app.</p>
 
         {!status.totpEnabled && !totpEnrollment && (
           <button onClick={startTotpEnrollment} disabled={busy === "totp-start"} className="mt-3 text-xs font-bold uppercase px-3 py-1.5 rounded-lg bg-[#00f2fe]/10 text-[#00f2fe] border border-[#00f2fe]/30 disabled:opacity-40">
@@ -140,7 +143,7 @@ export default function MfaSettings() {
             <img src={totpEnrollment.qrDataUri} alt="Scan with your authenticator app" className="w-40 h-40 bg-white p-2 rounded-lg" />
             <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono break-all">Or enter manually: {totpEnrollment.secret}</p>
             <div className="flex gap-2">
-              <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="6-digit code" className="flex-1 bg-black/45 border border-white/10 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
+              <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" aria-label="6-digit code from the app" className="flex-1 bg-black/45 border border-white/10 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
               <button onClick={confirmTotp} disabled={busy === "totp-confirm"} className="text-xs font-bold uppercase px-3 py-2 rounded-lg bg-[#00f2fe]/10 text-[#00f2fe] border border-[#00f2fe]/30 disabled:opacity-40">
                 Confirm
               </button>
@@ -150,7 +153,8 @@ export default function MfaSettings() {
       </div>
 
       {/* SMS */}
-      <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-5">
+      {!showPhone && !status.totpEnabled && <button type="button" onClick={() => setShowPhone(true)} className="text-xs underline text-[var(--inaya-text-muted)]">I can't use an app. Send me codes by text message instead</button>}
+      {showPhone && <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-5">
         <div className="flex items-center justify-between">
           <p className="text-[var(--inaya-text-primary)] text-sm font-bold">Phone Number (SMS)</p>
           {status.smsEnabled && <span className="text-[11px] font-bold uppercase text-emerald-400 bg-emerald-400/10 border border-emerald-400/30 rounded-full px-2 py-0.5">Enabled · •••{status.smsPhoneLast4}</span>}
@@ -161,9 +165,9 @@ export default function MfaSettings() {
             <FirebasePhoneAuth onVerified={handlePhoneVerified} />
           </div>
         )}
-      </div>
+      </div>}
 
-      {mfaEnabled && (
+      {mfaEnabled && !appFirst && (
         <div className="bg-red-400/5 border border-red-400/20 rounded-2xl p-5">
           <p className="text-red-400 text-sm font-bold mb-2">Disable Two-Step Verification</p>
           <p className="text-[var(--inaya-text-muted)] text-xs mb-3">Requires a current code first — this can't be turned off with just a click.</p>
