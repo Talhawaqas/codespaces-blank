@@ -10,7 +10,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "37 3 * * 0"   # weekly, Sunday morning
-concurrency: { group: hard-tests, cancel-in-progress: true }
 permissions: { contents: read }
 
 env:
@@ -73,7 +72,8 @@ jobs:
       - name: Turn this machine into the storage server
         run: |
           sudo apt-get update -q >/dev/null
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q samba smbclient nfs-kernel-server nfs-common mdadm btrfs-progs acl quota rsync smartmontools avahi-daemon cifs-utils openssh-server "linux-modules-extra-$(uname -r)" >/dev/null
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q samba smbclient nfs-kernel-server nfs-common mdadm btrfs-progs acl quota rsync smartmontools avahi-daemon cifs-utils openssh-server >/dev/null
+          modinfo -n raid1 btrfs || sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" || true
           sudo modprobe -a raid1 raid456 raid10 btrfs nfsd quota_v2 || true
           sudo systemctl start smbd nfs-kernel-server avahi-daemon ssh
           sudo install -m 755 ../scripts/hard-tests/wsl.exe /usr/local/bin/wsl.exe
