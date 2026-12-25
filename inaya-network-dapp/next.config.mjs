@@ -81,6 +81,9 @@ const nextConfig = {
   // when it was left nested (an unrecognized experimental key is silently ignored, not an error, so this
   // would have silently reintroduced SQA-026's pdfkit-fonts-missing-in-production bug had it gone
   // unnoticed).
+  // With a webpack() function below, Next builds the browser, server and edge parts in ONE process, which ran out of memory on Vercel's 8 GB
+  // build machine (25 Dec 2026). The worker builds each part in its own process, one after the other, so memory is given back in between.
+  experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
   outputFileTracingIncludes: {
     // pdfkit loads its built-in fonts through a package "imports" alias (#standard-fonts/*) that Next's file tracer cannot follow, so the font data
     // files must be listed explicitly or they are missing from the function (verified with a trace simulation, SQA-026).
