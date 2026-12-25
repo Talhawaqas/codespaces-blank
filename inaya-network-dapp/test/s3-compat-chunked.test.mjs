@@ -59,3 +59,11 @@ test("a signed 'Content-Length: 0' or 'Accept-Encoding: identity' that the hosti
   // "Accept-Encoding: identity" (Terraform, AWS SDK for Go), rewritten or dropped on the way; nothing else is let through
   assert.equal(go("0", "", null, ["identity", "gzip, br"]), true); assert.equal(go("0", "", null, ["identity", null]), true); assert.equal(go("0", "", null, ["gzip", "gzip"]), true); assert.equal(go("0", "", null, ["deflate", "gzip"]), false);
 });
+
+test("XML answers carry the XML header exactly once (twice is invalid, and the AWS tools report error 500)", async () => {
+  const { xmlResponse } = await import("../src/lib/s3-compat/xml.js");
+  for (const body of ["<A/>", '<?xml version="1.0" encoding="UTF-8"?><A/>']) {
+    const out = await xmlResponse(body).text();
+    assert.equal(out.match(/<\?xml/g).length, 1); assert.ok(out.endsWith("<A/>"));
+  }
+});
