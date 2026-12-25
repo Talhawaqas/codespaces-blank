@@ -76,7 +76,7 @@ export async function productionNames(orgId, orders) {
 }
 
 /** Creates or replaces the BOM for a finished product. */
-export async function saveBom({ orgId, membership, actorEmail, productId, outputQuantity, components: raw, notes }) {
+export async function saveBom({ orgId, membership, actorEmail, productId, outputQuantity, components: raw, notes, reason = null }) {
   const { products, boms } = await getOrgCollections();
   const org = toObjectId(orgId);
   const product = await products.findOne({ _id: toObjectId(productId), orgId: org, deletedAt: null });
@@ -99,9 +99,12 @@ export async function saveBom({ orgId, membership, actorEmail, productId, output
     components.push({ productId: comp._id, quantity: q });
   }
   const now = new Date().toISOString();
+  // ERP SOW item 16: the list that is replaced is kept as an old version, with who changed it and when
+  const before = await boms.findOne({ orgId: org, productId: product._id, deletedAt: null }); const same = before && before.outputQuantity === out && JSON.stringify(before.components.map((c) => [String(c.productId), c.quantity])) === JSON.stringify(components.map((c) => [String(c.productId), c.quantity]));
+  const version = before ? (before.version || 1) + (same ? 0 : 1) : 1; if (before && !same) await (await import("./erp/make.js")).keepBomVersion({ orgId, bom: before, until: now, by: actorEmail, reason });
   await boms.updateOne(
     { orgId: org, productId: product._id, deletedAt: null },
-    { $set: { departmentId: product.departmentId, outputQuantity: out, components, notes: notes ? String(notes).trim().slice(0, 2000) : null, updatedAt: now, updatedByEmail: actorEmail }, $setOnInsert: { orgId: org, productId: product._id, createdAt: now, createdByEmail: actorEmail, deletedAt: null } },
+    { $set: { version, departmentId: product.departmentId, outputQuantity: out, components, notes: notes ? String(notes).trim().slice(0, 2000) : null, updatedAt: now, updatedByEmail: actorEmail }, $setOnInsert: { orgId: org, productId: product._id, createdAt: now, createdByEmail: actorEmail, deletedAt: null } },
     { upsert: true }
   );
   const bom = await boms.findOne({ orgId: org, productId: product._id, deletedAt: null });

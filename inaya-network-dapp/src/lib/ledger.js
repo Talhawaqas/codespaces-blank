@@ -141,16 +141,25 @@ export function validateLines(lines, accountCodes) {
 
 /** Posts a balanced entry. With a `source`, posting is idempotent: a second
  *  attempt returns the existing entry with created:false. */
-export async function postEntry({ orgId, date, memo, lines, source = null, reversalOf = null, actorEmail }) {
+/** ERP SOW item 6: the last day of the last closed month ("YYYY-MM-DD") or null. Kept in calendar_records (src/lib/erp/finance.js
+ *  closes and opens months). Nothing can be written into a closed month: a person gets an error, an automatic entry goes to the
+ *  first open day and remembers its own date. */
+export async function lockedThrough(orgId) { const { db } = await getOrgCollections(); return (await db.collection("calendar_records").findOne({ orgId: toObjectId(orgId), kind: "x_lock", x: true }, { projection: { through: 1 } }))?.through || null; }
+const dayAfter = (d) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+const openDay = (date, lock) => (lock && date <= lock ? { date: dayAfter(lock), originalDate: date } : { date });
+
+/** `extra`: { companyId, interCompany } for companies with several legal entities. */
+export async function postEntry({ orgId, date, memo, lines, source = null, reversalOf = null, actorEmail, extra = null }) {
   const { journalEntries } = await getOrgCollections();
   const accounts = await listAccounts(orgId);
   const checked = validateLines(lines, new Set(accounts.map((a) => a.code)));
   if (checked.error) return { error: checked.error, status: 400 };
   const entryDate = dateOnly(date) || dateOnly(new Date().toISOString());
   if (Number.isNaN(new Date(entryDate).getTime())) return { error: "Invalid entry date.", status: 400 };
-  const orgObjectId = toObjectId(orgId);
+  const orgObjectId = toObjectId(orgId); const lock = await lockedThrough(orgId);
+  if (lock && entryDate <= lock && (!source || reversalOf)) return { error: `The books are closed up to ${lock}. Use a later date, or ask a Finance Manager to open the month.`, status: 409, code: "MONTH_CLOSED" };
   const doc = {
-    orgId: orgObjectId, date: entryDate, memo: String(memo || "").trim() || null,
+    orgId: orgObjectId, ...openDay(entryDate, lock), ...(extra || {}), memo: String(memo || "").trim() || null,
     lines: checked.lines, total: checked.total,
     ...(source ? { source } : {}), ...(reversalOf ? { reversalOf } : {}),
     postedByEmail: actorEmail, createdAt: new Date().toISOString(),
@@ -279,7 +288,7 @@ const sourceKey = (s) => `${s.type}:${s.id}:${s.event}`;
 async function postPlan(orgId, plan, actorEmail) {
   const errors = []; let count = 0; if (!plan.length) return { posted: 0, skipped: 0, errors };
   const { journalEntries } = await getOrgCollections(); const orgObjectId = toObjectId(orgId);
-  const codes = new Set((await listAccounts(orgId)).map((a) => a.code));
+  const codes = new Set((await listAccounts(orgId)).map((a) => a.code)); const lock = await lockedThrough(orgId);
   const days = new Map(); const conv = (amount, from, to, date) => { const day = date || dateOnly(new Date().toISOString()); if (!days.has(day)) days.set(day, getRatesOn(day).catch(() => null)); return convertAt(amount, from, to, day, days.get(day)); };
   for (let i = 0; i < plan.length; i += 500) {
     const docs = [];
@@ -289,7 +298,7 @@ async function postPlan(orgId, plan, actorEmail) {
       const date = dateOnly(p.date) || dateOnly(new Date().toISOString());
       const error = checked.error || (Number.isNaN(new Date(date).getTime()) ? "Invalid entry date." : null);
       if (error) { errors.push({ source: sourceKey(source), error }); continue; }
-      docs.push({ orgId: orgObjectId, date, memo: String(p.memo || "").trim() || null, lines: checked.lines, total: checked.total, source, postedByEmail: actorEmail, createdAt: new Date().toISOString() });
+      docs.push({ orgId: orgObjectId, ...openDay(date, lock), memo: String(p.memo || "").trim() || null, lines: checked.lines, total: checked.total, source, postedByEmail: actorEmail, createdAt: new Date().toISOString() });
     }
     if (!docs.length) continue;
     let done = docs;
