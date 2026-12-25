@@ -170,7 +170,7 @@ export const find = async (ctx, type, q = {}, { sort = { _id: -1 }, limit = 2000
 export const patch = async (ctx, type, id, up, q = {}) => (await ccol()).findOneAndUpdate({ _id: oid(id), orgId: oid(ctx.orgId), kind: kindOf(type), ...q }, up, { returnDocument: "after" });
 function hideFrom(ctx, d, doc) { const out = {}; if (!d.hide || ctx.system || can(ctx.membership, d.area, "approve") || canAccessFinance(ctx.membership)) return doc.v; for (const [k, x] of Object.entries(doc.v)) if (!d.hide.includes(k)) out[k] = x; return out; }
 function viewOf(ctx, d, doc) {
-  const s = { ...(doc.s || {}) }; delete s.refs; if (d.hideS && !can(ctx.membership, d.area, "approve") && !canAccessFinance(ctx.membership)) for (const k of d.hideS) delete s[k];
+  const s = {}; for (const [k, x] of Object.entries(doc.s || {})) if (k[0] !== "_" && k !== "refs" && k !== "tokenHash") s[k] = x; /* names that start with _ never leave the server */ if (d.hideS && !can(ctx.membership, d.area, "approve") && !canAccessFinance(ctx.membership)) for (const k of d.hideS) delete s[k];
   const lv = levelsFor(ctx.membership, d.area); const mine = isMine(ctx, d, doc);
   const actions = Object.entries(d.a).filter(([, a]) => a.from.includes(doc.status) && (a.need === "self" ? d.own ? mine || lv.edit : true : lv[a.need])).map(([k]) => k);
   return { id: sid(doc._id), no: doc.no, status: doc.status, ...hideFrom(ctx, d, doc), ...s, ...(d.secret ? { saved: Object.fromEntries(d.secret.map((k) => [k, !!doc.sec?.[k]])) } : {}), log: (doc.log || []).slice(-40), createdBy: doc.createdBy, createdAt: doc.createdAt, updatedAt: doc.updatedAt, rev: doc.rev || 1, actions, canEdit: editable(ctx, d, doc) };
