@@ -17,10 +17,8 @@ const MODULE_PATHS = [
   [/^\/api\/orgs\/(inventory|stock|procurement)(\/|$)/, "inventory"],
   [/^\/api\/orgs\/(hr|workforce)(\/|$)/, "hr"],
   // ERP completion SOW (Dec 2026). Privacy requests and name checks (/erp/privacy) are for every package.
-  [/^\/api\/orgs\/erp\/(finance|reports)(\/|$)/, "finance"],
-  [/^\/api\/orgs\/erp\/(sourcing|service)(\/|$)/, "inventory"],
+  [/^\/api\/orgs\/erp\/(finance|reports|sourcing|service|people)(\/|$)/, "erpMore"],
   [/^\/api\/orgs\/erp\/(projects|logistics|make|quality|assets)(\/|$)/, "erpOps"],
-  [/^\/api\/orgs\/erp\/people(\/|$)/, "hr"],
   // Industry editions (Financial OS is under "finance" above)
   [/^\/api\/orgs\/(health|legal|education|hospitality|government|private-capital|regulated|regulated-export-packages)(\/|$)/, "industry"],
 ];
@@ -79,5 +77,5 @@ export async function moduleGate(req, orgId) {
       return null;
     }
   }
-  return { error: planGateMessage(org, key), status: 403, code: "PLAN_UPGRADE_REQUIRED", requiredPlan: PLAN_FEATURES[key].min };
+  return { error: planGateMessage(org, key), status: 403, code: "PLAN_UPGRADE_REQUIRED", requiredPlan: PLAN_FEATURES[key].from || PLAN_FEATURES[key].min };
 }

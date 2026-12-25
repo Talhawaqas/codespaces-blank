@@ -51,13 +51,14 @@ export const PLANS = {
     setupFeeUsd: 299,
     maxUsers: 5,
     maxExtraUsers: 10,
-    maxStorageGB: 1000,
+    maxStorageGB: 500, // founder decision 25 Dec 2026 (was 1,000)
     maxFileSizeMB: 10 * 1024, // 10 GB
     features: [
       "5 Users",
-      "1 TB Secure Storage",
+      "500 GB Secure Storage",
       "Everything in Starter",
-      "Finance & Accounting, Inventory, HR and Industry Editions",
+      "Finance & Accounting, Inventory and HR",
+      "One Industry Edition of Your Choice",
       "Advanced File Sharing",
       "Team Folders",
       "Role-based Permissions",
@@ -84,6 +85,10 @@ export const PLANS = {
       "10 Users",
       "5 TB Secure Storage",
       "Everything in Professional",
+      "Budgets, Fixed Assets & Month-end Close",
+      "Supplier Quotes, Service Contracts & Hiring",
+      "Report Builder & Forms",
+      "All Industry Editions, Switch When You Need To",
       "Advanced Admin Dashboard",
       "Organization-wide Policies",
       "Advanced Audit Logs",
@@ -117,7 +122,7 @@ export const PLANS = {
     features: [
       "Up to 25 Users",
       "10 TB Secure Storage",
-      "Everything in Business",
+      "Everything in Business ERP",
       "Advanced Security & Compliance",
       "SSO & Advanced Admin Controls",
       "Advanced Audit & Activity Logs",
@@ -135,9 +140,41 @@ export const PLANS = {
 };
 
 // Card (USD) price of one extra user; Pakistan's PKR price is in pkPricing.js.
-export const EXTRA_USER_MONTHLY_USD = 3;
+export { USD_EXTRA_USER_MONTHLY as EXTRA_USER_MONTHLY_USD } from "./regionalPricing.js";
 
 export const PLAN_ORDER = ["starter", "professional", "business", "enterprise"];
+
+// What a customer can choose. Business ERP (founder decision 25 Dec 2026) is Business plus the five big ERP screens. Underneath it is
+// the Business plan with the `erp` add-on (src/lib/addOns.js), so everything that asks "is this company on Business?" stays right.
+export const PACKAGES = {
+  ...PLANS,
+  business_erp: {
+    ...PLANS.business, id: "business_erp", base: "business", name: "Business ERP", color: "cyan",
+    tagline: "For companies that make, move or maintain things.",
+    priceMonthly: 299, priceYearly: 2990,
+    features: [
+      "10 Users",
+      "5 TB Secure Storage",
+      "Everything in Business",
+      "Manufacturing: Recipes, Work Orders & Machines",
+      "Quality & Safety",
+      "Project Control: Budgets, Hours & Billing",
+      "Shipping & Stock Planning",
+      "Maintenance, Vehicles & Map",
+      "Same Optional Add-ons as Business",
+    ],
+  },
+};
+export const PACKAGE_ORDER = ["starter", "professional", "business", "business_erp", "enterprise"];
+/** Pure: the package a customer sees for a plan and its add-ons. */
+export const packageIdOf = (planId, addOns) => (planId === "business" && addOns?.erp === true ? "business_erp" : planId);
+/** Pure: "Business ERP" for Business with the ERP part, else the plan's own name. */
+export const packageName = (planId, addOns) => PACKAGES[packageIdOf(planId, addOns)]?.name || planId;
+/** Pure: a requested package as the plan and add-ons it is stored as. The ERP part is only ever chosen by choosing the package. */
+export function splitPackage(packageId, addOns) {
+  const { erp, ...rest } = addOns && typeof addOns === "object" ? addOns : {};
+  return packageId === "business_erp" ? { planId: "business", addOns: { ...rest, erp: true } } : { planId: packageId, addOns: rest };
+}
 
 // Any org with no `plan` field is grandfathered unrestricted — see file
 // header. `id: null` deliberately doesn't match any real PLANS key.
@@ -190,16 +227,16 @@ export function withExtraUsers(plan, extraUsers) {
  * of a bank-transfer period. Returns an error message, or null when allowed.
  */
 export function planChangeError({ currentPlanId, currentExtraUsers = 0, active, renewalDue = false, planId, extraUsers = 0, addOnsChanged = false }) {
-  const plan = PLANS[planId];
+  const plan = PACKAGES[planId];
   if (!plan) return `Unknown package "${planId}".`;
   if (!Number.isInteger(extraUsers) || extraUsers < 0) return "Extra users must be a whole number, 0 or more.";
   if (extraUsers > plan.maxExtraUsers) {
     return `${plan.name} can add up to ${plan.maxExtraUsers} extra users (${plan.maxUsers + plan.maxExtraUsers} in total). For more, choose a larger package.`;
   }
-  if (!active || !PLANS[currentPlanId]) return null;
-  const from = PLAN_ORDER.indexOf(currentPlanId), to = PLAN_ORDER.indexOf(planId);
+  if (!active || !PACKAGES[currentPlanId]) return null;
+  const from = PACKAGE_ORDER.indexOf(currentPlanId), to = PACKAGE_ORDER.indexOf(planId);
   if (to > from) return null;
-  if (to < from) return `Your company is on ${PLANS[currentPlanId].name}. To move to a smaller package, contact us at contact@inayanetwork.com.`;
+  if (to < from) return `Your company is on ${PACKAGES[currentPlanId].name}. To move to a smaller package, contact us at contact@inayanetwork.com.`;
   if (extraUsers > currentExtraUsers || renewalDue || addOnsChanged) return null;
   return `Your company already has the ${plan.name} package. Choose a larger package, or add extra users${planId === "professional" ? " or add-ons" : ""}.`;
 }
@@ -207,6 +244,7 @@ export function planChangeError({ currentPlanId, currentExtraUsers = 0, active, 
 export function getOrgPlan(org) {
   if (org?.plan) {
     const p = withExtraUsers(PLANS[org.plan] || PLANS.starter, org.extraUsers);
+    if (packageIdOf(org.plan, org.addOns) === "business_erp") return { ...p, name: PACKAGES.business_erp.name, packageId: "business_erp" };
     // Extra-storage add-on (src/lib/addOns.js): Professional only, up to 4 TB.
     const tb = org.plan === "professional" ? Math.min(Math.max(0, Math.floor(Number(org.addOns?.storageTB) || 0)), 4) : 0;
     return tb ? { ...p, includedStorageGB: p.maxStorageGB, extraStorageTB: tb, maxStorageGB: p.maxStorageGB + tb * 1000 } : p;

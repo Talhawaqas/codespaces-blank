@@ -18,6 +18,7 @@ export const PK_PACKAGES = {
   starter: { monthly: 8000, yearly: 80000, setupFee: 10000, pilotSetupFee: 7500 },
   professional: { monthly: 20000, yearly: 200000, setupFee: 25000, pilotSetupFee: 12500 },
   business: { monthly: 30000, yearly: 300000, setupFee: 25000, pilotSetupFee: 12500 },
+  business_erp: { monthly: 45000, yearly: 450000, setupFee: 25000, pilotSetupFee: 12500 },
   enterprise: { monthly: 60000, yearly: 600000, setupFee: 25000, pilotSetupFee: 12500 },
 };
 export const PK_EXTRA_USER_MONTHLY = 2500;

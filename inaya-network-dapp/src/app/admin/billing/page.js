@@ -9,7 +9,7 @@
 import { formatMoney } from "../../../lib/regionalPricing.js";
 import { useCallback, useEffect, useState } from "react";
 
-const PLAN_NAMES = { starter: "Starter", professional: "Professional", business: "Business", enterprise: "Enterprise" };
+const PLAN_NAMES = { starter: "Starter", professional: "Professional", business: "Business", business_erp: "Business ERP", enterprise: "Enterprise" };
 const pkr = (n) => `PKR ${Math.round(n || 0).toLocaleString("en-US")}`;
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
 
@@ -67,7 +67,7 @@ function RequestRow({ r, onDone }) {
         <p className="text-[#8a96ab] text-[11px]">{r.requestedByEmail}</p>
       </td>
       <td className="py-3 pr-3">
-        <p className="text-white">{PLAN_NAMES[r.planId] || r.planId}{r.extraUsers ? ` + ${r.extraUsers} extra users` : ""}</p>
+        <p className="text-white">{PLAN_NAMES[r.planId === "business" && r.addOns?.erp ? "business_erp" : r.planId] || r.planId}{r.extraUsers ? ` + ${r.extraUsers} extra users` : ""}</p>
         {r.addOns && Object.keys(r.addOns).length > 0 && <p className="text-[#d4a537] text-[11px]">Add-ons: {Object.entries(r.addOns).map(([k, v]) => (k === "storageTB" ? `${v} TB storage` : k === "powerBi" ? "Power BI" : k === "payroll" ? "Payroll" : k === "codeTeam" ? "Inaya Code Team" : k === "codeDevops" ? "Inaya Code DevOps" : k === "codeTeamDevs" || k === "codeDevopsDevs" ? `${v} extra ${v === 1 ? "developer" : "developers"}` : k)).join(", ")}</p>}
         {r.contact && <p className="text-[#8a96ab] text-[11px]">{r.contact.name} · {r.contact.phone} · prefers {r.contact.preferredContact}{r.contact.companySize ? ` · ${r.contact.companySize} people` : ""}</p>}
         <p className="text-[#8a96ab] text-[11px]">{r.paymentMethod === "nayapay" ? "NayaPay" : "Payoneer / bank transfer"}</p>

@@ -10,7 +10,7 @@
 //     a smaller package when these gates shipped, so nothing it was using is taken away.
 // Everyone else gets a 403 that names the package to upgrade to.
 
-import { PLANS, PLAN_ORDER, getOrgPlan } from "./orgPlans.js";
+import { PLANS, PACKAGES, PLAN_ORDER, getOrgPlan } from "./orgPlans.js";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { FEATURE_ADD_ON, hasAddOn, addOnForPlan } from "./addOns.js";
 
@@ -28,9 +28,10 @@ export const PLAN_FEATURES = {
   hr: { min: "professional", label: "HR and workforce", pilotException: true, pkIncluded: true },
   // Founder decision 30 Nov 2026: the industry editions follow the same Starter rule.
   industry: { min: "professional", label: "The industry editions (Health, Legal, Education, Hospitality, Government, Private Capital and Regulated OS)", pilotException: true, pkIncluded: true },
-  // Founder decision 25 Dec 2026: the five big ERP screens start at Business in every country, with no exception for
-  // earlier or Pakistani Starter companies (nobody had them before).
-  erpOps: { min: "business", label: "The ERP part with manufacturing, quality, project control, shipping and maintenance", isNew: true },
+  // Founder decision 25 Dec 2026: budgets and close, supplier quotes, service contracts, hiring, reports and forms start at Business;
+  // the five big ERP screens need Business ERP or Enterprise. In every country, with no exception for earlier companies.
+  erpMore: { min: "business", label: "Budgets and month-end close, supplier quotes, service contracts, hiring, and the report builder", isNew: true },
+  erpOps: { min: "enterprise", from: "business_erp", label: "The ERP part with manufacturing, quality, project control, shipping and maintenance", isNew: true },
   adminDashboard: { min: "business", label: "The advanced admin dashboard" },
   orgPolicies: { min: "business", label: "Organization-wide policies" },
   auditLogs: { min: "business", label: "Advanced audit logs" },
@@ -88,6 +89,7 @@ export function planAllows(org, key) {
 /** Pure: the message for a refused capability. */
 export function planGateMessage(org, key) {
   const f = PLAN_FEATURES[key]; const plan = getOrgPlan(org);
+  if (f.from) return `${f.label} is included in the ${PACKAGES[f.from].name} and Enterprise packages. Your company is on ${plan.name}. Choose ${PACKAGES[f.from].name} in Billing to use it.`;
   const target = PLANS[f.min].name;
   const addOn = FEATURE_ADD_ON[key] && addOnForPlan(FEATURE_ADD_ON[key], plan.id);
   return `${f.label} is included in the ${target}${f.min === "enterprise" ? "" : f.min === "professional" ? ", Business and Enterprise" : " and Enterprise"} package${f.min === "enterprise" ? "" : "s"}. Your company is on ${plan.name}. ${addOn ? "Add it in Billing > Add-ons, or upgrade" : "Upgrade in Billing"} to use it.`;
@@ -104,10 +106,10 @@ export async function requirePlanFeature(orgId, key, org = null) {
     o = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: PLAN_GATE_PROJECTION });
   }
   if (planAllows(o, key)) return null;
-  return { error: planGateMessage(o, key), status: 403, code: "PLAN_UPGRADE_REQUIRED", requiredPlan: PLAN_FEATURES[key].min };
+  return { error: planGateMessage(o, key), status: 403, code: "PLAN_UPGRADE_REQUIRED", requiredPlan: PLAN_FEATURES[key].from || PLAN_FEATURES[key].min };
 }
 
 /** Every capability with whether this organization has it, for the Billing view and the in-app upgrade prompts. */
 export function planFeatureMap(org) {
-  return Object.fromEntries(Object.entries(PLAN_FEATURES).map(([k, f]) => [k, { allowed: planAllows(org, k), requiredPlan: f.min, label: f.label }]));
+  return Object.fromEntries(Object.entries(PLAN_FEATURES).map(([k, f]) => [k, { allowed: planAllows(org, k), requiredPlan: f.from || f.min, label: f.label }]));
 }

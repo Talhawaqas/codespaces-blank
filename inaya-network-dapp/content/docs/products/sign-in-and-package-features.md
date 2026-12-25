@@ -57,14 +57,15 @@ On a live custom domain, the sign-in screen shows your logo and company name.
 
 ## What each package includes
 
-| Feature | Starter | Professional | Business | Enterprise |
-|---|---|---|---|---|
-| Client-side encryption, passkeys, secure sharing, version history, basic AI assistant | Yes | Yes | Yes | Yes |
-| Advanced file sharing, team folders (departments and projects), role-based permissions, advanced activity logs, AI document assistant | | Yes | Yes | Yes |
-| Budgets and month-end, supplier quotes, service contracts, hiring, reports and forms ([Planning & Control](/docs/products/erp-planning-and-control)) | | Yes | Yes | Yes |
-| Manufacturing, quality and safety, project control, shipping and stock planning, maintenance and vehicles | | | Yes | Yes |
-| Advanced admin dashboard, organization-wide policies, advanced audit logs, device and session management, secure client portals, custom domain, advanced AI assistant (prepares actions for your approval), appointments, email campaigns, API access | | | Yes | Yes |
-| Single sign-on, custom retention policies, compliance readiness (NIST controls and evidence), customer-managed encryption keys, government security profile, dedicated onboarding | | | | Yes |
+| Feature | Starter | Professional | Business | Business ERP | Enterprise |
+|---|---|---|---|---|---|
+| Client-side encryption, passkeys, secure sharing, version history, basic AI assistant | Yes | Yes | Yes | Yes | Yes |
+| Advanced file sharing, team folders (departments and projects), role-based permissions, advanced activity logs, AI document assistant | | Yes | Yes | Yes | Yes |
+| Industry editions (Health, Legal, Education, Hospitality and more) | | One of your choice | All | All | All |
+| Budgets and month-end, supplier quotes, service contracts, hiring, reports and forms ([Planning & Control](/docs/products/erp-planning-and-control)) | | | Yes | Yes | Yes |
+| Manufacturing, quality and safety, project control, shipping and stock planning, maintenance and vehicles | | | | Yes | Yes |
+| Advanced admin dashboard, organization-wide policies, advanced audit logs, device and session management, secure client portals, custom domain, advanced AI assistant (prepares actions for your approval), appointments, email campaigns, API access | | | Yes | Yes | Yes |
+| Single sign-on, custom retention policies, compliance readiness (NIST controls and evidence), customer-managed encryption keys, government security profile, dedicated onboarding | | | | | Yes |
 
 ## Add-ons for Professional
 
@@ -93,7 +94,7 @@ These are times to the **first reply** from the Inaya support team. Support work
 | Package | First reply |
 |---|---|
 | Starter | within 48 hours |
-| Professional, Business | within 24 hours (priority) |
+| Professional, Business, Business ERP | within 24 hours (priority) |
 | Enterprise | within 8 hours, plus a named onboarding contact |
 
 Inaya's support desk recognises your package from your email address automatically. Enterprise requests are raised to high priority. When a company moves to Enterprise, an onboarding request opens for its owner straight away.

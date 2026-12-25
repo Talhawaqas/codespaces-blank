@@ -175,7 +175,7 @@ const SupportView = dynamic(() => import("../../components/business/SupportView"
 const HelpSupportView = dynamic(() => import("../../components/business/HelpSupportView"), { ssr: false, loading: ScreenLoading });
 // Company license (License Manager SOW 7, 8.1): banner, Billing card and the restricted screen.
 import { LicenseBanner, LicenseCard, RestrictedWorkspace, useLicenseStatus } from "../../components/business/LicenseBilling";
-import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES } from "../../lib/regionalPricing";
+import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES, USD_EXTRA_USER_MONTHLY } from "../../lib/regionalPricing";
 import SupportPhone from "../../components/business/support/SupportPhone.js";
 const DocIntelligenceView = dynamic(() => import("../../components/business/DocIntelligenceView"), { ssr: false, loading: ScreenLoading });
 const DatabasesView = dynamic(() => import("../../components/business/DatabasesView"), { ssr: false, loading: ScreenLoading });
@@ -569,7 +569,7 @@ function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout
         {!plans && !error && <p className="text-[var(--inaya-text-muted)] text-sm">Loading plans…</p>}
 
         {plans && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
             {plans.map((plan) => (
               <PricingCard key={plan.id} plan={plan} loading={switchingPlanId === plan.id} onSelect={() => handleSelect(plan)} />
             ))}
@@ -1011,7 +1011,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
         <div className="mt-14" id="packages">
           <h2 className="text-lg font-extrabold text-[var(--inaya-text-primary)] mb-1">Packages</h2>
           <p className="text-[var(--inaya-text-muted)] text-sm mb-5">Pay by NayaPay or bank transfer. Request a package and our team contacts you within one working day.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {landingPlans.map((p) => (
               <PricingCard
                 key={p.id}
@@ -3294,7 +3294,7 @@ function BillingView({ orgId, canManage }) {
 
   function handleExtraUsers(e) {
     e.preventDefault();
-    const current = data?.availablePlans?.find((p) => p.id === data.plan.id) || { ...data.plan, currency: currencyOfRegion(data.region) };
+    const current = data?.availablePlans?.find((p) => p.id === (data.plan.packageId || data.plan.id)) || { ...data.plan, currency: currencyOfRegion(data.region) };
     setError("");
     setRequestFor({ plan: current, extraUsers: Number(extraUsers), pilot: !!data.subscription?.pilot });
   }
@@ -3342,13 +3342,13 @@ function BillingView({ orgId, canManage }) {
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Add-ons</p>
             <p className="text-[var(--inaya-text-muted)] text-xs mt-1">
-              {Object.keys(plan.addOns || {}).length
+              {Object.keys(plan.addOns || {}).some((k) => k !== "erp")
                 ? `Active: ${[plan.addOns.appointments && "Appointments", plan.addOns.campaigns && "Email campaigns", plan.addOns.connect && "Inaya Connect", plan.addOns.clientPortal && "Client portal", plan.addOns.customDomain && "Custom domain", plan.addOns.apiAccess && "API access", plan.addOns.storageTB && `${plan.addOns.storageTB} TB extra storage`, plan.addOns.powerBi && "Microsoft Power BI", plan.addOns.payroll && "Payroll", plan.addOns.aiGateway && "AI Gateway", plan.addOns.qualityAtp && "Quality control", plan.addOns.actions && "ERX", plan.addOns.actionsPlus && "ERX Plus", plan.addOns.codeTeam && `Inaya Code Team (${10 + (plan.addOns.codeTeamDevs || 0)} developers)`, plan.addOns.codeDevops && `Inaya Code DevOps (${10 + (plan.addOns.codeDevopsDevs || 0)} developers)`].filter(Boolean).join(", ")}.`
                 : plan.id === "business" ? "Add Inaya Code Team or DevOps for your developers, or Microsoft Power BI reporting. Enterprise includes DevOps and Power BI." : "Add Business features one at a time: payroll, appointments, email campaigns, Inaya Connect, a client portal, a custom domain, API access or extra storage."}
             </p>
           </div>
-          <button type="button" onClick={() => { const current = data?.availablePlans?.find((p) => p.id === plan.id); if (current) setRequestFor({ plan: current, extraUsers: plan.extraUsers || 0, pilot: !!data.subscription?.pilot }); }} className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--inaya-border)] text-[var(--inaya-text-primary)] hover:border-[var(--inaya-accent)]">
-            {Object.keys(plan.addOns || {}).length ? "Change add-ons" : "Choose add-ons"}
+          <button type="button" onClick={() => { const current = data?.availablePlans?.find((p) => p.id === (plan.packageId || plan.id)); if (current) setRequestFor({ plan: current, extraUsers: plan.extraUsers || 0, pilot: !!data.subscription?.pilot }); }} className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--inaya-border)] text-[var(--inaya-text-primary)] hover:border-[var(--inaya-accent)]">
+            {Object.keys(plan.addOns || {}).some((k) => k !== "erp") ? "Change add-ons" : "Choose add-ons"}
           </button>
         </div>
       )}
@@ -3358,7 +3358,7 @@ function BillingView({ orgId, canManage }) {
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Extra users</p>
             <p className="text-[var(--inaya-text-muted)] text-xs mt-1">
-              {plan.name} includes {plan.includedUsers || plan.maxUsers} users{plan.extraUsers ? ` and you have ${plan.extraUsers} extra` : ""}. Add up to {plan.maxExtraUsers} extra users at {data.region === "PK" ? "PKR 2,500" : formatMoney(currencyOfRegion(data.region), INTL_PRICES[currencyOfRegion(data.region)]?.extraUserMonthly ?? 3)} per user per month; for more, choose a larger package.
+              {plan.name} includes {plan.includedUsers || plan.maxUsers} users{plan.extraUsers ? ` and you have ${plan.extraUsers} extra` : ""}. Add up to {plan.maxExtraUsers} extra users at {data.region === "PK" ? "PKR 2,500" : formatMoney(currencyOfRegion(data.region), INTL_PRICES[currencyOfRegion(data.region)]?.extraUserMonthly ?? USD_EXTRA_USER_MONTHLY)} per user per month; for more, choose a larger package.
             </p>
           </div>
           <label className="text-xs text-[var(--inaya-text-muted)]">
@@ -3394,12 +3394,12 @@ function BillingView({ orgId, canManage }) {
             </a>
           </div>
           <p className="text-[var(--inaya-text-muted)] text-xs mb-4">Pick a package and send a short request. Payment is by NayaPay or bank transfer; our team contacts you to arrange it.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {availablePlans.map((p) => (
               <PricingCard
                 key={p.id}
                 plan={p}
-                current={plan.id === p.id}
+                current={(plan.packageId || plan.id) === p.id}
                 loading={switchingPlanId === p.id}
                 onSelect={() => handleSwitch(p.id)}
               />

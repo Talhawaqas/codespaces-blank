@@ -1253,7 +1253,7 @@ Outside services: Bank feeds and statement files.
 - **When:** The filing date is within the chosen number of days. **Does:** Open a task (makes one task, private). Nothing is sent to the tax office.
 - **Owner:** Finance. **Seen by:** owner, admin, finance manager. **Approved by:** owner, admin, finance manager; or by a limited rule the company owner made.
 - **Solved when:** The return is marked as filed. Checked again after 72 hours if it isn't.
-- **Needs:** package: finance.
+- **Needs:** package: erpMore.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Quotes & Contracts
@@ -1264,7 +1264,7 @@ Outside services: Bank feeds and statement files.
 - **When:** The last day to give notice is within the chosen number of days. **Does:** Open a task (makes one task). The contract isn't renewed or ended from here.
 - **Owner:** Owner of the contract. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The contract is renewed or ended. Checked again after 72 hours if it isn't.
-- **Needs:** package: inventory.
+- **Needs:** package: erpMore.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Shipping & Stock Planning
@@ -1328,7 +1328,7 @@ Outside services: Bank feeds and statement files.
 - **When:** It ends within the chosen number of days. **Does:** Open a task (makes one task). No offer is sent from here.
 - **Owner:** Service. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** The contract is renewed, or it has ended. Checked again after 72 hours if it isn't.
-- **Needs:** package: inventory.
+- **Needs:** package: erpMore.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Maintenance, Fleet & Map
@@ -1350,7 +1350,7 @@ Outside services: Bank feeds and statement files.
 - **When:** New for the chosen number of days. **Does:** Open a task (makes one task, private). Nothing is sent to the applicant.
 - **Owner:** HR. **Seen by:** owner, admin, HR manager. **Approved by:** owner, admin, HR manager; or by a limited rule the company owner made.
 - **Solved when:** The applicant is shortlisted or told no. Checked again after 72 hours if it isn't.
-- **Needs:** package: hr.
+- **Needs:** package: erpMore.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Reports & Forms
@@ -1361,7 +1361,7 @@ Outside services: Bank feeds and statement files.
 - **When:** The last copy failed. **Does:** Open a task (makes one task). The storage and its keys aren't touched.
 - **Owner:** The person who set it up. **Seen by:** owner, admin, department manager. **Approved by:** owner, admin, department manager; or by a limited rule the company owner made.
 - **Solved when:** A copy goes through, or the data warehouse is stopped. Checked again after 24 hours if it isn't.
-- **Needs:** package: finance.
+- **Needs:** package: erpMore.
 - **Tests:** erx-modules-erp.test.mjs
 
 ### Inaya Sign

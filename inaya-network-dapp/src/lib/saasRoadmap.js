@@ -1402,7 +1402,7 @@ export const ROADMAP_STAGES = [
       { title: "Data and privacy", items: ["A report builder, forms for a website, predictions and a nightly copy to the company's own storage", "Privacy requests, consents, data breaches and name checks against public lists", "An open API for these records, a shop for business customers, and field work without internet"] },
       { title: "Still to do", items: ["App Store version for iPhone, after the Apple developer account in March 2027", "Filing tax returns directly with more tax offices"] },
     ],
-    notes: "Manufacturing, quality, project control, shipping and maintenance are part of Business and Enterprise; the others start at Professional, and privacy requests are in every package. Tested by automated tests against a real database and in a demo company with fictional data. Bank connections, live delivery prices, supplier shops and social messages need the company's own account with that service.",
+    notes: "Manufacturing, quality, project control, shipping and maintenance are part of Business ERP and Enterprise; the others start at Business, and privacy requests are in every package. Tested by automated tests against a real database and in a demo company with fictional data. Bank connections, live delivery prices, supplier shops and social messages need the company's own account with that service.",
   },
 ];
 

@@ -11,7 +11,7 @@
 // which an anonymous visitor doesn't have yet.
 
 import { NextResponse } from "next/server";
-import { PLANS, PLAN_ORDER } from "../../../../../lib/orgPlans.js";
+import { PACKAGES, PACKAGE_ORDER } from "../../../../../lib/orgPlans.js";
 import { pricingRegion, toPkPlan } from "../../../../../lib/pkPricing.js";
 import { currencyOfRegion, toIntlPlan, priceIn } from "../../../../../lib/regionalPricing.js";
 import { addOnCatalogue, ADD_ON_PLAN } from "../../../../../lib/addOns.js";
@@ -45,10 +45,11 @@ export async function GET(req) {
   const override = { pk: "PK", intl: "INTL", eu: "EU", gb: "GB", uk: "GB" }[url.searchParams.get("region")] || null;
   const region = override || pricingRegion({ country: req.headers.get("x-vercel-ip-country"), orgRegion });
 
-  const base = PLAN_ORDER.map((id) => {
-    const p = PLANS[id];
+  const base = PACKAGE_ORDER.map((id) => {
+    const p = PACKAGES[id];
     return {
       id: p.id,
+      base: p.base || p.id, // the plan its add-ons belong to
       name: p.name,
       tagline: p.tagline,
       color: p.color,

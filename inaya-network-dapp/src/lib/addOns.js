@@ -21,7 +21,7 @@ import { PLANS } from "./orgPlans.js";
 import { PK_PACKAGES } from "./pkPricing.js";
 
 export const ADD_ON_PLAN = "professional";
-export const MAX_STORAGE_TB = 4; // Professional 1 TB + 4 = 5 TB, Business's allowance; past that, Business is the answer
+export const MAX_STORAGE_TB = 4; // Professional 500 GB + 4 TB; past that, Business is the answer
 
 export const ADD_ONS = {
   appointments: { name: "Appointment booking & team calendars", usd: 15, pkr: 3000, eur: 15, gbp: 13 },
@@ -43,6 +43,8 @@ export const ADD_ONS = {
   codeTeamDevs: { name: "Extra developer for Inaya Code Team", usd: 8, pkr: 1000, eur: 8, gbp: 7, perUnit: true, unit: "developer", max: 15, needs: "codeTeam", plans: ["business"] },
   codeDevops: { name: "Inaya Code DevOps, up to 10 developers (Team, plus builds, deployments, secrets, scanning)", usd: 199, pkr: 25000, eur: 199, gbp: 169, plans: ["business"] },
   codeDevopsDevs: { name: "Extra developer for Inaya Code DevOps", usd: 20, pkr: 2500, eur: 20, gbp: 17, perUnit: true, unit: "developer", max: 15, needs: "codeDevops", plans: ["business"] },
+  // Founder decision 25 Dec 2026: sold only as the Business ERP package ($299 / PKR 45,000), never ticked on its own; see PACKAGES in orgPlans.js.
+  erp: { name: "Business ERP: manufacturing, quality, project control, shipping, maintenance", usd: 100, pkr: 15000, eur: 100, gbp: 86, planFeature: "erpOps", plans: ["business"], asPackage: true },
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
 };
 for (const a of Object.values(ADD_ONS)) { a.plans ||= [ADD_ON_PLAN]; a.forSale ??= true; }
@@ -88,7 +90,7 @@ export function addOnsPrice(addOns, { currency = "USD", interval = "month" } = {
 
 /** Pure: "Inaya Connect, 2 TB extra storage" (or "" when none). */
 export function describeAddOns(addOns) {
-  return ADD_ON_KEYS.filter((k) => units(addOns, k)).map((k) => (k === "storageTB" ? `${addOns.storageTB} TB extra storage` : ADD_ONS[k].perUnit ? `${addOns[k]} x ${ADD_ONS[k].name}` : ADD_ONS[k].name)).join(", ");
+  return ADD_ON_KEYS.filter((k) => units(addOns, k) && !ADD_ONS[k].asPackage).map((k) => (k === "storageTB" ? `${addOns.storageTB} TB extra storage` : ADD_ONS[k].perUnit ? `${addOns[k]} x ${ADD_ONS[k].name}` : ADD_ONS[k].name)).join(", ");
 }
 
 /** Pure: when Professional + these add-ons (Professional's own; others are ignored) comes within `marginPct` of Business (or above it), the upgrade message, else null. */
@@ -112,5 +114,5 @@ export function addOnStorageGB(org) { return org?.plan === ADD_ON_PLAN ? Math.mi
 
 /** The catalogue for the pricing page and the request form. */
 export function addOnCatalogue() {
-  return ADD_ON_KEYS.filter((k) => ADD_ONS[k].forSale).map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, unit: ADD_ONS[k].unit || null, needs: ADD_ONS[k].needs || null, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
+  return ADD_ON_KEYS.filter((k) => ADD_ONS[k].forSale && !ADD_ONS[k].asPackage).map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, unit: ADD_ONS[k].unit || null, needs: ADD_ONS[k].needs || null, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
 }
