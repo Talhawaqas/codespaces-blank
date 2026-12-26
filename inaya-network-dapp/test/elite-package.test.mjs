@@ -30,7 +30,7 @@ test("the prices shown are the approved ones", () => {
   assert.deepEqual(PACKAGES.elite.tiers.map((t) => [t.users, t.monthly]), [[50, 1299], [100, 1749], [250, 3099]]);
   assert.deepEqual(toIntlPlan(PACKAGES.elite, "GBP").tiers.map((t) => t.monthly), [1129, 1529, 2729]); assert.equal(toIntlPlan(PACKAGES.elite, "EUR").priceMonthly, 1299);
   assert.deepEqual([50, 100, 101, 250].map((u) => eliteSetupFee("USD", u, 2999)), [2999, 2999, 4999, 4999]); assert.equal(eliteSetupFee("GBP", 200, 2599), 4349);
-  assert.equal(toPkPlan(PACKAGES.elite), null); const e = toPkPlan(PACKAGES.enterprise); assert.equal(e.maxExtraUsers, 100); assert.ok(e.features.includes("Add up to 100 Extra Users")); assert.ok(!e.features.some((f) => /Elite/.test(f)));
+  assert.equal(toPkPlan(PACKAGES.elite), null); const e = toPkPlan(PACKAGES.enterprise); assert.equal(e.maxExtraUsers, 100); assert.equal(toPkPlan({ id: "business", features: [] }).maxExtraUsers, PLANS.business.maxExtraUsers); assert.ok(e.features.includes("Add up to 100 Extra Users")); assert.ok(!e.features.some((f) => /Elite/.test(f)));
 });
 
 test("Elite is only bought as the package, never ticked, given free or slipped in", () => {

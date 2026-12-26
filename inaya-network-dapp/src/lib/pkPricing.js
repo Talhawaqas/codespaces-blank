@@ -10,7 +10,7 @@
 // asked for a PKR package keeps PKR pricing (org.billingRegion = "PK") even
 // when its owner signs in from abroad.
 
-import { maxExtraUsersIn } from "./orgPlans.js";
+import { maxExtraUsersIn, PACKAGES } from "./orgPlans.js";
 import { REGIONS, regionOfCountry } from "./regionalPricing.js";
 
 // pilotSetupFee: pilot companies pay a reduced one-time setup fee (setup,
@@ -54,7 +54,7 @@ export function formatPkr(rupees) {
 export function toPkPlan(plan) {
   const pk = PK_PACKAGES[plan.id];
   if (!pk) return null; // Elite is not offered in Pakistan (founder decision 26 Dec 2026)
-  const maxExtraUsers = maxExtraUsersIn("PK", plan);
+  const maxExtraUsers = maxExtraUsersIn("PK", PACKAGES[plan.id]);
   return {
     ...plan,
     maxExtraUsers, features: plan.features?.map((f) => (/See Elite$/.test(f) ? `Add up to ${maxExtraUsers} Extra Users` : f)),
