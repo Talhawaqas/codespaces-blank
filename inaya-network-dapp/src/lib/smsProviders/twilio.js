@@ -34,7 +34,7 @@ export async function sendSms(phoneNumber, message) {
   }
 
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`, {
-    method: "POST",
+    method: "POST", signal: AbortSignal.timeout(20000),
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
       Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`,

@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { withJobRun } from "../../../../lib/jobs/run.js";
+import { runSteps } from "../../../../lib/jobs/steps.js";
 import { processDueReminders } from "../../../../lib/engagement/reminders.js";
 import { syncDueImports } from "../../../../lib/engagement/feeds.js";
 import { processCampaigns } from "../../../../lib/engagement/sender.js";
@@ -22,13 +23,10 @@ export async function GET(request) {
   if (!isAuthorizedCron(request.headers.get("authorization"))) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   try {
     const r = await withJobRun({
-      name: "engagement", retries: 0,
+      // The platform stops this function after 60 seconds, so a run that is silent for 2 minutes is dead: the next pass takes over.
+      name: "engagement", retries: 0, staleSeconds: 120,
       fn: async () => {
-        const out = {};
-        for (const [k, f] of [["reminders", () => processDueReminders()], ["campaigns", () => processCampaigns()], ["sequences", () => processDueEnrollments()], ["calendarSync", () => import("../../../../lib/engagement/calendarSync.js").then((m) => m.syncDueCalendars())], ["calendarImports", () => syncDueImports()], ["reservationReminders", () => processReservationReminders()], ["overdueChecklists", () => processOverdueChecklists()], ["activationRequestFiling", () => fileActivationRequests()]]) {
-          try { out[k] = await f(); } catch (e) { console.error(`cron/engagement ${k} failed:`, e?.message); out[k] = { error: String(e?.message || e).slice(0, 200) }; }
-        }
-        return out;
+        return runSteps([["reminders", () => processDueReminders()], ["campaigns", () => processCampaigns()], ["sequences", () => processDueEnrollments()], ["calendarSync", () => import("../../../../lib/engagement/calendarSync.js").then((m) => m.syncDueCalendars())], ["calendarImports", () => syncDueImports()], ["reservationReminders", () => processReservationReminders()], ["overdueChecklists", () => processOverdueChecklists()], ["activationRequestFiling", () => fileActivationRequests()]], { label: "cron/engagement" });
       },
     });
     return NextResponse.json({ success: r.status !== "failed", ...r });

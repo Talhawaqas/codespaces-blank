@@ -45,7 +45,7 @@ export async function sendEmail({ to, subject, html, text, headers, replyTo, att
 
   try {
     const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
+      method: "POST", signal: AbortSignal.timeout(20000),
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json", ...(idempotencyKey ? { "Idempotency-Key": String(idempotencyKey).slice(0, 256) } : {}) },
       body: JSON.stringify({ from: FROM_EMAIL, to, subject, html, text, ...(headers ? { headers } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(attachments?.length ? { attachments: attachments.map((a) => ({ filename: a.filename, content: a.content, ...(a.contentType ? { content_type: a.contentType } : {}) })) } : {}) }),
     });
