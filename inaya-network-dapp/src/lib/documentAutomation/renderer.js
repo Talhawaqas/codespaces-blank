@@ -20,6 +20,7 @@
 //     because Intl output can differ across ICU versions.
 
 import PDFDocument from "pdfkit";
+import QRCode from "qrcode";
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -28,7 +29,7 @@ import { getPath, evalCondition, INTERP_RE } from "./templateSchema.js";
 import { label as i18nLabel, formatMoney, formatNumber, formatPercent, formatDate, isRtlLocale, icuInfo } from "./i18n.js";
 
 export const RENDERER_NAME = "inaya-document-renderer";
-export const RENDERER_VERSION = "1.0.1";
+export const RENDERER_VERSION = "1.1.0"; // 1.1.0: QR code with the check address in the footer
 export const MAX_PAGES = 200;
 export const MAX_RENDER_MS = 20000;
 
@@ -292,6 +293,15 @@ function cellValue(row, col, view, locale) {
  * @param {Object} [p.overrides] { pageSize, margins, orientation, accentColor }
  * @returns {Promise<{buffer: Buffer, pages: number, renderer: Object}>}
  */
+/** The same check address as the printed line, as a QR code of black squares. `null` when the footer doesn't show the address. */
+const QR_PT = 52;
+export function footerQr(footer, url) { if (!url || footer?.showVerify !== true || footer?.showQr === false) return null; const m = QRCode.create(url, { errorCorrectionLevel: "M" }).modules; return { n: m.size, on: (r, c) => !!m.data[r * m.size + c] }; }
+function drawQr(doc, qr, x, y) {
+  const u = QR_PT / qr.n; doc.save(); doc.rect(x - 4, y - 4, QR_PT + 8, QR_PT + 8).fill("#ffffff");
+  for (let r = 0; r < qr.n; r++) for (let c = 0; c < qr.n; c++) if (qr.on(r, c)) { let k = c; while (k + 1 < qr.n && qr.on(r, k + 1)) k++; doc.rect(x + c * u, y + r * u, (k - c + 1) * u + 0.02, u + 0.02); c = k; }
+  doc.fill("#000000"); doc.restore();
+}
+
 export function renderDocumentPdf({ spec, view: inputView, locale = "en-US", assets = {}, overrides = {} }) {
   return new Promise((resolve, reject) => {
     const view = { ...inputView, __currencyDisplay: spec.currency?.display };
@@ -333,7 +343,9 @@ export function renderDocumentPdf({ spec, view: inputView, locale = "en-US", ass
       const L = (key) => i18nLabel(locale, key) || key;
       const x0 = m.left;
       const W = doc.page.width - m.left - m.right;
-      const footerReserve = 40;
+      const qr = footerQr(spec.footer, view.verify?.url);
+      // The QR code hangs into the bottom margin. A small margin gets more room, so it never touches the edge of the paper.
+      const footerReserve = 40 + (qr ? Math.max(0, QR_PT + 14 - 26 - m.bottom) : 0);
       const bottomLimit = () => doc.page.height - m.bottom - footerReserve;
       let y = m.top;
       const size = (n) => n * scale;
@@ -570,17 +582,20 @@ export function renderDocumentPdf({ spec, view: inputView, locale = "en-US", ass
         doc.switchToPage(i);
         const savedBottom = doc.page.margins.bottom;
         doc.page.margins.bottom = 0;
-        const fy = doc.page.height - m.bottom - 26;
+        const fy = doc.page.height - m.bottom - (footerReserve - 14);
+        const side = qr ? QR_PT + 12 : 0; const fx = rtl ? x0 + side : x0; const fw = W - side;
         doc.moveTo(x0, fy - 4).lineTo(x0 + W, fy - 4).strokeColor(line).lineWidth(0.5).stroke();
         const parts = [];
         if (footer.text) { const t = interpolate(footer.text, view, locale); if (t.trim()) parts.push(t.replace(/\n/g, " ")); }
         if (footer.showDocumentId && view.verify?.documentId) parts.push(`${L("documentId")}: ${view.verify.documentId}`);
-        if (parts.length) p.drawLine(parts.join("   |   "), x0, fy, W, { size: size(7), color: muted, align: "start" });
+        if (parts.length) p.drawLine(parts.join("   |   "), fx, fy, fw, { size: size(7), color: muted, align: "start" });
         const parts2 = [];
         if (footer.showHash && view.verify?.hash) parts2.push(`${L("documentHash")}: ${String(view.verify.hash).slice(0, 32)}...`);
         if (footer.showVerify && view.verify?.url) parts2.push(`${L("verifyAt")}: ${view.verify.url}`);
-        if (parts2.length) p.drawLine(parts2.join("   |   "), x0, fy + 9, W - 90, { size: size(6.5), color: muted, align: "start" });
-        if (footer.pageNumbers !== false) p.drawLine(`${L("page")} ${i - range.start + 1} ${L("of")} ${range.count}`, x0, fy + 9, W, { size: size(7.5), color: muted, align: "end" });
+        if (qr) parts2.forEach((t, k) => p.drawLine(t, fx, fy + 9 + k * 9, fw, { size: size(6.5), color: muted, align: "start" }));
+        else if (parts2.length) p.drawLine(parts2.join("   |   "), x0, fy + 9, W - 90, { size: size(6.5), color: muted, align: "start" });
+        if (footer.pageNumbers !== false) p.drawLine(`${L("page")} ${i - range.start + 1} ${L("of")} ${range.count}`, fx, fy + 9, fw, { size: size(7.5), color: muted, align: "end" });
+        if (qr) drawQr(doc, qr, rtl ? x0 : x0 + W - QR_PT, fy + 2);
         doc.page.margins.bottom = savedBottom;
       }
       doc.end();

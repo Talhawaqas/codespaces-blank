@@ -50,6 +50,7 @@ function Verify() {
           <input className="mt-1 w-full rounded-md border border-white/15 bg-black/30 px-2.5 py-1.5 font-mono text-xs" value={hash} onChange={(e) => setHash(e.target.value)} />
         </label>
         <button disabled={busy || (!id.trim() && !hash.trim())} onClick={() => run(null)} className="rounded-md border border-cyan-400/50 bg-cyan-400/10 px-4 py-1.5 text-xs font-semibold text-cyan-300 disabled:opacity-40">Look up</button>
+        {/^[a-f0-9]{24}$/i.test(id.trim()) && <p className="text-center text-xs"><a className="underline text-cyan-300" href={`/business?view=documentAutomation&doc=${id.trim()}`}>Do you work at this company? Open the document in Inaya</a></p>}
         {error && <div role="alert" className="rounded-md border border-red-400/30 bg-red-400/10 px-3 py-2 text-xs text-red-300">{error}</div>}
         {result && (
           <div className="rounded-md border border-white/10 p-4 text-sm" role="status">

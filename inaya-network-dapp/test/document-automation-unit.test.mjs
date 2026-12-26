@@ -473,3 +473,16 @@ test("template metadata: currency configuration and numbering configuration are 
 test("renderer: brackets of a right-to-left word face the word", () => {
   assert.equal(turnSigns("("), ")"); assert.equal(turnSigns(")."), ".("); assert.equal(turnSigns("+"), "+"); assert.equal(turnSigns("(12"), "(12");
 });
+
+test("renderer: the QR code on paper holds the check address, and leaves when the address is off", async () => {
+  const { footerQr } = await import("../src/lib/documentAutomation/renderer.js"); const { documentIdFrom } = await import("../src/lib/documentAutomation/paperCode.js");
+  const { BitMatrix } = await import("@zxing/library"); const QRCodeDecoder = (await import("@zxing/library/cjs/core/qrcode/decoder/Decoder.js")).default.default; const id = "6a77f7e863e4b60eafb658b3"; const url = `https://www.inayanetwork.com/verify-document?id=${id}`;
+  const read = (qr) => { const m = new BitMatrix(qr.n); for (let r = 0; r < qr.n; r++) for (let c = 0; c < qr.n; c++) if (qr.on(r, c)) m.set(c, r); return new QRCodeDecoder().decodeBitMatrix(m).getText(); };
+  assert.equal(documentIdFrom(read(footerQr({ showVerify: true }, url))), id);
+  assert.equal(footerQr({ showVerify: true, showQr: false }, url), null); assert.equal(footerQr({ showVerify: true }, null), null, "a preview has no address, so no code"); assert.equal(footerQr({}, url), null);
+  const spec = SYSTEM_TEMPLATES["system:standard-invoice"].spec; const v = viewFor({ n: 2 }); v.verify = { ...v.verify, url, documentId: id };
+  for (const margins of [undefined, { bottom: 10 }]) for (const locale of ["en-US", "ar-AE"]) { const r = await renderDocumentPdf({ spec, view: v, locale, overrides: margins ? { margins } : {} }); assert.equal(pageCount(r.buffer), r.pages); }
+  const off = await renderDocumentPdf({ spec: { ...spec, footer: { ...spec.footer, showQr: false } }, view: v, locale: "en-US" }); const on = await renderDocumentPdf({ spec, view: v, locale: "en-US" }); assert.ok(on.buffer.length > off.buffer.length);
+  for (const bad of ["", null, "hello", "https://evil.example/?id=" + id, `javascript:alert(1)//verify-document?id=${id}`, url + "x", "9".repeat(900)]) assert.equal(documentIdFrom(bad), null, String(bad).slice(0, 40));
+  assert.equal(documentIdFrom(` ${id.toUpperCase()} `), id);
+});
