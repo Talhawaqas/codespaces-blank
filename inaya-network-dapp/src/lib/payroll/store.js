@@ -137,7 +137,7 @@ async function waitingSlips(orgId, slips) {
 async function tellBankChange(orgId, e, actorEmail, id, from, to) {
   const name = (await org(orgId))?.name || "your company"; const what = to ? `now ends in ${to}` : "was removed"; const was = from ? ` It ended in ${from} before.` : "";
   await securityNotice({ orgId, to: [empEmail(e)].filter((x) => x && x !== String(actorEmail).toLowerCase()), type: "bank_details_changed", key: id, title: "Your salary account was changed", view: "payroll", lines: [`The bank account for your salary at ${name} ${what}.${was}`, `${actorEmail} made the change. If you asked for it, you don't have to do anything.`, "If you did not ask for it, tell your manager today. No salary goes to the new account until a second person has checked it."] });
-  await securityNotice({ orgId, to: await managersOf(orgId, { not: [actorEmail, empEmail(e)], finance: true }), type: "bank_details_check", key: id, title: `Check the new bank account of ${e.fullName}`, view: "payroll", lines: [`${actorEmail} changed the salary account of ${e.fullName}. It ${what}.${was}`, `Ask ${e.fullName} in person or by phone, not by email. Then open Payroll > Employees and say if it is right.`, "Until then, payroll leaves this one payment out of the bank file."] });
+  await securityNotice({ orgId, to: await managersOf(orgId, { not: [actorEmail, empEmail(e)], finance: true }), type: "bank_details_check", key: id, title: `Check the new bank account of ${e.fullName}`, view: "payroll", lines: [`${actorEmail} changed the salary account of ${e.fullName}. It ${what}.${was}`, `Ask ${e.fullName} in person or by phone, not by email. Then open Payroll > Employees' pay and say if it is right.`, "Until then, payroll leaves this one payment out of the bank file."] });
 }
 /** A second person says the new account is right, or puts the old one back. */
 export async function decideBankChange({ orgId, membership, actorEmail, employeeId, ok }) {
@@ -344,7 +344,7 @@ async function markPaid({ orgId, membership, actorEmail, run, settings }) {
   if (run.status !== "APPROVED") return fail("Approve the payroll before marking it paid.", 409);
   const c = await ccol(); const claim = await c.updateOne({ _id: run._id, status: "APPROVED" }, { $set: { status: "PAYING" } }); if (!claim.modifiedCount) return fail("This payroll is already being paid.", 409);
   const slips = await c.find({ orgId: oid(orgId), kind: K.slip, runId: run._id }).toArray(); const t = unseal(run.totals);
-  const waiting = await waitingSlips(orgId, slips); if (waiting.size) { await c.updateOne({ _id: run._id, status: "PAYING" }, { $set: { status: "APPROVED" } }); return fail(`First check the new bank account of ${slips.filter((s) => waiting.has(sid(s._id))).map((s) => unseal(s.data).employeeName).join(", ")} under Employees.`, 409, "BANK_CHECK"); }
+  const waiting = await waitingSlips(orgId, slips); if (waiting.size) { await c.updateOne({ _id: run._id, status: "PAYING" }, { $set: { status: "APPROVED" } }); return fail(`First check the new bank account of ${slips.filter((s) => waiting.has(sid(s._id))).map((s) => unseal(s.data).employeeName).join(", ")} under Employees' pay.`, 409, "BANK_CHECK"); }
   let loanTotal = 0;
   for (const s of slips) { const d = unseal(s.data); for (const l of d.loanLines || []) { const loan = await c.findOne({ _id: oid(l.loanId), orgId: oid(orgId), kind: K.loan }); if (!loan) continue; const rem = Math.max(0, Math.round((unseal(loan.remaining) - l.amount) * 100) / 100); loanTotal += l.amount; await c.updateOne({ _id: loan._id }, { $set: { remaining: seal(rem), status: rem <= 0 ? "REPAID" : "ACTIVE" } }); } }
   const liab = Math.round((t.deductions - loanTotal + t.employerCost) * 100) / 100;
@@ -363,7 +363,7 @@ export async function bankFile({ orgId, membership, actorEmail = null, runId, fo
   const r = await runOf(orgId, runId); if (!r) return fail("Payroll run not found.", 404); if (!["APPROVED", "PAID"].includes(r.status)) return fail("Approve the payroll first.", 409);
   const c = await ccol(); const all = await c.find({ orgId: oid(orgId), kind: K.slip, runId: r._id }).toArray(); const settings = await getSettings(orgId);
   const waiting = r.status === "PAID" ? new Set() : await waitingSlips(orgId, all); const slips = all.filter((s) => !waiting.has(sid(s._id)) && (part !== "left-out" || s.leftOutAt));
-  if (!slips.length) return fail(waiting.size ? "Check the changed bank accounts under Employees first." : "There is no payment for this file.", 409, waiting.size ? "BANK_CHECK" : undefined);
+  if (!slips.length) return fail(waiting.size ? "Check the changed bank accounts under Employees' pay first." : "There is no payment for this file.", 409, waiting.size ? "BANK_CHECK" : undefined);
   if (waiting.size) { const ids = all.filter((s) => waiting.has(sid(s._id))).map((s) => s._id); await c.updateMany({ _id: { $in: ids }, orgId: oid(orgId) }, { $set: { leftOutAt: nowIso() } }); await audit(orgId, actorEmail || membership.email, "BANK_FILE_LEFT_OUT", r._id, { period: r.period, payments: ids.length }); }
   const rows = slips.map((s) => ({ d: unseal(s.data), b: unseal(s.bank) || {} }));
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
