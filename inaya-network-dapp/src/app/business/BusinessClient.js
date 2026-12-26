@@ -91,6 +91,7 @@ import OsHomeView from "../../components/business/OsHomeView";
 import SimpleHomeView from "../../components/business/SimpleHomeView";
 import MfaVerifyScreen from "../../components/business/MfaVerifyScreen";
 const MicrosoftSignIn = dynamic(() => import("../../components/business/MicrosoftSignIn"), { ssr: false, loading: () => null });
+const SignIns = dynamic(() => import("../../components/business/SignIns"), { ssr: false, loading: () => null });
 const CompanyMfa = dynamic(() => import("../../components/business/CompanyMfa"), { ssr: false, loading: () => null });
 const MfaDutyScreen = dynamic(() => import("../../components/business/CompanyMfa").then((m) => m.MfaDutyScreen), { ssr: false, loading: () => null });
 const MfaDutyBanner = dynamic(() => import("../../components/business/CompanyMfa").then((m) => m.MfaDutyBanner), { ssr: false, loading: () => null });
@@ -1845,7 +1846,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "insights" && <InsightsView orgId={orgId} canManage={canManage} onNavigate={navigate} />}
       {activeView === "brief" && <BriefView orgId={orgId} />}
       {activeView === "whatChanged" && <ActivityCenterView baseUrl={`/api/orgs/activity-center?orgId=${orgId}`} />}
-      {activeView === "security" && <div className="space-y-8"><PasskeySettings /><MfaSettings onChange={onSessionChanged} />{canManage && <CompanyMfa orgId={orgId} />}</div>}
+      {activeView === "security" && <div className="space-y-8"><PasskeySettings /><MfaSettings onChange={onSessionChanged} /><SignIns orgId={orgId} />{canManage && <CompanyMfa orgId={orgId} />}</div>}
       {activeView === "browse" && (
         <OrgWorkspace
           key={`${browseTarget?.deptId || ""}:${browseTarget?.projectId || ""}`}

@@ -634,7 +634,7 @@ export async function ensureOrgIndexes() {
 
 async function createAllOrgIndexes() {
   const {
-    orgMembers, departments, projects, magicLinks, sessions, orgDocuments, documentActivity,
+    db, orgMembers, departments, projects, magicLinks, sessions, orgDocuments, documentActivity,
     projectMembers, documentPermissions, documentShares, tasks, orgActivity,
     crmContacts, crmDeals, suppliers, purchaseRequests, purchaseOrders,
     warehouses, products, stockLevels, stockMovements, stockLots, salesOrders, boms, productionOrders,
@@ -696,6 +696,9 @@ async function createAllOrgIndexes() {
     magicLinks.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     sessions.createIndex({ tokenHash: 1 }, { unique: true }),
     sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    sessions.createIndex({ email: 1, createdAt: -1 }),
+    db.collection("sign_in_devices").createIndex({ email: 1 }),
+    db.collection("sign_in_devices").createIndex({ lastAt: 1 }, { expireAfterSeconds: 400 * 86400 }),
     orgDocuments.createIndex({ orgId: 1, departmentId: 1, projectId: 1 }),
     orgDocuments.createIndex({ fileHash: 1 }, { unique: true }),
     documentActivity.createIndex({ documentId: 1, timestamp: 1 }),
@@ -1184,16 +1187,17 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
  *  caller — a consumed magic-link token, or a verified Google ID token. Returns
  *  { email, sessionToken }. Does NOT set a cookie — callers decide how to hand it back.
  *  `via` "passkey", or "sso" with the company whose sign-in it was, is kept for companies that require a second step (companyMfa.js). */
-export async function createSession(email, { via = null, ssoOrgId = null } = {}) {
-  const { sessions } = await getOrgCollections();
+export async function createSession(email, { via = null, ssoOrgId = null, quiet = false } = {}) {
+  const { sessions } = await getOrgCollections(); const { whereFrom, recordSignIn } = await import("./signIns.js"); const from = await whereFrom();
   const sessionToken = generateToken();
   await sessions.insertOne({
     tokenHash: hashToken(sessionToken),
     email,
     expiresAt: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
     createdAt: new Date().toISOString(),
-    ...(via && { via }), ...(ssoOrgId && { ssoOrgId: String(ssoOrgId) }),
+    ...(via && { via }), ...(ssoOrgId && { ssoOrgId: String(ssoOrgId) }), ...(from.device && { device: from.device }), ...(from.country && { country: from.country }),
   });
+  const { finishLater } = await import("./finishLater.js"); finishLater(recordSignIn({ email, ...from, via, quiet }));
   return { email, sessionToken };
 }
 

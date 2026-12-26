@@ -12,6 +12,7 @@ import { entitledFromOrg } from "../../../../lib/ops/core.js";
 import { entitledFromOrg as connectEntitledFromOrg } from "../../../../lib/connect/core.js";
 import { resolveFeature } from "../../../../lib/featureFlags.js";
 import { mfaDuty } from "../../../../lib/companyMfa.js";
+import { tooOld } from "../../../../lib/signIns.js";
 import { getOrgCollections, getSession, getRawSessionToken } from "../../../../lib/orgs.js";
 
 export async function GET(req) {
@@ -24,6 +25,8 @@ export async function GET(req) {
   const { orgMembers, orgs } = await getOrgCollections();
   const memberships = await orgMembers.find({ email: session.email, status: "active" }).toArray();
   const orgDocs = await orgs.find({ _id: { $in: memberships.map((m) => m.orgId) } }).toArray();
+  // A company may ask its people to sign in again sooner than after 30 days (lib/signIns.js).
+  if (await tooOld(session, Math.min(30, ...orgDocs.map((o) => o.sessionDays || 30)))) return NextResponse.json({ authenticated: false }, { status: 401 });
   const orgById = new Map(orgDocs.map((o) => [o._id.toString(), o]));
 
   const duties = new Map(await Promise.all(orgDocs.filter((o) => o.mfaPolicy?.required).map(async (o) => [String(o._id), await mfaDuty({ org: o, session })])));

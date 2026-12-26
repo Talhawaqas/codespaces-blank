@@ -51,6 +51,6 @@ export async function exchangeHandoff({ code, verifier }) {
   const row = await (await col()).findOneAndUpdate({ tokenHash: hashToken(code), purpose: "app-handoff", usedAt: null }, { $set: { usedAt: new Date().toISOString() } });
   if (!row || new Date(row.expiresAt).getTime() < Date.now()) fail(400, "This sign-in expired or was already used. Please sign in again.");
   if (challengeFor(verifier) !== row.challenge) fail(400, "This sign-in code belongs to a different request.");
-  const { sessionToken } = await createSession(row.email, { via: row.via, ssoOrgId: row.ssoOrgId });
+  const { sessionToken } = await createSession(row.email, { via: row.via, ssoOrgId: row.ssoOrgId, quiet: true });
   return { email: row.email, sessionToken };
 }

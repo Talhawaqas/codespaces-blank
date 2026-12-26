@@ -25,10 +25,10 @@ const policyOf = (org) => (org?.mfaPolicy?.required ? org.mfaPolicy : null);
 const policies = new Map(); // orgId -> { policy, until }: one small read per company every half minute, not on every request
 const enrolled = new Map(); // email -> until: only a "yes" is remembered, so setting it up helps at once
 export const clearCompanyMfaCache = () => { policies.clear(); enrolled.clear(); };
-async function policyFor(orgId) {
-  const key = String(orgId); const hit = policies.get(key); if (hit && hit.until > Date.now()) return hit.policy;
-  const { orgs } = await getOrgCollections(); const policy = policyOf(await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { mfaPolicy: 1 } }));
-  if (policies.size > 5000) policies.clear(); policies.set(key, { policy, until: Date.now() + TTL }); return policy;
+async function rulesFor(orgId) {
+  const key = String(orgId); const hit = policies.get(key); if (hit && hit.until > Date.now()) return hit;
+  const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { mfaPolicy: 1, sessionDays: 1 } });
+  const rules = { policy: policyOf(org), sessionDays: org?.sessionDays || null, until: Date.now() + TTL }; if (policies.size > 5000) policies.clear(); policies.set(key, rules); return rules;
 }
 async function hasSecondStep(email) {
   if ((enrolled.get(email) || 0) > Date.now()) return true;
@@ -45,7 +45,9 @@ export async function mfaDuty({ org, session }) {
 
 /** Called by requireMembership for every request: null, or the refusal. */
 export async function companyMfaGate({ orgId, session }) {
-  const p = await policyFor(orgId); if (!p || new Date(p.from).getTime() > Date.now()) return null;
+  const { policy: p, sessionDays } = await rulesFor(orgId);
+  if (sessionDays) { const { tooOld } = await import("./signIns.js"); if (await tooOld(session, sessionDays)) return { error: `Please sign in again. Your company asks for this every ${sessionDays === 1 ? "day" : `${sessionDays} days`}.`, status: 401, code: "SIGN_IN_AGAIN" }; }
+  if (!p || new Date(p.from).getTime() > Date.now()) return null;
   if (signedInStrongly(session, orgId) || (await hasSecondStep(normalizeEmail(session.email)))) return null;
   return { error: "Your company asks everyone to use an authenticator app. Set it up under Security, then try again.", status: 403, code: "MFA_SETUP_REQUIRED" };
 }
