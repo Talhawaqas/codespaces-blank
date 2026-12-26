@@ -12,6 +12,7 @@ import { TellErx } from "./InayaCodeErx";
 import ConfirmButton from "./ConfirmButton";
 import InayaCodeProject from "./InayaCodeProject";
 import InayaCodeStorage from "./InayaCodeStorage";
+import InayaCodeAi from "./InayaCodeAi";
 import InayaCodeLevel, { mayStart, Space } from "./InayaCodeLevel";
 import { btn, danger, field, ghost, muted, panel, sizeText } from "./inayaCodeStyles";
 import { refreshMachines } from "../../lib/code/private/pipeline.js";
@@ -177,9 +178,10 @@ function Home({ status, call, act, load, orgId, keys, sign, projects, onOpen, te
       <Computer {...kit} projects={projects} />
       {status.canManage && <People {...kit} team={team} />}
       <InayaCodeLevel {...kit} />
+      <InayaCodeAi {...kit} projects={projects} />
       {status.prices && <InayaCodeStorage status={status} call={call} run={run} busy={busy} load={load} />}
       <Keys {...kit} />
-      <section className={panel}><h2 className="font-semibold">Who can see what</h2><Facts /><p className={muted}>{team ? "Your encrypted files are stored on IPFS, where anyone with a file's address could fetch the scrambled copy but not open it. Each project also has its own key part, which we keep apart from the files and destroy when you delete the project. Our own database backups are kept for 14 days." : "No AI reads your code. AI help in Inaya Business OS has no access to it."}</p></section>
+      <section className={panel}><h2 className="font-semibold">Who can see what</h2><Facts /><p className={muted}>{team ? "Your encrypted files are stored on IPFS, where anyone with a file's address could fetch the scrambled copy but not open it. Each project also has its own key part, which we keep apart from the files and destroy when you delete the project. Our own database backups are kept for 14 days." : "The AI help in Inaya Business OS has no access to your code."}</p><p className={muted}>{status.ai?.on ? "AI help is on. When someone presses Send in the app, the files they picked go to that AI in readable form: with Inaya's AI through our server to Google, without us keeping them, and with your own AI account straight from the computer. Everything else stays encrypted." : "No AI reads your code. Your owner decides if AI help is ever switched on."}</p></section>
     </>
   );
 }

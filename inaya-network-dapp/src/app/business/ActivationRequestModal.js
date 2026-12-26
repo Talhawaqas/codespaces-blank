@@ -28,7 +28,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
     : `${formatMoney(plan.currency || "USD", plan.priceMonthly)} / month`;
 
   // Add-ons sold on this package (src/lib/addOns.js: Professional, and Power BI on Business): catalogue in the company's currency, pre-filled with what it already has.
-  const base = plan.base || plan.id; const sellsAddOns = ["professional", "business"].includes(base); // Business ERP sells the add-ons of Business
+  const base = plan.base || plan.id; const sellsAddOns = ["professional", "business", "enterprise"].includes(base); // Business ERP sells the add-ons of Business
   const [catalogue, setCatalogue] = useState(null); const [businessMonthly, setBusinessMonthly] = useState(null); const [addOns, setAddOns] = useState({});
   useEffect(() => {
     if (!sellsAddOns) return;

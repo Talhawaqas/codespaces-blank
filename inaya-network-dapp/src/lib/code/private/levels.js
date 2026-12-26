@@ -13,6 +13,12 @@
 
 const has = (org, key) => org?.plan === "business" && org.addOns?.[key] === true; // sold for Business only, see lib/addOns.js
 export const DEVELOPERS = 10; // people with the company key that each add-on covers; more are bought one by one
+export const AI_PACK = { id: "ai", name: "Inaya Code AI", USD: 29 }; // per company or space, for everyone in it (founder decision 26 Dec 2026)
+/** Inaya Code AI is sold on its own, on every package that has Inaya Code: also on Enterprise, and on a free dApp space. */
+export function aiPaid(org, now = new Date()) {
+  if (isSpace(org)) { const p = org.code?.aiPack; return !!p && +new Date(p.paidUntil) + GRACE_DAYS * 86400_000 > +now; }
+  return ["business", "enterprise"].includes(org?.plan) && org.addOns?.codeAi === true;
+}
 export const PACKS = [{ id: "team", name: "Inaya Code Team", USD: 79, dev: 8 }, { id: "devops", name: "Inaya Code DevOps", USD: 199, dev: 20 }]; // the same dollars as lib/addOns.js (a test compares them)
 export const GRACE_DAYS = 7; export const MAX_EXTRA = 15;
 export const isSpace = (org) => org?.kind === "codeSpace";

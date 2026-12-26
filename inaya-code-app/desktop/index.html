@@ -59,6 +59,46 @@
     </div>
   </section>
 
+  <section id="ai" class="card" hidden>
+    <div class="row"><h2>Ask AI about <span id="aiName"></span></h2><button id="aiClose" class="secondary">Close</button></div>
+    <p id="aiWhy" class="warn" hidden></p>
+    <div id="aiMain" hidden>
+      <div id="aiWaiting"></div>
+      <div id="aiAsk">
+        <p class="muted small">The AI sees only what you pick here. You will see the exact text before anything is sent.</p>
+        <label class="block"><span>Your question</span><textarea id="aiQuestion" rows="3" maxlength="4000" placeholder="For example: why does this total come out wrong?"></textarea></label>
+        <label class="check"><input id="aiChanges" type="checkbox" /> Include my changes that aren't sent yet</label>
+        <div class="row"><b>Files to send (<span id="aiCount">0</span>)</b><input id="aiFilter" class="filter" placeholder="Find a file" aria-label="Find a file" /></div>
+        <div id="aiFiles" class="files" role="group" aria-label="Files to send"></div>
+        <label class="block"><span>Which AI</span><select id="aiWay"></select></label>
+        <div class="buttons"><button id="aiPreview">Show me what will be sent</button><button id="aiShare" class="secondary">Let my own AI tools read these files</button></div>
+        <p id="aiShared" class="note small" hidden></p>
+      </div>
+      <div id="aiLook" hidden>
+        <b>This is what will be sent</b><p id="aiLookText" class="small muted"></p>
+        <pre id="aiText" tabindex="0" aria-label="The text that will be sent"></pre>
+        <div class="buttons"><button id="aiSend">Send it</button><button id="aiBack" class="secondary">Change something</button></div>
+      </div>
+      <div id="aiAnswer" hidden>
+        <p id="aiFrom" class="small muted"></p><div id="aiWords" class="preline"></div>
+        <div id="aiParts"></div>
+        <div class="buttons"><button id="aiApply" hidden>Apply the ticked changes</button><button id="aiUndo" class="secondary" hidden>Undo</button><button id="aiAgain" class="secondary">Ask something else</button></div>
+        <p class="muted small">An AI makes mistakes. Read and test every change before you send it to your team.</p>
+      </div>
+      <details id="aiOwn"><summary>Use my own AI account</summary>
+        <p class="muted small">Your key stays on this computer. The app talks to that AI directly, and Inaya sees nothing of it. The AI company bills you.</p>
+        <p id="aiMine" class="small"></p>
+        <div class="grid"><label><span>Which AI</span><select id="aiKind"></select></label><label id="aiUrlBox" hidden><span>Address</span><input id="aiUrl" autocomplete="off" spellcheck="false" placeholder="http://localhost:11434" /></label><label><span>Key</span><input id="aiKey" type="password" autocomplete="off" /></label><label id="aiModelBox" hidden><span>Model</span><select id="aiModel"></select></label></div>
+        <div class="buttons"><button id="aiModels" class="secondary">Check the key</button><button id="aiSave" hidden>Use this one</button><button id="aiForget" class="secondary" hidden>Remove my key</button></div>
+      </details>
+      <details id="aiTools"><summary>Connect my own AI tools (Claude Desktop, Claude Code, Cursor and others)</summary>
+        <p class="small">Copy this into your tool's list of MCP servers, once. After that, tick files above and press "Let my own AI tools read these files". The tool sees only those files, and can only leave suggestions here for you to read.</p>
+        <pre id="aiSetup" tabindex="0" aria-label="Settings for your AI tool"></pre><button id="aiCopy" class="secondary">Copy</button>
+      </details>
+      <details id="aiLogBox"><summary>What was sent from this computer</summary><div id="aiLogList" class="small"></div></details>
+    </div>
+  </section>
+
   <p id="update" class="card" hidden><span id="updateText"></span> <button id="getUpdate" class="secondary">Get it</button></p>
 
   <section id="more" class="card" hidden>

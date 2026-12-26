@@ -75,7 +75,7 @@ export async function listSpaces(who, c) { c ||= await cols(); const l = await o
 export async function createSpace(who, name, c) {
   c ||= await cols(); const clean = String(name || "").replace(/[^\p{L}\p{N} ._&'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 60) || no(400, "Give it a name.");
   if (await c.meta.countDocuments({ kind: "codeSpace", owner: who })) no(409, "You already have your own space.", "HAS_SPACE");
-  if ((await c.meta.countDocuments({ kind: "codeSpace", "code.plan": { $exists: false }, "code.pack": { $exists: false } })) >= MAX_FREE_SPACES()) no(503, "All free places are taken right now. Write to contact@inayanetwork.com and we'll tell you when there is room.", "FREE_FULL");
+  if ((await c.meta.countDocuments({ kind: "codeSpace", "code.plan": { $exists: false }, "code.pack": { $exists: false }, "code.aiPack": { $exists: false } })) >= MAX_FREE_SPACES()) no(503, "All free places are taken right now. Write to contact@inayanetwork.com and we'll tell you when there is room.", "FREE_FULL");
   // The _id comes from the owner, so two clicks at the same moment can't make two spaces.
   const _id = c.toObjectId(createHash("sha256").update(`code-space|${who}`).digest("hex").slice(0, 24)); const at = new Date().toISOString();
   try { await c.meta.insertOne({ _id, kind: "codeSpace", name: clean, owner: who, createdAt: at, members: [{ _id: c.toObjectId(randomBytes(12).toString("hex")), who, role: "owner", status: "active", addedAt: at }] }); } catch (e) { if (e.code === 11000) no(409, "You already have your own space.", "HAS_SPACE"); throw e; }

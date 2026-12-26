@@ -36,7 +36,27 @@ There are two ways to use it:
 - **We can't see:** your code, file names, project names, branches, change notes and big files.
 - **We can see:** your company and user names, how many projects you have, the storage used, and when changes are saved, by whom and how big they are.
 
-No AI reads your code. The AI help in Inaya has no access to it.
+No AI reads your code unless you decide so. The AI help in Inaya Business OS has no access to it, and Inaya Code AI is off until the owner switches it on.
+
+## Inaya Code AI
+
+Inaya Code AI answers questions about your code and suggests changes. It costs $29 a month for the whole company (€29, £25 or PKR 3,500), with 1,000 questions a month. Add it in **Billing > Add-ons**, or on the first page of your space on Inaya Network. The owner then switches it on under **Inaya Code AI**.
+
+How a question works, in the Inaya Code app:
+
+1. Press **Ask AI** on a project, write your question and tick the files the AI may see. Nothing else is sent.
+2. The app shows you the exact text before it leaves your computer. Passwords and keys it recognises are hidden. Files such as `.env`, key files and certificates are never sent. A password that looks like normal text can't be recognised, so read the text first.
+3. The AI suggests changes. Nothing in your files changes until you tick a change and press **Apply**. You can undo it. When you press **Save and send**, the work is saved under your own name.
+
+An AI makes mistakes. Read and test every change.
+
+**Where the text goes.** With Inaya's AI, the text you picked goes through our server to Google, and the answer comes back the same way. We don't keep the question or the answer, only how many questions were asked and by whom. With your own AI account (Google Gemini, Claude, ChatGPT, or another service that works the same way) the app talks to that service directly and Inaya sees nothing of it. Your key stays on your computer, and that company bills you. You can also use an AI that runs on your own computer. Then nothing leaves it.
+
+**Your own AI tools.** Claude Desktop, Claude Code, Cursor and other tools that can start a local MCP server can work with your projects. In the app, tick the files, press **Let my own AI tools read these files**, and copy the settings into your tool once. The tool sees only those files, for 8 hours. It can only leave suggestions, which wait in the app until you apply them.
+
+**What the owner decides.** AI on or off, whether people may use their own AI accounts and tools, and which projects stay away from AI. To keep single files away, put a file called `.inaya-ai-ignore` in the project and list them there, written like a `.gitignore`.
+
+In a terminal, `inaya-code ai` shows the same functions.
 
 ## Your backup files matter
 
