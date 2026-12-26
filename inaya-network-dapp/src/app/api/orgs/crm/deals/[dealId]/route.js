@@ -1,6 +1,6 @@
 // app/api/orgs/crm/deals/[dealId]/route.js
 //
-// GET single deal; PATCH field edits (title/value only — stage changes
+// GET single deal; PATCH field edits (title, value and the sales fields: expected close date, chance, owner, area, campaign — stage changes
 // go through transition/route.js); DELETE soft-deletes. Same collaborative,
 // department-access-only permission model as contacts — no creator/
 // assignee restriction, a deal is a shared team record.
@@ -8,16 +8,9 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, toObjectId } from "../../../../../../lib/orgs.js";
 import { canAccessRecord } from "../../../../../../lib/record-grants.js";
+import { dealView as serializeDeal, readDealFields } from "../../../../../../lib/crm/forecast.js";
 import { badInput } from "../../../../../../lib/badInput.js";
 
-function serializeDeal(d) {
-  return {
-    id: d._id.toString(), orgId: d.orgId.toString(), departmentId: d.departmentId.toString(),
-    contactId: d.contactId.toString(), projectId: d.projectId ? d.projectId.toString() : null,
-    title: d.title, value: d.value ?? null, status: d.status,
-    createdByEmail: d.createdByEmail, createdAt: d.createdAt, updatedAt: d.updatedAt, closedAt: d.closedAt || null,
-  };
-}
 
 async function loadAuthorized(req, orgId, dealId, need = "VIEW") {
   await ensureOrgIndexes();
@@ -52,7 +45,7 @@ export async function GET(req, { params }) {
 export async function PATCH(req, { params }) {
   params = await params; // Next.js 15: params is a Promise (SQA 17 Nov 2026)
   try {
-    const { orgId, title, value } = ((await req.json()) ?? {});
+    const body = ((await req.json()) ?? {}); const { orgId, title, value } = body;
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     const result = await loadAuthorized(req, orgId, params.dealId, "EDIT");
@@ -69,6 +62,8 @@ export async function PATCH(req, { params }) {
       if (value !== null && !Number.isFinite(value)) return NextResponse.json({ error: "value must be a number." }, { status: 400 });
       updateFields.value = value;
     }
+    const extra = await readDealFields({ orgId, departmentId: deal.departmentId, input: body, old: deal }); if (extra.error) return NextResponse.json({ error: extra.error }, { status: extra.status });
+    Object.assign(updateFields, extra.set);
 
     await crmDeals.updateOne({ _id: deal._id }, { $set: updateFields });
     const updated = await crmDeals.findOne({ _id: deal._id });

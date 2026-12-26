@@ -26,6 +26,9 @@ import SalesOrdersTab from "./SalesOrdersTab";
 import { useTerms } from "../../lib/customization/client";
 import { CustomFieldsSection } from "./CustomFields";
 import Shown from "./Shown";
+import SalesForecast, { salesApi } from "./crm/SalesForecast";
+import CampaignSales from "./crm/CampaignSales";
+import { DealFields, DealEdit } from "./crm/DealFields";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -54,7 +57,7 @@ function formatMoney(v) {
 }
 
 export default function CRMView({ orgId, canManage, email }) {
-  const [tab, setTab] = useErpSection("contacts", ["contacts", "deals", "orders"]);
+  const [tab, setTab] = useErpSection("contacts", ["contacts", "deals", "orders", "forecast", "campaigns"]);
   const tabsHidden = useErpTabsHidden();
   const [departments, setDepartments] = useState([]);
   const [error, setError] = useState("");
@@ -62,6 +65,7 @@ export default function CRMView({ orgId, canManage, email }) {
   // contact on mount, then the caller clears it, completing the SOW's
   // documented Customer -> Deal cross-navigation without a full router.
   const [focusContactId, setFocusContactId] = useState(null);
+  const [focusDealId, setFocusDealId] = useState(null);
   // "New sales order" from the ERP task panel opens the Orders tab's form.
   const [newOrderSignal, setNewOrderSignal] = useState(0);
   useErpCreate("orders", () => { setTab("orders"); setNewOrderSignal((n) => n + 1); });
@@ -73,19 +77,21 @@ export default function CRMView({ orgId, canManage, email }) {
   return (
     <div className="space-y-5">
       {!tabsHidden && (
-        <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
+        <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit max-w-full flex-wrap">
           <button data-guide-id="crm-tab-contacts" onClick={() => setTab("contacts")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "contacts" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Contacts</button>
           <button data-guide-id="crm-tab-deals" onClick={() => setTab("deals")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "deals" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Deals</button>
           <button onClick={() => setTab("orders")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "orders" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Orders</button>
+          <button onClick={() => setTab("forecast")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "forecast" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Forecast</button>
+          <button onClick={() => setTab("campaigns")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "campaigns" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Campaign results</button>
         </div>
       )}
       {error && <p className="text-red-400 text-xs">{error}</p>}
-      {tab === "orders" ? (
+      {tab === "forecast" ? <SalesForecast orgId={orgId} onOpenDeal={(id) => { setFocusDealId(id); setTab("deals"); }} /> : tab === "campaigns" ? <CampaignSales orgId={orgId} /> : tab === "orders" ? (
         <SalesOrdersTab orgId={orgId} departments={departments} openCreateSignal={newOrderSignal} />
       ) : tab === "contacts" ? (
         <ContactsTab orgId={orgId} departments={departments} focusContactId={focusContactId} onFocusHandled={() => setFocusContactId(null)} />
       ) : (
-        <DealsTab orgId={orgId} departments={departments} email={email} onViewContact={(id) => { setFocusContactId(id); setTab("contacts"); }} />
+        <DealsTab orgId={orgId} departments={departments} email={email} focusDealId={focusDealId} onDealFocused={() => setFocusDealId(null)} onViewContact={(id) => { setFocusContactId(id); setTab("contacts"); }} />
       )}
     </div>
   );
@@ -338,13 +344,14 @@ function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
 // ============================================================
 // DEALS
 // ============================================================
-function DealsTab({ orgId, departments, email, onViewContact }) {
+function DealsTab({ orgId, departments, email, onViewContact, focusDealId, onDealFocused }) {
   const [deals, setDeals] = useState(null);
   const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   useErpCreate("deals", () => setShowCreate(true));
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(focusDealId || null);
   const [search, setSearch] = useState("");
+  useEffect(() => { if (focusDealId) onDealFocused(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
     try {
@@ -390,6 +397,7 @@ function DealsTab({ orgId, departments, email, onViewContact }) {
                     <button onClick={() => setSelectedId(d.id)} className="w-full text-left">
                       <p className="text-[var(--inaya-text-primary)] text-xs truncate">{d.title}</p>
                       {formatMoney(d.value) && <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono truncate">{formatMoney(d.value)}</p>}
+                      {d.expectedClose && !["WON", "LOST"].includes(d.status) && <p className={`text-[11px] truncate ${d.expectedClose < new Date().toISOString().slice(0, 10) ? "text-[var(--inaya-danger)]" : "text-[var(--inaya-text-muted)]"}`}>{d.expectedClose < new Date().toISOString().slice(0, 10) ? "Was due" : "Expected"} {new Date(`${d.expectedClose}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p>}
                     </button>
                     {d.contactName && (
                       <button onClick={() => onViewContact(d.contactId)} className="text-[#00f2fe] text-[11px] font-mono truncate hover:underline">
@@ -416,6 +424,8 @@ function CreateDealModal({ orgId, departments, onClose, onCreated }) {
   const [contactId, setContactId] = useState("");
   const [title, setTitle] = useState("");
   const [value, setValue] = useState("");
+  const [more, setMore] = useState({ expectedClose: null, chance: null, ownerEmail: null, areaId: null, campaignId: null });
+  const [click, setClick] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -425,13 +435,19 @@ function CreateDealModal({ orgId, departments, onClose, onCreated }) {
     setContactId("");
   }, [orgId, departmentId]);
 
+  // The campaign email this customer clicked last is filled in; the person can change it.
+  useEffect(() => {
+    setClick(null); setMore((m) => ({ ...m, campaignId: null })); if (!contactId) return undefined; let on = true;
+    salesApi(orgId, `click?contactId=${contactId}`).then((d) => { if (on && d.click) { setClick(d.click); setMore((m) => ({ ...m, campaignId: d.click.campaignId })); } }).catch(() => {}); return () => { on = false; };
+  }, [orgId, contactId]);
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (!departmentId || !contactId || !title.trim()) return;
     setSubmitting(true);
     setError("");
     try {
-      await api("/api/orgs/crm/deals", { method: "POST", body: JSON.stringify({ orgId, departmentId, contactId, title: title.trim(), value: value ? Number(value) : undefined }) });
+      await api("/api/orgs/crm/deals", { method: "POST", body: JSON.stringify({ orgId, departmentId, contactId, title: title.trim(), value: value ? Number(value) : undefined, ...more, ownerEmail: more.ownerEmail || undefined, campaignId: click && more.campaignId === click.campaignId ? undefined : more.campaignId }) });
       window.dispatchEvent(new CustomEvent("inaya:guided-deal-created"));
       onCreated();
     } catch (err) {
@@ -462,6 +478,7 @@ function CreateDealModal({ orgId, departments, onClose, onCreated }) {
         <FormField label="Value (USD)" htmlFor="deal-value" hint="Optional">
           <input id="deal-value" value={value} onChange={(e) => setValue(e.target.value)} type="number" min="0" placeholder="0" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
         </FormField>
+        <DealFields orgId={orgId} departmentId={departmentId} v={more} set={setMore} stageChance={10} click={click} />
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !departmentId || !contactId || !title.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create deal"}</button>
       </form>
@@ -524,6 +541,7 @@ function DealDetailModal({ orgId, dealId, onClose, onChanged }) {
           )}
         </div>
         {error && <p className="text-red-400 text-xs">{error}</p>}
+        <DealEdit orgId={orgId} deal={deal} onSaved={(d) => { setDeal(d); onChanged(); }} />
         <RecordSharingPanel orgId={orgId} basePath={`/api/orgs/crm/deals/${dealId}`} idPrefix="deal-share" />
       </div>
     </Modal>

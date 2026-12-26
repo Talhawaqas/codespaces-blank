@@ -1,0 +1,22 @@
+"use client";
+
+// src/components/business/crm/CampaignSales.js -- what each campaign brought in: deals and orders, and what came back for its cost.
+import { useState } from "react";
+import { f, pb, gb, card, L, H, Hint, Msg, Tiles, Warn, Loading, Sure, useAction, useLoad, cash, n2, localDay } from "../suite/ui";
+import { salesApi, Tbl } from "./SalesForecast";
+
+export const CHANNEL = { EMAIL: "Email", SOCIAL: "Social media", SEARCH_ADS: "Search ads", PRINT: "Flyer or newspaper", EVENT: "Fair or event", REFERRAL: "Recommendation", PHONE: "Phone calls", OTHER: "Something else" };
+const usd = (n) => (n === null || n === undefined ? "–" : cash(n, "$").replace("$ ", "$"));
+
+export default function CampaignSales({ orgId }) {
+  const [days, setDays] = useState(365); const [n, setN] = useState(0); const blank = { name: "", channel: "SOCIAL", startedOn: localDay(), cost: "" }; const [x, setX] = useState(null); const a = useAction(); const { d, err } = useLoad(() => salesApi(orgId, `campaigns?days=${days}`), [orgId, days, n]); if (!d) return <Loading err={err} />; const done = () => { setX(null); setN((v) => v + 1); };
+  const save = () => a.run(async () => { const cost = String(x.cost ?? "").trim() === "" ? null : Number(x.cost); await salesApi(orgId, "campaigns", x.channel === "EMAIL" ? { id: x.id, cost } : { id: x.id, name: x.name, channel: x.channel, startedOn: x.startedOn, cost }); done(); }, "The campaign is saved.");
+  return <div className="space-y-3">
+    <div className="flex flex-wrap items-end gap-2"><L t="Period"><select className={f} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[[30, "Last 30 days"], [90, "Last 90 days"], [365, "Last 12 months"], [1095, "Last 3 years"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></L>{d.can.edit && <button className={pb} onClick={() => setX(blank)}>Add a campaign</button>}</div><Msg ok={a.ok} err={a.err || err} />
+    {x && <div className={`${card} space-y-3`}><H>{x.id ? x.name : "New campaign"}</H><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{x.channel !== "EMAIL" && <><L t="Name" req><input className={f} value={x.name} placeholder="For example Spring fair" onChange={(e) => setX({ ...x, name: e.target.value })} /></L><L t="Where"><select className={f} value={x.channel} onChange={(e) => setX({ ...x, channel: e.target.value })}>{Object.entries(CHANNEL).filter(([k]) => k !== "EMAIL").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></L><L t="Started on"><input type="date" className={f} value={x.startedOn || ""} onChange={(e) => setX({ ...x, startedOn: e.target.value })} /></L></>}
+      <L t="Cost (US dollars)"><input className={f} inputMode="decimal" value={x.cost ?? ""} onChange={(e) => setX({ ...x, cost: e.target.value })} /></L></div><div className="flex flex-wrap gap-2"><button className={pb} disabled={a.busy} onClick={save}>Save</button><button className={gb} onClick={() => setX(null)}>Cancel</button>{x.id && x.channel !== "EMAIL" && <Sure className={gb} ask="Deals keep this campaign." onYes={() => a.run(async () => { await salesApi(orgId, "campaigns", { id: x.id, archived: true }); done(); }, "The campaign is archived.")}>Archive</Sure>}</div></div>}
+    <Tiles list={[["Spent", usd(d.total.cost)], ["Brought in", usd(d.total.earned)], ["Still open", usd(d.total.openValue)], ["Campaigns", d.campaigns.length]]} />
+    <div className={`${card} space-y-2`}><Tbl rows={d.campaigns} onRow={d.can.edit ? (r) => setX({ ...r, cost: r.cost ?? "" }) : undefined} empty="No campaigns yet. Email campaigns appear here after they are sent." cols={[["Campaign", (r) => r.name], ["Where", (r) => CHANNEL[r.channel] || r.channel], ["Sent", (r) => n2(r.sent), 1], ["Clicked", (r) => n2(r.clicked), 1], ["Deals", (r) => r.deals, 1], ["Won deals", (r) => `${r.wonDeals} (${usd(r.wonValue)})`, 1], ["Orders", (r) => `${r.orders} (${usd(r.orderValue)})`, 1], ["Brought in", (r) => usd(r.earned), 1], ["Cost", (r) => usd(r.cost), 1], ["Back for $1", (r) => (r.back === null ? "–" : usd(r.back)), 1]]} />
+      <Hint>{`A won deal counts for the campaign chosen on it. An order or shop sale counts when the customer clicked the email in the ${d.windowDays} days before; the last click wins. A customer with a won deal from a campaign isn't counted again with an order.`}</Hint>{d.leftOut > 0 && <Warn>{`${d.leftOut} order(s) in a currency without a rate were left out.`}</Warn>}</div>
+  </div>;
+}
