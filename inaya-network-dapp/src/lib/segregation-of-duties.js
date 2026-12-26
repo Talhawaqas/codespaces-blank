@@ -89,11 +89,14 @@ const same = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b
  *  and the record says so, unless the owner asked for a second person for everyone. The role is read from the member list, never
  *  from the caller: approved AI proposals run with an owner's rights, and the person behind them may be an admin.
  *  Returns { error, status, code } or { own }. */
-export async function checkOwnSpending({ orgId, actorEmail, createdByEmail, what }) {
+export async function checkOwnSpending({ orgId, actorEmail, createdByEmail, what, proposed = false }) {
   if (!same(actorEmail, createdByEmail)) return { own: false };
   const { orgMembers, sodRules } = await getOrgCollections(); const org = toObjectId(orgId);
+  const strict = !!(await sodRules.findOne({ orgId: org, ruleType: "owner_needs_second_person" }))?.enabled;
+  // `proposed`: Inaya found the need and wrote the order; this person is the first human to say yes, so it isn't their own request.
+  if (proposed && !strict) return { own: false };
   const member = await orgMembers.findOne({ orgId: org, email: String(actorEmail).trim().toLowerCase(), status: "active" }, { projection: { role: 1 } });
   if (member?.role !== "owner") return { error: `You can't approve your own ${what}. Ask the owner or another manager to approve it.`, status: 403, code: "OWN_REQUEST" };
-  if ((await sodRules.findOne({ orgId: org, ruleType: "owner_needs_second_person" }))?.enabled) return { error: `Your company asks for a second person for every approval, the owner's too. Another manager must approve this ${what}.`, status: 403, code: "OWN_REQUEST" };
+  if (strict) return { error: `Your company asks for a second person for every approval, the owner's too. Another manager must approve this ${what}.`, status: 403, code: "OWN_REQUEST" };
   return { own: true };
 }

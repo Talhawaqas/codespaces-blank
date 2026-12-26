@@ -10,6 +10,7 @@
 // export shape as the admin route, just gated by org membership instead
 // of internal admin auth.
 
+import { noteExport } from "../../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { requireMembership, canManageOrg, ensureOrgIndexes, getOrgCollections, toObjectId } from "../../../../../lib/orgs.js";
 import { requirePlanFeature } from "../../../../../lib/planGates.js";
@@ -49,6 +50,7 @@ export async function GET(req) {
       timestamp: e.timestamp, metadata: e.metadata,
     }));
 
+    noteExport({ orgId, actorEmail: auth.session.email, what: "audit log", rows: rows.length });
     if (format === "csv") {
       const headers = ["seq", "prevHash", "entryHash", "recordType", "recordId", "actorEmail", "action", "previousState", "newState", "timestamp", "metadata"];
       const lines = [headers.join(",")];

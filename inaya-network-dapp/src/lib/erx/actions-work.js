@@ -37,7 +37,7 @@ export const WORK = {
       const due = addDays(zonedDateKey(new Date(), await companyZone(orgId)), args.leadDays);
       const r = await createPurchaseOrder({ orgId, membership, actorEmail, operationId, origin, input: { departmentId: args.departmentId, supplierId: args.supplierId, currency: args.currency, expectedDeliveryDate: due, items: [{ description: args.productName, sku: args.sku, productId: args.productId, warehouseId: args.warehouseId, quantity: args.quantity, unitPrice: args.unitPrice }] } }); if (r.error) return r;
       // the normal approval levels still apply: whoever may approve an order this size has just done so, anyone else hands it on
-      if (r.po.status === "DRAFT") { const s = await transitionPurchaseOrder({ orgId, poId: r.po._id, action: "submit", membership, actorEmail }); if (!s.error && canManageOrg(membership)) await transitionPurchaseOrder({ orgId, poId: r.po._id, action: "approve", membership, actorEmail, note: `Action ${origin.actionNumber}` }); }
+      if (r.po.status === "DRAFT") { const s = await transitionPurchaseOrder({ orgId, poId: r.po._id, action: "submit", membership, actorEmail }); if (!s.error && canManageOrg(membership)) await transitionPurchaseOrder({ orgId, poId: r.po._id, action: "approve", proposed: true, membership, actorEmail, note: `Action ${origin.actionNumber}` }); }
       return { receipt: this.toReceipt(r.po), duplicate: !!r.duplicate };
     },
     toReceipt: (po) => ({ ...receipt("PURCHASE_ORDER", po._id, poRef(po._id), poLink(po._id)), createdAt: po.createdAt }),

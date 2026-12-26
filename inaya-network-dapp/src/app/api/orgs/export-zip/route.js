@@ -3,6 +3,7 @@
 // GET /api/orgs/export-zip?orgId=...  -> a ZIP of all the company's records (src/lib/orgDataExport.js).
 // Owner/admin only. Streamed so large companies are not cut off by the response size limit.
 
+import { noteExport } from "../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
 import { buildOrgDataExport } from "../../../../lib/orgDataExport.js";
@@ -22,6 +23,7 @@ export async function GET(req) {
 
     const { buffer, filename, collections, records } = await buildOrgDataExport(orgId);
     await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail: auth.session.email, action: "DATA_EXPORTED", previousState: null, newState: null, metadata: { collections, records, bytes: buffer.length } }).catch(() => {});
+    noteExport({ orgId, actorEmail: auth.session.email, what: "the whole company", rows: records, full: true });
 
     const CHUNK = 256 * 1024;
     let offset = 0;

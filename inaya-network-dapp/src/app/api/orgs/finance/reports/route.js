@@ -11,6 +11,7 @@
 // PDF generation exists anywhere in this app, and adding one is real new
 // scope better done once there's an actual invoice-template design.
 
+import { noteExport } from "../../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessFinance, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
@@ -73,7 +74,7 @@ export async function GET(req) {
     const totals = sumByCurrency(rows, amountOf);
 
     if (format === "csv") {
-      const csv = toCsv(rows, columns);
+      const csv = toCsv(rows, columns); noteExport({ orgId, actorEmail: auth.session.email, what: filenamePart, rows: rows.length });
       return new NextResponse(csv, {
         headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filenamePart}-${orgId}.csv"` },
       });

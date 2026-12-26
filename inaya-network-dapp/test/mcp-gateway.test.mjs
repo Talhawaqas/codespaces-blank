@@ -133,13 +133,13 @@ test("isolation: a real tool call sees only its own company and the caller's bra
   const wA1 = new ObjectId(), wA2 = new ObjectId(), wB = new ObjectId(); const p = new ObjectId();
   await d.collection("warehouses").insertMany([{ _id: wA1, orgId: A, name: "Karachi" }, { _id: wA2, orgId: A, name: "Lahore" }, { _id: wB, orgId: B, name: "Other company" }]);
   await d.collection("products").insertOne({ _id: p, orgId: A, name: `Widget ${RUN}`, sku: "W1", reorderAt: 5 });
-  await d.collection("stock_levels").insertMany([{ orgId: A, productId: p, warehouseId: wA1, quantity: 3 }, { orgId: A, productId: p, warehouseId: wA2, quantity: 40 }, { orgId: B, productId: p, warehouseId: wB, quantity: 999 }]);
+  await d.collection("stock_levels").insertMany([{ orgId: A, productId: p, warehouseId: wA1, quantity: 3 }, { orgId: A, productId: p, warehouseId: wA2, quantity: 40 }, { orgId: B, productId: p, warehouseId: wB, quantity: 987654321 }]);
   const owner = `iso-o-${RUN}@mcp.test`; const branchOnly = `iso-b-${RUN}@mcp.test`;
   await mkMember(A, owner, { role: "owner" }); await mkMember(A, branchOnly, { role: "member", locationIds: [String(wA2)] });
   await d.collection("orgs").updateOne({ _id: A }, { $set: { aiGateway: { enabled: true, membersMayConnect: true } } });
   const call = async (email) => { const t = await connect(A, email); const { ctx } = await O.resolveBearer(req(t.access_token)); return (await handleMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "ops_stock_levels", arguments: {} } }, ctx)).result; };
   const all = await call(owner); assert.ok(!all.isError, JSON.stringify(all.structuredContent));
-  assert.equal(all.structuredContent.items.length, 2); assert.ok(!JSON.stringify(all).includes("999"), "the other company's stock never appears");
+  assert.equal(all.structuredContent.items.length, 2); assert.ok(!JSON.stringify(all).includes("987654321"), "the other company's stock never appears");
   const low = (await (async () => { const t = await connect(A, owner); const { ctx } = await O.resolveBearer(req(t.access_token)); return (await handleMessage({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "ops_stock_levels", arguments: { lowStockOnly: true } } }, ctx)).result; })()).structuredContent;
   assert.deepEqual(low.items.map((i) => i.branch), ["Karachi"], "low-stock filter");
   const mine = await call(branchOnly); assert.deepEqual(mine.structuredContent.items.map((i) => i.branch), ["Lahore"], "a member limited to Lahore sees only Lahore");

@@ -697,6 +697,8 @@ async function createAllOrgIndexes() {
     sessions.createIndex({ tokenHash: 1 }, { unique: true }),
     sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     sessions.createIndex({ email: 1, createdAt: -1 }),
+    db.collection("export_watch").createIndex({ orgId: 1, email: 1, at: -1 }),
+    db.collection("export_watch").createIndex({ at: 1 }, { expireAfterSeconds: 30 * 86400 }),
     db.collection("sign_in_devices").createIndex({ email: 1 }),
     db.collection("sign_in_devices").createIndex({ lastAt: 1 }, { expireAfterSeconds: 400 * 86400 }),
     orgDocuments.createIndex({ orgId: 1, departmentId: 1, projectId: 1 }),

@@ -11,6 +11,7 @@
 //   GET  commissions/export?month (CSV)   POST sales/{id}/attribution { attribution, reason }   POST tips { locationId, date, amount }
 //   GET  checklists?locationId&date   POST checklists/templates   POST checklists/tick   GET incidents   POST incidents   POST incidents/{id}/resolve
 //   GET  reports?from&to&locationId   GET brief?locationId&date
+import { csvRows, noteExport } from "../../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import * as S from "../../../../../lib/workforce/scope.js";
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 const out = (r) => (r?.error ? json({ error: r.error, ...(r.code ? { code: r.code } : {}) }, r.status || 400) : json(r));
-const csv = (r, name) => (r?.error ? out(r) : new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } }));
+const csv = (r, name, b) => (r?.error ? out(r) : (noteExport({ orgId: b.orgId, actorEmail: b.actorEmail, what: name, rows: csvRows(r.csv) }), new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "no-store" } })));
 async function ctx(req, orgId) {
   if (!orgId) return { error: json({ error: "orgId is required." }, 400) };
   await ensureOrgIndexes(); const auth = await requireMembership(req, orgId);
@@ -41,15 +42,15 @@ export async function GET(req, { params }) {
     if (path === "users") return out(await S.listUsers(b));
     if (path === "time/status") return out(await T.myStatus(b));
     if (path === "time/sheet") return out(await T.timesheet({ ...b, email: q("email"), from: q("from"), to: q("to") }));
-    if (path === "time/export") return csv(await T.payrollExport({ ...b, from: q("from"), to: q("to") }), `timesheets-${q("from")?.slice(0, 10) || "range"}.csv`);
+    if (path === "time/export") return csv(await T.payrollExport({ ...b, from: q("from"), to: q("to") }), `timesheets-${q("from")?.slice(0, 10) || "range"}.csv`, { orgId, actorEmail: c.actorEmail });
     if (path === "time/settings") return json({ settings: await T.getTimeSettings(orgId) });
     if (path === "time/corrections") return out(await T.listCorrections({ ...b, status: qs.has("status") ? q("status") || null : "PENDING" }));
     if (path === "rota") return out(await T.rota({ ...b, locationId: q("locationId"), weekStart: q("weekStart") }));
     if (path === "rota/offers") return out(await O.myOffers(b));
-    if (path === "rota/export") return csv(await T.rotaCsv({ ...b, locationId: q("locationId"), weekStart: q("weekStart") }), "rota.csv");
+    if (path === "rota/export") return csv(await T.rotaCsv({ ...b, locationId: q("locationId"), weekStart: q("weekStart") }), "rota.csv", { orgId, actorEmail: c.actorEmail });
     if (path === "commissions/rules") return out(await C.listRules(b));
     if (path === "commissions") return out(await C.commissionSummary({ ...b, month: q("month") }));
-    if (path === "commissions/export") return csv(await C.exportPeriod({ ...b, month: q("month") }), `commissions-${q("month")}.csv`);
+    if (path === "commissions/export") return csv(await C.exportPeriod({ ...b, month: q("month") }), `commissions-${q("month")}.csv`, { orgId, actorEmail: c.actorEmail });
     if (path === "checklists") return out(await C.branchChecklists({ ...b, locationId: q("locationId"), date: q("date") }));
     if (path === "incidents") return out(await C.listIncidents({ ...b, status: q("status") || null }));
     if (path === "reports") return out(await A.workforceReport({ ...b, from: q("from"), to: q("to"), locationId: q("locationId") || null }));
