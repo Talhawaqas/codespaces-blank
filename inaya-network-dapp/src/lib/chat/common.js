@@ -119,6 +119,8 @@ export async function chatDb() {
       c.contactRequests.createIndex({ to: 1, status: 1 }),
       c.contactBlocks.createIndex({ blocker: 1, blocked: 1 }, { unique: true }),
       c.prefs.createIndex({ orgId: 1, email: 1 }, { unique: true }),
+      db.collection("chat_blob_parts").createIndex({ blobId: 1, index: 1 }, { unique: true }),
+      db.collection("chat_blob_parts").createIndex({ conversationId: 1 }),
     ]);
     indexed = true;
   }

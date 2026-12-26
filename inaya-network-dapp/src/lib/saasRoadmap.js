@@ -676,6 +676,7 @@ export const ROADMAP_STAGES = [
           "End-to-end encrypted chat on the MLS group-messaging standard (RFC 9420)",
           "Contacts, groups, organization-wide chats, mute, archive, unread counts",
           "Encrypted attachments, device-local drafts and search",
+          "Optional chat backup, locked with your own passphrase, so your messages move with you to a new browser or laptop",
           "Encrypted notes with history, tags and sharing",
         ],
       },
@@ -1348,7 +1349,7 @@ export const ROADMAP_STAGES = [
     groups: [
       { title: "Screenshots and videos in Help", items: ["+ button: image or screenshot, or a video (MP4, MOV or WebM, up to 60 seconds and 50 MB)", "Cover parts of an image before sending", "The AI reads them only with permission, and asks you to cover passwords it sees", "Files go with the ticket so the support team can see or play them", "The same + button in every company's own customer portal: assistant chat, new requests and replies (off until the company switches it on)", "Pictures on help articles: staff add them as drafts and a reviewer approves them", "Analytics card: files received and refused, AI reads, AI time, estimated AI cost and how many reached the team"] },
       { title: "Business AI", items: ["Answers about sales, shop counter, customer growth, online store, tickets, work orders, purchasing, supplier payments, stock, stock control, production, accounting, staff, time, rota, commissions, payroll, documents, tasks, reports, security, compliance, storage, integrations, Customization Studio and the industry editions", "Reads only what the person may see"] },
-      { title: "Customization Studio", items: ["Company colours, logo, fonts, words and Home cards, with draft, preview, publish and roll back", "Brand on invoices, receipts, quotes and reports", "Custom fields on customers, suppliers, products, employees and orders", "A hint under Publish explains it turns on after Save draft & preview"] },
+      { title: "Customization Studio", items: ["Emails to customers and suppliers can come from your own address (Business and Enterprise)", "Company colours, logo, fonts, words and Home cards, with draft, preview, publish and roll back", "Brand on invoices, receipts, quotes and reports", "Custom fields on customers, suppliers, products, employees and orders", "A hint under Publish explains it turns on after Save draft & preview"] },
     ],
     notes: "Live 13 December 2026; customer portal, help-article pictures and the usage numbers added 15 December. Tested end to end with the real AI on a test copy and on the live site (it read a screenshot and named the real cause of the error), and it refuses images showing a password. Still to do: the first help pictures (waiting for review) and checks on real phones and tablets. Live screen sharing needs a separate approval.",
   },
@@ -1386,6 +1387,7 @@ export const ROADMAP_STAGES = [
     securityStatement: "Keys are made and kept on the customer's devices. Each person saves a backup file and the company saves a recovery file, because we can't reset a lost key. Uploads that carry a private key are refused. Deleting a project removes it from storage straight away, and its key disappears from our backups within 14 days.",
     groups: [
       { title: "Built and tested", items: ["Projects, history, comparing versions and search in the browser", "Invite codes, joining from a phone, access codes for each computer and changing the company key", "Big files up to 5 GB each with Git LFS", "Apps for Windows, Mac and Linux, and a command line for developers", "A version for one person or a small team on the Inaya dApp, with the encrypted files on IPFS", "More storage by the month or by the year"] },
+      { title: "New in December 2026", items: ["Ask AI about the files you pick. It suggests a change and a developer presses Apply. An add-on, with your own AI key as an option", "Builds and tests on your own GitHub account or your own computer"] },
       { title: "Still to do", items: ["A review by an outside security expert"] },
     ],
     notes: "Part of the Business and Enterprise packages with 20 GB free. The dApp version has 1 GB free.",

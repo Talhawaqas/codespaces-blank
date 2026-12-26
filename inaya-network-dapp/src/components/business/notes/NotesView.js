@@ -75,7 +75,7 @@ const plain = (p) => (p.type === "rich" ? String(p.body || "").replace(/<[^>]*>/
 function Modal({ title, onClose, children }) {
   return createPortal(
     <div className="fixed inset-0 z-[1000] bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`${card} bg-[var(--inaya-bg,#0b0f14)] w-full max-w-lg p-5 max-h-[85vh] overflow-auto`}>
+      <div className={`bg-[var(--inaya-surface)] text-[var(--inaya-text-primary)] border border-[var(--inaya-overlay-15)] rounded-lg w-full max-w-lg p-5 max-h-[85vh] overflow-auto`}>
         <div className="flex justify-between items-center mb-3"><h3 className="text-sm font-bold">{title}</h3><button className={btn} onClick={onClose}>Close</button></div>{children}
       </div>
     </div>, document.body);
@@ -140,7 +140,7 @@ export default function NotesView({ orgId, email }) {
   const [sel, setSel] = useState(null); const [draft, setDraft] = useState(null); const [status, setStatus] = useState(""); const [conflict, setConflict] = useState(null);
   const [modal, setModal] = useState(null); const selRef = useRef(null); const timer = useRef(null); const inflight = useRef(false); const dirty = useRef(false);
 
-  useEffect(() => { client.hasVault().then((h) => setPhase(h ? "locked" : "setup")).catch((e) => { setErr(e.status === 404 ? "Secure Notes is not turned on for your organization. An owner or admin can enable it under Settings, Beta features." : e.message); setPhase("error"); }); return () => clearTimeout(timer.current); }, [client]);
+  useEffect(() => { let old = false; /* a late answer must not lock what was opened meanwhile */ client.hasVault().then((h) => { if (!old) setPhase(h ? "locked" : "setup"); }).catch((e) => { if (old) return; setErr(e.status === 404 ? "Secure Notes is not turned on for your organization. An owner or admin can enable it under Settings, Beta features." : e.message); setPhase("error"); }); return () => { old = true; clearTimeout(timer.current); }; }, [client]);
   const reload = useCallback(async (state = "active") => { try { setNotes(await client.list(state)); setErr(""); } catch (e) { setErr(e.message); } }, [client]);
   useEffect(() => { if (phase === "ready") reload(filter === "trash" ? "trashed" : "active"); }, [phase, filter, reload]);
   // Deep link from Secure Chat or a notification: /business?view=notes&note=<id>

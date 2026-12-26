@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import ChatBackup, { BackupBanner } from "./ChatBackup.js";
 import { useChat } from "./useChat";
 import EmptyState from "../../EmptyState";
 import { NotePicker } from "../notes/NotesView";
@@ -69,16 +70,16 @@ function AttachmentView({ client, convId, att, embedDisabled = false }) {
   );
 }
 
-function NewChat({ client, me, onClose, onCreate }) {
-  const [q, setQ] = useState(""); const [searched, setSearched] = useState(""); const [people, setPeople] = useState([]); const [picked, setPicked] = useState([]); const [name, setName] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+function NewChat({ client, me, backup, onClose, onCreate }) {
+  const [q, setQ] = useState(""); const [searched, setSearched] = useState(""); const [people, setPeople] = useState([]); const [picked, setPicked] = useState([]); const [name, setName] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [stuck, setStuck] = useState(false);
   useEffect(() => { if (q.trim().length < 2) { setPeople([]); return; } const t = setTimeout(async () => { try { const r = await client.api.contacts(q.trim()); setPeople(r.people || []); setSearched(q.trim()); } catch { /* ignore */ } }, 250); return () => clearTimeout(t); }, [q, client]);
-  async function go() {
+  async function go(startNew = false) {
     setBusy(true); setErr("");
-    try { await onCreate({ kind: picked.length === 1 ? "direct" : "group", emails: picked, name: name.trim() }); onClose(); } catch (e) { setErr(e.message); setBusy(false); }
+    try { const r = await onCreate({ kind: picked.length === 1 ? "direct" : "group", emails: picked, name: name.trim(), startNew }); if (r?.elsewhere) { setStuck(true); setBusy(false); return; } onClose(); } catch (e) { setErr(e.message); setBusy(false); }
   }
   return createPortal(
     <div className="fixed inset-0 z-[1000] bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="New secure chat">
-      <div className={`${card} bg-[var(--inaya-bg,#0b0f14)] w-full max-w-md p-5`}>
+      <div className={`bg-[var(--inaya-surface)] text-[var(--inaya-text-primary)] border border-[var(--inaya-overlay-15)] rounded-lg w-full max-w-md p-5`}>
         <h3 className="text-sm font-bold mb-3">New secure chat</h3>
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people in your organization" className="w-full bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-3 py-2 text-sm" />
         <div className="mt-2 max-h-40 overflow-auto">
@@ -88,8 +89,9 @@ function NewChat({ client, me, onClose, onCreate }) {
         {picked.length > 0 && <div className="flex flex-wrap gap-1 mt-3">{picked.map((e) => <span key={e} className="text-xs bg-[#00f2fe]/10 border border-[#00f2fe]/30 rounded-full px-2 py-1">{e} <button aria-label={`Remove ${e}`} onClick={() => setPicked((x) => x.filter((y) => y !== e))}>×</button></span>)}</div>}
         {picked.length > 1 && <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Group name (optional, encrypted)" maxLength={120} className="w-full mt-3 bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-3 py-2 text-sm" />}
         <p className={`text-[11px] ${muted} mt-3`}>End-to-end encrypted. People who join later cannot read earlier messages.</p>
+        {stuck && picked.length === 1 && <div className="text-xs mt-3 rounded-lg border border-amber-400/50 p-2 space-y-2"><p>You already have a chat with this person on another device. It opens here as soon as one of the devices in it is online. If those devices are gone, start a new chat. {backup?.state === "on" ? "Your saved messages show above the new ones." : "Old messages come back only if you have a chat backup."}</p><button className={btn} disabled={busy} onClick={() => go(true)}>Start a new chat instead</button></div>}
         {err && <p className="text-red-400 text-xs mt-2">{err}</p>}
-        <div className="flex justify-end gap-2 mt-4"><button className={btn} onClick={onClose}>Cancel</button><button className={accentBtn} onClick={go} disabled={busy || !picked.length}>{busy ? "Creating…" : "Start chat"}</button></div>
+        <div className="flex justify-end gap-2 mt-4"><button className={btn} onClick={onClose}>Cancel</button><button className={accentBtn} onClick={() => go()} disabled={busy || !picked.length}>{busy ? "Creating…" : "Start chat"}</button></div>
       </div>
     </div>, document.body
   );
@@ -102,7 +104,7 @@ function ContactsPanel({ client, onClose }) {
   const act = async (fn) => { try { await fn(); setMsg(""); } catch (e) { setMsg(e.message); } load(); };
   return createPortal(
     <div className="fixed inset-0 z-[1000] bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Contacts">
-      <div className={`${card} bg-[var(--inaya-bg,#0b0f14)] w-full max-w-lg p-5 max-h-[85vh] overflow-auto`}>
+      <div className={`bg-[var(--inaya-surface)] text-[var(--inaya-text-primary)] border border-[var(--inaya-overlay-15)] rounded-lg w-full max-w-lg p-5 max-h-[85vh] overflow-auto`}>
         <div className="flex justify-between items-center mb-3"><h3 className="text-sm font-bold">Contacts and requests</h3><button className={btn} onClick={onClose}>Close</button></div>
         <div className="flex gap-2 mb-1"><input value={to} onChange={(e) => setTo(e.target.value)} placeholder="Email address" className="flex-1 bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-3 py-2 text-sm" /><button className={accentBtn} disabled={!to} onClick={() => act(async () => { await client.api.requestContact({ to, purpose }); setTo(""); setPurpose(""); })}>Request</button></div>
         <input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Why you want to connect (required outside your organization)" maxLength={140} className="w-full mb-3 bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-3 py-2 text-xs" />
@@ -133,16 +135,19 @@ export default function ChatView({ orgId, email, canManage }) {
   }, []);
   useEffect(() => { navigator.storage?.estimate?.().then((e) => setUsage(e?.usage ?? null)).catch(() => {}); }, [status, tick]);
   const [showInfo, setShowInfo] = useState(false); const [orgSettings, setOrgSettings] = useState(null); const [addEmail, setAddEmail] = useState(""); const [renaming, setRenaming] = useState(""); const endRef = useRef(null); const lastTyping = useRef(0);
-  const client = chat.client();
+  const client = chat.client(); const [showBackup, setShowBackup] = useState(false); const [backup, setBackup] = useState(null);
 
   const open = conversations.find((c) => c.id === sel) || null;
+  useEffect(() => { if (!client) return; let off = false; client.backup.status().then((s) => { if (!off) setBackup(s); }, () => {}); return () => { off = true; }; }, [client, showBackup]);
+  // A chat that took over from one on lost devices shows that one's messages above its own, when this device has them (from a chat backup).
+  const history = async (id) => { const prev = conversations.find((c) => c.id === id)?.previousId; return [...(prev ? (await client.messages(prev)).map((m) => ({ ...m, earlier: prev })) : []), ...(await client.messages(id))]; };
   const members = useMemo(() => (detail?.roster || []).filter((p) => p.status === "active" || p.status === "pending"), [detail]);
 
   // load the open conversation (local decrypted cache + server detail)
   useEffect(() => {
     if (!client || !sel) return; let off = false;
     (async () => {
-      const m = await client.messages(sel); if (off) return; setMsgs(m);
+      const m = await history(sel); if (off) return; setMsgs(m);
       try { const d = await client.api.conversationDetail({ conversationId: sel }); if (!off) setDetail(d); } catch { /* conversation may be gone */ }
       client.isHybrid(sel).then((h) => { if (!off) setHybrid({ id: sel, on: h }); }, () => {});
       const c = conversations.find((x) => x.id === sel);
@@ -196,7 +201,7 @@ export default function ChatView({ orgId, email, canManage }) {
         const t0 = performance.now(); await c.send(sel, { text: text.trim(), attachments });
         if (!attachments.length) reportMetric(orgId, "chat.delivery_latency_ms", performance.now() - t0);
       });
-      setText(""); setFiles([]); setNoteRef(null); setDocRefs([]); setMsgs(await client.messages(sel));
+      setText(""); setFiles([]); setNoteRef(null); setDocRefs([]); setMsgs(await history(sel));
       client.api.setTyping({ conversationId: sel, typing: false }).catch(() => {});
     } catch (e) { setSendErr(e.queued ? "You appear to be offline. The message is saved and will send automatically when you are back online." : e.message); }
     finally { setSending(false); }
@@ -213,7 +218,7 @@ export default function ChatView({ orgId, email, canManage }) {
   if (status === "switching") return <p className={`text-sm ${muted}`}>Switching Secure Chat to this window… the other window finishes its current update first, which can take a few seconds.</p>;
   if (status === "starting" || !client) return <p className={`text-sm ${muted}`}>Setting up end-to-end encryption on this device…</p>;
 
-  const visible = conversations.filter((c) => !c.archived && (c.status === "active" || c.status === "pending"));
+  const visible = conversations.filter((c) => !c.archived && !(c.replaced && !c.inGroup) && (c.status === "active" || c.status === "pending"));
   const myRole = detail?.view?.me?.role; const canManageConv = myRole === "owner" || myRole === "admin" || (open?.kind === "org" && canManage);
   const unreadTotal = visible.reduce((n, c) => n + (c.unread || 0), 0);
 
@@ -226,7 +231,8 @@ export default function ChatView({ orgId, email, canManage }) {
     <div className="grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_280px] gap-3 min-h-[70vh]">
       {/* left */}
       <div className={`${card} p-3 flex flex-col`}>
-        <div className="flex gap-2 mb-2"><button className={accentBtn} onClick={() => setShowNew(true)}>New chat</button><button className={btn} onClick={() => setShowContacts(true)}>Contacts</button></div>
+        <div className="flex flex-wrap gap-2 mb-2"><button className={accentBtn} onClick={() => setShowNew(true)}>New chat</button><button className={btn} onClick={() => setShowContacts(true)}>Contacts</button><button className={btn} onClick={() => setShowBackup(true)}>Backup</button></div>
+        <BackupBanner state={backup} onOpen={() => setShowBackup(true)} />
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search messages on this device" aria-label="Search messages" className="w-full mb-2 bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-3 py-2 text-sm" />
         {hits.length > 0 && <div className="mb-2 max-h-40 overflow-auto text-xs">{hits.map((h) => <button key={h.serverId} onClick={() => { setSel(h.conversationId); setSearch(""); }} className="block w-full text-left p-1.5 hover:bg-[var(--inaya-overlay-10)] rounded"><span className={muted}>{h.from} · {dayOf(h.at)}</span><br />{h.text.slice(0, 80)}</button>)}</div>}
         <div className="flex-1 overflow-auto -mx-1" role="list" aria-label="Conversations">
@@ -235,12 +241,12 @@ export default function ChatView({ orgId, email, canManage }) {
             <button key={c.id} role="listitem" onClick={() => setSel(c.id)} className={`w-full text-left flex gap-2 items-center px-2 py-2 rounded-lg ${sel === c.id ? "bg-[#00f2fe]/10" : "hover:bg-[var(--inaya-overlay-5)]"}`}>
               <Avatar email={titleFor(c, titles, email, peers)} />
               <span className="min-w-0 flex-1"><span className="flex justify-between gap-2"><b className="truncate text-sm">{titleFor(c, titles, email, peers)}</b><span className={`text-[10px] ${muted}`}>{last[c.id] ? timeOf(last[c.id].at) : ""}</span></span>
-                <span className={`block truncate text-xs ${muted}`}>{c.status === "pending" ? "Waiting for your device to join…" : last[c.id] ? last[c.id].text || "Attachment" : "Encrypted conversation"}</span></span>
+                <span className={`block truncate text-xs ${muted}`}>{c.status === "pending" || !c.inGroup ? "Waiting for your device to join…" : last[c.id] ? last[c.id].text || "Attachment" : "Encrypted conversation"}</span></span>
               {c.muted && <span title="Muted" className={`text-[10px] ${muted}`}>muted</span>}
               {c.unread > 0 && <span aria-label={`${c.unread} unread`} className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#00f2fe] text-black text-[10px] font-bold flex items-center justify-center">{c.unread}</span>}
             </button>))}
         </div>
-        <p className={`text-[10px] ${muted} mt-2`}>{unreadTotal ? `${unreadTotal} unread · ` : ""}{isDesktopApp() ? "This app is one device." : "This browser is one device."} Chats on other devices are separate and new devices see only new messages.</p>
+        <p className={`text-[10px] ${muted} mt-2`}>{unreadTotal ? `${unreadTotal} unread · ` : ""}{isDesktopApp() ? "This app is one device." : "This browser is one device."} {backup?.state === "on" ? "Your chat backup is on, so your history can move to a new device." : "A new device sees only new messages, unless you turn on Backup."}</p>
       </div>
 
       {/* center */}
@@ -255,19 +261,21 @@ export default function ChatView({ orgId, email, canManage }) {
             {detail?.plan?.noDevices?.length > 0 && <p className="text-[11px] text-amber-300 mt-1">Waiting for {detail.plan.noDevices.join(", ")} to open Secure Chat once. They have no device set up yet.</p>}
           </div>
           <div className="flex-1 overflow-auto p-4 space-y-3" aria-live="polite">
-            {msgs.length === 0 && <p className={`text-xs ${muted} text-center`}>No messages yet. {open.status === "pending" ? "This conversation will open when your device joins." : ""}</p>}
+            {msgs.length === 0 && <p className={`text-xs ${muted} text-center`}>No messages yet. </p>}
+            {(open.status === "pending" || !open.inGroup) && <p className={`text-xs ${muted} text-center`}>This device joins as soon as another device in this chat is online. Until then you can read here, not write.{open.kind === "direct" ? " If those devices are gone, press New chat and pick the same person." : ""}</p>}
             {msgs.map((m, i) => { const mine = m.from === email; const showDay = i === 0 || dayOf(msgs[i - 1].at) !== dayOf(m.at); return (
               <div key={m.serverId || m.clientMsgId}>
+                {!m.earlier && msgs[i - 1]?.earlier && <p className={`text-center text-[10px] ${muted} my-2`}>New devices from here</p>}
                 {showDay && <p className={`text-center text-[10px] ${muted} my-2`}>{dayOf(m.at)}</p>}
                 <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                   <div className={`max-w-[75%] rounded-xl px-3 py-2 text-sm ${mine ? "bg-[#00f2fe]/15 border border-[#00f2fe]/30" : "bg-[var(--inaya-overlay-10)]"}`}>
                     {!mine && <p className={`text-[10px] ${muted} mb-0.5`}>{m.from}</p>}
                     {m.deleted ? <i className={muted}>Message deleted</i> : <>
                       {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
-                      <div className="space-y-2 mt-1">{(m.attachments || []).map((a, j) => <AttachmentView key={j} client={client} convId={sel} att={a} embedDisabled={!!m.embedDisabled} />)}</div></>}
-                    <p className={`text-[10px] ${muted} mt-1 text-right`}>{timeOf(m.at)}{m.editedAt ? " · edited" : ""}{mine ? ` · ${receipts.filter((r) => r.email !== email && r.readSeq >= m.seq).length ? "seen" : "sent"}` : ""}
-                      {mine && !m.deleted && (m.attachments || []).some((a) => a.kind === "blob" && /^image\//.test(a.type || "")) && <> · <button className="underline" onClick={async () => { try { await chat.run((c) => c.setEmbed(sel, m.serverId, !m.embedDisabled)); setMsgs(await client.messages(sel)); } catch (e) { setSendErr(e.message); } }}>{m.embedDisabled ? "show previews" : "hide previews"}</button></>}
-                      {mine && !m.deleted && <> · <button className="underline" onClick={async () => { const t = window.prompt("Edit message", m.text); if (t != null && t !== m.text) { try { await chat.run((c) => c.editMessage(sel, m.serverId, t)); setMsgs(await client.messages(sel)); } catch (e) { setSendErr(e.message); } } }}>edit</button> · <button className="underline" onClick={async () => { if (window.confirm("Delete this message for everyone?")) { try { await chat.run((c) => c.deleteMessage(sel, m.serverId)); setMsgs(await client.messages(sel)); } catch (e) { setSendErr(e.message); } } }}>delete</button></>}</p>
+                      <div className="space-y-2 mt-1">{(m.attachments || []).map((a, j) => <AttachmentView key={j} client={client} convId={m.earlier || sel} att={a} embedDisabled={!!m.embedDisabled} />)}</div></>}
+                    <p className={`text-[10px] ${muted} mt-1 text-right`}>{timeOf(m.at)}{m.editedAt ? " · edited" : ""}{mine && !m.earlier ? ` · ${receipts.filter((r) => r.email !== email && r.readSeq >= m.seq).length ? "seen" : "sent"}` : ""}
+                      {mine && !m.earlier && !m.deleted && (m.attachments || []).some((a) => a.kind === "blob" && /^image\//.test(a.type || "")) && <> · <button className="underline" onClick={async () => { try { await chat.run((c) => c.setEmbed(sel, m.serverId, !m.embedDisabled)); setMsgs(await history(sel)); } catch (e) { setSendErr(e.message); } }}>{m.embedDisabled ? "show previews" : "hide previews"}</button></>}
+                      {mine && !m.earlier && !m.deleted && <> · <button className="underline" onClick={async () => { const t = window.prompt("Edit message", m.text); if (t != null && t !== m.text) { try { await chat.run((c) => c.editMessage(sel, m.serverId, t)); setMsgs(await history(sel)); } catch (e) { setSendErr(e.message); } } }}>edit</button> · <button className="underline" onClick={async () => { if (window.confirm("Delete this message for everyone?")) { try { await chat.run((c) => c.deleteMessage(sel, m.serverId)); setMsgs(await history(sel)); } catch (e) { setSendErr(e.message); } } }}>delete</button></>}</p>
                   </div></div></div>); })}
             <div ref={endRef} />
           </div>
@@ -313,14 +321,14 @@ export default function ChatView({ orgId, email, canManage }) {
                 <select aria-label="Sign-out policy" value={orgSettings.signOutPolicy || "keep"} onChange={async (e) => { try { setOrgSettings(await client.api.setChatSettings({ signOutPolicy: e.target.value })); } catch (er) { setSendErr(er.message); } }} className="block w-full mt-1 bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-2 py-1">
                   <option value="keep">Keep chat data on the device</option><option value="clear">Erase message history on the device</option><option value="revoke">Revoke the device and erase everything</option>
                 </select></label>}
-              {orgSettings && [["allowExternal", "Allow people outside the organization"], ["allowEditing", "Allow editing messages"], ["allowDeleting", "Allow deleting messages"]].map(([k, label]) => (
+              {orgSettings && [["allowExternal", "Allow people outside the organization"], ["allowEditing", "Allow editing messages"], ["allowDeleting", "Allow deleting messages"], ["allowBackup", "Allow encrypted chat backups"]].map(([k, label]) => (
                 <label key={k} className="text-xs flex items-center gap-2 mb-1"><input type="checkbox" checked={!!orgSettings[k]} onChange={async (e) => { try { setOrgSettings(await client.api.setChatSettings({ [k]: e.target.checked })); } catch (er) { setSendErr(er.message); } }} />{label}</label>))}
             </>)}
           <h4 className="text-xs font-bold uppercase mt-5 mb-2">This device</h4>
           <p className={`text-[11px] ${muted} mb-2`}>Local storage used by Inaya here{usage != null ? `: about ${(usage / 1048576).toFixed(1)} MB (everything Inaya stores on this device, not only chat)` : ""}.</p>
           <div className="flex flex-col gap-2 mb-2">
-            <button className={btn} onClick={async () => { if (window.confirm("Erase the message history stored on this device? Messages sent to you earlier cannot be fetched again. The device stays signed in to Secure Chat.")) { const r = await client.clearCache(); setSendErr(""); setSel(null); window.alert(`Erased ${r.erased} stored item(s). New messages will appear as they arrive.`); window.location.reload(); } }}>Erase message history on this device</button>
-            <button className={btn} onClick={async () => { if (window.confirm("Remove this device from Secure Chat? Its keys and all chat data here are erased and it can no longer read anything. Opening Secure Chat again sets up a new device that sees only new messages.")) { try { await client.api.revokeDevice(client.device.deviceId); } catch { /* already revoked */ } await client.wipeLocal(); window.location.reload(); } }}>Remove this device from Secure Chat</button>
+            <button className={btn} onClick={async () => { if (window.confirm("Erase the message history stored on this device? Messages sent to you earlier come back only from a chat backup, with its passphrase. The device stays signed in to Secure Chat.")) { const r = await client.clearCache(); setSendErr(""); setSel(null); window.alert(`Erased ${r.erased} stored item(s). New messages will appear as they arrive.`); window.location.reload(); } }}>Erase message history on this device</button>
+            <button className={btn} onClick={async () => { if (window.confirm("Remove this device from Secure Chat? Its keys and all chat data here are erased and it can no longer read anything. Opening Secure Chat again sets up a new device that sees only new messages, plus your chat backup if you have one.")) { try { await client.api.revokeDevice(client.device.deviceId); } catch { /* already revoked */ } await client.wipeLocal(); window.location.reload(); } }}>Remove this device from Secure Chat</button>
           </div>
           <h4 className="text-xs font-bold uppercase mt-5 mb-2">Privacy</h4>
           <label className="text-xs flex items-center gap-2"><input type="checkbox" checked={!!prefs.appearOffline} onChange={async (e) => setPrefs(await client.api.setPrefs({ appearOffline: e.target.checked }))} />Appear offline</label>
@@ -330,7 +338,8 @@ export default function ChatView({ orgId, email, canManage }) {
 
       {pickDoc && <DocPicker orgId={orgId} onClose={() => setPickDoc(false)} onPick={(d) => { setDocRefs((x) => (x.some((y) => y.documentId === d.documentId) ? x : [...x, d].slice(0, 5))); setPickDoc(false); }} />}
       {pickNote && <NotePicker orgId={orgId} email={email} onClose={() => setPickNote(false)} onPick={(n) => { setNoteRef(n); setPickNote(false); }} />}
-      {showNew && <NewChat client={client} me={email} onClose={() => setShowNew(false)} onCreate={async ({ kind, emails, name }) => { const r = await chat.run(async (c) => { const x = await c.createConversation({ kind, emails }); if (name && kind === "group") await c.rename(x.conversationId, name); return x; }); setSel(r.conversationId); }} />}
+      {showNew && <NewChat client={client} me={email} backup={backup} onClose={() => setShowNew(false)} onCreate={async ({ kind, emails, name, startNew }) => { const r = await chat.run(async (c) => { const x = await c.createConversation({ kind, emails, startNew }); if (x.existed && !x.here) return { elsewhere: true }; if (name && kind === "group") await c.rename(x.conversationId, name); return x; }); if (r?.elsewhere) return r; setSel(r.conversationId); return r; }} />}
+      {showBackup && <ChatBackup client={client} state={backup} onClose={async (changed) => { setShowBackup(false); if (changed) { await chat.run(async () => {}); if (sel) setMsgs(await history(sel)); } }} />}
       {showContacts && <ContactsPanel client={client} onClose={() => setShowContacts(false)} />}
     </div>
     </div>

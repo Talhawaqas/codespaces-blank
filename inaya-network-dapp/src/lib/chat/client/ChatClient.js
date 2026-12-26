@@ -5,6 +5,7 @@
 // apps, direct calls in tests) and keeps secrets only in `store` (sealed). See docs/architecture/e2ee-chat-key-management.md.
 
 import * as M from "./mls.js";
+import { ChatBackup } from "./backup.js";
 import { uploadEncrypted, downloadDecrypted, inayaDocRef } from "./attachments.js";
 
 const KP_TARGET = 30;
@@ -25,6 +26,7 @@ export class ChatClient {
   constructor({ api, store, orgId, email, label = "Device", platform = "web", provider, jitterMs = 0, onSecurityEvent = () => {}, now = () => Date.now() }) {
     Object.assign(this, { api, store, orgId: String(orgId), email: String(email).trim().toLowerCase(), label, platform, provider, jitterMs, onSecurityEvent, now });
     this.device = null; this.pins = {}; this.rosters = {}; this._locks = new Map(); this.metrics = { decryptFailures: 0, rejectedCommits: 0, sent: 0, received: 0 };
+    this.backup = new ChatBackup(this);
     this.cfg = M.clientConfigFor(M.makeAuthService({ pin: (id, keyHex) => this._pin(id, keyHex) }));
   }
 
@@ -50,15 +52,15 @@ export class ChatClient {
   async _cursor(convId) { return (await this.store.get(`cur:${convId}`)) ?? 0; }
   async _setCursor(convId, n) { await this.store.set(`cur:${convId}`, n); }
   async _msgs(convId) { return (await this.store.get(`msgs:${convId}`)) || []; }
-  async _saveMsgs(convId, list) { await this.store.set(`msgs:${convId}`, list); }
+  async _saveMsgs(convId, list) { await this.store.set(`msgs:${convId}`, list); this.backup.mark(convId); }
   async _meta(convId) { return (await this.store.get(`meta:${convId}`)) || { title: null }; }
-  async _saveMeta(convId, m) { await this.store.set(`meta:${convId}`, m); }
+  async _saveMeta(convId, m) { await this.store.set(`meta:${convId}`, m); this.backup.mark(convId); }
 
   // ------------------------------------------------------------------------------------------- device
 
   async init() {
     this.pins = (await this.store.get("pins")) || {};
-    this.device = await this.store.get("device");
+    this.device = await this.store.get("device"); await this.backup.load();
     if (this.device) this.api.setDevice?.(this.device.deviceId);
     this.kps = (await this.store.get("kps")) || {};
     if (!this.device) await this.ensureDevice();
@@ -108,10 +110,10 @@ export class ChatClient {
   /** Does this conversation use the post-quantum hybrid? Read from this device's own group state, not from what the server says. */
   async isHybrid(convId) { const st = await this._state(convId); return !!st && M.suiteOf(st) === M.CHAT_SUITE_PQ; }
 
-  async createConversation({ kind = "group", emails = [], external = false } = {}) {
+  async createConversation({ kind = "group", emails = [], external = false, startNew = false } = {}) {
     const conversationId = rndId();
-    const res = await this.api.createConversation({ deviceId: this.device.deviceId, conversationId, kind, emails, external, suites: M.CHAT_SUITES });
-    if (res.existed) return { conversationId: res.conversation.id, existed: true };
+    const res = await this.api.createConversation({ deviceId: this.device.deviceId, conversationId, kind, emails, external, suites: M.CHAT_SUITES, ...(startNew ? { startNew } : {}) });
+    if (res.existed) return { conversationId: res.conversation.id, existed: true, here: !!(await this._state(res.conversation.id)) };
     const kp = await M.makeKeyPackage({ identity: this.device.identity, sigKeys: this._sigKeys(), suite: res.conversation.suite });
     const st = await M.createGroupState({ groupIdHex: conversationId, kp, clientConfig: this.cfg });
     await this._saveState(conversationId, st);
@@ -188,7 +190,7 @@ export class ChatClient {
     return this.reconcile(convId);
   }
   async leave(convId) { await this.api.leaveConversation({ conversationId: convId }); await this.forget(convId); }
-  async forget(convId) { for (const k of [`g:${convId}`, `cur:${convId}`, `msgs:${convId}`, `meta:${convId}`, `roster:${convId}`, `outbox:${convId}`, `draft:${convId}`]) await this.store.delete(k); }
+  async forget(convId) { this.backup.dirty.delete(convId); for (const k of [`bk:${convId}`, `g:${convId}`, `cur:${convId}`, `msgs:${convId}`, `meta:${convId}`, `roster:${convId}`, `outbox:${convId}`, `draft:${convId}`]) await this.store.delete(k); }
 
   // ------------------------------------------------------------------------------------------- sync / receive
 
@@ -433,9 +435,9 @@ export class ChatClient {
   async setDraft(convId, text) { const t = String(text || ""); if (t.trim()) await this.store.set(`draft:${convId}`, t.slice(0, 20000)); else await this.store.delete(`draft:${convId}`); }
 
   /** Erases the readable history on this device (decrypted messages and unsent drafts) but keeps the device identity and group state, so it stays a working member.
-   *  Erased history cannot be fetched again: old messages cannot be decrypted a second time. */
-  async clearCache() { let n = 0; for (const p of ["msgs:", "outbox:", "draft:"]) for (const k of await this.store.keys(p)) { await this.store.delete(k); n++; } return { erased: n }; }
+   *  Erased history can't be decrypted a second time; it comes back only from a chat backup, with its passphrase (this device forgets that key too). */
+  async clearCache() { await this.backup.lock(); this.backup.dirty.clear(); let n = 0; for (const p of ["msgs:", "outbox:", "draft:"]) for (const k of await this.store.keys(p)) { await this.store.delete(k); n++; } return { erased: n }; }
 
   /** Sign-out / revoked device: delete every secret and cache from this device. */
-  async wipeLocal() { await this.store.clear(); this.device = null; this.kps = {}; this.pins = {}; this.rosters = {}; }
+  async wipeLocal() { await this.backup.lock(); await this.store.clear(); this.device = null; this.kps = {}; this.pins = {}; this.rosters = {}; }
 }

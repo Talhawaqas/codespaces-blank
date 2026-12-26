@@ -59,6 +59,11 @@ export class HttpChatApi {
   requestContact({ to, purpose }) { return this._("POST", "/contacts/requests", { body: { to, purpose } }); }
   acceptRequest(id) { return this._("POST", `/contacts/requests/${id}/accept`, { body: {} }); }
   denyRequest(id) { return this._("POST", `/contacts/requests/${id}/deny`, { body: {} }); }
+  backupGet() { return this._("GET", "/backup"); }
+  backupSet({ vault, replace }) { return this._("POST", "/backup", { body: { vault, replace } }); }
+  backupRemove() { return this._("DELETE", "/backup"); }
+  backupPut(p) { return this._("PUT", "/backup", { body: p }); }
+  backupRead({ conversationId, from }) { return this._("GET", "/backup", { query: { conversationId, from } }); }
   listDevices() { return this._("GET", "/devices"); }
   revokeDevice(deviceId) { return this._("POST", `/devices/${deviceId}/revoke`, { body: {} }); }
 }

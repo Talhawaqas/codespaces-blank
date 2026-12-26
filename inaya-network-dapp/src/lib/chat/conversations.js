@@ -138,7 +138,7 @@ export async function getChatSettings(orgId) {
   const { orgs } = await getOrgCollections();
   const o = await orgs.findOne({ _id: new ObjectId(orgId) }, { projection: { chatSettings: 1 } });
   const sp = o?.chatSettings?.signOutPolicy;
-  return { allowExternal: !!o?.chatSettings?.allowExternal, allowEditing: o?.chatSettings?.allowEditing !== false, allowDeleting: o?.chatSettings?.allowDeleting !== false, signOutPolicy: SIGN_OUT_POLICIES.includes(sp) ? sp : "keep" };
+  return { allowExternal: !!o?.chatSettings?.allowExternal, allowEditing: o?.chatSettings?.allowEditing !== false, allowDeleting: o?.chatSettings?.allowDeleting !== false, allowBackup: o?.chatSettings?.allowBackup !== false, signOutPolicy: SIGN_OUT_POLICIES.includes(sp) ? sp : "keep" };
 }
 
 /** What signing out of the app does to this device's local chat data: keep it, erase the local copy, or erase it and revoke the device. */
@@ -148,7 +148,7 @@ export async function setChatSettings({ orgId, membership, actorEmail, patch }) 
   if (!canManageOrg(membership)) fail(403, "Only the owner or an admin can change chat settings.");
   const { orgs } = await getOrgCollections();
   const set = {};
-  for (const k of ["allowExternal", "allowEditing", "allowDeleting"]) if (typeof patch?.[k] === "boolean") set[`chatSettings.${k}`] = patch[k];
+  for (const k of ["allowExternal", "allowEditing", "allowDeleting", "allowBackup"]) if (typeof patch?.[k] === "boolean") set[`chatSettings.${k}`] = patch[k];
   if (patch?.signOutPolicy !== undefined) { if (!SIGN_OUT_POLICIES.includes(patch.signOutPolicy)) fail(400, "signOutPolicy must be keep, clear or revoke."); set["chatSettings.signOutPolicy"] = patch.signOutPolicy; }
   if (!Object.keys(set).length) fail(400, "Nothing to change.");
   await orgs.updateOne({ _id: new ObjectId(orgId) }, { $set: set });
@@ -174,7 +174,7 @@ async function resolveInvitees({ orgId, creatorEmail, emails, external }) {
   return out;
 }
 
-export async function createConversation({ orgId, membership, email, deviceId, conversationId, kind, emails, external = false, suites }) {
+export async function createConversation({ orgId, membership, email, deviceId, conversationId, kind, emails, external = false, suites, startNew = false }) {
   const em = normEmail(email);
   if (!KINDS.includes(kind)) fail(400, "kind must be direct, group, org or meeting.");
   if (!isId(conversationId)) fail(400, "conversationId must be 24 hex characters (the MLS group id).");
@@ -198,14 +198,19 @@ export async function createConversation({ orgId, membership, email, deviceId, c
   }
   const { conversations, participants } = await chatDb();
   const dedupeKey = kind === "direct" ? [em, invitees[0].email].sort().join("|") : null;
+  let previousId = null;
   if (dedupeKey) {
     const existing = await conversations.findOne({ orgId: String(orgId), dedupeKey, status: "active" });
-    if (existing) { const p = await participants.findOne({ conversationId: existing._id, email: em }); if (p) return { existed: true, conversation: await viewConversation({ conv: existing, participant: p }) }; }
+    if (existing) { const p = await participants.findOne({ conversationId: existing._id, email: em }); 
+      // Only the devices that were in it hold its keys. If this one isn't, the person may start a new one instead of waiting for a
+      // device that is gone (both got new computers). The old one stays with whoever still has it.
+      if (p && startNew && !(existing.leaves || []).includes(deviceId)) await conversations.updateOne({ _id: existing._id }, { $set: { dedupeKey: null, replacedAt: nowIso(), updatedAt: nowIso() } }).then(() => { previousId = existing._id; });
+      else if (p) return { existed: true, here: (existing.leaves || []).includes(deviceId), conversation: await viewConversation({ conv: existing, participant: p }) }; }
   }
   const now = nowIso(); const suite = await suiteForPeople({ emails: [em, ...invitees.map((i) => i.email)], supported: suites });
   const conv = {
     _id: conversationId, orgId: String(orgId), kind, dedupeKey, createdBy: em, createdAt: now, updatedAt: now, status: "active",
-    epoch: 0, suite, lastSeq: 0, leaves: [deviceId], external: invitees.some((i) => i.external), lastMessageAt: null, lastMessageSize: null,
+    epoch: 0, suite, lastSeq: 0, leaves: [deviceId], external: invitees.some((i) => i.external), lastMessageAt: null, lastMessageSize: null, ...(previousId ? { previousId } : {}),
   };
   try { await conversations.insertOne(conv); }
   catch (err) { if (err?.code === 11000) fail(409, "That conversation already exists.", "CONFLICT"); throw err; }
@@ -250,6 +255,9 @@ async function transferOwnerIfNeeded(conv, leavingEmail) {
   if (next) await participants.updateOne({ _id: next._id }, { $set: { role: "owner" } });
 }
 
+// Their chat backup of this conversation goes with them .
+async function dropBackup(conv, email) { const { dropConversationBackup } = await import("./backup.js"); await dropConversationBackup({ email, conversationId: conv._id }); }
+
 export async function removeParticipant({ orgId, membership, email, conversationId, targetEmail }) {
   const { conv, participant } = await assertAccess({ orgId, email, conversationId, statuses: ["active"] });
   const target = normEmail(targetEmail);
@@ -264,6 +272,7 @@ export async function removeParticipant({ orgId, membership, email, conversation
   // From this instant the server refuses every read and send for the removed person; the cryptographic removal (new epoch)
   // follows as soon as any member's client executes the Remove commit, and sends are blocked until it has.
   await participants.updateOne({ _id: t._id }, { $set: { status: "removed", leftAt: nowIso(), removedAtSeq: fresh.lastSeq, removedBy: normEmail(email) } });
+  await dropBackup(conv, target);
   await logOrgActivity({ orgId: conv.orgId, recordType: "CHAT_CONVERSATION", recordId: conversationId, actorEmail: email, action: "PARTICIPANT_REMOVED", previousState: null, newState: null, metadata: {} });
   await recordSecurityEvent({ orgId: conv.orgId, email: target, conversationId, type: "PARTICIPANT_REMOVED", detail: `by ${normEmail(email)}` });
   await notifyChat({ conv, toEmail: target, type: "chat.participant_removed", title: "You were removed from a secure conversation", dedupe: `chat:removed:${conversationId}:${target}:${Date.now()}` });
@@ -277,6 +286,7 @@ export async function leaveConversation({ orgId, email, conversationId }) {
   await transferOwnerIfNeeded(conv, em);
   const fresh = await conversations.findOneAndUpdate({ _id: conversationId }, { $set: { updatedAt: nowIso() } }, { returnDocument: "after" });
   await participants.updateOne({ conversationId, email: em }, { $set: { status: "left", leftAt: nowIso(), removedAtSeq: fresh.lastSeq } });
+  await dropBackup(conv, em);
   await logOrgActivity({ orgId: conv.orgId, recordType: "CHAT_CONVERSATION", recordId: conversationId, actorEmail: em, action: "LEFT", previousState: null, newState: null, metadata: {} });
   return { left: true };
 }
@@ -288,7 +298,7 @@ export async function deleteConversation({ orgId, membership, email, conversatio
   // Anyone may delete a conversation FOR THEMSELVES. Only an owner/admin (or either person of a direct chat) deletes it for everyone.
   const forAll = conv.kind === "direct" || canManageConversation(conv, participant, membership);
   if (!forAll || participant.status === "left") {
-    await participants.updateOne({ conversationId, email: em }, { $set: { hidden: true, archived: true } });
+    await participants.updateOne({ conversationId, email: em }, { $set: { hidden: true, archived: true } }); await dropBackup(conv, em);
     return { deleted: "for-me" };
   }
   const now = nowIso();
@@ -594,7 +604,7 @@ export async function syncState({ orgId, email, deviceId, cursors = {} }) {
     rows.push({ p, conv });
   }
   const out = await Promise.all(rows.map(async ({ p, conv }) => {
-    const base = { id: conv._id, kind: conv.kind, status: p.status, role: p.role, epoch: conv.epoch, updatedAt: conv.updatedAt, muted: !!p.muted, archived: !!p.archived, cursor: cursors[conv._id] ?? 0, inGroup: conv.leaves.includes(deviceId) };
+    const base = { id: conv._id, kind: conv.kind, status: p.status, role: p.role, epoch: conv.epoch, updatedAt: conv.updatedAt, muted: !!p.muted, archived: !!p.archived, cursor: cursors[conv._id] ?? 0, inGroup: conv.leaves.includes(deviceId), previousId: conv.previousId || null, replaced: !!conv.replacedAt };
     if (p.status === "left" || p.status === "removed") return { ...base, lastSeq: Math.min(conv.lastSeq, p.removedAtSeq ?? conv.lastSeq), unread: 0 };
     const readSeq = Math.max(readBy.get(conv._id) || 0, p.joinSeq || 0);
     const unread = p.status === "pending" ? 0 : await messages.countDocuments({ conversationId: conv._id, seq: { $gt: readSeq }, kind: "app", sub: "msg", senderEmail: { $ne: em }, purged: { $ne: true } });
