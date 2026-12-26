@@ -25,6 +25,7 @@ async function run(req, { params }) {
     if (r?.error) return json({ error: r.error, ...(r.code ? { code: r.code } : {}) }, r.status || 400);
     if (typeof r?.csv === "string") noteExport({ orgId, actorEmail: auth.session.email, what: r.name, rows: csvRows(r.csv) });
     if (typeof r?.csv === "string") return new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${r.name}"`, "Cache-Control": "no-store" } });
+    if (Buffer.isBuffer(r?.file)) { noteExport({ orgId, actorEmail: auth.session.email, what: r.name, rows: r.rows }); return new NextResponse(r.file, { headers: { "Content-Type": r.type, "Content-Disposition": `attachment; filename="${r.name}"`, "Cache-Control": "no-store" } }); }
     return json(r ?? { ok: true });
   } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/erp failed:", seg.slice(0, 3).join("/"), err?.message); return json({ error: "Something went wrong. Please try again." }, 500); }
 }

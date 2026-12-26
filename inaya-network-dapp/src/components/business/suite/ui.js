@@ -36,6 +36,11 @@ export function mkApi(orgId, area) {
   return {
     call, get: (p, query) => call(p, { query }), post: (p, body) => call(p, { method: "POST", body }), put: (p, body) => call(p, { method: "PUT", body }), del: (p) => call(p, { method: "DELETE" }),
     report: (name, query) => call(`report/${name}`, { query }), run: (name, body) => call(`do/${name}`, { method: "POST", body }),
+    /** A file made by the server, saved by the browser. */
+    file: async (name, body) => {
+      let r; try { r = await fetch(`/api/orgs/erp/${area}/do/${name}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, ...body }) }); } catch { throw new Error("No connection. Please try again."); }
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || `Something went wrong (${r.status}).`); } const file = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "")?.[1] || "report"; const u = URL.createObjectURL(await r.blob()); const x = document.createElement("a"); x.href = u; x.download = file; document.body.appendChild(x); x.click(); x.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return { file };
+    },
     csv: (type) => `/api/orgs/erp/${area}/export/${type}?orgId=${encodeURIComponent(orgId)}`,
     /** Choices for a form. The first page of each list is kept for as long as the screen is open. */
     pick: (kind, q = "") => { const k = `${kind}|${q}`; if (!picks.has(k)) picks.set(k, call(`lookup/${kind}`, { query: { q } }).then((r) => r.items).catch((e) => { picks.delete(k); throw e; })); return picks.get(k); },

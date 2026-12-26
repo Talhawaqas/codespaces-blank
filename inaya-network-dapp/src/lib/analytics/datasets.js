@@ -51,7 +51,7 @@ export const DATASETS = {
     title: "Branches", module: "Company", permission: "any", source: "warehouses", window: null,
     filter: (m) => branchFilter(m, "_id"),
     fields: [F("id", "id", "Branch ID"), F("name", "text", "Branch name"), F("city", "text", "City"), F("createdAt", "datetime", "Created")],
-    map: (r) => ({ id: s(r._id), name: r.name || null, city: r.city || null, createdAt: d(r.createdAt) }),
+    map: (r) => ({ id: s(r._id), name: r.name || null, city: r.city || r.location || null, createdAt: d(r.createdAt) }),
   },
   sales_lines: {
     title: "Shop sales lines (point of sale)", module: "Sales", permission: "commerce", source: "sales_orders", window: "completedAt",
@@ -78,7 +78,7 @@ export const DATASETS = {
       sku: l.sku || null, productName: l.name || null, quantity: num(l.quantity), netRefund: money(l.netMinor), tax: money(l.taxMinor), total: money(l.grossMinor), disposition: l.disposition || null, reason: x.reason || null, currency: r.currency || null }),
   },
   sales_orders: {
-    title: "Sales orders (online and office)", module: "Sales", permission: "commerce", source: "sales_orders", window: "createdAt", incremental: "updatedAt",
+    title: "Sales orders (online and office)", module: "Sales", permission: "commerce", source: "sales_orders", window: "createdAt", own: "orderDate", incremental: "updatedAt",
     filter: (m) => ({ channel: { $ne: "POS" }, ...deptFilter(m), ...branchFilter(m) }),
     fields: [F("id", "id", "Order ID"), F("orderNumber", "text", "Order number"), F("channel", "text", "Channel (office, online store, Shopify, WooCommerce)"), F("status", "text", "Status"), F("stage", "text", "Stage"),
       F("customerId", "id", "Customer"), F("branchId", "id", "Branch / warehouse"), F("orderDate", "date", "Order date"), F("subtotal", "money", "Subtotal"), F("tax", "money", "Tax"), F("total", "money", "Total"),
@@ -87,7 +87,7 @@ export const DATASETS = {
       subtotal: num(r.subtotal), tax: num(r.tax), total: num(r.total), currency: r.currency || null, fulfilmentMethod: r.fulfilmentMethod || null, invoiceId: s(r.invoiceId), createdAt: d(r.createdAt), updatedAt: d(r.updatedAt), isDeleted: !!r.deletedAt }),
   },
   invoices: {
-    title: "Invoices", module: "Finance", permission: "finance", source: "invoices", window: "createdAt", incremental: "updatedAt",
+    title: "Invoices", module: "Finance", permission: "finance", source: "invoices", window: "createdAt", own: "issueDate", incremental: "updatedAt",
     filter: (m) => deptFilter(m),
     fields: [F("id", "id", "Invoice ID"), F("invoiceNumber", "text", "Invoice number"), F("customerId", "id", "Customer"), F("status", "text", "Status"), F("issueDate", "date", "Issue date"), F("dueDate", "date", "Due date"),
       F("total", "money", "Total"), F("currency", "text", "Currency"), F("departmentId", "id", "Department"), F("createdAt", "datetime", "Created"), F("updatedAt", "datetime", "Last changed"), F("isDeleted", "boolean", "Deleted in Inaya")],
@@ -95,15 +95,15 @@ export const DATASETS = {
       departmentId: s(r.departmentId), createdAt: d(r.createdAt), updatedAt: d(r.updatedAt), isDeleted: !!r.deletedAt }),
   },
   payments: {
-    title: "Payments", module: "Finance", permission: "finance", source: "payments", window: "createdAt", incremental: "updatedAt",
+    title: "Payments", module: "Finance", permission: "finance", source: "payments", window: "createdAt", own: "paymentDate", incremental: "updatedAt",
     filter: (m) => deptFilter(m),
-    fields: [F("id", "id", "Payment ID"), F("paymentDate", "date", "Payment date"), F("direction", "text", "IN (received) or OUT (paid)"), F("amount", "money", "Amount"), F("currency", "text", "Currency"), F("method", "text", "Method"),
+    fields: [F("id", "id", "Payment ID"), F("paymentDate", "date", "Payment date"), F("direction", "text", "INCOMING (received) or OUTGOING (paid)"), F("amount", "money", "Amount"), F("currency", "text", "Currency"), F("method", "text", "Method"),
       F("status", "text", "Status"), F("invoiceId", "id", "Invoice paid"), F("expenseId", "id", "Expense paid"), F("purchaseOrderId", "id", "Purchase order paid"), F("departmentId", "id", "Department"), F("createdAt", "datetime", "Created"), F("isDeleted", "boolean", "Deleted in Inaya")],
-    map: (r) => ({ id: s(r._id), paymentDate: d(r.paymentDate || r.createdAt), direction: r.direction || (r.relatedInvoiceId ? "IN" : r.relatedExpenseId || r.relatedPurchaseOrderId ? "OUT" : null), amount: num(r.amount), currency: r.currency || null,
+    map: (r) => ({ id: s(r._id), paymentDate: d(r.paymentDate || r.createdAt), direction: r.direction || (r.relatedInvoiceId ? "INCOMING" : r.relatedExpenseId || r.relatedPurchaseOrderId ? "OUTGOING" : null), amount: num(r.amount), currency: r.currency || null,
       method: r.method || null, status: r.status || null, invoiceId: s(r.relatedInvoiceId), expenseId: s(r.relatedExpenseId), purchaseOrderId: s(r.relatedPurchaseOrderId), departmentId: s(r.departmentId), createdAt: d(r.createdAt), isDeleted: !!r.deletedAt }),
   },
   expenses: {
-    title: "Expenses", module: "Finance", permission: "finance", source: "expenses", window: "createdAt", incremental: "updatedAt",
+    title: "Expenses", module: "Finance", permission: "finance", source: "expenses", window: "createdAt", own: "expenseDate", incremental: "updatedAt",
     filter: (m) => deptFilter(m),
     fields: [F("id", "id", "Expense ID"), F("expenseDate", "date", "Expense date"), F("vendor", "text", "Vendor"), F("category", "text", "Category"), F("description", "text", "Description"), F("amount", "money", "Amount"),
       F("currency", "text", "Currency"), F("status", "text", "Status"), F("departmentId", "id", "Department"), F("createdAt", "datetime", "Created"), F("updatedAt", "datetime", "Last changed"), F("isDeleted", "boolean", "Deleted in Inaya")],
@@ -116,7 +116,7 @@ export const DATASETS = {
     fields: [F("id", "id", "Product ID"), F("sku", "text", "SKU"), F("name", "text", "Name"), F("category", "text", "Category"), F("productType", "text", "Type"), F("unit", "text", "Unit"), F("status", "text", "Status"),
       F("unitPrice", "money", "Selling price"), F("averageCost", "money", "Average cost"), F("reorderAt", "number", "Reorder level"), F("createdAt", "datetime", "Created"), F("isDeleted", "boolean", "Deleted in Inaya")],
     map: (r, m) => ({ id: s(r._id), sku: r.sku || null, name: r.name || null, category: r.category || "Uncategorised", productType: r.productType || null, unit: r.unit || null, status: r.status || null, unitPrice: num(r.unitPrice),
-      averageCost: PERMISSIONS.commerce.test(m) ? num(r.avgCost ?? r.costPrice) : null, reorderAt: num(r.reorderAt), createdAt: d(r.createdAt), isDeleted: !!r.deletedAt }),
+      averageCost: PERMISSIONS.commerce.test(m) ? num(r.avgCost ?? r.costPrice) : null, reorderAt: num(r.reorderThreshold), createdAt: d(r.createdAt), isDeleted: !!r.deletedAt }),
   },
   stock_balances: {
     title: "Stock on hand", module: "Inventory", permission: "any", source: "stock_levels", window: null,
@@ -134,11 +134,12 @@ export const DATASETS = {
   },
   purchase_order_lines: {
     title: "Purchase order lines", module: "Purchasing", permission: "any", source: "purchase_orders", window: "createdAt", incremental: "updatedAt",
-    filter: (m) => ({ ...deptFilter(m), ...branchFilter(m) }), explode: (r) => (r.lines || []).map((l, i) => ({ r, l, i })),
+    // An order has its products in `items`, and the receiving branch on each of them.
+    filter: (m) => ({ ...deptFilter(m), ...branchFilter(m, "items.warehouseId") }), explode: (r, win, m) => { const ids = memberLocations(m); return (r.items || []).map((l, i) => ({ r, l, i })).filter(({ l }) => !ids || ids.includes(String(l.warehouseId))); },
     fields: [F("id", "id", "Purchase order and line"), F("purchaseOrderId", "id", "Purchase order"), F("poNumber", "text", "PO number"), F("supplierId", "id", "Supplier"), F("branchId", "id", "Receiving branch"), F("status", "text", "Status"),
-      F("productId", "id", "Product"), F("sku", "text", "SKU"), F("quantityOrdered", "number", "Ordered"), F("quantityReceived", "number", "Received"), F("unitPrice", "money", "Unit price"), F("lineTotal", "money", "Ordered x price"),
+      F("productId", "id", "Product"), F("sku", "text", "SKU"), F("description", "text", "What was ordered"), F("expectedDate", "date", "Expected delivery"), F("quantityOrdered", "number", "Ordered"), F("quantityReceived", "number", "Received"), F("unitPrice", "money", "Unit price"), F("lineTotal", "money", "Ordered x price"),
       F("currency", "text", "Currency"), F("createdAt", "datetime", "Created"), F("updatedAt", "datetime", "Last changed"), F("isDeleted", "boolean", "Deleted in Inaya")],
-    map: ({ r, l, i }) => ({ id: `${r._id}:${i}`, purchaseOrderId: s(r._id), poNumber: r.poNumber || r.number || null, supplierId: s(r.supplierId), branchId: s(r.warehouseId), status: r.status || null, productId: s(l.productId), sku: l.sku || null,
+    map: ({ r, l, i }) => ({ id: `${r._id}:${i}`, purchaseOrderId: s(r._id), poNumber: r.poNumber || `PO-${s(r._id).slice(-6).toUpperCase()}`, supplierId: s(r.supplierId), branchId: s(l.warehouseId), status: r.status || null, productId: s(l.productId), sku: l.sku || null, description: l.description || null, expectedDate: d(r.expectedDeliveryDate),
       quantityOrdered: num(l.quantity), quantityReceived: num(l.receivedQuantity) ?? 0, unitPrice: num(l.unitPrice), lineTotal: Math.round((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * 100) / 100, currency: r.currency || null,
       createdAt: d(r.createdAt), updatedAt: d(r.updatedAt), isDeleted: !!r.deletedAt }),
   },
@@ -146,7 +147,7 @@ export const DATASETS = {
     title: "Suppliers", module: "Purchasing", permission: "any", source: "suppliers", window: null,
     filter: (m) => deptFilter(m),
     fields: [F("id", "id", "Supplier ID"), F("name", "text", "Name"), F("email", "text", "Email"), F("phone", "text", "Phone"), F("createdAt", "datetime", "Created"), F("isDeleted", "boolean", "Deleted in Inaya")],
-    map: (r) => ({ id: s(r._id), name: r.name || null, email: r.email || null, phone: r.phone || null, createdAt: d(r.createdAt), isDeleted: !!r.deletedAt }),
+    map: (r) => ({ id: s(r._id), name: r.name || null, email: r.contactEmail || r.email || null, phone: r.phone || null, createdAt: d(r.createdAt), isDeleted: !!r.deletedAt }),
   },
   customers: {
     title: "Customers", module: "CRM", permission: "any", source: "crm_contacts", window: null,
@@ -169,10 +170,10 @@ export const DATASETS = {
     title: "Employees", module: "HR", permission: "hr", source: "employees", window: null,
     filter: (m) => ({ ...deptFilter(m), deletedAt: null }),
     fields: [F("id", "id", "Employee ID"), F("name", "text", "Name"), F("email", "text", "Work email"), F("departmentId", "id", "Department"), F("jobTitle", "text", "Job title"), F("createdAt", "datetime", "Created")],
-    map: (r) => ({ id: s(r._id), name: r.fullName || r.name || null, email: r.memberEmail || r.email || null, departmentId: s(r.departmentId), jobTitle: r.jobTitle || r.title || null, createdAt: d(r.createdAt) }),
+    map: (r) => ({ id: s(r._id), name: r.fullName || r.name || null, email: r.memberEmail || r.contactEmail || null, departmentId: s(r.departmentId), jobTitle: r.jobTitle || r.title || null, createdAt: d(r.createdAt) }),
   },
   leave: {
-    title: "Leave", module: "HR", permission: "hr", source: "leave_requests", window: "createdAt", incremental: "updatedAt",
+    title: "Leave", module: "HR", permission: "hr", source: "leave_requests", window: "createdAt", own: "startDate", incremental: "updatedAt",
     filter: () => ({ deletedAt: null }), employeeScoped: true,
     fields: [F("id", "id", "Leave request ID"), F("employeeId", "id", "Employee"), F("leaveType", "text", "Leave type"), F("startDate", "date", "From"), F("endDate", "date", "To"), F("days", "number", "Calendar days"), F("status", "text", "Status"), F("createdAt", "datetime", "Requested"), F("updatedAt", "datetime", "Last changed")],
     map: (r) => ({ id: s(r._id), employeeId: s(r.employeeId), leaveType: r.leaveType || null, startDate: d(r.startDate), endDate: d(r.endDate),
@@ -212,12 +213,12 @@ export async function readDataset({ orgId, membership, name, query = {} }) {
   if (!PERMISSIONS[ds.permission].test(membership)) fail(403, `This dataset needs: ${PERMISSIONS[ds.permission].label}.`);
   const limit = Math.min(Math.max(1, Number(query.limit) || 1000), MAX_PAGE);
   const field = query.by === "changed" && ds.incremental ? ds.incremental : ds.window; // by=changed also finds old rows that changed in the window
-  const win = ds.window ? parseWindow(query) : null;
+  const win = ds.window ? parseWindow(query) : null; const own = query.by === "own" && win ? ds.own : null; // by=own: the date on the paper (invoice date), not the day it was typed in
   if (ds.computed) return computedHours({ orgId, membership, win, limit, cursor: query.cursor });
   const { db } = await connectToDatabase(); const col = db.collection(ds.source); const org = toObjectId(orgId);
   const cur = query.cursor ? decCursor(query.cursor) : null; if (query.cursor && !cur) fail(400, "The cursor is not valid.");
-  const sortField = field && field !== "refunds.createdAt" ? field : "_id";
-  const q = { orgId: org, ...ds.filter(membership), ...(win ? { [field]: { $gte: win.from, $lt: win.to } } : {}) };
+  const sortField = field && field !== "refunds.createdAt" && !own ? field : "_id";
+  const q = { orgId: org, ...ds.filter(membership), ...(own ? { $and: [{ $or: [{ [own]: { $gte: win.from.slice(0, 10), $lt: win.to.slice(0, 10) } }, { [own]: null, [field]: { $gte: win.from, $lt: win.to } }] }] } : win ? { [field]: { $gte: win.from, $lt: win.to } } : {}) };
   if (ds.employeeScoped && !canManageOrg(membership)) {
     const { employees } = await getOrgCollections();
     const ids = (await employees.find({ orgId: org, ...deptFilter(membership) }, { projection: { _id: 1 }, ...READ }).toArray()).map((e) => e._id); q.employeeId = { $in: ids };

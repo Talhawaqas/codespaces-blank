@@ -111,7 +111,7 @@ const REF = {
   __proto__: null,
   product: { col: "products", q: { deletedAt: null }, p: { name: 1, sku: 1 }, l: (d) => `${d.name}${d.sku ? ` (${d.sku})` : ""}`, s: ["name", "sku", "barcode"] },
   supplier: { col: "suppliers", q: { deletedAt: null }, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
-  contact: { col: "crmContacts", q: { deletedAt: null }, p: { name: 1, company: 1 }, l: (d) => (d.company ? `${d.name} (${d.company})` : d.name), s: ["name", "company", "email"] },
+  contact: { col: "crmContacts", q: { deletedAt: null }, p: { name: 1, company: 1 }, l: (d) => (d.company && d.company !== d.name ? `${d.name} (${d.company})` : d.name), s: ["name", "company", "email"] },
   warehouse: { col: "warehouses", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   department: { col: "departments", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   project: { col: "projects", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
