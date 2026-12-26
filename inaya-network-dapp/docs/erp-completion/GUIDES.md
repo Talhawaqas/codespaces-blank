@@ -11,12 +11,16 @@ Every line below was checked against the code, not against older notes.
 | Supplier checks: papers with end dates, scores, approval until a date | Sourcing | Informs; it does not block an order |
 | Project risks: chance x impact, plan, owner, date to look again | Project control | No simulation |
 
+## Built on 27 December, second part (not released with the first part)
+| Feature | Where | What it does not do | Test |
+|---|---|---|---|
+| QR code on printed documents; scan it to open the document | Document Automation, "Scan a paper"; public check page | The code holds only the check address, no company data | `document-automation-unit` |
+| Sales forecast by month, person, area and campaign; targets; sales areas | CRM, Forecast; new fields on the deal | Late or undated deals are listed, never guessed into a month. US dollars only | `crm-forecast` |
+| Sales that came from a campaign, cost and what came back | CRM, Campaign results | Orders count only after a click on a campaign email in the 30 days before; other campaigns count through deals | `crm-forecast` |
+| "Explain this report" | Reports | The code works out the facts, the AI only words them. An answer with a number that isn't in the facts is thrown away. Customer and product names may be sent (owner's decision, 27 December); reports about staff never | `erp-report-explain` |
+| Attendance machine import (beta) | Time & Rota, Attendance machine | Files only, no direct connection to a machine. Tested with sample files, not yet with a file from a real machine | `attendance-machine` |
+
 ## Not built yet
 | Feature | Why it waits |
 |---|---|
-| Sales forecast, targets and sales areas | Belongs on the CRM deal (expected close date, chance); changes a screen in daily use |
-| Attendance machine import | Touches attendance and pay |
-| QR code on printed documents, matched when scanned | Touches every printed document |
-| Campaign to sale numbers | Needs a link between campaign and order |
-| SMS | Needs a paid provider |
-| AI explanation of the figures in a report | After the reports have been used by customers |
+| SMS | Needs a paid provider; decision on 11 January 2027 |
