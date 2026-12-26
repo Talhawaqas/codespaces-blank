@@ -1,7 +1,7 @@
 // src/lib/eliteQuote.js
 //
-// Admin only (founder, 26 Dec 2026): switches on Elite at a price agreed with the company, for companies in Pakistan (Elite has no
-// rupee price list) and for more than 250 users. A quote becomes an ordinary pending billing request, so the invoice, the payment and
+// Admin only (founder, 26 Dec 2026): switches on Elite at a price agreed with the company, for more than 250 users or special
+// terms. Elite is not offered in Pakistan. A quote becomes an ordinary pending billing request, so the invoice, the payment and
 // the activation on /admin/billing work exactly as for every other package. Nothing is emailed and nothing opens until then.
 
 import { getOrgCollections, toObjectId } from "./orgs.js";
@@ -10,8 +10,8 @@ import { packageIdOf, packageName } from "./orgPlans.js";
 import { ELITE } from "./regionalPricing.js";
 import { cleanAddOns } from "./addOns.js";
 
-export const QUOTE_CURRENCIES = ["PKR", "USD", "EUR", "GBP"];
-const REGION = { PKR: "PK", USD: "INTL", EUR: "EU", GBP: "GB" };
+export const QUOTE_CURRENCIES = ["USD", "EUR", "GBP"];
+const REGION = { USD: "INTL", EUR: "EU", GBP: "GB" };
 const LIVE = ["active", "trialing", "past_due"];
 const bad = (error, status = 400) => ({ error, status });
 
@@ -34,20 +34,21 @@ export async function findQuoteCompany(search) {
 }
 
 /** Creates (or replaces) the company's pending request with the agreed Elite price. */
-export async function createEliteQuote({ orgId, users, currency = "PKR", interval = "month", amount, setupFee = 0, storageTB = 0, tested = false, adminLabel = "admin" }) {
+export async function createEliteQuote({ orgId, users, currency = "USD", interval = "month", amount, setupFee = 0, storageTB = 0, tested = false, adminLabel = "admin" }) {
   if (!/^[0-9a-f]{24}$/i.test(String(orgId || ""))) return bad("Choose the company first.");
   const n = Number(users), price = Number(amount), setup = Number(setupFee || 0);
   if (!Number.isInteger(n) || n < ELITE.users || n > ELITE.quoteMaxUsers) return bad(`Elite is for ${ELITE.users} to ${ELITE.quoteMaxUsers} users.`);
   if (n > ELITE.maxUsers && tested !== true) return bad(`Above ${ELITE.maxUsers} users we test the system at that size first. Tick the box once that is done.`);
-  if (!QUOTE_CURRENCIES.includes(currency)) return bad("Choose PKR, USD, EUR or GBP.");
+  if (!QUOTE_CURRENCIES.includes(currency)) return bad("Choose USD, EUR or GBP. Elite is not offered in Pakistan.");
   if (!["month", "year"].includes(interval)) return bad("Choose monthly or yearly.");
-  const okMoney = (v) => Number.isFinite(v) && v <= 1e9 && (currency === "PKR" ? Number.isInteger(v) : Math.abs(v * 100 - Math.round(v * 100)) < 1e-6);
-  if (!(price > 0) || !okMoney(price)) return bad(`Enter the agreed price per ${interval}${currency === "PKR" ? " in whole rupees" : ""}.`);
-  if (!(setup >= 0) || !okMoney(setup)) return bad(`Enter the agreed setup fee${currency === "PKR" ? " in whole rupees" : ""}, or 0.`);
+  const okMoney = (v) => Number.isFinite(v) && v <= 1e9 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+  if (!(price > 0) || !okMoney(price)) return bad(`Enter the agreed price per ${interval}.`);
+  if (!(setup >= 0) || !okMoney(setup)) return bad("Enter the agreed setup fee, or 0.");
   const tb = Number(storageTB || 0); const ao = cleanAddOns({ elite: true, ...(tb ? { eliteStorageTB: tb } : {}) }, "enterprise"); if (ao.error) return bad(ao.error);
 
   const { orgs, orgMembers, db } = await getOrgCollections(); const _id = toObjectId(orgId);
   const org = await orgs.findOne({ _id }); if (!org) return bad("Company not found.", 404);
+  if (org.billingRegion === "PK") return bad("Elite is not offered in Pakistan. This company can choose Enterprise with up to 100 extra users.", 409);
   if (!org.ownerEmail) return bad("This company has no owner email, so an invoice can't be sent.", 409);
   const members = await orgMembers.countDocuments({ orgId: _id, status: "active" });
   if (members > n) return bad(`This company already has ${members} active users. Quote at least ${members}.`, 409);
@@ -56,10 +57,10 @@ export async function createEliteQuote({ orgId, users, currency = "PKR", interva
   const col = db.collection("billing_requests");
   if (await col.findOne({ orgId: _id, status: "activating" })) return bad("A request of this company is being activated right now. Try again in a minute.", 409);
 
-  const pkr = currency === "PKR"; const now = new Date().toISOString();
+  const now = new Date().toISOString();
   const doc = {
     orgId: _id, orgName: org.name || null, planId: "enterprise", interval, pilot: false, extraUsers: n - ELITE.users, addOns: ao.addOns, quoted: true, quotedBy: adminLabel,
-    currency, amount: pkr ? null : price, setupFee: pkr ? null : setup, amountPkr: pkr ? price : null, setupFeePkr: pkr ? setup : 0,
+    currency, amount: price, setupFee: setup, amountPkr: null, setupFeePkr: 0,
     amountUsd: currency === "USD" ? price : null, setupFeeUsd: currency === "USD" ? setup : 0, setupFeeReason: "quoted", paymentMethod: "bank_transfer", contact: null,
     status: "pending", requestedByEmail: org.ownerEmail, requestedAt: now,
   };

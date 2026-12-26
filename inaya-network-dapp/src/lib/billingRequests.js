@@ -208,7 +208,7 @@ async function setupPromisedTo(emails) {
 
 /** Records a PKR package request for a company. One pending request per company; a new one replaces it. */
 export async function requestPkPlan({ orgId, planId, interval = "month", pilot = false, extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer" }) {
-  if (planId === "elite") return { error: "In Pakistan we price Elite for each company. Write to contact@inayanetwork.com and we will send you a quote in rupees.", status: 400 };
+  if (planId === "elite") return { error: "Elite is not offered in Pakistan. Choose Enterprise: it includes 25 users and you can add up to 100 more.", status: 400 };
   ({ planId, addOns: addOnsInput } = splitPackage(planId, addOnsInput));
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
   if (!PK_PACKAGES[planId]) return { error: `Unknown package "${planId}".`, status: 400 };
@@ -229,7 +229,7 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   const blocked = planChangeError({
     currentPlanId: packageIdOf(org.plan, org.addOns), currentExtraUsers: org.extraUsers || 0, active,
     renewalDue: active && periodEnd - Date.now() <= RENEWAL_WINDOW_DAYS * 86400000, planId: packageIdOf(planId, ao.addOns), extraUsers: extra,
-    addOnsChanged: org.plan === planId && !sameAddOns(org.addOns, ao.addOns),
+    region: "PK", addOnsChanged: org.plan === planId && !sameAddOns(org.addOns, ao.addOns),
   });
   if (blocked) return { error: blocked, status: 409 };
 

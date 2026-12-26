@@ -93,12 +93,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
       </div>
 
       <div className={`text-center ${compact ? "mb-3" : "mb-5"}`}>
-        {plan.priceOnRequest ? (
-          <>
-            <p className={`${compact ? "text-xl" : "text-3xl"} font-extrabold text-white pricing-price`}>On request</p>
-            <p className="text-[#94a3b8] text-[12px] mt-1">We send you a quote in rupees</p>
-          </>
-        ) : isPkr ? (
+        {isPkr ? (
           <>
             <p className={`${compact ? "text-2xl" : "text-3xl"} font-extrabold text-white pricing-price`}>
               {pkr(plan.priceMonthly)}
@@ -151,15 +146,13 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         </ul>
       )}
 
-      {isPkr && !plan.priceOnRequest && !compact && (
+      {isPkr && !compact && (
         <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. One-time setup {pkr(plan.setupFee)} ({pkr(plan.pilotSetupFee)} for pilot companies).</p>
       )}
       {!isPkr && !compact && (
         <p className="text-[#94a3b8] text-[11px] mb-3 text-center">{intl ? `Paid by bank transfer in ${plan.currency}, invoiced in ${plan.currency}. No card needed. Prices exclude VAT.` : "Paid by NayaPay or bank transfer. No card needed."}{setup ? ` One-time setup ${formatMoney(plan.currency || "USD", setup)}${plan.id === "elite" ? ` up to 100 users, ${formatMoney(plan.currency || "USD", ELITE.largeSetup[plan.currency || "USD"])} up to 250` : ""}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
       )}
-      {plan.priceOnRequest ? (
-        <a href="mailto:contact@inayanetwork.com?subject=Elite%20package%3A%20please%20send%20me%20a%20quote" className={`block text-center w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide ${c.button}`}>Ask for a quote</a>
-      ) : <button
+      <button
         onClick={onSelect}
         disabled={current || loading}
         className={`w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide disabled:opacity-50 ${
@@ -167,7 +160,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         }`}
       >
         {loading ? "Working…" : ctaLabel}
-      </button>}
+      </button>
     </div>
   );
 }

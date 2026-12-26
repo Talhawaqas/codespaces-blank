@@ -2,7 +2,7 @@
 // For Customer Success Managers (independent contractors, e.g. Svetoslav Simeonov, agreement of 20 Dec 2026):
 // Inaya assigns a won customer; the CSM holds kickoff within 3 business days, sets up the workspace, imports data, runs
 // 2/3/4 trainings (Professional/Business/Enterprise), confirms go-live (target 14 days from kickoff, 30 for Enterprise)
-// and checks in during the first 60 days. Fee per customer: Enterprise $250, Business $150, Professional $100, Starter
+// and checks in during the first 60 days. Fee per customer: Elite $600 (up to 100 users) or $1,200 (more), Enterprise $250, Business $150, Professional $100, Starter
 // none; half earned at go-live, half 60 days later if the customer is still active and paying (Inaya confirms).
 // CSMs are sales-portal partners with type "csm" (same calendar_records collection, kinds "sp_partner"/"sp_cs_account",
 // no new collection). A CSM sees only the accounts assigned to them; every read filters by the session's partner.
@@ -11,13 +11,16 @@ import { ObjectId } from "mongodb";
 import { normalizeEmail, isValidEmail } from "../orgs.js";
 import { clean, nowIso } from "../commerce/store.js";
 import { col, homeOrgId, fail, audit, need, partnerFromRequest, partnerView } from "./core.js";
+import { ELITE } from "../regionalPricing.js";
 import { payoutSummary } from "./payout.js";
 
 export const KIND = "sp_cs_account";
 export const PARTNER = "sp_partner";
-export const FEES = { enterprise: 250, business: 150, professional: 100, starter: 0 };
-export const TRAININGS = { enterprise: 4, business: 3, professional: 2, starter: 1 };
-export const GO_LIVE_DAYS = { enterprise: 30, business: 14, professional: 14, starter: 14 };
+export const FEES = { elite_large: 1200, elite: 600, enterprise: 250, business: 150, professional: 100, starter: 0 };
+/** Pure: the fee line for a customer's plan: Elite is Enterprise with the Elite part, and pays more above 100 users. */
+export const packageFor = (planId, org) => (planId === "enterprise" && org?.addOns?.elite === true ? (ELITE.users + (org.extraUsers || 0) >= ELITE.largeSetupFrom ? "elite_large" : "elite") : planId in FEES ? planId : null);
+export const TRAININGS = { elite_large: 4, elite: 4, enterprise: 4, business: 3, professional: 2, starter: 1 };
+export const GO_LIVE_DAYS = { elite_large: 30, elite: 30, enterprise: 30, business: 14, professional: 14, starter: 14 };
 export const KICKOFF_BUSINESS_DAYS = 3;
 export const SECOND_HALF_DAYS = 60;
 const DAY = 864e5;
@@ -44,7 +47,7 @@ export function addBusinessDays(ms, n) { let d = new Date(ms); let left = n; whi
 
 export function stepsFor(pkg) {
   const S = [["kickoff", "Kickoff call with the customer and their Account Manager"], ["workspace_setup", "Workspace set up: users and roles, branches, warehouses, taxes, modules"], ["data_import", "Data imported: products, customers, suppliers, staff, opening balances"]];
-  if (pkg === "enterprise") S.push(["migration", "Move from the customer's old system supported"]);
+  if (["enterprise", "elite", "elite_large"].includes(pkg)) S.push(["migration", "Move from the customer's old system supported"]);
   for (let i = 1; i <= (TRAININGS[pkg] || 2); i++) S.push([`training_${i}`, `Training session ${i}`]);
   return S.map(([key, label]) => ({ key, label, done: false, doneAt: null, note: null }));
 }
@@ -96,7 +99,7 @@ export async function assignCustomer(ctx, input) {
   need(ctx, "manager"); const c = await col();
   const p = await c.findOne({ ...scope(), kind: PARTNER, type: "csm", _id: oid(input.partnerId) }); if (!p) fail(404, "Customer Success Manager not found.", "NOT_FOUND");
   if (p.status !== "active") fail(409, "Activate this Customer Success Manager before assigning customers.", "NOT_ACTIVE");
-  const pkg = String(input.package || "").toLowerCase(); if (!(pkg in FEES)) fail(400, "Choose the package: Starter, Professional, Business or Enterprise.", "PACKAGE");
+  const pkg = String(input.package || "").toLowerCase(); if (!(pkg in FEES)) fail(400, "Choose the package: Starter, Professional, Business, Enterprise or Elite.", "PACKAGE");
   const customerName = t(input.customerName, 160); if (!customerName) fail(400, "Add the customer's company name.", "CUSTOMER");
   const email = input.contactEmail ? normalizeEmail(input.contactEmail) : null; if (email && !isValidEmail(email)) fail(400, "Contact email is not valid.", "BAD_EMAIL");
   const amount = FEES[pkg];
