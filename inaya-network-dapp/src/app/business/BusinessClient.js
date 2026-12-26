@@ -3368,7 +3368,7 @@ function BillingView({ orgId, canManage }) {
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Extra users</p>
             <p className="text-[var(--inaya-text-muted)] text-xs mt-1">
-              {plan.name} includes {plan.includedUsers || plan.maxUsers} users{plan.extraUsers ? ` and you have ${plan.extraUsers} extra` : ""}. Add up to {plan.maxExtraUsers} extra users at {data.region === "PK" ? "PKR 2,500" : formatMoney(currencyOfRegion(data.region), INTL_PRICES[currencyOfRegion(data.region)]?.extraUserMonthly ?? USD_EXTRA_USER_MONTHLY)} per user per month; for more, choose a larger package.
+              {plan.name} includes {plan.includedUsers || plan.maxUsers} users{plan.extraUsers ? ` and you have ${plan.extraUsers} extra` : ""}. Add up to {plan.maxExtraUsers} extra users at {data.region === "PK" ? "PKR 2,500" : formatMoney(currencyOfRegion(data.region), INTL_PRICES[currencyOfRegion(data.region)]?.extraUserMonthly ?? USD_EXTRA_USER_MONTHLY)} per user per month; for more, {data.region === "PK" && plan.id === "enterprise" ? "write to contact@inayanetwork.com" : "choose a larger package"}.
             </p>
           </div>
           <label className="text-xs text-[var(--inaya-text-muted)]">
