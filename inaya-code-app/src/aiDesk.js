@@ -107,7 +107,7 @@ export function applyChanges({ id, pick }) {
 export function undoChanges({ id }) { const w = waiting.get(id); const done = w?.plan?.filter((c) => c.done) || []; const failed = []; for (const c of done) try { put(w.folder, c, c.after, c.isNew ? null : c.before); c.done = false; } catch (e) { failed.push(e.message); } return { undone: done.filter((c) => !c.done).map((c) => c.path), failed }; }
 
 /* ---------- the gateway: their own AI tools (aiTools.js) ---------- */
-const SHARE = "ai-share.json"; const spot = (folder) => { const r = realpathSync(folder); return process.platform === "win32" ? r.toLowerCase() : r; };
+const SHARE = "ai-share.json"; const spot = (folder) => { const r = realpathSync.native(folder); return process.platform === "win32" ? r.toLowerCase() : r; };
 export function sharedOf(folder) { const s = read(SHARE)?.[spot(folder)]; return s && s.until > new Date().toISOString() ? s : null; }
 export function sharedAll() { const now = new Date().toISOString(); return Object.values(read(SHARE) || {}).filter((s) => s.until > now && existsSync(s.folder)); }
 /** Lets the person's own AI tools read these files, for some hours. */
@@ -115,7 +115,11 @@ export async function share({ folder, files, hours = 8 }) {
   const a = await allowed(folder); if (a.why) throw new AiError(a.why, "AI_OFF"); if (!a.own) throw new AiError("The owner allows only Inaya's AI, so your own AI tools can't be connected."); const can = new Set((await choices(a.folder)).filter((f) => !f.why).map((f) => f.path)); const list = files.filter((f) => can.has(f)); if (!list.length) throw new AiError("Choose the files your AI tools may read.");
   const h = Math.min(Math.max(Number(hours) || 8, 1), 72); const x = { folder: a.folder, slug: a.slug, name: a.name, files: list, until: new Date(Date.now() + h * 3600_000).toISOString() }; write(SHARE, { ...read(SHARE), [spot(a.folder)]: x }); return x;
 }
-export function stopSharing({ folder }) { const all = read(SHARE) || {}; delete all[spot(folder)]; write(SHARE, all); }
+/** Stops every sharing this folder belongs to, also when asked from a folder inside the project. Better one too many than one that goes on. */
+export function stopSharing({ folder }) {
+  const here = spot(folder); const all = read(SHARE) || {}; const left = Object.entries(all).filter(([key, s]) => { let top = key; try { top = spot(s.folder); } catch { /* moved or gone */ } return here !== top && here !== key && !here.startsWith(top.endsWith(path.sep) ? top : top + path.sep); });
+  write(SHARE, Object.fromEntries(left)); return Object.keys(all).length - left.length;
+}
 export const readShared = (s, p) => (s.files.includes(p) && !keptBack(p, rulesOf(s.folder)) ? readFileIn(s.folder, p) : null);
 export const noteTool = note;
 const boxOf = (folder) => path.join(folder, ".git", "inaya", "ai");
