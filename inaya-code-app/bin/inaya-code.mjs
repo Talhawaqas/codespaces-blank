@@ -26,6 +26,7 @@ const HELP = `Inaya Code: your code is encrypted on this computer before it is s
   inaya-code build <project> [task] [--branch b]  start the tasks of a version now
   inaya-code cancel <project> <number>            stop one
   inaya-code machine join|start|status|...        make this computer a build machine (inaya-code machine help)
+  inaya-code ai "question" --files a.js,b.js      ask an AI about files you pick (inaya-code ai for all of it)
   inaya-code disconnect <company>                 forget the keys on this computer
 
 After that use git as usual: git pull, git commit, git push.
@@ -61,6 +62,8 @@ try {
   }
   else if (["builds", "build", "cancel"].includes(cmd)) await (await import("../src/machine/builds.js")).builds(cmd, rest, { flag, which });
   else if (cmd === "machine") await (await import("../src/machine/cli.js")).machineCli(rest, { flag, ask });
+  else if (cmd === "ai") await (await import("../src/aiCli.js")).aiCli(rest, { flag, ask });
+  else if (cmd === "ai-tools") await (await import("../src/aiTools.js")).serveTools({ version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version || "" });
   else if (cmd === "disconnect") { disconnect(rest[0] || which()); console.log("The keys on this computer were removed. Your backup file still works."); }
   else console.log(HELP);
 } catch (e) { console.error(e.message); process.exitCode = 1; }

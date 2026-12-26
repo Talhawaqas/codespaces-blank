@@ -28,7 +28,7 @@ export async function adminClose(input) {
 export async function remindPlans() {
   if (!salesOn()) return { skipped: "off" }; const due = await dueReminders(await books());
   for (const d of due) if (isEmail(d.to)) await mail(d.pack
-    ? { to: d.to, subject: "Your Inaya Code package ends soon", text: `Hi,\n\nYour package (${d.planName}) is paid until ${longDay(d.paidUntil)}. We never charge automatically, so to keep it please order the next period in Inaya Code, under Your package.\n\nIf you don't, nothing is deleted. You can still read your code, reviews and issues and save to your projects, but you can't start new reviews, issues, builds or deployments.\n\nInaya Network` }
+    ? { to: d.to, subject: "Your Inaya Code package ends soon", text: `Hi,\n\nYour package (${d.planName}) is paid until ${longDay(d.paidUntil)}. We never charge automatically, so to keep it please order the next period in Inaya Code, under ${d.ai ? "AI" : "Your package"}.\n\n${d.ai ? "If you don't, nothing is deleted. Only the AI help stops." : "If you don't, nothing is deleted. You can still read your code, reviews and issues and save to your projects, but you can't start new reviews, issues, builds or deployments."}\n\nInaya Network` }
     : { to: d.to, subject: "Your Inaya Code storage ends soon", text: `Hi,\n\nYour ${d.planName} Inaya Code storage is paid until ${longDay(d.paidUntil)}. We never charge automatically, so to keep it open please order the next period in Inaya Code, under Storage.\n\nIf you don't, nothing is deleted. You can still read and download your code, but you can't save new changes while you use more than the free storage.\n\nInaya Network` });
   return { reminded: due.length };
 }

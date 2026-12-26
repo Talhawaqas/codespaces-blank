@@ -1,9 +1,10 @@
 // desktop/main.mjs -- Inaya Code desktop app (Windows, macOS, Linux). The window is plain HTML with no network access of
 // its own; every action runs here through ops.mjs. Keys stay in this user's ~/.inaya-code folder.
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as ops from "./ops.mjs";
+import * as ai from "../src/aiDesk.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { check, download } from "../src/updates.js";
 
@@ -34,9 +35,13 @@ const actions = {
   send: ({ slug, folder: f, message }) => ops.send({ slug, folder: folder(f), message }), latest: ({ slug, folder: f }) => ops.latest({ slug, folder: folder(f) }),
   importFolder: async () => { const f = await pick({ title: "Choose the project folder", properties: ["openDirectory"] }, "INAYA_TEST_FOLDER"); return f || null; },
   importCheck: (a) => ops.importCheck(a), importRun: (a) => ops.importRun(a), importState: () => ops.importState(), importStop: () => ops.importStop(),
+  // Inaya Code AI (src/aiDesk.js). `folder` is always one this process offered.
+  aiStart: ({ folder: f }) => ai.aiStart(folder(f)), aiPrepare: (a) => ai.prepare({ ...a, folder: folder(a.folder) }), aiSend: (a) => ai.sendQuestion(a), aiApply: (a) => ai.applyChanges(a), aiUndo: (a) => ai.undoChanges(a),
+  aiModels: (a) => ai.modelsOf(a), aiSaveOwn: (a) => ai.saveOwnAi(a), aiForgetOwn: () => ai.forgetOwnAi(), aiLog: () => ai.aiLog().slice(-100).reverse(), aiShare: (a) => ai.share({ ...a, folder: folder(a.folder) }), aiUnshare: ({ folder: f }) => ai.stopSharing({ folder: folder(f) }),
+  aiSuggestion: ({ folder: f, id }) => ai.openSuggestion({ folder: folder(f), id }), aiDrop: ({ folder: f, id }) => ai.dropSuggestion({ folder: folder(f), id }), copy: ({ text }) => clipboard.writeText(String(text)),
   open: ({ folder: f }) => shell.openPath(folder(f)), terminal: () => ops.terminal(), forget: ({ slug }) => ops.forget(slug),
 }; let backup = null, offer = null;
-ipcMain.handle("do", async (_e, name, args) => { if (!Object.hasOwn(actions, name)) return { error: "Unknown action." }; const work = ["send", "latest", "getProject", "addFolder", "importRun"].includes(name); if (work) busy++; try { return { ok: await actions[name](args || {}) }; } catch (e) { return { error: e.message, code: e.code }; } finally { if (work) busy--; } });
+ipcMain.handle("do", async (_e, name, args) => { if (!Object.hasOwn(actions, name)) return { error: "Unknown action." }; const work = ["send", "latest", "getProject", "addFolder", "importRun", "aiSend", "aiApply"].includes(name); if (work) busy++; try { return { ok: await actions[name](args || {}) }; } catch (e) { return { error: e.message, code: e.code }; } finally { if (work) busy--; } });
 
 app.whenReady().then(() => { if (process.platform !== "darwin") Menu.setApplicationMenu(null); ops.installLaunchers({ asNode: true, version: app.getVersion() }); createWindow(); app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow()); });
 app.on("window-all-closed", () => app.quit());

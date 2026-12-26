@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createProject, PrivateError } from "../src/client.js";
+import { suggestions } from "../src/aiDesk.js";
 import { doneText, importer, importText } from "../src/importer.js";
 import { companies, connect, disconnect, home, parseUrl, session } from "../src/store.js";
 
@@ -43,7 +44,7 @@ export const forget = (slug) => disconnect(slug);
 /** Everything the window shows for one company. */
 export async function overview(slug) {
   const s = await session(slug); const here = [];
-  for (const f of folders()) { if (!existsSync(path.join(f, ".git"))) continue; const r = await run(["remote", "-v"], { cwd: f, soft: true }); const m = r.ok && r.out.match(/^(\S+)\s+(inaya:\/\/\S+)/m); if (!m) continue; const u = parseUrl(m[2]); if (u.slug === slug) here.push({ folder: f, remote: m[1], name: u.name, ...(await state(f)) }); }
+  for (const f of folders()) { if (!existsSync(path.join(f, ".git"))) continue; const r = await run(["remote", "-v"], { cwd: f, soft: true }); const m = r.ok && r.out.match(/^(\S+)\s+(inaya:\/\/\S+)/m); if (!m) continue; const u = parseUrl(m[2]); if (u.slug === slug) here.push({ folder: f, remote: m[1], name: u.name, suggestions: suggestions(f).length, ...(await state(f)) }); }
   return { canManage: s.status.canManage, storage: s.status.storage, email: s.status.email, projects: s.projects.map((p) => ({ name: p.name, description: p.description || "", archived: p.archived, damaged: !!p.damaged, savedAt: p.savedAt, here: here.filter((h) => h.name.toLowerCase() === p.name.toLowerCase()) })) };
 }
 async function state(cwd) { const r = await run(["status", "--porcelain=v2", "--branch"], { cwd, soft: true }); if (!r.ok) return { broken: true }; const ab = r.out.match(/^# branch\.ab \+(\d+) -(\d+)/m); const l = r.out.split("\n").filter((x) => x && x[0] !== "#"); return { branch: r.out.match(/^# branch\.head (.+)$/m)?.[1], unsent: Number(ab?.[1] || 0), changed: l.length, conflicts: l.filter((x) => x[0] === "u").length }; }

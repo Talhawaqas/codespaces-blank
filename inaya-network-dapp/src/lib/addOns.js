@@ -43,6 +43,8 @@ export const ADD_ONS = {
   codeTeamDevs: { name: "Extra developer for Inaya Code Team", usd: 8, pkr: 1000, eur: 8, gbp: 7, perUnit: true, unit: "developer", max: 15, needs: "codeTeam", plans: ["business"] },
   codeDevops: { name: "Inaya Code DevOps, up to 10 developers (Team, plus builds, deployments, secrets, scanning)", usd: 199, pkr: 25000, eur: 199, gbp: 169, plans: ["business"] },
   codeDevopsDevs: { name: "Extra developer for Inaya Code DevOps", usd: 20, pkr: 2500, eur: 20, gbp: 17, perUnit: true, unit: "developer", max: 15, needs: "codeDevops", plans: ["business"] },
+  // Founder decision 26 Dec 2026: on its own for every package with Inaya Code, Enterprise too. src/lib/code/private/ai.js.
+  codeAi: { name: "Inaya Code AI (1,000 questions a month, and your own AI tools)", usd: 29, pkr: 3500, eur: 29, gbp: 25, plans: ["business", "enterprise"] },
   // Founder decision 25 Dec 2026: sold only as the Business ERP package ($299 / PKR 45,000), never ticked on its own; see PACKAGES in orgPlans.js.
   erp: { name: "Business ERP: manufacturing, quality, project control, shipping, maintenance", usd: 100, pkr: 15000, eur: 100, gbp: 86, planFeature: "erpOps", plans: ["business"], asPackage: true },
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
