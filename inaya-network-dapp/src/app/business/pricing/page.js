@@ -119,7 +119,7 @@ export default function PricingPage() {
         {!plans && !error && <p className="text-[#94a3b8] text-sm text-center">Loading plans…</p>}
 
         {plans && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {plans.map((plan) => (
               <PricingCard key={plan.id} plan={plan} onSelect={() => handleSelect(plan)} />
             ))}

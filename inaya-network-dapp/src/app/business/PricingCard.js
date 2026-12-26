@@ -9,7 +9,7 @@
 // Content itself (price/limits/features) comes from src/lib/orgPlans.js
 // via each caller's API response — this file only knows how to render it.
 
-import { formatMoney } from "../../lib/regionalPricing";
+import { ELITE, formatMoney } from "../../lib/regionalPricing";
 
 const COLOR_STYLES = {
   green: {
@@ -61,7 +61,7 @@ const COLOR_STYLES = {
 
 const pkr = (n) => `PKR ${Math.round(n).toLocaleString("en-US")}`;
 
-const PLAN_ICON_GLYPH = { starter: "🌱", professional: "💼", business: "🏢", business_erp: "🏭", enterprise: "🛡️" };
+const PLAN_ICON_GLYPH = { starter: "🌱", professional: "💼", business: "🏢", business_erp: "🏭", enterprise: "🛡️", elite: "👑" };
 
 export function PricingCard({ plan, current = false, loading = false, onSelect, ctaLabelOverride, compact = false }) {
   const c = COLOR_STYLES[plan.color] || COLOR_STYLES.cyan;
@@ -93,7 +93,12 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
       </div>
 
       <div className={`text-center ${compact ? "mb-3" : "mb-5"}`}>
-        {isPkr ? (
+        {plan.priceOnRequest ? (
+          <>
+            <p className={`${compact ? "text-xl" : "text-3xl"} font-extrabold text-white pricing-price`}>On request</p>
+            <p className="text-[#94a3b8] text-[12px] mt-1">We send you a quote in rupees</p>
+          </>
+        ) : isPkr ? (
           <>
             <p className={`${compact ? "text-2xl" : "text-3xl"} font-extrabold text-white pricing-price`}>
               {pkr(plan.priceMonthly)}
@@ -121,6 +126,20 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         )}
       </div>
 
+      {plan.tiers && !compact && (
+        <table className="w-full text-xs mb-5">
+          <caption className="sr-only">Examples of the monthly price by number of users</caption>
+          <tbody>
+            {plan.tiers.map((t) => (
+              <tr key={t.users} className="border-b border-white/10">
+                <th scope="row" className="py-1.5 text-left font-medium text-slate-300 pricing-feature">{t.users} users</th>
+                <td className="py-1.5 text-right font-bold text-white pricing-price">{formatMoney(plan.currency || "USD", t.monthly)}<span className="text-[#94a3b8] font-medium">/month</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
       {!compact && (
         <ul className="space-y-2 mb-6 flex-1">
           {plan.features.map((f) => (
@@ -132,13 +151,15 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         </ul>
       )}
 
-      {isPkr && !compact && (
+      {isPkr && !plan.priceOnRequest && !compact && (
         <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. One-time setup {pkr(plan.setupFee)} ({pkr(plan.pilotSetupFee)} for pilot companies).</p>
       )}
       {!isPkr && !compact && (
-        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">{intl ? `Paid by bank transfer in ${plan.currency}, invoiced in ${plan.currency}. No card needed. Prices exclude VAT.` : "Paid by NayaPay or bank transfer. No card needed."}{setup ? ` One-time setup ${formatMoney(plan.currency || "USD", setup)}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
+        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">{intl ? `Paid by bank transfer in ${plan.currency}, invoiced in ${plan.currency}. No card needed. Prices exclude VAT.` : "Paid by NayaPay or bank transfer. No card needed."}{setup ? ` One-time setup ${formatMoney(plan.currency || "USD", setup)}${plan.id === "elite" ? ` up to 100 users, ${formatMoney(plan.currency || "USD", ELITE.largeSetup[plan.currency || "USD"])} up to 250` : ""}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
       )}
-      <button
+      {plan.priceOnRequest ? (
+        <a href="mailto:contact@inayanetwork.com?subject=Elite%20package%3A%20please%20send%20me%20a%20quote" className={`block text-center w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide ${c.button}`}>Ask for a quote</a>
+      ) : <button
         onClick={onSelect}
         disabled={current || loading}
         className={`w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide disabled:opacity-50 ${
@@ -146,7 +167,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         }`}
       >
         {loading ? "Working…" : ctaLabel}
-      </button>
+      </button>}
     </div>
   );
 }

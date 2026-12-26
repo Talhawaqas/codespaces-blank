@@ -134,12 +134,13 @@ export const PLANS = {
       "Dedicated Onboarding",
       "SLA & Priority Support",
       "Enterprise Security Configuration",
-      "50+ Users or 50+ TB? Contact Sales",
+      "More than 45 Users? See Elite",
     ],
   },
 };
 
 // Card (USD) price of one extra user; Pakistan's PKR price is in pkPricing.js.
+import { USD_EXTRA_USER_MONTHLY, ELITE, eliteTiers } from "./regionalPricing.js";
 export { USD_EXTRA_USER_MONTHLY as EXTRA_USER_MONTHLY_USD } from "./regionalPricing.js";
 
 export const PLAN_ORDER = ["starter", "professional", "business", "enterprise"];
@@ -164,15 +165,34 @@ export const PACKAGES = {
       "Same Optional Add-ons as Business",
     ],
   },
+  // Elite (founder decision 26 Dec 2026): 50 users or more. Underneath it is Enterprise with the `elite` add-on, like Business ERP.
+  elite: {
+    ...PLANS.enterprise, id: "elite", base: "enterprise", name: "Elite", color: "purple", contactSalesOnly: false,
+    tagline: "For companies with 50 users or more.",
+    priceMonthly: 1299, priceYearly: 12990, setupFeeUsd: 2999,
+    maxUsers: ELITE.users, maxExtraUsers: ELITE.maxUsers - ELITE.users,
+    tiers: eliteTiers(1299, USD_EXTRA_USER_MONTHLY),
+    features: [
+      "50 Users Included, Add More Any Time",
+      "10 TB Secure Storage, More if You Need It",
+      "Everything in Enterprise, Inaya Commerce Included",
+      "Free Custom Demo Built Around Your Process",
+      "Data Migration & Configuration",
+      "Three Walkthroughs: Managers, Staff, Administrators",
+      "A Named Support Contact",
+      "More than 250 Users? We Test at Your Size First",
+    ],
+  },
 };
-export const PACKAGE_ORDER = ["starter", "professional", "business", "business_erp", "enterprise"];
+export const PACKAGE_ORDER = ["starter", "professional", "business", "business_erp", "enterprise", "elite"];
 /** Pure: the package a customer sees for a plan and its add-ons. */
-export const packageIdOf = (planId, addOns) => (planId === "business" && addOns?.erp === true ? "business_erp" : planId);
-/** Pure: "Business ERP" for Business with the ERP part, else the plan's own name. */
+export const packageIdOf = (planId, addOns) => (planId === "business" && addOns?.erp === true ? "business_erp" : planId === "enterprise" && addOns?.elite === true ? "elite" : planId);
+/** Pure: "Business ERP" for Business with the ERP part, "Elite" for Enterprise with the Elite part, else the plan's own name. */
 export const packageName = (planId, addOns) => PACKAGES[packageIdOf(planId, addOns)]?.name || planId;
-/** Pure: a requested package as the plan and add-ons it is stored as. The ERP part is only ever chosen by choosing the package. */
+/** Pure: a requested package as the plan and add-ons it is stored as. The ERP and Elite parts are only ever chosen by choosing the package. */
 export function splitPackage(packageId, addOns) {
-  const { erp, ...rest } = addOns && typeof addOns === "object" ? addOns : {};
+  const { erp, elite, ...rest } = addOns && typeof addOns === "object" ? addOns : {};
+  if (packageId === "elite") return { planId: "enterprise", addOns: { ...rest, elite: true } };
   return packageId === "business_erp" ? { planId: "business", addOns: { ...rest, erp: true } } : { planId: packageId, addOns: rest };
 }
 
@@ -231,7 +251,7 @@ export function planChangeError({ currentPlanId, currentExtraUsers = 0, active, 
   if (!plan) return `Unknown package "${planId}".`;
   if (!Number.isInteger(extraUsers) || extraUsers < 0) return "Extra users must be a whole number, 0 or more.";
   if (extraUsers > plan.maxExtraUsers) {
-    return `${plan.name} can add up to ${plan.maxExtraUsers} extra users (${plan.maxUsers + plan.maxExtraUsers} in total). For more, choose a larger package.`;
+    return `${plan.name} can add up to ${plan.maxExtraUsers} extra users (${plan.maxUsers + plan.maxExtraUsers} in total). For more, ${planId === "elite" ? "write to contact@inayanetwork.com: we test the system at your size first" : "choose a larger package"}.`;
   }
   if (!active || !PACKAGES[currentPlanId]) return null;
   const from = PACKAGE_ORDER.indexOf(currentPlanId), to = PACKAGE_ORDER.indexOf(planId);
@@ -243,6 +263,10 @@ export function planChangeError({ currentPlanId, currentExtraUsers = 0, active, 
 
 export function getOrgPlan(org) {
   if (org?.plan) {
+    if (packageIdOf(org.plan, org.addOns) === "elite") {
+      const e = withExtraUsers(PACKAGES.elite, org.extraUsers); const more = Math.min(Math.max(0, Math.floor(Number(org.addOns?.eliteStorageTB) || 0)), 40);
+      return { ...e, id: "enterprise", packageId: "elite", ...(more ? { includedStorageGB: e.maxStorageGB, extraStorageTB: more, maxStorageGB: e.maxStorageGB + more * 1000 } : {}) };
+    }
     const p = withExtraUsers(PLANS[org.plan] || PLANS.starter, org.extraUsers);
     if (packageIdOf(org.plan, org.addOns) === "business_erp") return { ...p, name: PACKAGES.business_erp.name, packageId: "business_erp" };
     // Extra-storage add-on (src/lib/addOns.js): Professional only, up to 4 TB.

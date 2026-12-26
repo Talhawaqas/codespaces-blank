@@ -48,6 +48,9 @@ export const ADD_ONS = {
   codeAi: { name: "Inaya Code AI (1,000 questions a month, and your own AI tools)", usd: 29, pkr: 3500, eur: 29, gbp: 25, plans: ["business", "enterprise"] },
   // Founder decision 25 Dec 2026: sold only as the Business ERP package ($299 / PKR 45,000), never ticked on its own; see PACKAGES in orgPlans.js.
   erp: { name: "Business ERP: manufacturing, quality, project control, shipping, maintenance", usd: 100, pkr: 15000, eur: 100, gbp: 86, planFeature: "erpOps", plans: ["business"], asPackage: true },
+  // Founder decision 26 Dec 2026: sold only as the Elite package ($1,299 for 50 users). No PKR price: Pakistan is quoted, see requestPkPlan.
+  elite: { name: "Elite: 50 users or more", usd: 500, eur: 500, gbp: 430, plans: ["enterprise"], asPackage: true },
+  eliteStorageTB: { name: "Extra storage", usd: 30, pkr: 7500, eur: 30, gbp: 26, perUnit: true, unit: "TB", max: 40, plans: ["enterprise"], only: "elite" },
   powerBi: { name: "Microsoft Power BI integration", usd: 79, pkr: 10000, eur: 79, gbp: 69, planFeature: "powerBi", plans: ["business"] },
 };
 for (const a of Object.values(ADD_ONS)) { a.plans ||= [ADD_ON_PLAN]; a.forSale ??= true; }
@@ -69,6 +72,7 @@ export function cleanAddOns(input, planId) {
     else if (src[k] === true) out[k] = true;
   }
   const hidden = Object.keys(out).find((k) => !ADD_ONS[k].forSale); if (hidden) return { error: `${ADD_ONS[hidden].name} isn't on sale yet.` };
+  if (out.eliteStorageTB && !out.elite) return { error: "This extra storage is part of the Elite package. Choose Elite, or write to contact@inayanetwork.com." };
   if (out.actions && out.actionsPlus) return { error: "ERX Plus already includes ERX. Choose one of the two." };
   if (out.codeTeam && out.codeDevops) return { error: "Inaya Code DevOps already includes Inaya Code Team. Choose one of the two." };
   const alone = Object.keys(out).find((k) => ADD_ONS[k].needs && !out[ADD_ONS[k].needs]); if (alone) return { error: `${ADD_ONS[alone].name} needs ${ADD_ONS[ADD_ONS[alone].needs].name.split(",")[0]}.` };
@@ -93,7 +97,7 @@ export function addOnsPrice(addOns, { currency = "USD", interval = "month" } = {
 
 /** Pure: "Inaya Connect, 2 TB extra storage" (or "" when none). */
 export function describeAddOns(addOns) {
-  return ADD_ON_KEYS.filter((k) => units(addOns, k) && !ADD_ONS[k].asPackage).map((k) => (k === "storageTB" ? `${addOns.storageTB} TB extra storage` : ADD_ONS[k].perUnit ? `${addOns[k]} x ${ADD_ONS[k].name}` : ADD_ONS[k].name)).join(", ");
+  return ADD_ON_KEYS.filter((k) => units(addOns, k) && !ADD_ONS[k].asPackage).map((k) => (ADD_ONS[k].unit === "TB" ? `${addOns[k]} TB extra storage` : ADD_ONS[k].perUnit ? `${addOns[k]} x ${ADD_ONS[k].name}` : ADD_ONS[k].name)).join(", ");
 }
 
 /** Pure: when Professional + these add-ons (Professional's own; others are ignored) comes within `marginPct` of Business (or above it), the upgrade message, else null. */
@@ -121,5 +125,5 @@ export function addOnStorageGB(org) { return org?.plan === ADD_ON_PLAN ? Math.mi
 
 /** The catalogue for the pricing page and the request form. */
 export function addOnCatalogue() {
-  return ADD_ON_KEYS.filter((k) => ADD_ONS[k].forSale && !ADD_ONS[k].asPackage).map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, unit: ADD_ONS[k].unit || null, needs: ADD_ONS[k].needs || null, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans }));
+  return ADD_ON_KEYS.filter((k) => ADD_ONS[k].forSale && !ADD_ONS[k].asPackage).map((k) => ({ id: k, name: ADD_ONS[k].name, usd: ADD_ONS[k].usd, pkr: ADD_ONS[k].pkr, eur: ADD_ONS[k].eur, gbp: ADD_ONS[k].gbp, perUnit: !!ADD_ONS[k].perUnit, unit: ADD_ONS[k].unit || null, needs: ADD_ONS[k].needs || null, max: ADD_ONS[k].max || 1, plans: ADD_ONS[k].plans, only: ADD_ONS[k].only || null }));
 }

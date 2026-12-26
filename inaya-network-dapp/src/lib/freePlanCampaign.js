@@ -41,7 +41,7 @@ const origin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://www.inayanetwo
 /** Monthly prices for every package in the company's billing currency (from the one price table per currency). */
 export function packagePrices(billingRegion) {
   const cur = { PK: "PKR", EU: "EUR", GB: "GBP" }[billingRegion] || "USD";
-  return PACKAGE_ORDER.map((id) => {
+  return PACKAGE_ORDER.filter((id) => id !== "elite").map((id) => { // companies leaving the free plan are far below 50 users
     const monthly = cur === "PKR" ? PK_PACKAGES[id]?.monthly : cur === "USD" ? PACKAGES[id].priceMonthly : INTL_PRICES[cur].plans[id].monthly;
     return { id, name: PACKAGES[id].name, tagline: PACKAGES[id].tagline, monthly: formatMoney(cur, monthly) };
   }).map((p) => ({ ...p, currency: cur }));

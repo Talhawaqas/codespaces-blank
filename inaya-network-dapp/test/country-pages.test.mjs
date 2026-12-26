@@ -10,8 +10,8 @@ import { GET as llms } from "../src/app/llms.txt/route.js";
 
 const text = (c) => JSON.stringify([c, packagesFor(c.region).map((p) => [p.money, p.bestFor]), addOnsFor(c.region), faqsFor(c), countryJsonLd(c), USES]);
 
-test("each region shows all five packages from the canonical price list", () => {
-  for (const c of COUNTRY_PAGES) assert.deepEqual(packagesFor(c.region).map((p) => p.id), PACKAGE_ORDER, c.slug);
+test("each region shows every package it has a price for, from the canonical price list", () => {
+  for (const c of COUNTRY_PAGES) assert.deepEqual(packagesFor(c.region).map((p) => p.id), PACKAGE_ORDER.filter((id) => c.region !== "PK" || PK_PACKAGES[id]), c.slug);
   for (const p of packagesFor("PK")) { assert.equal(p.monthly, PK_PACKAGES[p.id].monthly); assert.equal(p.setupFee, PK_PACKAGES[p.id].setupFee); }
   for (const [r, cur] of [["EU", "EUR"], ["GB", "GBP"]]) for (const p of packagesFor(r)) assert.equal(p.monthly, INTL_PRICES[cur].plans[p.id].monthly);
   for (const p of packagesFor("INTL")) { assert.equal(p.monthly, PACKAGES[p.id].priceMonthly); assert.equal(p.setupFee, PACKAGES[p.id].setupFeeUsd); }

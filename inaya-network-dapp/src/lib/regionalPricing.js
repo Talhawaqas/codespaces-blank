@@ -29,6 +29,7 @@ export const INTL_PRICES = {
       business: { monthly: 199, yearly: 1990, setupFee: 599 },
       business_erp: { monthly: 299, yearly: 2990, setupFee: 599 },
       enterprise: { monthly: 799, yearly: 7990, setupFee: 1499 },
+      elite: { monthly: 1299, yearly: 12990, setupFee: 2999 },
     },
     extraUserMonthly: 9,
     earlierSetupFee: { starter: 29, other: 49 },
@@ -40,11 +41,20 @@ export const INTL_PRICES = {
       business: { monthly: 169, yearly: 1690, setupFee: 519 },
       business_erp: { monthly: 255, yearly: 2550, setupFee: 519 },
       enterprise: { monthly: 699, yearly: 6990, setupFee: 1299 },
+      elite: { monthly: 1129, yearly: 11290, setupFee: 2599 },
     },
     extraUserMonthly: 8,
     earlierSetupFee: { starter: 25, other: 42 },
   },
 };
+
+// Elite (founder decision 26 Dec 2026): 50 users or more. The price is the package plus the normal extra-user price, so a customer can
+// work it out alone. Setup rises above 100 users. Above 250 users we test at that size first, so it is agreed with us, not self-serve.
+export const ELITE = { users: 50, maxUsers: 250, largeSetupFrom: 101, largeSetup: { USD: 4999, EUR: 4999, GBP: 4349 } };
+/** Pure: Elite's one-time setup fee for a number of users, given the package's normal setup fee. */
+export const eliteSetupFee = (currency, users, normal) => (users >= ELITE.largeSetupFrom ? ELITE.largeSetup[currency] ?? normal : normal);
+/** Pure: the examples shown on the Elite card: [{ users, monthly }]. */
+export const eliteTiers = (monthly, extraUser) => [50, 100, 250].map((users) => ({ users, monthly: monthly + (users - ELITE.users) * extraUser }));
 
 const SYMBOL = { USD: "$", EUR: "€", GBP: "£" };
 /** "€39", "£6.99", "$1,990", "PKR 20,000". */
@@ -68,7 +78,7 @@ export function regionOfCountry(country) {
 export function toIntlPlan(plan, currency) {
   const t = INTL_PRICES[currency]; const p = t?.plans[plan.id];
   if (!p) return null;
-  return { ...plan, currency, paymentMethod: "bank_transfer", priceMonthly: p.monthly, priceYearly: p.yearly, setupFee: p.setupFee, setupFeeUsd: undefined, extraUserMonthly: t.extraUserMonthly };
+  return { ...plan, ...(plan.tiers ? { tiers: eliteTiers(p.monthly, t.extraUserMonthly) } : {}), currency, paymentMethod: "bank_transfer", priceMonthly: p.monthly, priceYearly: p.yearly, setupFee: p.setupFee, setupFeeUsd: undefined, extraUserMonthly: t.extraUserMonthly };
 }
 
 /** Price of one priced item (an add-on or a Commerce line with usd / pkr / eur / gbp fields) in a currency. */
