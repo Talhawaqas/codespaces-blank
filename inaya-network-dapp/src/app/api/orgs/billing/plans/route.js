@@ -57,7 +57,7 @@ export async function GET(req) {
       contactSalesOnly: !!p.contactSalesOnly,
       priceMonthly: p.priceMonthly,
       priceYearly: p.priceYearly,
-      setupFeeUsd: p.setupFeeUsd,
+      setupFeeUsd: p.setupFeeUsd, ...(p.tiers ? { tiers: p.tiers } : {}),
       maxUsers: p.maxUsers,
       maxStorageGB: p.maxStorageGB,
       maxFileSizeMB: p.maxFileSizeMB,
@@ -70,6 +70,6 @@ export async function GET(req) {
     : currency !== "USD" ? base.map((p) => toIntlPlan(p, currency)).filter(Boolean)
     : base.map((p) => ({ ...p, currency: "USD", paymentMethod: "request" }));
   // Add-ons (src/lib/addOns.js), each with the package(s) it is sold on, priced in the region's currency.
-  const addOns = { plan: ADD_ON_PLAN, items: addOnCatalogue().map((a) => ({ id: a.id, name: a.name, perUnit: a.perUnit, unit: a.unit, needs: a.needs, max: a.max, plans: a.plans, priceMonthly: priceIn(a, currency) })) };
+  const addOns = { plan: ADD_ON_PLAN, items: addOnCatalogue().map((a) => ({ id: a.id, name: a.name, perUnit: a.perUnit, unit: a.unit, needs: a.needs, max: a.max, plans: a.plans, only: a.only, priceMonthly: priceIn(a, currency) })) };
   return NextResponse.json({ region, currency, plans, addOns, pendingRequest }, { headers: { "Cache-Control": "private, no-store", Vary: "x-vercel-ip-country" } });
 }

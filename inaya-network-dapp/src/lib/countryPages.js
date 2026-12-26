@@ -77,6 +77,7 @@ const BEST_FOR = {
   professional: "A small team that also needs accounts, stock, HR or an industry edition",
   business: "A company that needs payroll, client portals, appointments and stronger admin controls",
   business_erp: "A company that manufactures, runs projects, ships goods or looks after machines and vehicles",
+  elite: "A company with 50 users or more that wants a demo, setup and walkthroughs built around how it works",
   enterprise: "A larger team that needs single sign-on, Inaya Commerce, Power BI and priority help",
 };
 // In Pakistan accounts, stock and HR already come with Starter, so its first two packages read differently.
@@ -90,7 +91,7 @@ export function packagesFor(region) {
   const currency = REGION_CURRENCY[region] || "USD";
   const list = region === "PK" ? PK_PACKAGES : INTL_PRICES[currency]?.plans;
   const extra = region === "PK" ? PK_EXTRA_USER_MONTHLY : INTL_PRICES[currency]?.extraUserMonthly ?? USD_EXTRA_USER_MONTHLY;
-  return PACKAGE_ORDER.map((id) => {
+  return PACKAGE_ORDER.filter((id) => !list || list[id]).map((id) => { // no rupee price for Elite
     const p = PACKAGES[id]; const x = list ? list[id] : { monthly: p.priceMonthly, yearly: p.priceYearly, setupFee: p.setupFeeUsd };
     return {
       id, name: p.name, currency, monthly: x.monthly, yearly: x.yearly, setupFee: x.setupFee, extraUser: extra,
@@ -122,11 +123,11 @@ export const USES = [
 
 /** Questions people ask, answered from the same facts as the page. */
 export function faqsFor(c) {
-  const pk = packagesFor(c.region); const [s, p, b, x, e] = pk;
+  const pk = packagesFor(c.region); const [s, p, b, x, e, el] = pk;
   const phone = c.phone ? phoneConfig() : null;
   return [
     { q: `How much does Inaya Business OS cost ${c.inName}?`, a: `${pk.map((x) => `${x.name} is ${x.money.monthly}`).join(", ")} a month. A year costs the same as 10 months. There is also a one-time setup fee, from ${s.money.setupFee} for Starter.` },
-    { q: "How many people can use it?", a: `Starter includes ${s.users} users, Professional ${p.users}, Business and Business ERP ${b.users}, and Enterprise ${e.users}. Each extra user costs ${s.money.extraUser} a month, up to ${s.maxUsers}, ${p.maxUsers}, ${b.maxUsers} and ${e.maxUsers} users in total.` },
+    { q: "How many people can use it?", a: `Starter includes ${s.users} users, Professional ${p.users}, Business and Business ERP ${b.users}, and Enterprise ${e.users}. Each extra user costs ${s.money.extraUser} a month, up to ${s.maxUsers}, ${p.maxUsers}, ${b.maxUsers} and ${e.maxUsers} users in total. ${el ? `Elite starts at ${el.users} users and goes up to ${el.maxUsers}; for more, write to us.` : "For 50 users or more, ask us about Elite."}` },
     { q: `Does it handle payroll ${c.inName}?`, a: `${c.payroll} ${NO_FILING} Payroll is included in Business, ${x.name} and Enterprise, and is an add-on for Professional.` },
     { q: "What about sales tax and invoices?", a: c.tax },
     { q: "How do I pay?", a: `${c.pay} Your workspace opens once the payment arrives.` },

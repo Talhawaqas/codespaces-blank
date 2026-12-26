@@ -8,7 +8,7 @@
 // emailed (filed into the contact@ mailbox's Customers folder) and contacts the company.
 
 import { useEffect, useState } from "react";
-import { formatMoney } from "../../lib/regionalPricing";
+import { ELITE, eliteSetupFee, formatMoney } from "../../lib/regionalPricing";
 
 // Taking one level puts the other one back, and extras go with the level they belong to.
 const SWAP = { codeTeam: ["codeDevops", "codeDevopsDevs"], codeDevops: ["codeTeam", "codeTeamDevs"] };
@@ -16,13 +16,18 @@ function pickAddOn(all, id, on) { const next = { ...all, [id]: on }; for (const 
 
 const field = "w-full bg-[var(--inaya-input,transparent)] border border-[var(--inaya-overlay-15)] rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 
-export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pilot = false, onClose, onDone, initialMessage = "" }) {
+export default function ActivationRequestModal({ orgId, plan, extraUsers: askedExtra = 0, pilot = false, onClose, onDone, initialMessage = "" }) {
   const [form, setForm] = useState({ name: "", phone: "", companySize: "", preferredContact: "whatsapp", paymentMethod: "bank_transfer", message: initialMessage || "", referralCode: "" });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const isPkr = plan.currency === "PKR";
+  // Elite: the company says how many users it needs, and sees the price and setup fee for that number.
+  const isElite = plan.id === "elite"; const [users, setUsers] = useState(String(ELITE.users + askedExtra));
+  const usersOk = !isElite || (/^\d+$/.test(users) && Number(users) >= ELITE.users && Number(users) <= ELITE.maxUsers);
+  const extraUsers = isElite ? (usersOk ? Number(users) - ELITE.users : 0) : askedExtra;
+  const extraPrice = isElite ? (plan.tiers[1].monthly - plan.tiers[0].monthly) / (plan.tiers[1].users - plan.tiers[0].users) : 0;
   const price = isPkr
     ? `PKR ${Math.round(pilot && plan.pilotMonthly ? plan.pilotMonthly : plan.priceMonthly).toLocaleString("en-US")} / month`
     : `${formatMoney(plan.currency || "USD", plan.priceMonthly)} / month`;
@@ -36,14 +41,14 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
     let gone = false; const read = (url) => fetch(url, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     Promise.all([read(`/api/orgs/billing/plans${orgId ? `?orgId=${orgId}` : ""}`), orgId ? read(`/api/orgs/billing?orgId=${orgId}`) : null]).then(([d, mine]) => {
       if (gone) return; setAddOns(mine?.plan?.id === base && mine.plan.addOns ? mine.plan.addOns : {});
-      setCatalogue((d?.addOns?.items || []).filter((a) => (a.plans || ["professional"]).includes(base))); setBusinessMonthly(d?.plans?.find((p) => p.id === "business")?.priceMonthly ?? null);
+      setCatalogue((d?.addOns?.items || []).filter((a) => (a.plans || ["professional"]).includes(base) && (!a.only || a.only === plan.id))); setBusinessMonthly(d?.plans?.find((p) => p.id === "business")?.priceMonthly ?? null);
     });
     return () => { gone = true; };
   }, [plan.id, base, sellsAddOns, orgId]);
   const money = (n) => formatMoney(plan.currency || "USD", n);
   const addOnTotal = (catalogue || []).reduce((sum, a) => sum + (a.perUnit ? Number(addOns[a.id] || 0) : addOns[a.id] ? 1 : 0) * a.priceMonthly, 0);
   const baseMonthly = pilot && isPkr && plan.pilotMonthly ? plan.pilotMonthly : plan.priceMonthly;
-  const total = baseMonthly + addOnTotal;
+  const total = baseMonthly + addOnTotal + extraUsers * extraPrice;
   const showUpgrade = plan.id === "professional" && businessMonthly && addOnTotal > 0 && total >= businessMonthly * 0.85;
 
   async function submit(e) {
@@ -87,12 +92,23 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
               <div>
                 <p className="text-[var(--inaya-text-primary)] text-lg font-extrabold">Request activation</p>
                 <p className="text-[var(--inaya-text-muted)] text-xs mt-0.5">
-                  {plan.name}{extraUsers ? ` + ${extraUsers} extra users` : ""} · {price}{pilot && isPkr && plan.pilotMonthly ? " (pilot price)" : ""}
+                  {plan.name}{isElite ? ` from ${price}` : `${extraUsers ? ` + ${extraUsers} extra users` : ""} · ${price}`}{pilot && isPkr && plan.pilotMonthly ? " (pilot price)" : ""}
                 </p>
               </div>
               <button type="button" onClick={onClose} aria-label="Close" className="text-[var(--inaya-text-muted)] hover:text-[var(--inaya-text-primary)] text-lg leading-none">✕</button>
             </div>
             <p className="text-[var(--inaya-text-muted)] text-xs">Fill in your details and our team will contact you to complete the payment. No card needed.</p>
+
+            {isElite && (
+              <div className="border border-[var(--inaya-overlay-15)] rounded-xl p-3">
+                <label className="flex items-center justify-between gap-3 text-sm text-[var(--inaya-text-primary)] font-bold">How many users?
+                  <input required type="number" inputMode="numeric" min={ELITE.users} max={ELITE.maxUsers} value={users} onChange={(e) => setUsers(e.target.value)} className={`${field} w-28`} style={{ width: 112 }} />
+                </label>
+                {usersOk
+                  ? <p className="text-[12px] text-[var(--inaya-text-muted)] mt-2" role="status"><b className="text-[var(--inaya-text-primary)]">{money(total)} a month</b> for {users} users{addOnTotal > 0 ? " with your add-ons" : ""}. Setup {money(eliteSetupFee(plan.currency || "USD", Number(users), plan.setupFee ?? plan.setupFeeUsd))}, paid once with your first package.</p>
+                  : <p className="text-[12px] text-amber-500 mt-2" role="status">Elite is for {ELITE.users} to {ELITE.maxUsers} users. For more, write to contact@inayanetwork.com: we test the system at your size first.</p>}
+              </div>
+            )}
 
             {catalogue && catalogue.length > 0 && (
               <fieldset className="border border-[var(--inaya-overlay-15)] rounded-xl p-3 space-y-1.5">
@@ -110,7 +126,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers = 0, pi
                     <span className="text-[var(--inaya-text-muted)] whitespace-nowrap">{money(a.priceMonthly)}/mo</span>
                   </label>
                 ))}
-                {addOnTotal > 0 && <p className="text-[12px] text-[var(--inaya-text-primary)] pt-1 font-bold">Total: {money(total)} / month</p>}
+                {addOnTotal > 0 && !isElite && <p className="text-[12px] text-[var(--inaya-text-primary)] pt-1 font-bold">Total: {money(total)} / month</p>}
                 {showUpgrade && <p className="text-[12px] text-amber-500" role="status">{total >= businessMonthly ? `Business is ${money(businessMonthly)} a month and includes all of these, plus 5 TB, 10 users and the admin features.` : `For ${money(businessMonthly - total)} more a month, Business includes all of these, plus 5 TB, 10 users and the admin features.`}</p>}
               </fieldset>
             )}

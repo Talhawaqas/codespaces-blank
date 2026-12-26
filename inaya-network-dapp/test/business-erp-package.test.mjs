@@ -30,7 +30,7 @@ test("the package price is exactly Business plus the ERP part, in every currency
   assert.equal(PK_PACKAGES.business_erp.monthly, PK_PACKAGES.business.monthly + e.pkr); assert.equal(PK_PACKAGES.business_erp.yearly, PK_PACKAGES.business_erp.monthly * 10);
   assert.deepEqual([299, 299, 255, 45000], [PACKAGES.business_erp.priceMonthly, toIntlPlan(PACKAGES.business_erp, "EUR").priceMonthly, toIntlPlan(PACKAGES.business_erp, "GBP").priceMonthly, toPkPlan(PACKAGES.business_erp).priceMonthly]);
   assert.equal(EXTRA_USER_MONTHLY_USD, 9); assert.equal(INTL_PRICES.EUR.extraUserMonthly, 9); assert.equal(INTL_PRICES.GBP.extraUserMonthly, 8); assert.equal(PLANS.professional.maxStorageGB, 500);
-  assert.deepEqual(PACKAGE_ORDER.map((k) => PACKAGES[k].name), ["Starter", "Professional", "Business", "Business ERP", "Enterprise"]);
+  assert.deepEqual(PACKAGE_ORDER.map((k) => PACKAGES[k].name), ["Starter", "Professional", "Business", "Business ERP", "Enterprise", "Elite"]);
 });
 
 test("the ERP part is only bought as the package: it can't be ticked, listed or slipped in", () => {
@@ -75,6 +75,6 @@ test("Professional has one industry edition of its choice, with 30 days to chang
   await c.orgs.updateOne({ _id: new ObjectId(id) }, { $set: { plan: "business" } }); assert.equal((await set("healthcare")).org.vertical, "healthcare");
 });
 
-test("the country pages show all five packages and count users right", () => {
-  for (const cp of Object.values(COUNTRY_PAGES)) { const p = packagesFor(cp.region); assert.equal(p.length, 5); assert.ok(p.every((x) => x.bestFor && x.monthly > 0), cp.slug); const f = faqsFor(cp).map((x) => x.a).join(" "); assert.match(f, /Business and Business ERP 10, and Enterprise 25/); assert.doesNotMatch(f, /undefined|NaN/); }
+test("the country pages show every package and count users right", () => {
+  for (const cp of Object.values(COUNTRY_PAGES)) { const p = packagesFor(cp.region); assert.equal(p.length, cp.region === "PK" ? 5 : 6); assert.ok(p.every((x) => x.bestFor && x.monthly > 0), cp.slug); const f = faqsFor(cp).map((x) => x.a).join(" "); assert.match(f, /Business and Business ERP 10, and Enterprise 25/); assert.doesNotMatch(f, /undefined|NaN/); }
 });

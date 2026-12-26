@@ -16,7 +16,7 @@ import { randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { connectToDatabase } from "../mongodb.js";
 import { getOrgCollections, toObjectId } from "../orgs.js";
-import { PLANS } from "../orgPlans.js";
+import { PLANS, PACKAGES } from "../orgPlans.js";
 import { logOrgActivity } from "../org-activity-log.js";
 import { BILLING_CYCLES, CURRENCIES, LICENSE_PAYMENT_METHODS, MAX_GRACE_EXTENSION_DAYS, adminActorName } from "./config.js";
 import { addCycles, billingDateOf, graceEndsAt, parseBillingDate, paymentDueAt } from "./dates.js";
@@ -71,7 +71,11 @@ const money = (v) => { const n = Math.round(Number(v) * 100) / 100; return Numbe
 const requireReason = (reason, what) => { const r = clean(reason, 500); if (r.length < 3) fail(400, `A reason is required to ${what}.`, "REASON_REQUIRED"); return r; };
 
 /** The snapshot with the package name the customer bought (Business ERP is the Business plan with the ERP part). */
-const named = (snapshot, label) => (label ? { ...snapshot, name: label } : snapshot);
+const named = (snapshot, label) => {
+  if (!label) return snapshot;
+  const e = label === PACKAGES.elite.name ? PACKAGES.elite : null; // Elite has its own limits and price, not only its own name
+  return { ...snapshot, name: label, ...(e ? { maxUsers: e.maxUsers, maxExtraUsers: e.maxExtraUsers, priceMonthlyUsd: e.priceMonthly, priceYearlyUsd: e.priceYearly } : {}) };
+};
 export function planSnapshot(planId) {
   const p = PLANS[planId];
   if (!p || p.noBilling) fail(400, `Unknown Business OS package "${planId}".`, "UNKNOWN_PLAN");

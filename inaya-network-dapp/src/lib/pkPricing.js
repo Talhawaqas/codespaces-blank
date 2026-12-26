@@ -52,6 +52,8 @@ export function formatPkr(rupees) {
 /** A plan (as the plans API returns it) re-priced as a PKR package, paid by bank transfer. */
 export function toPkPlan(plan) {
   const pk = PK_PACKAGES[plan.id];
+  // Elite has no rupee price list: each company gets a quote (26 Dec 2026).
+  if (plan.id === "elite") return { ...plan, currency: "PKR", priceOnRequest: true, tiers: undefined, priceMonthly: null, priceYearly: null, setupFee: null, setupFeeUsd: undefined };
   if (!pk) return null;
   return {
     ...plan,

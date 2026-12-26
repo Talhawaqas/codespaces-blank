@@ -7,10 +7,10 @@
 // 2. Inaya sends the invoice; once the transfer arrives, an admin activates
 //    the request on /admin/billing -> activatePkRequest() sets the plan.
 
-import { INTL_PRICES, formatMoney } from "./regionalPricing.js";
+import { eliteSetupFee, INTL_PRICES, formatMoney } from "./regionalPricing.js";
 import { getOrgCollections, toObjectId, canManageOrg } from "./orgs.js";
 import { PK_PACKAGES, PK_EXTRA_USER_MONTHLY, PK_PILOT, formatPkr, pkPilotPrice, pkSetupFee } from "./pkPricing.js";
-import { PLANS, planChangeError, splitPackage, packageIdOf, packageName, EXTRA_USER_MONTHLY_USD } from "./orgPlans.js";
+import { PLANS, PACKAGES, planChangeError, splitPackage, packageIdOf, packageName, EXTRA_USER_MONTHLY_USD } from "./orgPlans.js";
 import { sendEmail } from "./email.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { cleanAddOns, addOnsPrice, describeAddOns, addOnForPlan } from "./addOns.js";
@@ -139,6 +139,9 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   const intl = currency === "USD" ? null : INTL_PRICES[currency];
   const price = intl ? { monthly: intl.plans[planId].monthly, yearly: intl.plans[planId].yearly, setupFee: intl.plans[planId].setupFee, extraUser: intl.extraUserMonthly, earlier: intl.earlierSetupFee }
     : { monthly: plan.priceMonthly, yearly: plan.priceYearly, setupFee: plan.setupFeeUsd || 0, extraUser: EXTRA_USER_MONTHLY_USD, earlier: { starter: 29, other: 49 } };
+  const pkg = PACKAGES[packageIdOf(planId, ao.addOns)]; const elite = pkg.id === "elite";
+  // Elite is priced as Enterprise plus the Elite part; its setup fee depends on the number of users.
+  if (elite) price.setupFee = eliteSetupFee(currency, pkg.maxUsers + extra, intl ? intl.plans.elite.setupFee : pkg.setupFeeUsd);
   const amountUsd = (interval === "year" ? price.yearly + extra * price.extraUser * 10 : price.monthly + extra * price.extraUser) + addOnsPrice(ao.addOns, { currency, interval });
   // One-time USD setup fee with a company's first package only, never on upgrades or renewals (founder decision 1 Dec 2026:
   // Starter $99, Professional $299, Business $599, Enterprise $1,499). Companies our outreach emailed before 1 Dec 2026 keep
@@ -147,7 +150,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   if (!org.plan) {
     const { wasEmailedPilotLead } = await import("./moduleGate.js");
     const promised = await setupPromisedTo([actorEmail, org.ownerEmail]);
-    const earlier = !promised && (await wasEmailedPilotLead(db, org._id));
+    const earlier = !promised && !elite && (await wasEmailedPilotLead(db, org._id));
     setupFeeUsd = promised ? 0 : earlier ? (planId === "starter" ? price.earlier.starter : price.earlier.other) : price.setupFee;
     setupFeeReason = promised ? "promised_in_outreach" : earlier ? "earlier_terms" : "standard";
   }
@@ -168,7 +171,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   // plan-selection screen until the package is activated on /admin/billing.
   await logOrgActivity({ orgId, recordType: "ORGANIZATION", recordId: orgId, actorEmail, action: "PLAN_ACTIVATION_REQUESTED", previousState: org.plan || null, newState: planId, metadata: { interval, currency, amount: doc.amount, paymentMethod: method } }).catch(() => {});
 
-  const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
+  const users = extra ? `${pkg.maxUsers} users + ${extra} extra` : `up to ${pkg.maxUsers} users`;
   const extras = describeAddOns(ao.addOns);
   const what = `${packageName(planId, ao.addOns)} (${users})${extras ? ` with add-ons: ${extras}` : ""}, ${formatMoney(currency, doc.amount)} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of ${formatMoney(currency, setupFeeUsd)}` : ""}`;
   if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan: { ...plan, name: packageName(planId, ao.addOns) }, what, actorEmail, contact, paymentMethod: method, currency });
@@ -205,6 +208,7 @@ async function setupPromisedTo(emails) {
 
 /** Records a PKR package request for a company. One pending request per company; a new one replaces it. */
 export async function requestPkPlan({ orgId, planId, interval = "month", pilot = false, extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer" }) {
+  if (planId === "elite") return { error: "In Pakistan we price Elite for each company. Write to contact@inayanetwork.com and we will send you a quote in rupees.", status: 400 };
   ({ planId, addOns: addOnsInput } = splitPackage(planId, addOnsInput));
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
   if (!PK_PACKAGES[planId]) return { error: `Unknown package "${planId}".`, status: 400 };
