@@ -92,6 +92,8 @@ const nextConfig = {
     "/api/orgs/documents-automation/**/*": ["./src/lib/documentAutomation/fonts/**/*"],
     "/api/orgs/finance/invoices/**/*": ["./src/lib/documentAutomation/fonts/**/*"],
     "/api/cron/document-automation": ["./src/lib/documentAutomation/fonts/**/*"],
+    "/api/orgs/erp/**/*": ["./src/lib/documentAutomation/fonts/**/*"], // report files (PDF) for any language, and the daily job that mails them
+    "/api/cron/erp-daily": ["./src/lib/documentAutomation/fonts/**/*"],
     "/api/cron/execute-approved-ai-actions": ["./src/lib/documentAutomation/fonts/**/*"],
     // RAG ingestion reads these with fs at runtime (rag/sources/docsSources.js). Without them the
     // function has no content/docs folder and no public/ files, so 38 docs sources silently

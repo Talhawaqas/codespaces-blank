@@ -22,7 +22,7 @@ import { allocateDocumentNumber, peekCurrentSequence, setNumberStatus, listNumbe
 import { canonicalHash, buildDocumentManifest, verifyDocumentIntegrity, hashDocumentBytes, jsonSafe } from "../src/lib/documentAutomation/manifest.js";
 import { validateTemplateSpec, evalCondition, getPath, collectReferencedPaths, TEMPLATE_SCHEMA_ID, MAX_BLOCKS } from "../src/lib/documentAutomation/templateSchema.js";
 import { SYSTEM_TEMPLATES, listSystemTemplates, DEFAULT_TEMPLATE_BY_TYPE } from "../src/lib/documentAutomation/systemTemplates.js";
-import { renderDocumentPdf, getRendererInfo } from "../src/lib/documentAutomation/renderer.js";
+import { renderDocumentPdf, getRendererInfo, turnSigns } from "../src/lib/documentAutomation/renderer.js";
 import { formatMoney, formatDate, formatNumber, isRtlLocale, normalizeLocale, label, LABEL_KEYS, SUPPORTED_LOCALES } from "../src/lib/documentAutomation/i18n.js";
 import { validateSettings, DEFAULT_SETTINGS, approvalRequiredFor, normalizeAddress, addressLines, getDocumentSettings, updateDocumentSettings } from "../src/lib/documentAutomation/settings.js";
 import { runValidators } from "../src/lib/documentAutomation/validators.js";
@@ -468,4 +468,8 @@ test("template metadata: currency configuration and numbering configuration are 
   const org3 = await fx.makeOrg("unit-tpl");
   const n1 = await allocateDocumentNumber({ orgId: org3.orgId, documentType: "invoice", fiscalYear: 2040, prefixOverride: "ACME" });
   assert.equal(n1.number, "ACME-2040-000001");
+});
+
+test("renderer: brackets of a right-to-left word face the word", () => {
+  assert.equal(turnSigns("("), ")"); assert.equal(turnSigns(")."), ".("); assert.equal(turnSigns("+"), "+"); assert.equal(turnSigns("(12"), "(12");
 });
