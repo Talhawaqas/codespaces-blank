@@ -67,8 +67,9 @@ test("gateway: the token budget blocks an oversized request and records a POLICY
   assert.equal(big.allowed, false);
   assert.match(big.reason, /token budget/);
   assert.deepEqual(big.event.controlsTriggered, ["AI-POLICY-001"]);
-  await new Promise((r) => setTimeout(r, 300));
-  assert.ok(await cols.aiSecurityChecks.findOne({ orgId: new (await import("mongodb")).ObjectId(o.orgId), category: "POLICY" }), "the block is recorded as a POLICY security event");
+  const find = async () => cols.aiSecurityChecks.findOne({ orgId: new (await import("mongodb")).ObjectId(o.orgId), category: "POLICY" });
+  let seen = null; for (let i = 0; i < 50 && !(seen = await find()); i++) await new Promise((r) => setTimeout(r, 200)); // written after the answer, so a busy machine needs a moment
+  assert.ok(seen, "the block is recorded as a POLICY security event");
 });
 
 test("gateway: the provider list and the unapproved-model rule are enforced per org", async () => {
