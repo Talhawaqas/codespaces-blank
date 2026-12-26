@@ -28,7 +28,7 @@ import { getPath, evalCondition, INTERP_RE } from "./templateSchema.js";
 import { label as i18nLabel, formatMoney, formatNumber, formatPercent, formatDate, isRtlLocale, icuInfo } from "./i18n.js";
 
 export const RENDERER_NAME = "inaya-document-renderer";
-export const RENDERER_VERSION = "1.0.0";
+export const RENDERER_VERSION = "1.0.1";
 export const MAX_PAGES = 200;
 export const MAX_RENDER_MS = 20000;
 
@@ -122,6 +122,9 @@ function visualTokens(text, paragraphRtl) {
   return runs.flatMap((r) => r.items.map((it) => ({ text: it.text, cls: it.space ? "S" : r.cls })));
 }
 
+const MIRROR = { "(": ")", ")": "(", "[": "]", "]": "[", "{": "}", "}": "{", "<": ">", ">": "<", "«": "»", "»": "«" };
+/** Signs of a right-to-left word in the order and shape they are drawn, left to right. Letters and numbers stay as they are. */
+export const turnSigns = (t) => (/[\p{L}\p{N}]/u.test(t) ? t : [...t].reverse().map((ch) => MIRROR[ch] || ch).join(""));
 class Painter {
   constructor(doc, { fonts, useUnicode, rtl, scale }) {
     this.doc = doc; this.fonts = fonts; this.useUnicode = useUnicode; this.rtl = rtl; this.scale = scale;
@@ -168,6 +171,8 @@ class Painter {
       const last = segs[segs.length - 1];
       if (last && last.font === font) last.text += ch; else segs.push({ text: ch, font });
     }
+    // Signs drawn with the Latin font are drawn left to right, so here they are turned round: an opening bracket faces the word it belongs to.
+    for (const g of segs) if (g.font === latin) g.text = turnSigns(g.text);
     return segs.reverse(); // an RTL word: the logical first segment sits at the right
   }
   tokenWidth(token, size, bold) {
