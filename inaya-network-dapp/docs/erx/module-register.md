@@ -75,7 +75,7 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Government OS | Industry | Built and tested | 1 | API: government; switch: FEATURE_GOVERNMENT_SECURITY_PROFILE; industry: government |
 | Education OS | Industry | Built and tested | 2 | API: education; industry: education |
 | Hospitality OS | Industry | Built and tested | 3 | API: hospitality; industry: hospitality |
-| Account Security | Trust & Security | Built and tested | 1 | API: mfa, passkeys, security, step-up |
+| Account Security | Trust & Security | Built and tested | 1 | API: mfa, sign-ins, passkeys, security, step-up |
 | Security & Resilience Controls | Trust & Security | Built and tested | 5 | API: continuity-plans, critical-functions, dr-runbooks, ict-assets, incidents, operational-resilience, privileged-sessions, resilience, risk-register, sod-rules, vendor-records |
 | Resilience Testing | Trust & Security | Built and tested | 1 | API: resilience-tests; jobs: resilience-tests |
 | Approvals | Trust & Security | Built and tested | 4 | API: pending-approvals |
