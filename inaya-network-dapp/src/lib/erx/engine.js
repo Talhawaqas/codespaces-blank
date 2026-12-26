@@ -31,9 +31,9 @@ const orgDoc = async (orgId) => { const { orgs } = await getOrgCollections(); re
 const col = ccol;
 
 // ------------------------------------------------------------------------------------------------ evaluating a case
-async function contextFor({ orgId, wf, settings, now = new Date(), caseKey = null, cursor = null, limit = 200 }) {
+async function contextFor({ orgId, wf, settings, now = new Date(), caseKey = null, cursor = null, limit = 200, tz = null }) {
   const own = workflowSettings(settings, wf.key); const shared = wf.sharesConfigWith ? workflowSettings(settings, wf.sharesConfigWith).config : {};
-  return { orgId: sid(orgId), o: oid(orgId), now, config: { ...shared, ...own.config }, locations: own.locations, then: own.then || null, caseKey, cursor, limit, tz: await companyZone(orgId) };
+  return { orgId: sid(orgId), o: oid(orgId), now, config: { ...shared, ...own.config }, locations: own.locations, then: own.then || null, caseKey, cursor, limit, tz: tz || await companyZone(orgId) };
 }
 /** Settings that change what may be done: a different value makes an older approval invalid. */
 const settingsStamp = (settings, wf) => { const w = workflowSettings(settings, wf.key); const s = wf.sharesConfigWith ? workflowSettings(settings, wf.sharesConfigWith).config : {}; return hashOf({ mode: w.mode, approver: w.approver, locations: w.locations, config: { ...s, ...w.config }, ...(w.then ? { then: w.then } : {}) }).slice(0, 12); };
@@ -45,8 +45,8 @@ async function stamp({ orgId, wf, settings, finding }) {
 }
 
 /** The case as it is right now, including a manager's own quantity. null = it no longer exists. */
-export async function currentFinding({ orgId, wf, settings, caseKey, edit = null, now = new Date() }) {
-  const ctx = await contextFor({ orgId, wf, settings, caseKey, now });
+export async function currentFinding({ orgId, wf, settings, caseKey, edit = null, now = new Date(), tz = null }) {
+  const ctx = await contextFor({ orgId, wf, settings, caseKey, now, tz });
   if (edit && wf.edit) { const r = await wf.edit(ctx, edit); return r.error ? { error: r } : { finding: r.finding }; }
   const r = await wf.detect(ctx); return { finding: r.findings.find((f) => f.caseKey === caseKey) || null };
 }
@@ -118,12 +118,16 @@ export async function scanCompany({ orgId, workflows = null, now = new Date(), h
   out.recovered = await recoverCompany({ orgId, now });
   out.tracked = await trackCompany({ orgId, now });
   if (settings.stop?.on) return { ...out, skipped: "stopped" };
+  // read once for the whole pass, not once per workflow: with every workflow on that was several hundred questions per company
+  const tz = await companyZone(orgId); const cursors = new Map((await c.find({ orgId: oid(orgId), kind: K.cursor }).toArray()).map((x) => [x.xKey, x])); const older = { orgId: oid(orgId), kind: K.proposal, xStatus: { $in: WAITING }, lastSeenAt: { $lt: now.toISOString() } };
+  const waitingIn = new Set((await c.aggregate([{ $match: older }, { $group: { _id: "$workflow" } }]).toArray()).map((x) => x._id)); let marks = []; let beat = Date.now();
+  const saveMarks = async () => { if (!marks.length) return; const m = marks; marks = []; await c.bulkWrite(m, { ordered: false }).catch((e) => { if (!isKeyConflict(e)) throw e; }); };
   for (const wf of WORKFLOWS) {
     if (workflows && !workflows.includes(wf.key)) continue;
     const w = workflowSettings(settings, wf.key); if (w.mode === "OFF" || w.paused || !availableFor(wf, org)) continue;
-    if (heartbeat) await heartbeat();
+    if (heartbeat && Date.now() - beat > 15000) { beat = Date.now(); await heartbeat(); await saveMarks(); }
     try {
-      const cur = await c.findOne({ orgId: oid(orgId), xKey: `cursor:${wf.key}` }); const ctx = await contextFor({ orgId, wf, settings, now, cursor: cur?.cursor || null, limit: Math.min(budget, wf.batch || 200) });
+      const cur = cursors.get(`cursor:${wf.key}`); const ctx = await contextFor({ orgId, wf, settings, now, tz, cursor: cur?.cursor || null, limit: Math.min(budget, wf.batch || 200) });
       const r = await wf.detect(ctx); const seen = new Set(); const n = { found: r.findings.length, created: 0, executed: 0, held: 0 };
       let room = MAX_WAITING - (r.findings.length ? await c.countDocuments({ orgId: oid(orgId), kind: K.proposal, workflow: wf.key, xStatus: { $in: WAITING } }) : 0);
       for (const f of r.findings) {
@@ -134,17 +138,18 @@ export async function scanCompany({ orgId, workflows = null, now = new Date(), h
         if (x.proposal && x.proposal.xStatus === "OPEN" && w.mode === "POLICY" && ["created", "replaced", "unchanged"].includes(x.action)) { const e = await tryPolicy({ orgId, wf, proposal: x.proposal, finding: f, now }); if (e?.executed) { out.executed++; n.executed++; } }
       }
       // cases that were open but are no longer true: check each one itself, then withdraw it
-      for (const p of await c.find({ orgId: oid(orgId), kind: K.proposal, workflow: wf.key, xStatus: { $in: WAITING }, lastSeenAt: { $lt: now.toISOString() } }).sort({ lastSeenAt: 1 }).limit(100).toArray()) {
-        if (seen.has(p.caseKey)) continue; const st = await currentFinding({ orgId, wf, settings, caseKey: p.caseKey, now });
+      for (const p of !waitingIn.has(wf.key) ? [] : await c.find({ ...older, workflow: wf.key }).sort({ lastSeenAt: 1 }).limit(100).toArray()) {
+        if (seen.has(p.caseKey)) continue; const st = await currentFinding({ orgId, wf, settings, caseKey: p.caseKey, now, tz });
         if (!st.finding && !st.error) { if (await closeWaiting(p, "WITHDRAWN", { what: "WITHDRAWN", detail: "The situation cleared by itself." })) { out.withdrawn++; await auditAction({ orgId, recordId: p._id, action: "ACTION_WITHDRAWN", previousState: p.xStatus, newState: "WITHDRAWN", metadata: { number: p.number } }); } }
         else if (p.expiresAt <= now.toISOString()) { if (await closeWaiting(p, "EXPIRED", { what: "EXPIRED" })) out.expired++; }
         else if (st.finding) { const x = await record({ orgId, wf, settings, finding: st.finding, now }); if (out[x.action] !== undefined) out[x.action]++; }
       }
       const upd = { $set: { cursor: r.nextCursor || null, held: n.held, lastScanAt: now.toISOString(), highWaterAt: r.findings.map((f) => f.eventAt).filter(Boolean).sort().at(-1) || cur?.highWaterAt || null, updatedAt: nowIso() }, $inc: { scans: 1, checked: r.checked ?? r.findings.length }, $setOnInsert: { orgId: oid(orgId), kind: K.cursor, xKey: `cursor:${wf.key}`, workflow: wf.key } };
-      await c.updateOne({ orgId: oid(orgId), xKey: `cursor:${wf.key}` }, upd, { upsert: true }).catch((e) => { if (!isKeyConflict(e)) throw e; });
+      marks.push({ updateOne: { filter: { orgId: oid(orgId), xKey: `cursor:${wf.key}` }, update: upd, upsert: true } });
       out.checked += r.checked ?? r.findings.length; out.byWorkflow[wf.key] = n;
     } catch (e) { console.error("action scan failed:", wf.key, e?.name || "error"); out.errors.push(`${wf.key}: ${clean(e?.message, 120)}`); }
   }
+  await saveMarks();
   if (!workflows) out.alerts = await (await import("./alerts.js")).alertCompany({ orgId, now }).catch((e) => { console.error("action alerts failed:", e?.name || "error"); return null; });
   await addUsage(orgId, { scans: 1, recordsChecked: out.checked });
   return out;
