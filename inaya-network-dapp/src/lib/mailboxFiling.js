@@ -13,7 +13,7 @@ export const CUSTOMERS_FOLDER = "Customers";
 
 async function call(path, { method = "GET", body } = {}) {
   const res = await fetch(`${API}${path}`, {
-    method,
+    method, signal: AbortSignal.timeout(6000), // a silent mail server must not hold up the job that calls this
     headers: { Authorization: `Bearer ${String(process.env.HOSTINGER_MAIL_API_TOKEN).trim()}`, "Content-Type": "application/json", Accept: "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
