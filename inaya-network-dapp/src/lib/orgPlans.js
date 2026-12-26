@@ -229,6 +229,11 @@ export const NO_PLAN_LIMITED = {
   noBilling: true,
 };
 
+// Pakistan has no Elite package, so its Enterprise takes up to 100 extra users instead of 20 (founder decision 26 Dec 2026).
+export const PK_ENTERPRISE_MAX_EXTRA_USERS = 100;
+/** Pure: how many extra users a package can add in a pricing region. */
+export const maxExtraUsersIn = (region, plan) => (region === "PK" && plan.id === "enterprise" ? PK_ENTERPRISE_MAX_EXTRA_USERS : plan.maxExtraUsers || 0);
+
 // Extra users: a company keeps one package and can add users on top of it,
 // up to the package's maxExtraUsers; past that it upgrades. maxUsers on the
 // returned plan includes them, so every seat check (invite, SSO
@@ -246,12 +251,13 @@ export function withExtraUsers(plan, extraUsers) {
  * or move down. `renewalDue` lets the same package be paid again near the end
  * of a bank-transfer period. Returns an error message, or null when allowed.
  */
-export function planChangeError({ currentPlanId, currentExtraUsers = 0, active, renewalDue = false, planId, extraUsers = 0, addOnsChanged = false }) {
+export function planChangeError({ currentPlanId, currentExtraUsers = 0, active, renewalDue = false, planId, extraUsers = 0, addOnsChanged = false, region = null }) {
   const plan = PACKAGES[planId];
   if (!plan) return `Unknown package "${planId}".`;
   if (!Number.isInteger(extraUsers) || extraUsers < 0) return "Extra users must be a whole number, 0 or more.";
-  if (extraUsers > plan.maxExtraUsers) {
-    return `${plan.name} can add up to ${plan.maxExtraUsers} extra users (${plan.maxUsers + plan.maxExtraUsers} in total). For more, ${planId === "elite" ? "write to contact@inayanetwork.com: we test the system at your size first" : "choose a larger package"}.`;
+  const most = maxExtraUsersIn(region, plan);
+  if (extraUsers > most) {
+    return `${plan.name} can add up to ${most} extra users (${plan.maxUsers + most} in total). For more, ${planId === "elite" || (region === "PK" && planId === "enterprise") ? "write to contact@inayanetwork.com: we test the system at your size first" : "choose a larger package"}.`;
   }
   if (!active || !PACKAGES[currentPlanId]) return null;
   const from = PACKAGE_ORDER.indexOf(currentPlanId), to = PACKAGE_ORDER.indexOf(planId);
@@ -268,7 +274,8 @@ export function getOrgPlan(org) {
       const e = { ...withExtraUsers({ ...PACKAGES.elite, maxExtraUsers: ELITE.quoteMaxUsers - ELITE.users }, org.extraUsers), maxExtraUsers: PACKAGES.elite.maxExtraUsers }; const more = Math.min(Math.max(0, Math.floor(Number(org.addOns?.eliteStorageTB) || 0)), 40);
       return { ...e, id: "enterprise", packageId: "elite", ...(more ? { includedStorageGB: e.maxStorageGB, extraStorageTB: more, maxStorageGB: e.maxStorageGB + more * 1000 } : {}) };
     }
-    const p = withExtraUsers(PLANS[org.plan] || PLANS.starter, org.extraUsers);
+    const own = PLANS[org.plan] || PLANS.starter; const more = maxExtraUsersIn(org.billingRegion, own);
+    const p = withExtraUsers(more === own.maxExtraUsers ? own : { ...own, maxExtraUsers: more }, org.extraUsers);
     if (packageIdOf(org.plan, org.addOns) === "business_erp") return { ...p, name: PACKAGES.business_erp.name, packageId: "business_erp" };
     // Extra-storage add-on (src/lib/addOns.js): Professional only, up to 4 TB.
     const tb = org.plan === "professional" ? Math.min(Math.max(0, Math.floor(Number(org.addOns?.storageTB) || 0)), 4) : 0;

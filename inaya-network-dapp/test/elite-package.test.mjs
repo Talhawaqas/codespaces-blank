@@ -30,7 +30,7 @@ test("the prices shown are the approved ones", () => {
   assert.deepEqual(PACKAGES.elite.tiers.map((t) => [t.users, t.monthly]), [[50, 1299], [100, 1749], [250, 3099]]);
   assert.deepEqual(toIntlPlan(PACKAGES.elite, "GBP").tiers.map((t) => t.monthly), [1129, 1529, 2729]); assert.equal(toIntlPlan(PACKAGES.elite, "EUR").priceMonthly, 1299);
   assert.deepEqual([50, 100, 101, 250].map((u) => eliteSetupFee("USD", u, 2999)), [2999, 2999, 4999, 4999]); assert.equal(eliteSetupFee("GBP", 200, 2599), 4349);
-  const pk = toPkPlan(PACKAGES.elite); assert.equal(pk.priceOnRequest, true); assert.equal(pk.priceMonthly, null); assert.equal(pk.tiers, undefined);
+  assert.equal(toPkPlan(PACKAGES.elite), null); const e = toPkPlan(PACKAGES.enterprise); assert.equal(e.maxExtraUsers, 100); assert.ok(e.features.includes("Add up to 100 Extra Users")); assert.ok(!e.features.some((f) => /Elite/.test(f)));
 });
 
 test("Elite is only bought as the package, never ticked, given free or slipped in", () => {
@@ -61,8 +61,12 @@ test("from Enterprise up to Elite, with no second setup fee; extra storage; poun
   const g = await ask(await mk(), "elite", { currency: "GBP", interval: "year", extraUsers: 50 }); assert.equal(g.request.amount, 11290 + 4000); assert.equal(g.request.setupFee, 2599);
 });
 
-test("in Pakistan Elite is a quote, never a dollar amount charged as rupees", async () => {
+test("Pakistan has no Elite; Enterprise takes up to 100 extra users there, and 20 elsewhere", async () => {
   const id = await mk(); const pk = (planId, addOns = {}) => requestPkPlan({ orgId: id, planId, addOns, actorEmail: `o@elite-${RUN}.test`, membership: owner, contact });
-  const r = await pk("elite"); assert.equal(r.status, 400); assert.match(r.error, /quote in rupees/); assert.equal(await pending(id), null);
+  const r = await pk("elite"); assert.equal(r.status, 400); assert.match(r.error, /not offered in Pakistan/); assert.equal(await pending(id), null);
   assert.equal((await pk("enterprise", { elite: true })).request.amountPkr, 60000); assert.equal((await pending(id)).addOns.elite, undefined);
+  const more = (extraUsers) => requestPkPlan({ orgId: id, planId: "enterprise", extraUsers, actorEmail: `o@elite-${RUN}.test`, membership: owner, contact });
+  assert.equal((await more(101)).status, 409); assert.equal((await more(100)).request.amountPkr, 60000 + 100 * 2500);
+  assert.equal((await pay(id, "pk100")).activated, true); assert.equal(getOrgPlan(await orgOf(id)).maxUsers, 125); assert.equal(getOrgPlan(await orgOf(id)).maxExtraUsers, 100);
+  assert.equal(getOrgPlan({ plan: "enterprise", extraUsers: 100 }).maxUsers, 45); assert.equal(getOrgPlan({ plan: "business", extraUsers: 100, billingRegion: "PK" }).maxUsers, 25);
 });

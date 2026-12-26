@@ -68,7 +68,7 @@ export function recommendConfig(ans, prices) {
   const total = (o) => o.lines.reduce((s, l) => s + l.amount, 0);
   const best = options.reduce((a, b) => (total(b) < total(a) ? b : a));
   lines.push(...best.lines);
-  if (users > prices.users.enterprise) notes.push(`More than ${prices.users.enterprise} staff: Enterprise can add users up to 45, and Elite covers 50 users or more; see the pricing page or contact us for the exact figure.`);
+  if (users > prices.users.enterprise) notes.push(`More than ${prices.users.enterprise} staff: ${cur === "PKR" ? "Enterprise can add users up to 125" : "Enterprise can add users up to 45, and Elite covers 50 users or more"}; see the pricing page or contact us for the exact figure.`);
   if (ans.branches === "6+" || ans.staff === "26+") notes.push("Your answer was an open-ended range, so the figure is a starting point, not a quote.");
   if (ans.channels.includes("marketplace")) notes.push("Marketplace connectors are not included in this estimate.");
   if (commerce) notes.push("Card payments use your own Stripe or Safepay account; their fees are not included.");

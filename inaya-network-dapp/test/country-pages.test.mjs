@@ -16,7 +16,7 @@ test("each region shows every package it has a price for, from the canonical pri
   for (const [r, cur] of [["EU", "EUR"], ["GB", "GBP"]]) for (const p of packagesFor(r)) assert.equal(p.monthly, INTL_PRICES[cur].plans[p.id].monthly);
   for (const p of packagesFor("INTL")) { assert.equal(p.monthly, PACKAGES[p.id].priceMonthly); assert.equal(p.setupFee, PACKAGES[p.id].setupFeeUsd); }
   assert.equal(packagesFor("PK")[4].money.monthly, "PKR 60,000");
-  assert.equal(packagesFor("PK")[4].maxUsers, 45);
+  assert.equal(packagesFor("PK")[4].maxUsers, 125);
 });
 
 test("a page never shows another country's currency", () => {

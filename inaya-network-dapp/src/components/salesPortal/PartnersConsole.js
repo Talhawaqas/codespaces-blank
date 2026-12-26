@@ -274,7 +274,7 @@ function CustomerSuccess({ d, act }) {
   const mgr = d.me.roles.includes("manager"), fin = d.me.roles.includes("prep"); const csms = d.csms || []; const accounts = d.csAccounts || [];
   const [inv, setInv] = useState({ name: "", email: "" }); const [f, setF] = useState(blankAssign); const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const csmName = (id) => csms.find((c) => c.id === id)?.name || "–"; const U = "/api/partners/success";
-  const pickCustomer = (orgId) => { const c = (d.customers || []).find((x) => x.orgId === orgId); setF({ ...f, customerOrgId: orgId, ...(c ? { customerName: f.customerName || c.name, package: ["professional", "business", "enterprise", "starter"].includes(c.plan) ? c.plan : f.package, billing: c.billing || f.billing } : {}) }); };
+  const pickCustomer = (orgId) => { const c = (d.customers || []).find((x) => x.orgId === orgId); setF({ ...f, customerOrgId: orgId, ...(c ? { customerName: f.customerName || c.name, package: c.csPackage || f.package, billing: c.billing || f.billing } : {}) }); };
   const feeRows = []; for (const a of accounts) for (const h of ["first", "second"]) { const x = a.fee?.[h]; if (!x || x.status === "none") continue; feeRows.push({ a, h, x }); }
   return (<>
     {mgr && <Card title="Customer Success Managers">
@@ -287,7 +287,7 @@ function CustomerSuccess({ d, act }) {
       <Field label="Customer Success Manager *"><Select required value={f.partnerId} onChange={set("partnerId")} options={[["", "Choose"], ...csms.filter((c) => c.status === "active").map((c) => [c.id, c.name])]} /></Field>
       <Field label="Paying company (optional)"><Select value={f.customerOrgId} onChange={(e) => pickCustomer(e.target.value)} options={[["", "Not linked"], ...(d.customers || []).map((c) => [c.orgId, `${c.name} (${c.plan})`])]} /></Field>
       <Field label="Customer company name *"><Input required value={f.customerName} onChange={set("customerName")} /></Field>
-      <Field label="Package *"><Select value={f.package} onChange={set("package")} options={[["professional", "Professional ($100 fee)"], ["business", "Business ($150 fee)"], ["enterprise", "Enterprise ($250 fee)"], ["starter", "Starter (no fee)"]]} /></Field>
+      <Field label="Package *"><Select value={f.package} onChange={set("package")} options={[["professional", "Professional ($100 fee)"], ["business", "Business ($150 fee)"], ["enterprise", "Enterprise ($250 fee)"], ["elite", "Elite up to 100 users ($600 fee)"], ["elite_large", "Elite 101 users or more ($1,200 fee)"], ["starter", "Starter (no fee)"]]} /></Field>
       <Field label="Billing"><Select value={f.billing} onChange={set("billing")} options={[["annual", "Annual"], ["monthly", "Monthly"]]} /></Field>
       <Field label="Account Manager"><Input value={f.amName} onChange={set("amName")} /></Field>
       <Field label="Customer contact"><Input value={f.contactName} onChange={set("contactName")} /></Field><Field label="Contact email"><Input type="email" value={f.contactEmail} onChange={set("contactEmail")} /></Field><Field label="Contact phone"><Input value={f.contactPhone} onChange={set("contactPhone")} /></Field>

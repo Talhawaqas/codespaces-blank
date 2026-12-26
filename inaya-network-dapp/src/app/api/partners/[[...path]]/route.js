@@ -18,8 +18,8 @@ async function body(req) { try { return ((await req.json()) ?? {}); } catch { re
 async function customers() {
   const { db, orgs } = await getOrgCollections();
   const lic = await db.collection("org_subscriptions").find({ licenseId: { $exists: true } }, { projection: { orgId: 1, planId: 1, billingCycle: 1, currency: 1, licenseStatus: 1 } }).limit(1000).toArray();
-  const names = new Map((await orgs.find({ _id: { $in: lic.map((l) => l.orgId) } }, { projection: { name: 1 } }).toArray()).map((o) => [String(o._id), o.name]));
-  return lic.map((l) => ({ orgId: String(l.orgId), name: names.get(String(l.orgId)) || "(unnamed)", plan: l.planId, billing: l.billingCycle, currency: l.currency, status: l.licenseStatus }));
+  const found = new Map((await orgs.find({ _id: { $in: lic.map((l) => l.orgId) } }, { projection: { name: 1, addOns: 1, extraUsers: 1 } }).toArray()).map((o) => [String(o._id), o]));
+  return lic.map((l) => ({ orgId: String(l.orgId), name: found.get(String(l.orgId))?.name || "(unnamed)", plan: l.planId, csPackage: CS.packageFor(l.planId, found.get(String(l.orgId))), billing: l.billingCycle, currency: l.currency, status: l.licenseStatus }));
 }
 
 export async function GET(req) {

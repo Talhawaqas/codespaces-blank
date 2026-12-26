@@ -3311,8 +3311,8 @@ function BillingView({ orgId, canManage }) {
   }
 
   const { plan, usage, subscription, availablePlans } = data;
-  // Elite in rupees, or above the self-serve limit, has an agreed price: changes go through us (src/lib/eliteQuote.js).
-  const byQuote = plan.packageId === "elite" && (data.region === "PK" || plan.maxUsers > ELITE.maxUsers);
+  // Elite above the self-serve limit has an agreed price: changes go through us (src/lib/eliteQuote.js).
+  const byQuote = plan.packageId === "elite" && plan.maxUsers > ELITE.maxUsers;
 
   return (
     <div className="space-y-6">

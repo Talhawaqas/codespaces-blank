@@ -3,7 +3,7 @@
 // read it. Prices are never typed here: they come from the canonical pricing code. Each page shows ONE price list only.
 // ERX is described as an open beta without a price (forSale: false keeps it out of the add-ons).
 // Tax wording follows the product guides (payroll.md, payroll-tax-providers.md): never "FBR compliant / integrated".
-import { PLANS, PACKAGES, PACKAGE_ORDER } from "./orgPlans.js";
+import { PLANS, PACKAGES, PACKAGE_ORDER, maxExtraUsersIn } from "./orgPlans.js";
 import { PK_PACKAGES, PK_EXTRA_USER_MONTHLY } from "./pkPricing.js";
 import { INTL_PRICES, USD_EXTRA_USER_MONTHLY, REGION_CURRENCY, formatMoney, priceIn } from "./regionalPricing.js";
 import { ADD_ONS } from "./addOns.js";
@@ -91,11 +91,11 @@ export function packagesFor(region) {
   const currency = REGION_CURRENCY[region] || "USD";
   const list = region === "PK" ? PK_PACKAGES : INTL_PRICES[currency]?.plans;
   const extra = region === "PK" ? PK_EXTRA_USER_MONTHLY : INTL_PRICES[currency]?.extraUserMonthly ?? USD_EXTRA_USER_MONTHLY;
-  return PACKAGE_ORDER.filter((id) => !list || list[id]).map((id) => { // no rupee price for Elite
+  return PACKAGE_ORDER.filter((id) => !list || list[id]).map((id) => { // Elite is not offered in Pakistan
     const p = PACKAGES[id]; const x = list ? list[id] : { monthly: p.priceMonthly, yearly: p.priceYearly, setupFee: p.setupFeeUsd };
     return {
       id, name: p.name, currency, monthly: x.monthly, yearly: x.yearly, setupFee: x.setupFee, extraUser: extra,
-      users: p.maxUsers, maxUsers: p.maxUsers + p.maxExtraUsers, storage: size(p.maxStorageGB), maxFile: `${p.maxFileSizeMB / 1024} GB`,
+      users: p.maxUsers, maxUsers: p.maxUsers + maxExtraUsersIn(region, p), storage: size(p.maxStorageGB), maxFile: `${p.maxFileSizeMB / 1024} GB`,
       bestFor: (region === "PK" && PK_BEST_FOR[id]) || BEST_FOR[id],
       money: { monthly: formatMoney(currency, x.monthly), yearly: formatMoney(currency, x.yearly), setupFee: formatMoney(currency, x.setupFee), extraUser: formatMoney(currency, extra) },
     };
@@ -127,7 +127,7 @@ export function faqsFor(c) {
   const phone = c.phone ? phoneConfig() : null;
   return [
     { q: `How much does Inaya Business OS cost ${c.inName}?`, a: `${pk.map((x) => `${x.name} is ${x.money.monthly}`).join(", ")} a month. A year costs the same as 10 months. There is also a one-time setup fee, from ${s.money.setupFee} for Starter.` },
-    { q: "How many people can use it?", a: `Starter includes ${s.users} users, Professional ${p.users}, Business and Business ERP ${b.users}, and Enterprise ${e.users}. Each extra user costs ${s.money.extraUser} a month, up to ${s.maxUsers}, ${p.maxUsers}, ${b.maxUsers} and ${e.maxUsers} users in total. ${el ? `Elite starts at ${el.users} users and goes up to ${el.maxUsers}; for more, write to us.` : "For 50 users or more, ask us about Elite."}` },
+    { q: "How many people can use it?", a: `Starter includes ${s.users} users, Professional ${p.users}, Business and Business ERP ${b.users}, and Enterprise ${e.users}. Each extra user costs ${s.money.extraUser} a month, up to ${s.maxUsers}, ${p.maxUsers}, ${b.maxUsers} and ${e.maxUsers} users in total. ${el ? `Elite starts at ${el.users} users and goes up to ${el.maxUsers}; for more, write to us.` : "For more, write to us."}` },
     { q: `Does it handle payroll ${c.inName}?`, a: `${c.payroll} ${NO_FILING} Payroll is included in Business, ${x.name} and Enterprise, and is an add-on for Professional.` },
     { q: "What about sales tax and invoices?", a: c.tax },
     { q: "How do I pay?", a: `${c.pay} Your workspace opens once the payment arrives.` },

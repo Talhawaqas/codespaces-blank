@@ -107,3 +107,10 @@ test("closing before go-live means no fee; assistant status has no customer deta
   assert.match(text, /Fees: earned not yet paid \$75, paid \$75/);
   for (const k of ["3 business days", "Switch to Inaya", "Enterprise $250", "testnet"]) assert.ok(CA.GUIDE.includes(k), k);
 });
+
+test("Elite fee: $600 up to 100 users, $1,200 above, half at go-live", () => {
+  const org = (extraUsers) => ({ addOns: { elite: true }, extraUsers });
+  assert.deepEqual([0, 50, 51, 200].map((n) => CS.FEES[CS.packageFor("enterprise", org(n))]), [600, 600, 1200, 1200]);
+  assert.equal(CS.FEES[CS.packageFor("enterprise", {})], 250); assert.equal(CS.packageFor("business", org(0)), "business"); assert.equal(CS.packageFor("old", {}), null);
+  assert.ok(CS.stepsFor("elite_large").some((s) => s.key === "migration")); assert.equal(CS.stepsFor("elite").filter((s) => s.key.startsWith("training_")).length, 4);
+});
