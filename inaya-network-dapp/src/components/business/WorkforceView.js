@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { ALL, resolveWorkingAt, setWorkingAt } from "../../lib/workforce/workingAt";
+import AttendanceImport from "./AttendanceImport";
 import { useErpSection } from "./erp/ErpNavContext";
 
 const f = "w-full min-h-[38px] bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-lg px-2.5 text-sm text-[var(--inaya-text-primary)]";
@@ -34,7 +35,7 @@ const STATE_LABEL = { WORKING: "Working", ON_BREAK: "On break", OFF: "Not clocke
 
 export default function WorkforceView({ orgId }) {
   const [me, setMe] = useState(null); const [err, setErr] = useState(""); const [loc, setLoc] = useState(null);
-  const tabs = [["clock", "My time"], ["rota", me && !me.isManager ? "My shifts" : "Rota"], ...(me?.canManageUsers ? [["users", "Manage users"]] : []), ["commissions", me && !me.isManager ? "My commission" : "Commissions"], ["checklists", "Checklists & incidents"], ...(me?.isManager ? [["reports", "Reports"]] : [])];
+  const tabs = [["clock", "My time"], ["rota", me && !me.isManager ? "My shifts" : "Rota"], ...(me?.canManageUsers ? [["users", "Manage users"]] : []), ["commissions", me && !me.isManager ? "My commission" : "Commissions"], ["checklists", "Checklists & incidents"], ...(me?.isManager ? [["import", "Attendance machine"], ["reports", "Reports"]] : [])];
   const [tab, setTab] = useErpSection("clock", tabs);
   useEffect(() => { api("me/locations", { orgId }).then((m) => { setMe(m); setLoc(resolveWorkingAt(orgId, m)); }).catch((e) => setErr(e.message)); }, [orgId]);
   useEffect(() => { const on = (e) => { if (e.detail?.orgId === orgId) setLoc(e.detail.id); }; window.addEventListener("inaya:workingAt", on); return () => window.removeEventListener("inaya:workingAt", on); }, [orgId]);
@@ -56,6 +57,7 @@ export default function WorkforceView({ orgId }) {
     {tab === "users" && <Users orgId={orgId} me={me} />}
     {tab === "commissions" && <Commissions orgId={orgId} me={me} />}
     {tab === "checklists" && <Checklists orgId={orgId} branch={branch} me={me} />}
+    {tab === "import" && me.isManager && <AttendanceImport orgId={orgId} me={me} branch={branch} />}
     {tab === "reports" && <Reports orgId={orgId} branch={branch} />}
   </div>;
 }

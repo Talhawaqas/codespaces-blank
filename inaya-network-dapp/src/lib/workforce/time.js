@@ -17,13 +17,13 @@ import { canManageOrg } from "../orgs.js";
 
 export const K = { punch: "w_punch", corr: "w_correction", settings: "w_settings", tpl: "w_template", shift: "w_shift", avail: "w_avail", swap: "w_swap", need: "w_need" };
 export const PUNCHES = ["CLOCK_IN", "BREAK_START", "BREAK_END", "CLOCK_OUT"];
-const NEXT = { null: ["CLOCK_IN"], CLOCK_IN: ["BREAK_START", "CLOCK_OUT"], BREAK_START: ["BREAK_END"], BREAK_END: ["BREAK_START", "CLOCK_OUT"], CLOCK_OUT: ["CLOCK_IN"] };
+export const NEXT = { null: ["CLOCK_IN"], CLOCK_IN: ["BREAK_START", "CLOCK_OUT"], BREAK_START: ["BREAK_END"], BREAK_END: ["BREAK_START", "CLOCK_OUT"], CLOCK_OUT: ["CLOCK_IN"] };
 export const DEFAULTS = { lateGraceMinutes: 5, weeklyOvertimeHours: 48, maxShiftHours: 12 };
 const isMgr = (m) => canManageOrg(m) || m?.hrRole === "manager" || m?.commerceRole === "manager";
 const H = 3600000;
 
 let idx = null;
-async function ensure() {
+export async function ensure() {
   if (idx) return idx; const c = await ccol();
   idx = Promise.all([
     c.createIndex({ orgId: 1, kind: 1, idem: 1 }, { unique: true, partialFilterExpression: { kind: K.punch }, name: "w_punch_idem" }),

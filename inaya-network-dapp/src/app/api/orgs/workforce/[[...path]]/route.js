@@ -4,6 +4,7 @@
 //   GET  me/locations   GET users   PUT users { email, template?, role?, commerceRole?, financeRole?, hrRole?, departmentIds?, locationIds?, defaultLocationId?, status? }
 //   GET  time/status   POST time/punch { type, locationId, idempotencyKey }   GET time/sheet?email&from&to   GET time/export?from&to (CSV)
 //   GET  time/settings  PUT time/settings   GET time/corrections?status   POST time/corrections   POST time/corrections/{id}/{approve|reject}
+//   GET  time/imports   POST time/import/preview | time/import { locationId, text, file, timeZone, order?, mode?, dayStart? }   POST time/import/numbers { locationId, numbers: [{ no, email }] }   POST time/imports/{id}/undo
 //   GET  rota?locationId&weekStart   POST rota/shifts   POST rota/shifts/{id}/{ack|cancel}   POST rota/publish   POST rota/templates   POST rota/needs
 //   POST rota/availability   POST rota/swaps   POST rota/swaps/{id}/{approve|reject}   GET rota/export (CSV)
 //   GET  rota/offers   POST rota/offers/{id}/accept { slot }   POST rota/offers/{id}/decline      (open shifts offered to me)
@@ -16,6 +17,7 @@ import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import * as S from "../../../../../lib/workforce/scope.js";
 import * as T from "../../../../../lib/workforce/time.js";
+import * as M from "../../../../../lib/workforce/machine.js";
 import * as O from "../../../../../lib/workforce/offers.js";
 import * as C from "../../../../../lib/workforce/commissions.js";
 import * as A from "../../../../../lib/workforce/analytics.js";
@@ -45,6 +47,8 @@ export async function GET(req, { params }) {
     if (path === "time/export") return csv(await T.payrollExport({ ...b, from: q("from"), to: q("to") }), `timesheets-${q("from")?.slice(0, 10) || "range"}.csv`, { orgId, actorEmail: c.actorEmail });
     if (path === "time/settings") return json({ settings: await T.getTimeSettings(orgId) });
     if (path === "time/corrections") return out(await T.listCorrections({ ...b, status: qs.has("status") ? q("status") || null : "PENDING" }));
+    if (path === "time/import/people") return out(await M.importPeople({ ...b, locationId: q("locationId") }));
+    if (path === "time/imports") return out(await M.listImports(b));
     if (path === "rota") return out(await T.rota({ ...b, locationId: q("locationId"), weekStart: q("weekStart") }));
     if (path === "rota/offers") return out(await O.myOffers(b));
     if (path === "rota/export") return csv(await T.rotaCsv({ ...b, locationId: q("locationId"), weekStart: q("weekStart") }), "rota.csv", { orgId, actorEmail: c.actorEmail });
@@ -67,6 +71,10 @@ export async function POST(req, { params }) {
     if (path === "time/punch") return out(await T.punch({ ...b, type: body.type, locationId: body.locationId, idempotencyKey: body.idempotencyKey, note: body.note, device: (req.headers.get("user-agent") || "").split(")")[0].slice(0, 120) }));
     if (path === "time/corrections") return out(await T.requestCorrection({ ...b, input: body }));
     if (seg[0] === "time" && seg[1] === "corrections" && seg[2] && ["approve", "reject"].includes(seg[3])) return out(await T.decideCorrection({ ...b, id: seg[2], approve: seg[3] === "approve", note: body.note }));
+    if (path === "time/import/preview") return out(await M.previewImport({ ...b, input: body }));
+    if (path === "time/import/numbers") return out(await M.saveNumbers({ ...b, input: body }));
+    if (path === "time/import") return out(await M.runImport({ ...b, input: body }));
+    if (seg[0] === "time" && seg[1] === "imports" && seg[2] && seg[3] === "undo") return out(await M.undoImport({ ...b, id: seg[2] }));
     if (path === "rota/shifts") return out(await T.saveShift({ ...b, input: body }));
     if (seg[0] === "rota" && seg[1] === "shifts" && seg[2] && seg[3] === "ack") return out(await T.acknowledgeShift({ ...b, id: seg[2] }));
     if (seg[0] === "rota" && seg[1] === "shifts" && seg[2] && seg[3] === "cancel") return out(await T.cancelShift({ ...b, id: seg[2], reason: body.reason }));
