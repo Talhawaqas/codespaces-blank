@@ -99,7 +99,7 @@ export async function seedPractice({ orgId, ownerEmail, presenter = null, timezo
     },
     async "budget"() {
       const L = await import("./ledger.js"); const r = await L.syncLedger(sid(o)); if (r?.errors?.length) console.error("demo books:", r.errors.length);
-      for (const y of [year, year + 1]) { const b = await add("budget", { name: `${PRACTICE.budget} ${y}`, year: y, currency: "USD", lines: [{ accountCode: "4000", annual: 60000 }, { accountCode: "5000", annual: 20000 }] }); await act("budget", b.id, "approve"); }
+      for (const y of [year, year + 1]) { const b = await add("budget", { name: `${PRACTICE.budget} ${y}`, year: y, currency: "USD", lines: [{ accountCode: "4000", annual: 12000 }, { accountCode: "5000", annual: 3000 }] }); await act("budget", b.id, "approve"); }
     },
   };
   const missing = []; const run = async (name) => { try { await groups[name](); } catch (e) { console.error(`demo practice, ${name}:`, e?.message || "error"); missing.push(name); } };
