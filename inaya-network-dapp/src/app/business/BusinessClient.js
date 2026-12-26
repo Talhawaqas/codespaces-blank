@@ -1456,8 +1456,8 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
           <div className={`${simple ? "hidden" : "flex"} items-center gap-2 px-3 py-3 rounded-lg bg-emerald-400/5 border border-emerald-400/15`}>
             <Icon path={ICONS.lock} className="w-4 h-4 text-emerald-400 shrink-0" />
             <div className="min-w-0">
-              <p className="text-emerald-300 text-[12px] font-bold uppercase tracking-wide">End-to-end encrypted</p>
-              <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono">AES-256 · client-side</p>
+              <p className="text-emerald-300 text-[12px] font-bold uppercase tracking-wide">Documents encrypted</p>
+              <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono">AES-256 · on your device</p>
             </div>
           </div>
         </div>
