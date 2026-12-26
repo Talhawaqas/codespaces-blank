@@ -71,9 +71,10 @@ export async function seedPractice({ orgId, ownerEmail, presenter = null, timezo
       await c.crmDeals.insertMany([deal(cafe, "Weekly fruit delivery", 3600, "NEW", 4), deal(office, "Kitchen restock, 12 months", 5400, "QUALIFIED", 9), deal(mei, "Birthday party order", 280, "NEGOTIATION", 6), deal(cafe, "Coffee beans, 6 months", 1900, "WON", 20)]);
     },
     async "manufacturing"() {
-      const box = PRACTICE.box; const eggs = products.get("EGG-12"); const pid = (await c.products.insertOne({ ...base, sku: box.sku, name: box.name, description: "Eggs, bread, juice and coffee in one box", unit: "box", unitPrice: box.price, costPrice: null, reorderThreshold: 0, status: "ACTIVE", createdAt: at(-20), updatedAt: at(-20) })).insertedId; if (!eggs) throw new Error("no parts");
+      const box = PRACTICE.box; const eggs = products.get("EGG-12"); if (!eggs) throw new Error("no parts"); const kitchen = (await c.warehouses.findOne({ orgId: o, departmentId: eggs.departmentId })) || main; // made where its ingredients are kept
+      const pid = (await c.products.insertOne({ ...base, departmentId: kitchen.departmentId, sku: box.sku, name: box.name, description: "Eggs, bread, juice and coffee in one box", unit: "box", unitPrice: box.price, costPrice: null, reorderThreshold: 0, status: "ACTIVE", createdAt: at(-20), updatedAt: at(-20) })).insertedId;
       const M = await import("./production.js"); must(await M.saveBom({ ...me, productId: sid(pid), outputQuantity: 1, components: box.parts.map(([sku, quantity]) => ({ productId: sid(products.get(sku)._id), quantity })) }), "parts list");
-      const table = await add("workcentre", { name: PRACTICE.table, warehouseId: sid(main._id), hoursPerDay: 8, costPerHour: 18 }); await add("routing", { productId: sid(pid), ops: [{ name: "Pack the box", workcentreId: table.id, setupMin: 10, runMin: 3 }, { name: "Label and seal", workcentreId: table.id, setupMin: 0, runMin: 1 }] });
+      const table = await add("workcentre", { name: PRACTICE.table, warehouseId: sid(kitchen._id), hoursPerDay: 8, costPerHour: 18 }); await add("routing", { productId: sid(pid), ops: [{ name: "Pack the box", workcentreId: table.id, setupMin: 10, runMin: 3 }, { name: "Label and seal", workcentreId: table.id, setupMin: 0, runMin: 1 }] });
     },
     async "project"() {
       const office = await contact("Lakeside Office Park"); const pid = (await c.projects.insertOne({ orgId: o, departmentId: main.departmentId, name: PRACTICE.project, createdAt: at(-20), createdByEmail: ownerEmail })).insertedId;
