@@ -4,8 +4,8 @@
 const POINTS = ["Encrypted on your own device before it is sent", "Full history, with every save signed", "Bring projects from GitHub, GitLab or Bitbucket", "Apps for Windows, Mac and Linux"];
 
 const PLACES = [
-  { tag: "Inaya dApp · testnet", tagClass: "text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20", title: "For you or a small team", desc: "1 GB free for up to 10 people, stored encrypted on IPFS. Sign in with a wallet or an email link. Add reviews and issues, or builds on your own Linux machine.", link: "Open Inaya Code", href: "/code", primary: true, dapp: true },
-  { tag: "Inaya Business OS", tagClass: "text-violet-300 bg-violet-400/10 border-violet-400/20", title: "For software teams", desc: "20 GB of private storage comes with Business. Add reviews and issues, or builds on your own Linux machine where a person approves every deployment.", link: "See packages", href: "/business/pricing" },
+  { tag: "Inaya dApp · testnet", tagClass: "text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20", title: "For you or a small team", desc: "1 GB free for up to 10 people, stored encrypted on IPFS. Sign in with a wallet or an email link. Add reviews and issues, builds on your own computer or GitHub account, or an AI that sees only the files you pick.", link: "Open Inaya Code", href: "/code", primary: true, dapp: true },
+  { tag: "Inaya Business OS", tagClass: "text-violet-300 bg-violet-400/10 border-violet-400/20", title: "For software teams", desc: "20 GB of private storage comes with Business. Add reviews and issues, builds where a person approves every deployment, or an AI that suggests changes and leaves the decision to you.", link: "See packages", href: "/business/pricing" },
 ];
 
 export default function InayaCodeSection() {
