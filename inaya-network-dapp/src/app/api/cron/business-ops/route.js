@@ -30,6 +30,8 @@ async function runJob(fn) {
   }
 }
 
+export const maxDuration = 300; // goes through every company
+
 export async function GET(request) {
   if (!isAuthorizedCron(request.headers.get("authorization"))) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
