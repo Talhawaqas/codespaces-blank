@@ -9,6 +9,13 @@ Companies: open Inaya Code in your Business workspace (Business and Enterprise p
 - **Command line:** `inaya-code connect --backup my-key.inayakey`, `inaya-code clone <project>`, then git as usual (`git pull`, `git push`). Needs Node.js 20+ and git.
 - **Big files:** Git LFS works with no extra set-up.
 
+## New in 0.3.0
+
+- Inaya Code AI: ask about the files you pick, look at the suggested changes and apply the ones you want. Off until the owner turns it on.
+- Use your own AI account, or let AI tools on your computer read the files you pick (`inaya-code ai`).
+- Builds and tests on your own GitHub account, for projects where you choose that (`inaya-code machine github`).
+- Hybrid post-quantum keys (P-256 together with ML-KEM-768). Projects saved before still open. Older apps can't open keys made from now on, so please update.
+
 ## New in 0.2.0
 
 - Every save is signed on your device, and other devices check the signature.
