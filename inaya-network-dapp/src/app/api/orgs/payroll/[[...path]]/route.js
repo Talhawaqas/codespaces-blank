@@ -3,6 +3,7 @@
 //
 //   GET presets                                  GET|PUT settings      POST settings/confirm
 //   GET employees                                GET|PUT employees/{employeeId}/profile     GET employees/{employeeId}/gratuity?lastDay
+//   POST employees/{employeeId}/bank-check { ok }   a second person says if a changed bank account is right
 //   GET|POST loans (?employeeId)
 //   GET|POST runs { period, adjustments }        GET runs/{id}         POST runs/{id}/recalc { adjustments }
 //   POST runs/{id}/{submit|approve|reopen|cancel|pay} { reason }      GET runs/{id}/bank-file?format=csv|wps
@@ -41,6 +42,7 @@ async function handle(req, ctx) {
     if (a === "settings" && b === "confirm" && method === "POST") return out(await P.confirmPreset(base));
     if (a === "employees" && !b && method === "GET") return out(await P.listProfiles(base));
     if (a === "employees" && b && c === "profile") { if (method === "GET") return out(await P.getProfile({ ...base, employeeId: b })); if (method === "PUT") return out(await P.saveProfile({ ...base, employeeId: b, input: body })); }
+    if (a === "employees" && b && c === "bank-check" && method === "POST") return out(await P.decideBankChange({ ...base, employeeId: b, ok: body.ok }));
     if (a === "employees" && b && c === "gratuity" && method === "GET") return out(await P.gratuityEstimate({ ...base, employeeId: b, lastDay: q.lastDay }));
     if (a === "loans") { if (method === "GET") return out(await P.listLoans({ ...base, employeeId: q.employeeId })); if (method === "POST") return out(await P.createLoan({ ...base, employeeId: body.employeeId, input: body }), 201); }
     if (a === "runs" && !b) { if (method === "GET") return out(await P.listRuns(base)); if (method === "POST") return out(await P.createRun({ ...base, period: body.period, adjustments: body.adjustments }), 201); }
@@ -50,7 +52,7 @@ async function handle(req, ctx) {
       if (["submit", "approve", "reopen", "cancel", "pay"].includes(c) && method === "POST") return out(await P.transitionRun({ ...base, runId: b, action: c, reason: body.reason }));
       if (c === "deliver" && method === "POST") return out(await P.deliverRun({ ...base, runId: b, channels: Array.isArray(body.channels) ? body.channels.filter((x) => ["email", "whatsapp"].includes(x)) : ["email"] }));
       if (c === "bank-file" && method === "GET") {
-        const r = await P.bankFile({ ...base, runId: b, format: q.format === "wps" ? "wps" : "csv" }); if (r.error) return out(r);
+        const r = await P.bankFile({ ...base, runId: b, format: q.format === "wps" ? "wps" : "csv", part: q.part === "left-out" ? "left-out" : "all" }); if (r.error) return out(r);
         return new NextResponse(r.content, { status: 200, headers: { "Content-Type": r.contentType, "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } });
       }
     }
