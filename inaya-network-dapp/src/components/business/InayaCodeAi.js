@@ -6,7 +6,7 @@ import { longDay, OrderBox, usd } from "./InayaCodeStorage";
 
 export default function InayaCodeAi({ status, call, run, busy, load, projects }) {
   const { ai, space, canManage, aiOrder, aiPack } = status; const [form, setForm] = useState(null); if (!ai) return null; const now = form || { on: ai.switchedOn, own: ai.own, off: ai.off }; const set = (x) => setForm({ ...now, ...x });
-  const many = (n) => n.toLocaleString("en-US"); const people = Object.entries(ai.people || {}).sort((a, b) => b[1] - a[1]); const name = (id) => { const m = (status.people || []).find((x) => x.memberId === id); return m ? m.name || m.email : "Someone who left"; };
+  const many = (n) => n.toLocaleString("en-US"); const people = Object.entries(ai.people || {}).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); const name = (id) => { const m = (status.people || []).find((x) => x.memberId === id); return m ? m.name || m.email : "Someone who left"; };
   return (
     <section className={panel} id="inaya-code-ai"><h2 className="font-semibold">Inaya Code AI</h2>
       <p className="text-sm">Ask questions about your code and get suggested changes, in the Inaya Code app. The AI sees only the files a person picks, the app shows the exact text first, and nothing changes until that person presses Apply.</p>

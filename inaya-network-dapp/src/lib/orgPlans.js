@@ -103,7 +103,7 @@ export const PLANS = {
       "25 GB Max File Size",
       "Priority Support",
       "Inaya Code: Private Code Storage (20 GB)",
-      "Optional add-ons: Inaya Code Team or DevOps, Microsoft Power BI",
+      "Optional add-ons: Inaya Code Team, DevOps or AI, Microsoft Power BI",
     ],
   },
   enterprise: {

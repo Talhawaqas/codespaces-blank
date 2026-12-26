@@ -55,7 +55,7 @@ jobs:
         run: npm ci
 
       - name: Tests with real git (encryption, two people, big files, a dishonest server)
-        run: node --test --test-timeout=600000 test/e2e.test.mjs test/ops.test.mjs test/keystore.test.mjs test/trust.test.mjs test/updates.test.mjs test/together.test.mjs test/protected-git.test.mjs test/importer.test.mjs test/pipeline.test.mjs test/builds-cli.test.mjs test/erx.test.mjs
+        run: node --test --test-timeout=600000 test/e2e.test.mjs test/ops.test.mjs test/keystore.test.mjs test/trust.test.mjs test/updates.test.mjs test/together.test.mjs test/protected-git.test.mjs test/importer.test.mjs test/pipeline.test.mjs test/builds-cli.test.mjs test/erx.test.mjs test/ai.test.mjs
 
       - name: Build machine with real containers (Linux only, the other systems have no Docker here)
         if: runner.os == 'Linux'
