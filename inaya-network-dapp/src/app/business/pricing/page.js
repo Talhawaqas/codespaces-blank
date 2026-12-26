@@ -127,7 +127,7 @@ export default function PricingPage() {
         )}
 
         {plans && addOns && [["professional", "Add-ons for Professional", "Need one Business feature, not all of them? Add it to Professional. Choose add-ons when you request your package, or later in Billing. If you need several, Business usually costs less and includes them all."],
-          ["business", "Add-ons for Business and Business ERP", "Enterprise includes Inaya Code DevOps and Microsoft Power BI. Business companies can add them on their own. Private code storage in Inaya Code is already part of Business."]].map(([pid, title, blurb]) => {
+          ["business", "Add-ons for Business and Business ERP", "Enterprise includes Inaya Code DevOps and Microsoft Power BI. Business companies can add them on their own. Inaya Code AI is a separate add-on for both. Private code storage in Inaya Code is already part of Business."]].map(([pid, title, blurb]) => {
           const items = addOns.filter((a) => (a.plans || ["professional"]).includes(pid));
           return items.length > 0 && (
           <section className="mt-12" id={pid === "professional" ? "add-ons" : "business-add-ons"} aria-label={title} key={pid}>

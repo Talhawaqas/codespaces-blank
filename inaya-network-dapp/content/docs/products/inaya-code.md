@@ -81,8 +81,9 @@ Team and DevOps cost the same in Business OS and on the dApp.
 | **Included** (in Business, and free on the dApp) | Private storage (20 GB in Business, 1 GB on the dApp), history, signed saves, search, going back, bringing an existing project over | No extra cost |
 | **Inaya Code Team** | Also: who may open each project, protected branches, reviews and issues | $79 |
 | **Inaya Code DevOps** | Everything in Team, plus builds and tests on your own machines, deployments with approval, secrets and scanning. In Business OS also ERX alerts | $199 |
+| **Inaya Code AI** | Can be added to any of these, also to Enterprise: questions about files you pick and suggested changes, 1,000 questions a month for the whole company or space | $29 |
 
-Each add-on covers up to 10 developers. An extra developer costs $8 a month with Team and $20 with DevOps. Enterprise includes DevOps for all its users. The [pricing page](/business/pricing) shows the prices in other currencies.
+Team and DevOps cover up to 10 developers. AI covers everyone. An extra developer costs $8 a month with Team and $20 with DevOps. Enterprise includes DevOps for all its users. The [pricing page](/business/pricing) shows the prices in other currencies.
 
 **In Business OS**, the owner or an admin adds a package under **Billing**, **Choose add-ons**.
 
@@ -96,6 +97,7 @@ If a package ends, nothing is deleted. You can still read everything, save to yo
 - **Protected branches:** the main branch changes only through a review that somebody else approved. Every device checks this by itself.
 - **Reviews and issues:** comment on a line, approve or ask for changes, and keep a list of bugs and tasks. The text is encrypted like your code.
 - **Builds:** add a file named `inaya-pipeline.json` to the project and join a Linux computer of yours with Docker. The commands run there, never on our side. The owner or an admin approves the file first.
+- **No Linux computer?** A project can build and test on your own GitHub account instead. Add a machine on the website, then run `inaya-code machine github` on any computer with the app. It gives you one file and one key for a private GitHub repository that holds nothing else. Your project never becomes a GitHub repository, but **while a build runs, its code is readable on GitHub's machine**. So decide this per project. GitHub looks for work once an hour, or when you press Run workflow, and counts the minutes on your GitHub plan. Deployments and their secrets always stay on a machine of your own.
 - **Deployments:** each environment, for example production, has its own approvals. Secrets are locked for the deploying machine, and nobody can read them back.
 - **ERX (Business OS only):** if the company switches it on, ERX points out failed builds, deployments that wait for approval and late dates. It never sees your code and can't deploy anything.
 
@@ -129,6 +131,6 @@ Delete a project and it's removed from our storage straight away. Its key disapp
 
 ## Limits
 
-- We can't run, test or review your code on our side, because we can't read it. Builds run on your own computer.
+- We can't run, test or review your code on our side, because we can't read it. AI help sees only what a person picks and sends. Builds run on your own computer, or on your own GitHub account if you choose that for a project.
 - Projects over 250 MB open in the app instead of the browser.
 - Someone who already had the code on their own computer keeps that copy after they leave. Remove them, then press **Change the company key** to protect everything saved from then on.

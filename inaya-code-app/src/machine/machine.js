@@ -23,7 +23,9 @@ export const machines = () => { try { return readdirSync(path.join(home(), "mach
 function save(m) { const { token, identity, signer, ring, root, ...rest } = m; delete rest.kept; const secrets = { token, identity, signer, ring, root }; const l = lock(home(), `machine:${m.id}`, secrets, machines().filter((x) => x !== m.id).every((x) => read(file(x, "machine"))?.kept !== "system")); write(file(m.id, "machine"), { ...rest, ...(l || { kept: "file", secrets }) }); }
 export function load(id) { const x = read(file(id, "machine")); if (!x) throw new PrivateError("This computer isn't a build machine yet. Run: inaya-code machine join"); const { box, salt, secrets, ...rest } = x; return { ...rest, ...(secrets || unlock(home(), `machine:${id}`, x)) }; }
 export async function join({ code, server = SERVER }) { const at = checkServer(server); const m = await joinMachine((token) => caller({ server: at, token }), code); const all = { ...m, server: at, scripts: {}, lan: false }; save(all); return { id: m.id, kind: m.kind, kept: read(file(m.id, "machine")).kept }; }
-export function leave(id) { rmSync(folder(id), { recursive: true, force: true }); }
+/** Forgets the keys. keep: leaves only the fingerprints of what was seen and done (for a machine that starts empty each time, github.js). */
+export function leave(id, { keep } = {}) { if (!keep) return rmSync(folder(id), { recursive: true, force: true }); for (const f of readdirSync(folder(id))) if (!["seen.json", "done.json"].includes(f)) rmSync(folder(id, f), { recursive: true, force: true }); }
+export function take(m) { save({ ...m, server: checkServer(m.server), scripts: {}, lan: false }); }
 const mine = (p) => { const s = lstatSync(p); if (!path.isAbsolute(p) || !s.isFile() || !(s.mode & 0o111) || s.mode & 0o022) throw new PrivateError("Give the full path of a script that can be run and that only its owner can change (chmod 755)."); return p; };
 /** Settings only somebody at this computer can change: which local scripts a deployment may start, and access to the own network. */
 export function settings(id, { script, path: p, lan }) { const m = load(id); if (script) { if (!/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(script)) throw new PrivateError("Use letters, numbers, - and _ for the name."); if (p) m.scripts[script] = mine(path.resolve(p)); else delete m.scripts[script]; } if (lan !== undefined) m.lan = lan; save(m); return { scripts: m.scripts, lan: m.lan }; }
@@ -110,8 +112,17 @@ export function machine(id, { say = () => {}, app = "", via = process.env.INAYA_
   }
   /** Asks once for work and does it. Returns "worked", "soon", "idle", "paused" or a text to wait for. */
   async function once() { const r = await call("job.next", { os: `${os.type()} ${os.arch()}`, app }); if (r.paused) return "paused"; if (!r.job) return r.soon ? "soon" : "idle"; working = work(r.job); try { await working; } finally { working = null; } return "worked"; }
+  /** Does what is waiting now, and what follows from it, then ends. Returns how many jobs it did. */
+  async function drain({ wait, calm, limit }) {
+    say(`Docker ${await ready()} is ready`); await sweep(id); const begun = Date.now(); let n = 0, quietAt = 0, bad = 0;
+    while (!halt.signal.aborted && Date.now() - begun < limit) {
+      let r; try { r = await once(); bad = 0; } catch (e) { if (e.status === 401) throw new PrivateError("This machine was removed by an admin, or its access ended. Make a new key with: inaya-code machine github"); if (++bad > 5) throw e; say(e.message); r = "soon"; }
+      if (r === "worked") { n++; quietAt = Date.now(); continue; } if (r === "paused") { say("paused by an admin"); break; } if (r === "idle" && Date.now() - quietAt >= (n ? calm : 0)) break; if (Date.now() - Math.max(quietAt, begun) > 5 * calm) break; /* what is left waits for another machine or a person */ await new Promise((x) => setTimeout(x, wait));
+    }
+    say(n ? `finished ${n} job${n === 1 ? "" : "s"}` : "nothing is waiting"); return n;
+  }
   return {
-    once, look, stop: async () => { halt.abort(); await working?.catch(() => {}); },
+    drain, once, look, stop: async () => { halt.abort(); await working?.catch(() => {}); },
     async start() {
       say(`Docker ${await ready()} is ready`); await sweep(id); rmSync(folder(id, "work"), { recursive: true, force: true }); let quietAt = Date.now(), last = "", bad = 0; say("waiting for work");
       while (!halt.signal.aborted) {

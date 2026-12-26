@@ -75,7 +75,7 @@ function CodeScreens({ orgId, endpoint = "/api/orgs/code/private", idField = "or
   /** Runs an action; if the server asks for an authenticator code first, asks for it and runs the action again. */
   const act = useCallback(async (fn) => { setError(""); try { return await fn(); } catch (e) { setError(e.message); return undefined; } }, []);
 
-  if (!status || keys === undefined) return <p className="text-sm text-[var(--inaya-text-muted)]">Loading...</p>;
+  if (!status || (!status.off && keys === undefined)) return <p className="text-sm text-[var(--inaya-text-muted)]">Loading...</p>;
   if (status.off) return <EmptyState title="Inaya Code" description={status.message} />;
   if (!status.configured) return <EmptyState title="Inaya Code" description="Inaya Code is not available yet. We'll let you know when it is." />;
   const team = word !== "company"; const shared = { status, call, act, load, orgId };
