@@ -66,7 +66,7 @@ export function useChat({ orgId, email }) {
       t[conv.id] = await c.title(conv.id);
       // who is in it (for names in the list): the cached roster, fetched once per conversation the first time it is seen
       let roster = await c.store.get(`roster:${conv.id}`);
-      if (!roster && conv.status === "active" && conv.inGroup) {
+      if (!roster && (conv.status === "active" || conv.status === "pending")) {
         try { const d = await c.api.conversationDetail({ conversationId: conv.id }); roster = d.roster; await c.store.set(`roster:${conv.id}`, roster); } catch { /* shown by email later */ }
       }
       p[conv.id] = (roster || []).filter((x) => x.status === "active" || x.status === "pending");

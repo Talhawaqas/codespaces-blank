@@ -21,6 +21,8 @@ export function publicDevice(d) {
   };
 }
 
+const daysAgo = (n) => new Date(Date.now() - n * 86400_000).toISOString();
+
 /** Step 1: reserve a device id. The client then builds its credential `inaya:v1:<org>:<email>:<deviceId>`. */
 export async function enrollDevice({ orgId, email, label, platform, appVersion, osVersion }) {
   const em = normEmail(email);
@@ -28,7 +30,10 @@ export async function enrollDevice({ orgId, email, label, platform, appVersion, 
   if (!rl.allowed) fail(429, "Too many device enrollments. Try again later.", "RATE_LIMITED");
   const { devices } = await chatDb();
   const active = await devices.countDocuments({ orgId: String(orgId), email: em, status: { $in: ["pending", "active"] } });
-  if (active >= LIMITS.devicesPerUser) fail(409, `You can have at most ${LIMITS.devicesPerUser} active chat devices. Revoke one first.`, "DEVICE_LIMIT");
+  // At the limit, a device nobody has used for 30 days makes room: the person may no longer have the old laptop to remove it from.
+  const old = active >= LIMITS.devicesPerUser ? await devices.find({ orgId: String(orgId), email: em, status: { $in: ["pending", "active"] }, createdAt: { $lt: daysAgo(30) }, $or: [{ lastSeenAt: null }, { lastSeenAt: { $lt: daysAgo(30) } }] }).sort({ lastSeenAt: 1 }).limit(1).next() : null;
+  if (old) await revokeDevice({ orgId, membership: null, actorEmail: em, deviceId: old.deviceId });
+  else if (active >= LIMITS.devicesPerUser) fail(409, `You can have at most ${LIMITS.devicesPerUser} active chat devices. Revoke one first.`, "DEVICE_LIMIT");
   const deviceId = newId(12);
   const doc = {
     deviceId, orgId: String(orgId), email: em, label: clean(label, 60) || "Device", platform: PLATFORMS.includes(platform) ? platform : "other",
@@ -88,6 +93,9 @@ export async function uploadKeyPackages({ orgId, email, deviceId, packages, last
     const fingerprint = sha256Hex(Buffer.from(pinned, "hex"));
     await devices.updateOne({ deviceId, status: "pending" }, { $set: { status: "active", signaturePublicKeyHex: pinned, fingerprint } });
   }
+  // A new device sends its last-resort key once per kind, right after the others: tell the person's conversations, so a device that is online lets it in
+  // now. Without this it would wait until somebody happens to write.
+  if (lastResort) { const { participants, conversations } = await chatDb(); const mine = await participants.find({ email: em, status: { $in: ["active", "pending"] } }).project({ conversationId: 1 }).limit(300).toArray(); if (mine.length) await conversations.updateMany({ _id: { $in: mine.map((p) => p.conversationId) }, status: "active", leaves: { $ne: deviceId } }, { $set: { updatedAt: nowIso() } }); }
   return { uploaded: rows.length, available: available + rows.length };
 }
 

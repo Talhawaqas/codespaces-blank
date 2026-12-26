@@ -288,8 +288,8 @@ export default function ChatView({ orgId, email, canManage }) {
             <button className={btn} type="button" title="Attach a reference to one of your Secure Notes" onClick={() => setPickNote(true)}>Note</button>
             <button className={btn} type="button" title="Attach a reference to one of your Inaya documents" onClick={() => setPickDoc(true)}>Document</button>
             <label className={`${btn} cursor-pointer`} title="Attach a file (encrypted on this device, up to 25 MB)">Attach<input type="file" multiple className="hidden" onChange={(e) => { const picked = Array.from(e.target.files || []); setFiles((x) => [...x, ...picked].slice(0, 5)); e.target.value = ""; }} /></label>
-            <textarea value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} rows={1} placeholder="Write an encrypted message" aria-label="Message" className="flex-1 resize-none bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-3 py-2 text-sm max-h-32" />
-            <button className={accentBtn} onClick={send} disabled={sending || (!text.trim() && !files.length && !noteRef && !docRefs.length)}>{sending ? "Sending…" : "Send"}</button>
+            <textarea value={text} onChange={(e) => onType(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} rows={1} disabled={!open.inGroup} placeholder={open.inGroup ? "Write an encrypted message" : "This device is joining…"} aria-label="Message" className="flex-1 resize-none bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] rounded-lg px-3 py-2 text-sm max-h-32" />
+            <button className={accentBtn} onClick={send} disabled={sending || !open.inGroup || (!text.trim() && !files.length && !noteRef && !docRefs.length)}>{sending ? "Sending…" : "Send"}</button>
           </div></>)}
       </div>
 
