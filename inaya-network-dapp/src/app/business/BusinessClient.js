@@ -175,7 +175,7 @@ const SupportView = dynamic(() => import("../../components/business/SupportView"
 const HelpSupportView = dynamic(() => import("../../components/business/HelpSupportView"), { ssr: false, loading: ScreenLoading });
 // Company license (License Manager SOW 7, 8.1): banner, Billing card and the restricted screen.
 import { LicenseBanner, LicenseCard, RestrictedWorkspace, useLicenseStatus } from "../../components/business/LicenseBilling";
-import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES, USD_EXTRA_USER_MONTHLY } from "../../lib/regionalPricing";
+import { ELITE, formatMoney, currencyOfRegion, priceIn, INTL_PRICES, USD_EXTRA_USER_MONTHLY } from "../../lib/regionalPricing";
 import SupportPhone from "../../components/business/support/SupportPhone.js";
 const DocIntelligenceView = dynamic(() => import("../../components/business/DocIntelligenceView"), { ssr: false, loading: ScreenLoading });
 const DatabasesView = dynamic(() => import("../../components/business/DatabasesView"), { ssr: false, loading: ScreenLoading });
@@ -3311,6 +3311,8 @@ function BillingView({ orgId, canManage }) {
   }
 
   const { plan, usage, subscription, availablePlans } = data;
+  // Elite in rupees, or above the self-serve limit, has an agreed price: changes go through us (src/lib/eliteQuote.js).
+  const byQuote = plan.packageId === "elite" && (data.region === "PK" || plan.maxUsers > ELITE.maxUsers);
 
   return (
     <div className="space-y-6">
@@ -3337,7 +3339,14 @@ function BillingView({ orgId, canManage }) {
         <ActivationRequestModal orgId={orgId} plan={requestFor.plan} extraUsers={requestFor.extraUsers} pilot={requestFor.pilot} onClose={() => setRequestFor(null)} onDone={() => setNotice("Request sent. Our team will contact you within one working day to arrange payment by NayaPay or bank transfer.")} />
       )}
 
-      {canManage && ["professional", "business", "enterprise"].includes(plan.id) && !plan.noBilling && (
+      {canManage && byQuote && (
+        <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-overlay-5)] rounded-2xl p-5">
+          <p className="text-[var(--inaya-text-primary)] text-sm font-bold">Your Elite price was agreed with us</p>
+          <p className="text-[var(--inaya-text-muted)] text-xs mt-1">To add users, storage or an add-on, write to <a className="underline" href="mailto:contact@inayanetwork.com?subject=Change%20to%20our%20Elite%20package">contact@inayanetwork.com</a> and we send you the new price.</p>
+        </div>
+      )}
+
+      {canManage && !byQuote && ["professional", "business", "enterprise"].includes(plan.id) && !plan.noBilling && (
         <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-overlay-5)] rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Add-ons</p>
@@ -3354,7 +3363,7 @@ function BillingView({ orgId, canManage }) {
         </div>
       )}
 
-      {canManage && plan.id && plan.maxExtraUsers > 0 && !plan.noBilling && (
+      {canManage && !byQuote && plan.id && plan.maxExtraUsers > 0 && !plan.noBilling && (
         <form onSubmit={handleExtraUsers} className="bg-[var(--inaya-surface)] border border-[var(--inaya-overlay-5)] rounded-2xl p-5 flex flex-wrap items-end gap-3">
           <div className="flex-1 min-w-[220px]">
             <p className="text-[var(--inaya-text-muted)] text-[12px] font-bold uppercase tracking-wide">Extra users</p>

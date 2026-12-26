@@ -6,7 +6,7 @@
 // invoice, and once the transfer arrives, activate the request here: the
 // company's plan switches on for the months paid and they get an email.
 
-import { formatMoney } from "../../../lib/regionalPricing.js";
+import { ELITE, formatMoney } from "../../../lib/regionalPricing.js";
 import { useCallback, useEffect, useState } from "react";
 
 const PLAN_NAMES = { starter: "Starter", professional: "Professional", business: "Business", business_erp: "Business ERP", enterprise: "Enterprise", elite: "Elite" };
@@ -68,10 +68,10 @@ function RequestRow({ r, onDone }) {
       </td>
       <td className="py-3 pr-3">
         <p className="text-white">{PLAN_NAMES[r.planId === "business" && r.addOns?.erp ? "business_erp" : r.planId === "enterprise" && r.addOns?.elite ? "elite" : r.planId] || r.planId}{r.extraUsers ? ` + ${r.extraUsers} extra users` : ""}</p>
-        {r.addOns && Object.keys(r.addOns).length > 0 && <p className="text-[#d4a537] text-[11px]">Add-ons: {Object.entries(r.addOns).map(([k, v]) => (k === "storageTB" ? `${v} TB storage` : k === "powerBi" ? "Power BI" : k === "payroll" ? "Payroll" : k === "codeTeam" ? "Inaya Code Team" : k === "codeDevops" ? "Inaya Code DevOps" : k === "codeAi" ? "Inaya Code AI" : k === "codeTeamDevs" || k === "codeDevopsDevs" ? `${v} extra ${v === 1 ? "developer" : "developers"}` : k)).join(", ")}</p>}
+        {Object.keys(r.addOns || {}).some((k) => k !== "elite" && k !== "erp") && <p className="text-[#d4a537] text-[11px]">Add-ons: {Object.entries(r.addOns).filter(([k]) => k !== "elite" && k !== "erp").map(([k, v]) => (k === "eliteStorageTB" ? `${v} TB extra storage` : k === "storageTB" ? `${v} TB storage` : k === "powerBi" ? "Power BI" : k === "payroll" ? "Payroll" : k === "codeTeam" ? "Inaya Code Team" : k === "codeDevops" ? "Inaya Code DevOps" : k === "codeAi" ? "Inaya Code AI" : k === "codeTeamDevs" || k === "codeDevopsDevs" ? `${v} extra ${v === 1 ? "developer" : "developers"}` : k)).join(", ")}</p>}
         {r.contact && <p className="text-[#8a96ab] text-[11px]">{r.contact.name} · {r.contact.phone} · prefers {r.contact.preferredContact}{r.contact.companySize ? ` · ${r.contact.companySize} people` : ""}</p>}
         <p className="text-[#8a96ab] text-[11px]">{r.paymentMethod === "nayapay" ? "NayaPay" : "Payoneer / bank transfer"}</p>
-        <p className="text-[#8a96ab] text-[11px]">{r.currency === "PKR" ? pkr(r.amountPkr) : formatMoney(r.currency, r.amount ?? r.amountUsd ?? 0)} per {r.interval}{r.pilot ? " · pilot (30% off)" : ""}{r.setupFeePkr ? ` · setup ${pkr(r.setupFeePkr)} once` : (r.setupFee || r.setupFeeUsd) ? ` · setup ${formatMoney(r.currency, r.setupFee || r.setupFeeUsd)} once${r.setupFeeReason === "earlier_terms" ? " (earlier terms from our emails)" : ""}` : r.setupFeeReason === "promised_in_outreach" ? " · setup free (promised in our first emails)" : r.setupFeeReason === "first_five" ? " · setup free (first 5 pilot companies)" : ""}</p>
+        <p className="text-[#8a96ab] text-[11px]">{r.currency === "PKR" ? pkr(r.amountPkr) : formatMoney(r.currency, r.amount ?? r.amountUsd ?? 0)} per {r.interval}{r.pilot ? " · pilot (30% off)" : ""}{r.quoted ? " · agreed quote" : ""}{r.setupFeePkr ? ` · setup ${pkr(r.setupFeePkr)} once` : (r.setupFee || r.setupFeeUsd) ? ` · setup ${formatMoney(r.currency, r.setupFee || r.setupFeeUsd)} once${r.setupFeeReason === "earlier_terms" ? " (earlier terms from our emails)" : ""}` : r.setupFeeReason === "promised_in_outreach" ? " · setup free (promised in our first emails)" : r.setupFeeReason === "first_five" ? " · setup free (first 5 pilot companies)" : ""}</p>
       </td>
       <td className="py-3 pr-3 text-[#94a3b8] text-[12px]">{when(r.requestedAt)}</td>
       <td className="py-3">
@@ -228,6 +228,65 @@ function CodeOrders() {
   );
 }
 
+/** Elite at an agreed price: Pakistan, or more than 250 users (src/lib/eliteQuote.js). It joins the list below as a normal request. */
+function EliteQuote({ onDone }) {
+  const blank = { users: "50", currency: "PKR", interval: "month", amount: "", setupFee: "", storageTB: "0", tested: false };
+  const [open, setOpen] = useState(false); const [search, setSearch] = useState(""); const [companies, setCompanies] = useState(null); const [company, setCompany] = useState(null);
+  const [f, setF] = useState(blank); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [done, setDone] = useState("");
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const show = (n) => (f.currency === "PKR" ? pkr(n) : formatMoney(f.currency, n));
+  async function send(body) {
+    setBusy(true); setError(""); setDone("");
+    try {
+      const r = await fetch("/api/admin/billing-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Failed."); return d;
+    } catch (e) { setError(e.message); return null; } finally { setBusy(false); }
+  }
+  async function find(e) { e.preventDefault(); setCompany(null); setCompanies(null); const d = await send({ action: "findCompany", search }); if (d) { setCompanies(d.companies); if (d.companies.length === 1) pick(d.companies[0]); } }
+  function pick(c) { setCompany(c); setF({ ...blank, currency: c.currency || "PKR", users: String(Math.max(50, c.members)) }); }
+  async function save(e) {
+    e.preventDefault();
+    if (!window.confirm(`Quote ${company.name}: Elite for ${f.users} users, ${show(Number(f.amount))} per ${f.interval}, setup ${show(Number(f.setupFee) || 0)} once?${company.pending ? ` This replaces their waiting ${company.pending} request.` : ""}`)) return;
+    const d = await send({ action: "eliteQuote", orgId: company.id, users: Number(f.users), currency: f.currency, interval: f.interval, amount: Number(f.amount), setupFee: Number(f.setupFee) || 0, storageTB: Number(f.storageTB) || 0, tested: f.tested });
+    if (d) { setDone(`Saved. ${d.company} is in the list below. Email the invoice there, then activate when the payment arrives.`); setCompany(null); setCompanies(null); setSearch(""); onDone(); }
+  }
+  const input = "mt-1 w-full bg-black/30 border border-white/10 rounded px-2 py-2 text-white text-[13px]"; const label = "block text-[12px] text-[#94a3b8]";
+  return (
+    <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 mb-6">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
+        <span className="text-white text-sm font-bold">Elite quote: Pakistan, or more than {ELITE.maxUsers} users</span><span className="text-[#94a3b8] text-[11px]">{open ? "hide" : "open"}</span>
+      </button>
+      {done && <p className="text-emerald-400 text-[12px] mt-3" role="status">{done}</p>}
+      {open && (
+        <div className="mt-4 space-y-4">
+          <form onSubmit={find} className="flex flex-wrap items-end gap-2">
+            <label className={`${label} flex-1 min-w-[220px]`}>Owner&apos;s email or company id<input required value={search} onChange={(e) => setSearch(e.target.value)} className={input} /></label>
+            <button disabled={busy} className="min-h-[40px] text-[12px] font-bold bg-white/5 border border-white/10 text-white px-4 rounded disabled:opacity-50">Find company</button>
+          </form>
+          {companies?.length > 1 && !company && <ul className="space-y-1">{companies.map((c) => <li key={c.id}><button type="button" onClick={() => pick(c)} className="min-h-[40px] text-left text-[13px] text-[#00f2fe] underline">{c.name} ({c.package || "no package yet"})</button></li>)}</ul>}
+          {company && (
+            <form onSubmit={save} className="space-y-3">
+              <p className="text-[13px] text-white"><b>{company.name}</b> <span className="text-[#94a3b8]">{company.ownerEmail} · {company.package || "no package yet"} · {company.members} active {company.members === 1 ? "user" : "users"}{company.pending ? ` · waiting request: ${company.pending}` : ""}</span></p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <label className={label}>Users<input required type="number" min={ELITE.users} max={ELITE.quoteMaxUsers} value={f.users} onChange={set("users")} className={input} /></label>
+                <label className={label}>Currency<select value={f.currency} onChange={set("currency")} disabled={!!company.currency} className={input}>{["PKR", "USD", "EUR", "GBP"].map((c) => <option key={c}>{c}</option>)}</select></label>
+                <label className={label}>Paid<select value={f.interval} onChange={set("interval")} className={input}><option value="month">Monthly</option><option value="year">Yearly</option></select></label>
+                <label className={label}>Agreed price per {f.interval} ({f.currency})<input required type="number" min="1" step={f.currency === "PKR" ? "1" : "0.01"} value={f.amount} onChange={set("amount")} className={input} /></label>
+                <label className={label}>Setup fee, once ({f.currency})<input type="number" min="0" step={f.currency === "PKR" ? "1" : "0.01"} value={f.setupFee} onChange={set("setupFee")} placeholder="0" className={input} /></label>
+                <label className={label}>Extra storage in TB (10 included)<input type="number" min="0" max="40" value={f.storageTB} onChange={set("storageTB")} className={input} /></label>
+              </div>
+              {Number(f.users) > ELITE.maxUsers && <label className="flex items-center gap-2 text-[13px] text-amber-300"><input type="checkbox" checked={f.tested} onChange={set("tested")} />We tested the system with {f.users} users and shared the results</label>}
+              <p className="text-[12px] text-[#94a3b8]">The price is for everything together: all users and any extra storage. Nothing is emailed yet.</p>
+              <button disabled={busy} className="min-h-[40px] text-[12px] font-bold bg-[#00f2fe] text-black px-4 rounded disabled:opacity-50">{busy ? "Saving…" : "Save quote"}</button>
+            </form>
+          )}
+          {error && <p className="text-red-400 text-[12px]" role="alert">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function BillingRequestsAdminPage() {
   const [passphrase, setPassphrase] = useState("");
   // The admin layout (app/admin/layout.js) only renders this page once the session is valid.
@@ -296,6 +355,7 @@ export default function BillingRequestsAdminPage() {
           Companies (USD and PKR) pay by NayaPay or bank transfer. Save your payment details once, then press Email invoice: the invoice is numbered, generated as a PDF with the details for the customer&apos;s payment method, and emailed to them. When the payment arrives, enter the months paid and activate; the company is emailed when its package is active.
         </p>
         <PaymentDetails />
+        <EliteQuote onDone={load} />
         <CodeOrders />
         <CodeStorage />
         {loadError && <p className="text-red-400 text-sm mb-4">{loadError}</p>}

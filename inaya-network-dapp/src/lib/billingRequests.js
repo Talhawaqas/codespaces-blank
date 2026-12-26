@@ -160,7 +160,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
     // `amount` / `setupFee` are in `currency`; amountUsd / setupFeeUsd stay for USD requests (existing readers).
     currency, amount: Math.round(amountUsd * 100) / 100, setupFee: setupFeeUsd,
     ...(currency === "USD" ? { amountUsd: Math.round(amountUsd * 100) / 100, setupFeeUsd } : { amountUsd: null, setupFeeUsd: 0 }), setupFeeReason, paymentMethod: method, contact,
-    status: "pending", requestedByEmail: actorEmail, requestedAt: now,
+    status: "pending", requestedByEmail: actorEmail, requestedAt: now, quoted: false,
   };
   const col = await requests();
   const before = await col.findOneAndUpdate({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true, returnDocument: "before" });
@@ -257,7 +257,7 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   const amount = pkAmountFor(planId, interval, isPilot, extra) + addOnsPrice(ao.addOns, { currency: "PKR", interval }) - erpOff;
   const doc = {
     orgId: toObjectId(orgId), orgName: org.name || null, planId, interval, pilot: isPilot,
-    extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now,
+    extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now, quoted: false,
     currency: "PKR", paymentMethod: PAYMENT_METHODS[paymentMethod] ? paymentMethod : "bank_transfer", contact,
   };
   const before = await col.findOneAndUpdate({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true, returnDocument: "before" });
@@ -287,7 +287,7 @@ export async function listBillingRequests({ limit = 100 } = {}) {
     id: String(r._id), orgId: String(r.orgId), orgName: r.orgName, planId: r.planId, interval: r.interval, pilot: !!r.pilot,
     extraUsers: r.extraUsers || 0, addOns: r.addOns || {}, amountPkr: r.amountPkr, setupFeePkr: r.setupFeePkr || 0, setupFeeUsd: r.setupFeeUsd || 0, setupFeeReason: r.setupFeeReason || null, status: r.status, requestedByEmail: r.requestedByEmail, requestedAt: r.requestedAt,
     activatedAt: r.activatedAt || null, paidUntil: r.paidUntil || null, paymentReference: r.paymentReference || null,
-    currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, amount: r.amount ?? (r.currency === "USD" ? r.amountUsd : r.amountPkr) ?? null, setupFee: r.setupFee ?? null, paymentMethod: r.paymentMethod || "bank_transfer", paymentLink: r.paymentLink || "", contact: r.contact || null,
+    quoted: !!r.quoted, currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, amount: r.amount ?? (r.currency === "USD" ? r.amountUsd : r.amountPkr) ?? null, setupFee: r.setupFee ?? null, paymentMethod: r.paymentMethod || "bank_transfer", paymentLink: r.paymentLink || "", contact: r.contact || null,
     invoices: (r.invoices || []).map((i) => ({ number: i.number, issuedAt: i.issuedAt, total: i.total, currency: i.currency, months: i.months })),
     cardMinMonths: (() => { try { return inv.cardMinMonths({ ...r, currency: r.currency || "PKR" }); } catch { return null; } })(),
   }));

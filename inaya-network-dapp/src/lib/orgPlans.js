@@ -264,7 +264,8 @@ export function planChangeError({ currentPlanId, currentExtraUsers = 0, active, 
 export function getOrgPlan(org) {
   if (org?.plan) {
     if (packageIdOf(org.plan, org.addOns) === "elite") {
-      const e = withExtraUsers(PACKAGES.elite, org.extraUsers); const more = Math.min(Math.max(0, Math.floor(Number(org.addOns?.eliteStorageTB) || 0)), 40);
+      // A quote from Admin can go above the self-serve limit (eliteQuote.js); planChangeError keeps customers' own requests at that limit.
+      const e = { ...withExtraUsers({ ...PACKAGES.elite, maxExtraUsers: ELITE.quoteMaxUsers - ELITE.users }, org.extraUsers), maxExtraUsers: PACKAGES.elite.maxExtraUsers }; const more = Math.min(Math.max(0, Math.floor(Number(org.addOns?.eliteStorageTB) || 0)), 40);
       return { ...e, id: "enterprise", packageId: "elite", ...(more ? { includedStorageGB: e.maxStorageGB, extraStorageTB: more, maxStorageGB: e.maxStorageGB + more * 1000 } : {}) };
     }
     const p = withExtraUsers(PLANS[org.plan] || PLANS.starter, org.extraUsers);
