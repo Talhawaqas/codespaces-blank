@@ -109,6 +109,6 @@ export async function forecast({ orgId, membership, email, start, months = 6 }) 
 /** What the deal form and the target form offer. */
 export async function salesOptions({ orgId, membership, departmentId = null }) {
   const { listCampaignChoices } = await import("./campaignSales.js"); const { orgMembers } = await getOrgCollections(); const people = await orgMembers.find({ orgId: oid(orgId), status: "active" }).sort({ email: 1 }).limit(1000).toArray();
-  if (departmentId && !toObjectId(departmentId)) return fail("Department not found.", 404); const may = await targetPeople(orgId, membership);
+  if (departmentId && (!toObjectId(departmentId) || !canAccessDepartment(membership, departmentId))) return fail("Department not found.", 404); const may = await targetPeople(orgId, membership);
   return { areas: await listAreas(orgId), campaigns: await listCampaignChoices(orgId), people: people.filter((p) => !departmentId || canAccessDepartment(p, departmentId)).map((p) => ({ email: low(p.email), name: p.name || p.email, target: !may || may.has(low(p.email)) })), can: { targets: leadsSales(membership), all: canManageOrg(membership) } };
 }
