@@ -114,7 +114,7 @@ const REF = {
   contact: { col: "crmContacts", q: { deletedAt: null }, p: { name: 1, company: 1 }, l: (d) => (d.company && d.company !== d.name ? `${d.name} (${d.company})` : d.name), s: ["name", "company", "email"] },
   warehouse: { col: "warehouses", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   department: { col: "departments", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
-  project: { col: "projects", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
+  project: { col: "projects", q: { name: { $not: /^generated-documents-[0-9a-f]{24}$/ } }, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   task: { col: "tasks", q: { deletedAt: null }, p: { title: 1 }, l: (d) => d.title, s: ["title"] },
   employee: { col: "employees", q: { deletedAt: null }, p: { fullName: 1 }, l: (d) => d.fullName, s: ["fullName"], ok: (m) => canAccessHR(m) },
   invoice: { col: "invoices", q: { deletedAt: null }, p: { invoiceNumber: 1, total: 1, currency: 1 }, l: (d) => `${d.invoiceNumber} (${d.currency} ${d.total})`, s: ["invoiceNumber"], ok: (m) => canAccessFinance(m) },

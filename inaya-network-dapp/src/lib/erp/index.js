@@ -2,11 +2,11 @@
 // the daily work of all companies.
 import * as KIT from "./kit.js";
 import { AREAS, TYPES } from "./defs.js";
-import { dailyFinance } from "./finance.js"; import { dailySourcing } from "./sourcing.js"; import { dailyLogistics } from "./logistics.js"; import { dailyMake } from "./make.js"; import { dailyQuality } from "./quality.js"; import { dailyProjects } from "./projects.js"; import { dailyPeople } from "./people.js"; import { dailyService } from "./service.js"; import { dailyAssets } from "./assets.js"; import { dailyPrivacy, refreshLists } from "./privacy.js"; import { dailyReports } from "./reports.js"; import { dailyBank } from "./bankfeed.js";
+import { dailyFinance } from "./finance.js"; import { dailySourcing } from "./sourcing.js"; import { dailyLogistics } from "./logistics.js"; import { dailyMake } from "./make.js"; import { dailyQuality } from "./quality.js"; import { dailyProjects } from "./projects.js"; import { dailyPeople } from "./people.js"; import { dailyService } from "./service.js"; import { dailyAssets } from "./assets.js"; import { dailyPrivacy, refreshLists } from "./privacy.js"; import { dailyReports } from "./reports.js"; import { dailyBank } from "./bankfeed.js"; import { dailyMore } from "./more.js";
 const { list, get, create, update, remove, act, lookup, levelsFor, can, need, fail, ccol, sid, REPORTS, DO, ensureErpIndexes, getOrgCollections, oid } = KIT;
 export { KIT, AREAS, TYPES };
 
-const JOBS = { bank: dailyBank, finance: dailyFinance, sourcing: dailySourcing, logistics: dailyLogistics, make: dailyMake, quality: dailyQuality, projects: dailyProjects, people: dailyPeople, service: dailyService, assets: dailyAssets, privacy: dailyPrivacy, reports: dailyReports };
+const JOBS = { bank: dailyBank, finance: dailyFinance, sourcing: dailySourcing, logistics: dailyLogistics, make: dailyMake, quality: dailyQuality, projects: dailyProjects, people: dailyPeople, service: dailyService, assets: dailyAssets, privacy: dailyPrivacy, reports: dailyReports, more: dailyMore };
 /** Every company that uses any of this, once a day. One company's trouble never stops the next one, and a run that gets too long goes on
  *  with the companies that have waited longest. */
 export async function runErpDaily({ budgetMs = 240000, now = Date.now() } = {}) {
