@@ -22,7 +22,7 @@ const fin = { email: `fin-${RUN}@pay.test`, role: "member", financeRole: "manage
 
 after(async () => {
   const d = await db();
-  for (const c of ["calendar_records", "org_activity", "employees", "leave_requests", "journal_entries", "ledger_accounts"]) await d.collection(c).deleteMany({ orgId: { $in: orgIds } });
+  for (const c of ["calendar_records", "org_activity", "employees", "leave_requests", "journal_entries", "ledger_accounts", "org_members", "notifications"]) await d.collection(c).deleteMany({ orgId: { $in: orgIds } });
   await d.collection("orgs").deleteMany({ _id: { $in: orgIds } });
   await (await mongoClientPromise).close();
 });
@@ -150,6 +150,31 @@ test("full flow: gate, rules confirmation, run, four-eyes, paid, ledger, loans, 
   // next month: tax year to date carries over (PK tax year starts in July)
   const r2 = (await P.createRun({ orgId: o, membership: hr, actorEmail: hr.email, period: "2026-10" })).run; const f2 = await P.getRun({ orgId: o, membership: hr, runId: r2.id });
   assert.ok(f2.slips.find((s) => s.employeeName === "Ayesha Khan").tax > 0);
+});
+
+test("a changed bank account waits for a second person: left out of the file, told to everybody, put back when refused", async () => {
+  const org = await mkOrg("business"); const o = String(org); const d = await db(); const mail = `dina-${RUN}@pay.test`;
+  await d.collection("org_members").insertMany([{ orgId: org, email: owner.email, role: "owner", status: "active" }, { orgId: org, email: hr.email, role: "member", hrRole: "manager", status: "active" }, { orgId: org, email: fin.email, role: "member", financeRole: "manager", status: "active" }]);
+  const e1 = await mkEmployee(org, "Dina Noor", mail); const e2 = await mkEmployee(org, "Eli Stone", `eli-${RUN}@pay.test`);
+  const save = (who, id, input) => P.saveProfile({ orgId: o, membership: who, actorEmail: who.email, employeeId: id, input }); const decide = (who, id, ok) => P.decideBankChange({ orgId: o, membership: who, actorEmail: who.email, employeeId: id, ok });
+  await P.saveSettings({ orgId: o, membership: owner, actorEmail: owner.email, input: { country: "PK" } }); await P.confirmPreset({ orgId: o, membership: owner, actorEmail: owner.email });
+  assert.ok(!(await save(hr, e1, { basic: 90000, iban: "PK00 OLDD 1111" })).bankCheck, "the first account doesn't wait"); await save(hr, e2, { basic: 80000, iban: "PK00ELI2222" });
+  assert.ok(!(await save(hr, e1, { basic: 95000, iban: "pk00oldd1111" })).bankCheck, "the same number written differently is no change");
+  assert.equal((await save(hr, e1, { basic: 95000, iban: "PK00THIEF9999" })).bankCheck, true);
+  const seen = await d.collection("notifications").find({ orgId: org, type: { $in: ["bank_details_changed", "bank_details_check"] } }).toArray();
+  assert.deepEqual(seen.map((n) => n.targetEmail).sort(), [mail, fin.email, owner.email].sort(), "the employee, the owner and finance; not the person who changed it"); assert.ok(seen.every((n) => !n.body.includes("PK00THIEF")), "never the whole number");
+  const run = (await P.createRun({ orgId: o, membership: hr, actorEmail: hr.email, period: "2026-09" })).run; for (const [who, action] of [[hr, "submit"], [fin, "approve"]]) await P.transitionRun({ orgId: o, membership: who, actorEmail: who.email, runId: run.id, action });
+  let f = await P.bankFile({ orgId: o, membership: fin, runId: run.id }); assert.match(f.content, /Eli Stone/); assert.doesNotMatch(f.content, /Dina|THIEF/);
+  const pay = await P.transitionRun({ orgId: o, membership: fin, actorEmail: fin.email, runId: run.id, action: "pay" }); assert.equal(pay.code, "BANK_CHECK"); assert.match(pay.error, /Dina Noor/); assert.equal((await P.getRun({ orgId: o, membership: fin, runId: run.id })).run.status, "APPROVED");
+  assert.equal((await decide(hr, e1, true)).status, 403); assert.equal((await decide({ ...fin, email: hr.email }, e1, true)).code, "OWN_REQUEST", "whoever made the change can't confirm it");
+  // Clearing the account and typing a new one is the same change, not a way around it.
+  await save(hr, e1, { basic: 95000, iban: "" }); await save(hr, e1, { basic: 95000, iban: "PK00THIEF9999" }); assert.ok((await P.getProfile({ orgId: o, membership: hr, employeeId: e1 })).profile.bankCheck);
+  assert.equal((await decide(fin, e1, false)).confirmed, false); f = await P.bankFile({ orgId: o, membership: fin, runId: run.id, part: "left-out" }); assert.match(f.content, /Dina Noor.*pk00oldd1111/); assert.doesNotMatch(f.content, /Eli|THIEF/);
+  assert.equal((await P.getProfile({ orgId: o, membership: hr, employeeId: e1 })).profile.iban, "pk00oldd1111"); assert.equal((await decide(fin, e1, false)).status, 409, "decided once");
+  assert.equal((await P.transitionRun({ orgId: o, membership: fin, actorEmail: fin.email, runId: run.id, action: "pay" })).run.status, "PAID");
+  // The owner may confirm a change of their own; the record says so.
+  await save({ ...owner, role: "owner" }, e2, { basic: 80000, iban: "PK00ELI3333" }); assert.equal((await decide(owner, e2, true)).confirmed, true); assert.equal((await P.getProfile({ orgId: o, membership: hr, employeeId: e2 })).profile.bankCheck, null);
+  assert.equal((await d.collection("org_activity").findOne({ orgId: org, action: "BANK_DETAILS_CONFIRMED" })).metadata.selfApproved, true);
 });
 
 test("WhatsApp: payslip PDF goes as a document-header template", async () => {

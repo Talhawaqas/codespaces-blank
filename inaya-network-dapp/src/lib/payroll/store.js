@@ -17,6 +17,8 @@ import { isUnpaidLeave } from "../leave-workflow.js";
 import { PRESETS, COUNTRIES, uaeGratuity, saudiEndOfService, qatarGratuity, contributoryWage } from "./rules.js";
 import { computePayslip, taxYearStart } from "./engine.js";
 import { payslipPdf, periodLabel } from "./pdf.js";
+import { checkOwnSpending } from "../segregation-of-duties.js";
+import { securityNotice, managersOf } from "../securityNotice.js";
 
 export const K = { settings: "p_settings", profile: "p_profile", loan: "p_loan", run: "p_run", slip: "p_slip" };
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -112,18 +114,59 @@ function cleanProfile(input = {}) {
 async function employeeOf(orgId, employeeId) { const { employees } = await getOrgCollections(); return employees.findOne({ _id: toObjectId(employeeId), orgId: toObjectId(orgId), deletedAt: null }); }
 const empEmail = (e) => String(e?.memberEmail || e?.contactEmail || "").toLowerCase() || null;
 
+
+// ---------------------------------------------------------------- changed bank details
+// A changed account number is the usual way to steal a salary. So the new account waits until a second person says it is right:
+// the employee and the managers are told, and until then payroll leaves that one payment out of the bank file. The first
+// account a person ever gets doesn't wait. `bankCheck` on the profile: { id, at, by, old (sealed, the last checked account) }.
+const BANK = ["bankName", "accountNumber", "iban", "routingCode"];
+const bankOf = (d) => Object.fromEntries(BANK.map((k) => [k, String(d?.[k] || "")]));
+const slipBank = (b) => bankOf({ bankName: b?.name, accountNumber: b?.account, iban: b?.iban, routingCode: b?.routing });
+const plain = (v) => String(v || "").replace(/[^0-9a-z]/gi, "").toUpperCase();
+const sameAccount = (a, b) => ["accountNumber", "iban", "routingCode"].every((k) => plain(a[k]) === plain(b[k]));
+const hasAccount = (b) => !!(plain(b.accountNumber) || plain(b.iban));
+const ending = (b) => { const n = plain(b.iban) || plain(b.accountNumber); return n ? n.slice(-4) : null; };
+const checkView = (p, d) => (p?.bankCheck ? { at: p.bankCheck.at, by: p.bankCheck.by, newEnding: ending(bankOf(d)), oldEnding: ending(unseal(p.bankCheck.old)) } : null);
+
+/** The employees in these payslips whose payment would go to an account nobody has checked yet. */
+async function waitingSlips(orgId, slips) {
+  const c = await ccol(); const profs = await c.find({ orgId: oid(orgId), kind: K.profile, bankCheck: { $ne: null }, employeeId: { $in: slips.map((s) => s.employeeId) } }).toArray();
+  const old = new Map(profs.map((p) => [sid(p.employeeId), unseal(p.bankCheck.old)]));
+  return new Set(slips.filter((s) => old.has(sid(s.employeeId)) && !sameAccount(slipBank(unseal(s.bank)), old.get(sid(s.employeeId)))).map((s) => sid(s._id)));
+}
+async function tellBankChange(orgId, e, actorEmail, id, from, to) {
+  const name = (await org(orgId))?.name || "your company"; const what = to ? `now ends in ${to}` : "was removed"; const was = from ? ` It ended in ${from} before.` : "";
+  await securityNotice({ orgId, to: [empEmail(e)].filter((x) => x && x !== String(actorEmail).toLowerCase()), type: "bank_details_changed", key: id, title: "Your salary account was changed", view: "payroll", lines: [`The bank account for your salary at ${name} ${what}.${was}`, `${actorEmail} made the change. If you asked for it, you don't have to do anything.`, "If you did not ask for it, tell your manager today. No salary goes to the new account until a second person has checked it."] });
+  await securityNotice({ orgId, to: await managersOf(orgId, { not: [actorEmail, empEmail(e)], finance: true }), type: "bank_details_check", key: id, title: `Check the new bank account of ${e.fullName}`, view: "payroll", lines: [`${actorEmail} changed the salary account of ${e.fullName}. It ${what}.${was}`, `Ask ${e.fullName} in person or by phone, not by email. Then open Payroll > Employees and say if it is right.`, "Until then, payroll leaves this one payment out of the bank file."] });
+}
+/** A second person says the new account is right, or puts the old one back. */
+export async function decideBankChange({ orgId, membership, actorEmail, employeeId, ok }) {
+  if (!isApprover(membership)) return fail("Only an owner/admin or a finance manager can check bank details.", 403);
+  if (typeof ok !== "boolean") return fail("Say if the account is right.");
+  const c = await ccol(); const p = await c.findOne({ orgId: oid(orgId), kind: K.profile, employeeId: oid(employeeId) }); if (!p?.bankCheck) return fail("There is no changed bank account to check.", 409);
+  const own = await checkOwnSpending({ orgId, actorEmail, createdByEmail: p.bankCheck.by, what: "bank account change" }); if (ok && own.error) return own;
+  const e = await employeeOf(orgId, employeeId); const d = unseal(p.data); const old = unseal(p.bankCheck.old); const id = p.bankCheck.id; const now = nowIso();
+  if (ok && e && empEmail(e) === String(actorEmail).toLowerCase() && !own.own) return fail("Someone else must check your own bank account.", 403, "OWN_REQUEST");
+  const u = await c.updateOne({ _id: p._id, "bankCheck.id": id }, { $set: { bankCheck: null, updatedAt: now, ...(ok ? {} : { data: seal({ ...d, ...old }) }) } }); if (!u.modifiedCount) return fail("The account was changed again; reload and check it.", 409);
+  // Payslips already prepared with the refused account go back to the old one.
+  if (!ok) await c.updateMany({ orgId: oid(orgId), kind: K.slip, employeeId: p.employeeId, status: { $ne: "PAID" } }, { $set: { bank: seal({ name: old.bankName || null, account: old.accountNumber || null, iban: old.iban || null, routing: old.routingCode || null, personId: d.personId || null }) } });
+  await audit(orgId, actorEmail, ok ? "BANK_DETAILS_CONFIRMED" : "BANK_DETAILS_REFUSED", p.employeeId, { employee: e?.fullName, changedBy: p.bankCheck.by, ...(own.own ? { selfApproved: true } : {}) });
+  if (!ok) await securityNotice({ orgId, to: [...(await managersOf(orgId, { not: [actorEmail], finance: true })), empEmail(e)], type: "bank_details_refused", key: id, title: `The new bank account of ${e?.fullName || "an employee"} was refused`, view: "payroll", lines: [`${actorEmail} said that the new salary account is not right. The old account is back.`, `The change was made by ${p.bankCheck.by}. If nobody asked for it, that sign-in may be in the wrong hands: change the password and sign out everywhere.`] });
+  return { ok: true, confirmed: ok };
+}
+
 export async function listProfiles({ orgId, membership }) {
   if (!isPreparer(membership) && !isApprover(membership)) return fail("Only payroll staff can see pay profiles.", 403);
   const { employees } = await getOrgCollections(); const c = await ccol();
   const emps = await employees.find({ orgId: toObjectId(orgId), deletedAt: null, employmentStatus: { $ne: "TERMINATED" } }).project({ fullName: 1, jobTitle: 1, memberEmail: 1, contactEmail: 1, employmentStatus: 1, departmentId: 1, joiningDate: 1 }).toArray();
   const profs = await c.find({ orgId: oid(orgId), kind: K.profile }).toArray(); const byEmp = new Map(profs.map((p) => [sid(p.employeeId), p]));
-  return { employees: emps.map((e) => { const p = byEmp.get(sid(e._id)); const d = p ? unseal(p.data) : null; return { employeeId: sid(e._id), name: e.fullName, jobTitle: e.jobTitle || null, email: empEmail(e), status: e.employmentStatus, joiningDate: e.joiningDate || null, hasProfile: !!p, active: p ? p.active !== false : false, basic: d?.basic ?? null, hasBank: !!(d?.iban || d?.accountNumber), hasPayslipPassword: !!d?.payslipPassword, hasWhatsapp: !!d?.whatsapp }; }) };
+  return { employees: emps.map((e) => { const p = byEmp.get(sid(e._id)); const d = p ? unseal(p.data) : null; return { employeeId: sid(e._id), name: e.fullName, jobTitle: e.jobTitle || null, email: empEmail(e), status: e.employmentStatus, joiningDate: e.joiningDate || null, hasProfile: !!p, active: p ? p.active !== false : false, basic: d?.basic ?? null, hasBank: !!(d?.iban || d?.accountNumber), hasPayslipPassword: !!d?.payslipPassword, hasWhatsapp: !!d?.whatsapp, bankCheck: checkView(p, d) }; }) };
 }
 export async function getProfile({ orgId, membership, employeeId }) {
   if (!isPreparer(membership)) return fail("Only an HR manager or an owner/admin can see a pay profile.", 403);
   const c = await ccol(); const p = await c.findOne({ orgId: oid(orgId), kind: K.profile, employeeId: oid(employeeId) });
   if (!p) return { profile: null };
-  const d = unseal(p.data); const { payslipPassword, ...rest } = d; return { profile: { ...rest, hasPayslipPassword: !!payslipPassword, active: p.active !== false } };
+  const d = unseal(p.data); const { payslipPassword, ...rest } = d; return { profile: { ...rest, hasPayslipPassword: !!payslipPassword, active: p.active !== false, bankCheck: checkView(p, d) } };
 }
 export async function saveProfile({ orgId, membership, actorEmail, employeeId, input }) {
   if (!isPreparer(membership)) return fail("Only an HR manager or an owner/admin can change pay.", 403);
@@ -133,9 +176,12 @@ export async function saveProfile({ orgId, membership, actorEmail, employeeId, i
   const c = await ccol(); const prev = await c.findOne({ orgId: oid(orgId), kind: K.profile, employeeId: e._id });
   const old = prev ? unseal(prev.data) : {}; const data = { ...old, ...r.profile }; // keeps the employee's own payslip password
   if (r.profile.prior) { const s = await getSettings(orgId); const now = new Date().toISOString().slice(0, 7); data.prior = { ...r.profile.prior, taxYearStart: s?.country ? taxYearStart(now, PRESETS[s.country].taxYearStartMonth) : null }; }
-  await c.updateOne({ orgId: oid(orgId), kind: K.profile, employeeId: e._id }, { $set: { data: seal(data), email: empEmail(e), active: input.active !== false, updatedAt: nowIso(), updatedBy: actorEmail }, $setOnInsert: { createdAt: nowIso() } }, { upsert: true });
-  await audit(orgId, actorEmail, prev ? "PAYROLL_PROFILE_UPDATED" : "PAYROLL_PROFILE_CREATED", e._id, { employee: e.fullName, salaryChanged: prev ? old.basic !== data.basic : true });
-  return { ok: true };
+  const before = prev?.bankCheck ? unseal(prev.bankCheck.old) : bankOf(old); const after = bankOf(data); let check = prev?.bankCheck || null; const moved = !sameAccount(bankOf(old), after);
+  if (hasAccount(before) && moved) check = sameAccount(before, after) ? null : { id: randomBytes(9).toString("hex"), at: nowIso(), by: actorEmail, old: seal(before) };
+  await c.updateOne({ orgId: oid(orgId), kind: K.profile, employeeId: e._id }, { $set: { data: seal(data), bankCheck: check, email: empEmail(e), active: input.active !== false, updatedAt: nowIso(), updatedBy: actorEmail }, $setOnInsert: { createdAt: nowIso() } }, { upsert: true });
+  await audit(orgId, actorEmail, prev ? "PAYROLL_PROFILE_UPDATED" : "PAYROLL_PROFILE_CREATED", e._id, { employee: e.fullName, salaryChanged: prev ? old.basic !== data.basic : true, ...(moved ? { bankAccountChanged: true } : {}) });
+  if (moved && check) await tellBankChange(orgId, e, actorEmail, check.id, ending(before), ending(after));
+  return { ok: true, ...(moved && check ? { bankCheck: true } : {}) };
 }
 /** The employee sets their own payslip password (protects emailed/WhatsApp PDFs) and WhatsApp number. */
 export async function setMyPayslipOptions({ orgId, membership, input }) {
@@ -254,7 +300,8 @@ export async function getRun({ orgId, membership, runId }) {
   if (!isPreparer(membership) && !isApprover(membership)) return fail("Only payroll staff can open a payroll run.", 403);
   const r = await runOf(orgId, runId); if (!r) return fail("Payroll run not found.", 404);
   const c = await ccol(); const slips = await c.find({ orgId: oid(orgId), kind: K.slip, runId: r._id }).toArray();
-  return { run: runView(r), adjustments: unseal(r.adjustments) || {}, slips: slips.map((s) => ({ id: sid(s._id), employeeId: sid(s.employeeId), email: s.email, status: s.status, delivery: s.delivery || {}, ...unseal(s.data) })) };
+  const waiting = r.status === "PAID" ? new Set() : await waitingSlips(orgId, slips);
+  return { run: runView(r), adjustments: unseal(r.adjustments) || {}, slips: slips.map((s) => ({ id: sid(s._id), bankWaiting: waiting.has(sid(s._id)), leftOut: !!s.leftOutAt, employeeId: sid(s.employeeId), email: s.email, status: s.status, delivery: s.delivery || {}, ...unseal(s.data) })) };
 }
 export async function transitionRun({ orgId, membership, actorEmail, runId, action, reason }) {
   const r = await runOf(orgId, runId); if (!r) return fail("Payroll run not found.", 404);
@@ -297,6 +344,7 @@ async function markPaid({ orgId, membership, actorEmail, run, settings }) {
   if (run.status !== "APPROVED") return fail("Approve the payroll before marking it paid.", 409);
   const c = await ccol(); const claim = await c.updateOne({ _id: run._id, status: "APPROVED" }, { $set: { status: "PAYING" } }); if (!claim.modifiedCount) return fail("This payroll is already being paid.", 409);
   const slips = await c.find({ orgId: oid(orgId), kind: K.slip, runId: run._id }).toArray(); const t = unseal(run.totals);
+  const waiting = await waitingSlips(orgId, slips); if (waiting.size) { await c.updateOne({ _id: run._id, status: "PAYING" }, { $set: { status: "APPROVED" } }); return fail(`First check the new bank account of ${slips.filter((s) => waiting.has(sid(s._id))).map((s) => unseal(s.data).employeeName).join(", ")} under Employees.`, 409, "BANK_CHECK"); }
   let loanTotal = 0;
   for (const s of slips) { const d = unseal(s.data); for (const l of d.loanLines || []) { const loan = await c.findOne({ _id: oid(l.loanId), orgId: oid(orgId), kind: K.loan }); if (!loan) continue; const rem = Math.max(0, Math.round((unseal(loan.remaining) - l.amount) * 100) / 100); loanTotal += l.amount; await c.updateOne({ _id: loan._id }, { $set: { remaining: seal(rem), status: rem <= 0 ? "REPAID" : "ACTIVE" } }); } }
   const liab = Math.round((t.deductions - loanTotal + t.employerCost) * 100) / 100;
@@ -309,10 +357,14 @@ async function markPaid({ orgId, membership, actorEmail, run, settings }) {
 }
 
 // ---------------------------------------------------------------- bank files
-export async function bankFile({ orgId, membership, runId, format = "csv" }) {
+/** `part: "left-out"` gives only the payments that an earlier file left out and that have been checked since, so nobody is paid twice. */
+export async function bankFile({ orgId, membership, actorEmail = null, runId, format = "csv", part = "all" }) {
   if (!isApprover(membership) && !isPreparer(membership)) return fail("Not allowed.", 403);
   const r = await runOf(orgId, runId); if (!r) return fail("Payroll run not found.", 404); if (!["APPROVED", "PAID"].includes(r.status)) return fail("Approve the payroll first.", 409);
-  const c = await ccol(); const slips = await c.find({ orgId: oid(orgId), kind: K.slip, runId: r._id }).toArray(); const settings = await getSettings(orgId);
+  const c = await ccol(); const all = await c.find({ orgId: oid(orgId), kind: K.slip, runId: r._id }).toArray(); const settings = await getSettings(orgId);
+  const waiting = r.status === "PAID" ? new Set() : await waitingSlips(orgId, all); const slips = all.filter((s) => !waiting.has(sid(s._id)) && (part !== "left-out" || s.leftOutAt));
+  if (!slips.length) return fail(waiting.size ? "Check the changed bank accounts under Employees first." : "There is no payment for this file.", 409, waiting.size ? "BANK_CHECK" : undefined);
+  if (waiting.size) { const ids = all.filter((s) => waiting.has(sid(s._id))).map((s) => s._id); await c.updateMany({ _id: { $in: ids }, orgId: oid(orgId) }, { $set: { leftOutAt: nowIso() } }); await audit(orgId, actorEmail || membership.email, "BANK_FILE_LEFT_OUT", r._id, { period: r.period, payments: ids.length }); }
   const rows = slips.map((s) => ({ d: unseal(s.data), b: unseal(s.bank) || {} }));
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   if (format === "wps") {
