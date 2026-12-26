@@ -186,9 +186,12 @@ export async function list(ctx, type, { q, status, limit, skip, by, value } = {}
   if (!(d.self ? !!m : can(m, d.area, "view"))) return need(ctx, d.area);
   const query = {}; if (status) query.status = String(status); if (by && d.f.some((f) => f.k === by && ["ref", "sel", "text"].includes(f.t)) && value) query[`v.${by}`] = String(value);
   if (q) { const rx = { $regex: String(q).slice(0, 80).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" }; query.$or = [{ no: rx }, ...d.f.filter((f) => ["text", "email", "long"].includes(f.t)).slice(0, 8).map((f) => ({ [`v.${f.k}`]: rx }))]; }
-  const all = (await find(ctx, type, query, { limit: 5000 })).filter((x) => maySee(ctx, d, x)); const from = Math.max(0, Number(skip) || 0); const n = Math.min(200, Math.max(1, Number(limit) || 100));
+  // Who may see a record is decided on a few small fields, so every record counts (not just the newest few thousand); only the page that is shown is read in full.
+  const small = Object.fromEntries(["status", "createdBy", "v.departmentId", "v.warehouseId", "v.locationId", "v.shared", ...[d.own, d.also].filter((k) => k && k !== "createdBy").map((k) => `v.${k}`)].map((k) => [k, 1]));
+  const all = (await (await ccol()).find({ orgId: oid(ctx.orgId), kind: kindOf(type), x: true, ...query }).project(small).sort({ _id: -1 }).limit(200000).toArray()).filter((x) => maySee(ctx, d, { ...x, type })); const from = Math.max(0, Number(skip) || 0); const n = Math.min(200, Math.max(1, Number(limit) || 100));
   const counts = {}; for (const x of all) counts[x.status] = (counts[x.status] || 0) + 1;
-  return { total: all.length, counts, ...(await views(ctx, type, all.slice(from, from + n))) };
+  const page = all.slice(from, from + n).map((x) => x._id); const full = new Map((page.length ? await find(ctx, type, { _id: { $in: page } }, { limit: n }) : []).map((x) => [String(x._id), x]));
+  return { total: all.length, counts, ...(await views(ctx, type, page.map((i) => full.get(String(i))).filter(Boolean))) };
 }
 export async function get(ctx, type, id) { const d = def(type); if (!d) return fail("Not found.", 404); const doc = await raw(ctx, type, id); if (!doc || !maySee(ctx, d, doc)) return fail(`${d.label} not found.`, 404); const r = await views(ctx, type, [doc]); return { item: r.items[0], names: r.names }; }
 

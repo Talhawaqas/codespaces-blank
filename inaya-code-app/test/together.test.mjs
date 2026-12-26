@@ -102,3 +102,23 @@ test("issues, edits, attachments, limits and deleting", async () => {
   w.deps.textLimit = 10; await assert.rejects(G.createIssue(ben.call, ben.project.ring, repoId, { title: "x" }, ben.me), code("TEXT_FULL")); delete w.deps.textLimit; await assert.rejects(ben.call("item.create", { repoId, id: "b".repeat(32), type: "issue", sealed: "plain text", assignees: [] }), /not encrypted/); assert.ok(h);
   await C.deleteProject(ana.call, ana.project, "falcon"); assert.equal(await w.deps.items.countDocuments({ kind: { $in: ["codeItem", "codeNote", "codeBranch", "codeCount"] }, repoId }), 0); const left = await w.deps.items.findOne({ _id: `codeRoom:${w.orgId}` }); assert.ok(left.bytes >= 0 && left.bytes < 200, `room ${left.bytes}`);
 });
+
+test("every action there is, by a colleague who isn't on the project and by another company: nothing is read or changed", { skip: !!process.env.INAYA_TEST_SPACE }, async () => {
+  const { readdirSync, readFileSync } = await import("node:fs"); const site = new URL("../../inaya-network-dapp/src/lib/code/private/", import.meta.url); const names = new Set();
+  for (const f of readdirSync(site).filter((x) => x.endsWith(".js"))) for (const m of readFileSync(new URL(f, site), "utf8").matchAll(/async (?:"([a-z]+\.[a-zA-Z.]+)"|([a-z]+))\(c\)/g)) names.add(m[1] || m[2]);
+  assert.ok(names.size > 60, `only ${names.size} actions found`);
+  await protect(); await save(ben, { "refs/heads/fast": oid(2) }); const review = await ask(ben, "refs/heads/fast"); await ana.call("repo.people", { repoId, people: [{ memberId: ana.id, access: "write" }] }).catch(() => ana.call("repo.people", { repoId, people: { [ana.id]: "write" } }));
+  await assert.rejects(ben.call("head", { repoId }), /not found/i, "the project is closed to Ben");
+  const other = { orgId: String((await w.deps.orgs.insertOne({ name: "Other Ltd", plan: "enterprise" })).insertedId) }; const mal = (await w.deps.orgMembers.insertOne({ orgId: other.orgId, email: "mal@other.test", role: "owner", status: "active" })).insertedId;
+  const mine = await w.deps.orgs.findOne({ _id: w.orgId }); await w.deps.orgs.updateOne({ _id: w.deps.toObjectId(other.orgId) }, { $set: { code: { ...mine.code, vault: { ...mine.code.vault, vaultId: "f".repeat(32), members: [], repos: [], trash: [] } } } });
+  const { handlePrivate } = await import("./world.mjs"); const mallory = (action, body) => handlePrivate({ orgId: other.orgId, membership: { _id: mal, orgId: other.orgId, email: "mal@other.test", role: "owner", status: "active" }, email: "mal@other.test" }, { ...body, action }, w.deps);
+  const picture = async () => { const o = await w.deps.orgs.findOne({ _id: w.orgId }); const { members, tested, rev, ...rest } = o.code.vault; const rows = (await w.deps.items.find({}).toArray()).filter((x) => String(x.repoId) === repoId || String(x.orgId) === String(w.orgId)); return JSON.stringify([rest, rows]); };
+  const before = await picture(); const sealed = (await w.deps.items.find({ repoId }).toArray()).flatMap((x) => [x.sealed, x.body, x.meta]).filter((x) => typeof x === "string" && x.length > 30); assert.ok(sealed.length > 0);
+  const bodies = [{ repoId }, { repoId, id: review, itemId: review, n: 1, branchId: "a".repeat(32), jobId: review, name: "KEY", names: ["KEY"], sealed: "x".repeat(80), meta: "x".repeat(80), text: "x", people: null, rules: {}, guards: [], expectGen: 1, manifest: "x".repeat(80), objects: [], on: true, ok: true, archived: true, oid: "a".repeat(64), key: "a".repeat(64), size: 5, parts: 1, epoch: 0, rev: 1, state: "closed" }]; const wrong = []; let tries = 0;
+  for (const action of names) for (const [who, call] of [["colleague", ben.call], ["other company", mallory]]) for (const body of bodies) {
+    if (who === "colleague" && /^(status|trust\.)/.test(action) && false) continue; tries++; let out; try { out = await call(action, body); } catch (e) { if (!e.status) wrong.push(`${action} by ${who} crashed: ${e.message.slice(0, 100)}`); continue; }
+    const t = JSON.stringify(out ?? null); if (sealed.some((x) => t.includes(x)) || t.includes(review) || (t.includes(repoId))) wrong.push(`${action} shows the project to ${who}`);
+    if (await picture() !== before) { wrong.push(`${action} by ${who} changed something`); break; }
+  }
+  assert.deepEqual([...new Set(wrong)], [], `${tries} tries`);
+});

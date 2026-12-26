@@ -14,8 +14,9 @@ export function badInputMessage(err) {
   if (name === "TypeError" && /^Cannot destructure property .* as it is null\.?$/.test(m)) return "The request was empty. Please try again.";
   if (name === "TypeError" && /^(Failed to parse body as FormData|Content-Type was not one of)/.test(m)) return "The upload was cut off or not readable. Please try again.";
   // a list or a number arrived where text belongs (body.name.trim(), body.email.toLowerCase())
-  if (name === "TypeError" && /\.(trim|toLowerCase|toUpperCase) is not a function$/.test(m)) return "One of the fields isn't in the right format. Check it and try again.";
+  if (name === "TypeError" && /\.(trim|toLowerCase|toUpperCase) is not a function$|^Cannot convert object to primitive value$/.test(m)) return "One of the fields isn't in the right format. Check it and try again.";
   if (name === "RangeError" && /^Invalid time value$/.test(m)) return "That date isn't valid. Check it and try again.";
+  if (/cannot contain an embedded null byte|must not contain null bytes/i.test(m)) return "The text has a character that can't be used. Remove it and try again.";
   if (name === "URIError") return "That link isn't valid. Check it and try again.";
   return null;
 }
