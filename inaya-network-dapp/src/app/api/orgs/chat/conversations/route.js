@@ -20,6 +20,6 @@ export async function GET(req, routeCtx) {
 
 export async function POST(req, routeCtx) {
   return chatRoute(req, routeCtx, async ({ orgId, membership, email, deviceId, body, query, params }) => {
-    const d = deviceId; if (!d) fail(400, "A device is required (x-inaya-device header or deviceId)."); return conv.createConversation({ orgId, membership, email, deviceId: d, conversationId: body.conversationId, kind: body.kind, emails: body.emails, external: !!body.external, suites: body.suites });
+    const d = deviceId; if (!d) fail(400, "A device is required (x-inaya-device header or deviceId)."); return conv.createConversation({ orgId, membership, email, deviceId: d, conversationId: body.conversationId, kind: body.kind, emails: body.emails, external: !!body.external, suites: body.suites, startNew: body.startNew === true });
   });
 }

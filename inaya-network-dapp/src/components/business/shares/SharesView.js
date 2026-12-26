@@ -20,7 +20,7 @@ const when = (iso) => { try { return new Date(iso).toLocaleString([], { dateStyl
 function Modal({ title, onClose, children }) {
   return createPortal(
     <div className="fixed inset-0 z-[1000] bg-black/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`${card} bg-[var(--inaya-bg,#0b0f14)] w-full max-w-lg p-5 max-h-[85vh] overflow-auto`}>
+      <div className={`bg-[var(--inaya-surface)] text-[var(--inaya-text-primary)] border border-[var(--inaya-overlay-15)] rounded-lg w-full max-w-lg p-5 max-h-[85vh] overflow-auto`}>
         <div className="flex justify-between items-center mb-3"><h3 className="text-sm font-bold">{title}</h3><button className={btn} onClick={onClose}>Close</button></div>
         {children}
       </div>

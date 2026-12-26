@@ -130,3 +130,17 @@ uncompromised member); post-removal secrecy; no history for new members.
 malicious server that substitutes a device's KeyPackage *unless* users compare device fingerprints (shown in the UI as a
 "safety number" per participant); deniability; an independent audit of the library; post-quantum signatures, and post-quantum keys for older conversations (the PQ cipher suites
 exist in the library but are not enabled).
+
+## 9. Chat backup (optional, per person)
+
+* **What**: a person's own readable history (text, sender, time, titles, attachment descriptors with their keys). Never MLS group state, signature keys or KeyPackages: restoring
+  gives back what was read, not the right to decrypt anything new. The new device joins groups the ordinary way (section 3).
+* **Keys**: a random 256-bit key encrypts the chunks (AES-256-GCM after gzip). The passphrase (10 characters or more) wraps it with PBKDF2-SHA256, 310k iterations. Both are symmetric, so there is
+  nothing here for a quantum computer to break by Shor's algorithm. The server stores the wrapped key and ciphertext only. A forgotten passphrase can't be reset, only replaced, which erases the old backup.
+* **Binding**: associated data is organization, person, key id, conversation and chunk number, so a chunk moved elsewhere doesn't open. The server can still withhold a chunk or serve an older one.
+* **Cost to the security claim**: a backed-up message no longer has forward secrecy; whoever holds the passphrase and the ciphertext can read it. It is off until the person turns it on, and
+  `chatSettings.allowBackup` turns it off for the organization.
+* **Two devices**: a chunk covers 50 sequence numbers and carries a revision. A write names the revision it builds on; if another device was first, the client fetches, merges (deletion wins, later edit wins) and retries.
+* **Deletion**: reads also return the ids of messages deleted on the server, and the client drops their text. Leaving, being removed, or deleting a conversation deletes that person's chunks.
+* **Limits**: 20 MB of compressed text per person. An edit made while none of the person's devices was online shows its earlier text. Messages sent while the person had no device in the group can't be recovered.
+* **Storage**: `chat_preferences.backup` and `chat_blob_parts` (`backupOf`), no new collections.

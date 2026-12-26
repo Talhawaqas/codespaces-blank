@@ -24,6 +24,8 @@ Secure Collaboration adds private team communication and controlled file sharing
 - **Attachments** are encrypted on the device first. You can also attach a reference to a Secure Note or to an Inaya document; the people in the chat still need their own access to open it.
 - **Drafts** are saved on your device only. **Search** runs over what your device has already decrypted.
 - **Notes** are encrypted notes with history, sharing and tags.
+- **Chat backup (your choice).** Press **Backup** in Secure Chat and choose a passphrase. Your messages are then saved about once a minute while chat is open, encrypted on your device. On a new browser or laptop, open Secure Chat, press **Bring back my messages** and type the passphrase. We can't see the passphrase or reset it. Anyone who has it and can sign in as you can read your saved messages. A message its author deleted doesn't come back. An owner or admin can turn backups off for the company in the chat settings.
+- **Changed both devices?** A new device joins a chat as soon as another device in it is online. If you and the other person both moved to new devices, press **New chat** and pick the same person, then **Start a new chat instead**. With a backup, your earlier messages show above the new ones.
 - **Honest limit:** an administrator cannot read chat or notes. The chat uses an open-source implementation of the standard that has not had a formal independent audit.
 
 ## Sharing and governance

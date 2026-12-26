@@ -112,11 +112,12 @@ export function useChat({ orgId, email }) {
         let backoff = 1000; let first = true; let lastUnread = 0;
         while (!stop) {
           // A hidden browser tab pauses; the desktop app keeps syncing while it sits in the tray, so a message can still raise a native notification.
-          if (document.hidden && !isDesktopApp()) { await new Promise((r) => setTimeout(r, 1500)); continue; }
+          if (document.hidden && !isDesktopApp()) { await client.backup.tick({ force: true }).catch(() => {}); await new Promise((r) => setTimeout(r, 1500)); continue; }
           try {
             const res = await client.sync({ wait: first ? 0 : 15000 }); first = false;
             if (stop) break;
             await refresh(res); backoff = 1000;
+            client.backup.tick().catch(() => {}); // only when the person turned a chat backup on
             if (res.fresh?.length) setTick((n) => n + 1);
             if (isDesktopApp()) {
               // Native alerts carry a count only, never a name or text. Raised when the unread total grows while the window is hidden or not focused.

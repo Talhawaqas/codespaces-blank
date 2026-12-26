@@ -16,7 +16,7 @@ import { assertAccess } from "./conversations.js";
 export const PART_BYTES = 1536 * 1024;           // ciphertext bytes per request part
 const MAX_PARTS = Math.ceil(LIMITS.attachmentMaxBytes / PART_BYTES) + 1;
 
-async function parts() { const { db } = await chatDb(); const c = db.collection("chat_blob_parts"); await c.createIndex({ blobId: 1, index: 1 }, { unique: true }); return c; }
+async function parts() { const { db } = await chatDb(); const c = db.collection("chat_blob_parts"); await c.createIndex({ blobId: 1, index: 1 }, { unique: true }); await c.createIndex({ conversationId: 1 }); return c; }
 
 export async function beginAttachment({ orgId, email, conversationId, size, partCount }) {
   const { conv } = await assertAccess({ orgId, email, conversationId, statuses: ["active"] });

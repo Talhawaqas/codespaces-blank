@@ -39,3 +39,15 @@ test("a commit that adds 100 devices at once fits the limits", T, async () => {
     console.log("commit", c.commitWire.length, "welcome", c.welcomeWire.length, "key package", adds[0].length); assert.ok(adds[0].length < LIMITS.maxKeyPackageBytes); assert.ok(c.commitWire.length < LIMITS.maxCommitBytes && c.welcomeWire.length < LIMITS.maxWelcomeBytes);
   }
 });
+
+test("both people on new devices: the old direct chat can't open there, so they can start a new one; nobody else can replace it", T, async () => {
+  const d = (await A.createConversation({ kind: "direct", emails: [org.bob.email] })).conversationId; await B.sync(); await talk(d, A, [B], "on the old laptops"); const A2 = await client(org, org.alice), B2 = await client(org, org.bob);
+  const again = await A2.createConversation({ kind: "direct", emails: [org.bob.email] }); assert.deepEqual([again.existed, again.here, again.conversationId], [true, false, d]);
+  const same = await A.createConversation({ kind: "direct", emails: [org.bob.email], startNew: true }); assert.deepEqual([same.existed, same.here], [true, true], "a device that is in it can't replace it");
+  const n = await A2.createConversation({ kind: "direct", emails: [org.bob.email], startNew: true }); assert.equal(n.existed, false); assert.notEqual(n.conversationId, d); await B2.sync(); await talk(n.conversationId, A2, [B2], "on the new ones"); await talk(n.conversationId, B2, [A2], "hello again"); await talk(d, B, [A], "the old one still works where it is");
+  const found = await B2.createConversation({ kind: "direct", emails: [org.alice.email] }); assert.deepEqual([found.conversationId, found.here], [n.conversationId, true], "from now on the new one is the chat of the two");
+});
+test("the browser build keeps every package the chat's suites need (next.config leaves unused ones out)", async () => {
+  const { readFileSync } = await import("node:fs"); const conf = readFileSync(new URL("../next.config.mjs", import.meta.url), "utf8"); const out = JSON.parse(/const unused = (\[[^\]]*\])/.exec(conf)[1]);
+  for (const need of ["@hpke/core", "@hpke/common", "@hpke/dhkem-x25519", "@hpke/hybridkem-x-wing"]) assert.ok(!out.includes(need), `${need} is left out of the browser: Secure Chat could not start`);
+});

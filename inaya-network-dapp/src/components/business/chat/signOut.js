@@ -38,7 +38,7 @@ export async function applyChatSignOutPolicy({ orgId, email }) {
     let revoked = false;
     if (policy === "revoke" && device?.deviceId) { try { api.setDevice(device.deviceId); await api.revokeDevice(device.deviceId); revoked = true; } catch { /* already revoked or unreachable: still erase locally */ } }
     if (policy === "revoke") { if (client) await client.wipeLocal(); else await store.clear(); }
-    else if (client) await client.clearCache(); else for (const p of ["msgs:", "outbox:"]) for (const k of await store.keys(p)) await store.delete(k);
+    else if (client) await client.clearCache(); else for (const p of ["msgs:", "outbox:", "draft:", "backup", "bk:"]) for (const k of await store.keys(p)) await store.delete(k);
     return { applied: policy, revoked };
   } catch { return { applied: "error" }; }
 }

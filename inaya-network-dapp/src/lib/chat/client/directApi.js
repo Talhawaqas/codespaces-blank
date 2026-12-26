@@ -7,10 +7,16 @@
 import * as dev from "../devices.js";
 import * as conv from "../conversations.js";
 import * as att from "../attachments.js";
+import * as bak from "../backup.js";
 
 export class DirectApi {
   constructor({ orgId, membership, email }) { this.orgId = String(orgId); this.membership = membership; this.email = email; }
   _ = () => ({ orgId: this.orgId, membership: this.membership, email: this.email });
+  backupGet() { return bak.getBackup(this._()); }
+  backupSet(p) { return bak.setBackup({ ...this._(), ...p }); }
+  backupRemove() { return bak.removeBackup(this._()); }
+  backupPut(p) { return bak.putChunk({ ...this._(), ...p }); }
+  backupRead(p) { return bak.readChunks({ ...this._(), ...p }); }
   enrollDevice(p) { return dev.enrollDevice({ ...this._(), ...p }); }
   keyPackageStatus(p) { return dev.keyPackageStatus({ ...this._(), ...p }); }
   uploadKeyPackages(p) { return dev.uploadKeyPackages({ ...this._(), ...p }); }

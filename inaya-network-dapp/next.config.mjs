@@ -99,13 +99,15 @@ const nextConfig = {
     "/api/cron/rag-reingest": ["./content/docs/**/*", "./public/docs/business-workspace-guide.md"],
     "/api/admin/rag/reingest": ["./content/docs/**/*", "./public/docs/business-workspace-guide.md"],
   },
-  // Secure Chat (Competitive Expansion SOW): ts-mls lazily imports optional crypto suites (ChaCha20, X448, ML-KEM, X-Wing, ML-DSA,
-  // P-curves). Inaya uses ONLY MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, which runs on WebCrypto, so those packages are not
-  // installed; webpack cannot know they are unreachable and would report "Module not found" for each. Stubbing them keeps the
+  // Secure Chat (Competitive Expansion SOW): ts-mls lazily imports optional crypto suites (ChaCha20, X448, ML-KEM, ML-DSA,
+  // P-curves). Inaya uses only MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519 (WebCrypto) and the hybrid X-Wing suite, whose package
+  // @hpke/hybridkem-x-wing must therefore stay OUT of this list (chat can't start without it). The others are not installed; webpack cannot know they are unreachable and would report "Module not found" for each. Stubbing them keeps the
   // build clean and the bundle small. A browser without WebCrypto Ed25519/X25519 is detected up front and shown as unsupported.
-  webpack(config) {
-    const unused = ["@hpke/chacha20poly1305", "@hpke/dhkem-x448", "@hpke/ml-kem", "@hpke/hybridkem-x-wing", "@noble/post-quantum/ml-dsa.js", "@noble/curves/ed25519.js", "@noble/curves/ed448.js", "@noble/curves/nist.js"];
+  webpack(config, { isServer, webpack }) {
+    const unused = ["@hpke/chacha20poly1305", "@hpke/dhkem-x448", "@hpke/ml-kem", "@noble/post-quantum/ml-dsa.js", "@noble/curves/ed25519.js", "@noble/curves/ed448.js", "@noble/curves/nist.js"];
     config.resolve.alias = { ...config.resolve.alias, ...Object.fromEntries(unused.map((m) => [m, false])) };
+    // The ML-KEM library falls back to node:crypto on Node 18 and older. A browser never gets there, but webpack stops at the name.
+    if (!isServer) { config.resolve.alias["mlkem-old-node-crypto"] = false; config.plugins.push(new webpack.NormalModuleReplacementPlugin(/^node:crypto$/, (r) => { if (/[\\/]node_modules[\\/]mlkem[\\/]/.test(r.context)) r.request = "mlkem-old-node-crypto"; })); }
     return config;
   },
   async generateBuildId() {
