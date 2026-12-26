@@ -26,6 +26,7 @@
 // shown is real data through the same permission resolution the rest of
 // the app already uses, nothing here is placeholder content.
 
+import SecuritySection from "../../components/business/SecuritySection";
 import InstallAppHint from "../../components/business/InstallAppHint";
 import AppUpdateNotice from "../../components/business/AppUpdateNotice";
 import { COMMERCE_PRICING } from "../../lib/commercePricing";
@@ -979,6 +980,8 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
           ))}
         </ul>
       </div>
+
+      <SecuritySection />
 
       {/* WHAT'S INSIDE */}
       <div className="mt-14">
