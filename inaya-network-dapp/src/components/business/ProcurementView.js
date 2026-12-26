@@ -271,6 +271,7 @@ function RequestsTab({ orgId, departments }) {
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded-full border ${PR_STATUS_STYLES[r.status]}`}>{r.status.replace("_", " ")}</span>
+                  {r.selfApproved && <span className="text-[11px] text-amber-300" title={`Approved by ${r.decidedBy}, who also made the request.`}>Owner's own</span>}
                   {(PR_ACTIONS[r.status] || []).map(([action, label]) =>
                     DESTRUCTIVE_ACTIONS.has(action) ? (
                       <ConfirmButton key={action} onConfirm={() => handleAction(r.id, action)} disabled={!!acting} className="text-[11px] font-bold uppercase px-2 py-1 rounded-md bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10 disabled:opacity-40">

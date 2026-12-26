@@ -593,6 +593,7 @@ function ExpenseDetailModal({ orgId, expense, onClose, onChanged }) {
         </div>
         <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">{expense.category} · {showDay(expense.expenseDate)}</p>
         {expense.description && <p className="text-[var(--inaya-text-primary)] text-xs">{expense.description}</p>}
+        {expense.decidedBy && <p className="text-xs text-[var(--inaya-text-muted)]">{expense.status === "REJECTED" ? "Rejected" : "Approved"} by {expense.decidedBy}{expense.selfApproved ? ". This was the owner's own expense." : ""}</p>}
 
         {(EXPENSE_ACTIONS[expense.status] || []).length > 0 && (
           <div className="flex gap-2 border-t border-white/5 pt-3">

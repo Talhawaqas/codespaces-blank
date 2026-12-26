@@ -137,7 +137,7 @@ test("purchasing: two-level approval, landed cost in the unit cost, locked after
   const warn = await PU.poLineWarnings({ orgId: ORG, supplierId: String(sup), items: [{ productId: String(pCup), quantity: 30, unitPrice: 120 }] });
   assert.deepEqual(warn.map((w) => w.kind).sort(), ["BELOW_MOQ", "NOT_MULTIPLE", "PRICE_DIFFERS"]);
   const now = new Date().toISOString();
-  const po = (await c.purchaseOrders.insertOne({ orgId, departmentId: dep, supplierId: sup, items: [{ description: "Tea cup", sku: "c", productId: pCup, warehouseId: A, quantity: 100, unitPrice: 100, receivedQuantity: 0 }], currency: "PKR", status: "PENDING_APPROVAL", createdByEmail: admin.email, createdAt: now, updatedAt: now, deletedAt: null, landedCharges: [] })).insertedId;
+  const po = (await c.purchaseOrders.insertOne({ orgId, departmentId: dep, supplierId: sup, items: [{ description: "Tea cup", sku: "c", productId: pCup, warehouseId: A, quantity: 100, unitPrice: 100, receivedQuantity: 0 }], currency: "PKR", status: "PENDING_APPROVAL", createdByEmail: staff.email, createdAt: now, updatedAt: now, deletedAt: null, landedCharges: [] })).insertedId;
   assert.equal((await PU.findDuplicatePo({ orgId: ORG, supplierId: String(sup), items: [{ productId: String(pCup), quantity: 100 }] }))?._id.toString(), po.toString(), "duplicate detected");
   assert.ok(!(await PU.setLandedCharges({ orgId: ORG, membership: owner, actorEmail: owner.email, poId: String(po), charges: [{ type: "FREIGHT", amount: 1500 }, { type: "DUTY", amount: 500, allocation: "QUANTITY" }] })).error);
   const a1 = await transitionPurchaseOrder({ orgId: ORG, poId: String(po), action: "approve", membership: admin, actorEmail: admin.email });

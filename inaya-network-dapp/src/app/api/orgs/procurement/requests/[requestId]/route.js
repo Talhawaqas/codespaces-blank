@@ -13,7 +13,7 @@ function serializeRequest(r) {
     id: r._id.toString(), orgId: r.orgId.toString(), departmentId: r.departmentId.toString(),
     supplierId: r.supplierId ? r.supplierId.toString() : null,
     title: r.title, description: r.description || null, estimatedCost: r.estimatedCost ?? null,
-    status: r.status, createdByEmail: r.createdByEmail, createdAt: r.createdAt, updatedAt: r.updatedAt,
+    status: r.status, createdByEmail: r.createdByEmail, decidedBy: r.decidedBy || null, selfApproved: !!r.selfApproved, createdAt: r.createdAt, updatedAt: r.updatedAt,
   };
 }
 

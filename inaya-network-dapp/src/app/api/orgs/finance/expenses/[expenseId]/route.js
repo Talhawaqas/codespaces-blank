@@ -11,7 +11,7 @@ function serializeExpense(e) {
   return {
     id: e._id.toString(), orgId: e.orgId.toString(), departmentId: e.departmentId.toString(),
     vendor: e.vendor, category: e.category, amount: e.amount, currency: e.currency, expenseDate: e.expenseDate,
-    description: e.description || null, status: e.status, createdByEmail: e.createdByEmail, createdAt: e.createdAt, updatedAt: e.updatedAt,
+    description: e.description || null, status: e.status, createdByEmail: e.createdByEmail, decidedBy: e.decidedBy || null, selfApproved: !!e.selfApproved, createdAt: e.createdAt, updatedAt: e.updatedAt,
   };
 }
 
