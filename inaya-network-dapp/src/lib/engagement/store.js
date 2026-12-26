@@ -69,7 +69,7 @@ export const clean = (s, max = 500) => (s === null || s === undefined ? "" : Str
 /** Plan gate. Returns null when allowed, or a { error, status } to return. */
 export async function engagementAccess(orgId, module = "appointments") {
   const { orgs } = await getOrgCollections();
-  const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, name: 1, addOns: 1 } });
+  const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, name: 1, addOns: 1, freeAddOns: 1 } });
   if (!org) return fail("Company not found.", 404);
   const plan = getOrgPlan(org);
   if (plan.id === null) return null; // legacy, unrestricted

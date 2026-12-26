@@ -232,6 +232,7 @@ function LicenseDetail({ orgId, plans, onClose, onChanged }) {
           </div>
         </div>}
       </div>}
+      {d?.company && <FreeAddOns list={d.company.freeAddOns || []} busy={busy} act={act} name={d.company.name} />}
       {!d ? <p className="text-[#94a3b8] text-sm">Loading…</p> : !lic ? (
         <p className="text-[#94a3b8] text-sm">This company has no license yet. Use "Assign a license".</p>
       ) : (
@@ -315,6 +316,24 @@ function LicenseDetail({ orgId, plans, onClose, onChanged }) {
         </>
       )}
     </Panel>
+  );
+}
+
+/** An add-on for free, for a demo, a pilot or our own test. It ends by itself and never shows up as money. */
+function FreeAddOns({ list, busy, act, name }) {
+  const [addon, setAddon] = useState(""); const [days, setDays] = useState("30"); const [reason, setReason] = useState("");
+  const on = list.filter((a) => a.until); const can = list.filter((a) => !a.until && !a.paid); const short = (a) => a.name.split(" (")[0];
+  return (
+    <div className="bg-black/20 border border-white/10 rounded p-3 text-[12px] space-y-2">
+      <p className="text-[#94a3b8] text-[10px] uppercase">Free add-ons</p>
+      {on.map((a) => <div key={a.id} className="flex items-center gap-2"><span className="flex-1 text-white">{short(a)}: <b className="text-emerald-300">free until {day(a.until)}</b></span><button className={danger} disabled={busy} onClick={() => act({ action: "free_addon", addon: a.id, days: 0, reason: "Ended early" }, `End free ${short(a)} for ${name} now? Their data stays.`)}>End now</button></div>)}
+      {can.length ? <div className="grid grid-cols-2 gap-2 text-[11px] text-[#94a3b8]">
+        <label className="col-span-2">Add-on<select className={input} value={addon} onChange={(e) => setAddon(e.target.value)}><option value="">Choose</option>{can.map((a) => <option key={a.id} value={a.id}>{short(a)}</option>)}</select></label>
+        <label>For how long<select className={input} value={days} onChange={(e) => setDays(e.target.value)}>{[7, 14, 30, 60, 90].map((n) => <option key={n} value={n}>{n} days</option>)}</select></label>
+        <label>Reason (recorded)<input className={input} value={reason} maxLength={300} placeholder="Demo, pilot or test" onChange={(e) => setReason(e.target.value)} /></label>
+        <button className={`${primary} col-span-2`} disabled={busy || !addon || reason.trim().length < 3} onClick={async () => { await act({ action: "free_addon", addon, days: Number(days), reason }, `Give ${name} ${short(list.find((a) => a.id === addon))} for free for ${days} days? It ends by itself.`); setAddon(""); setReason(""); }}>Give for free</button>
+      </div> : !on.length && <p className="text-[#94a3b8]">This company's package has no add-ons to give.</p>}
+    </div>
   );
 }
 

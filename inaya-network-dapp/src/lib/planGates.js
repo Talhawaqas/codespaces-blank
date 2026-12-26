@@ -96,7 +96,7 @@ export function planGateMessage(org, key) {
   return `${f.label} is included in the ${target}${f.min === "enterprise" ? "" : f.min === "professional" ? ", Business and Enterprise" : " and Enterprise"} package${f.min === "enterprise" ? "" : "s"}. Your company is on ${plan.name}. ${addOn ? "Add it in Billing > Add-ons, or upgrade" : "Upgrade in Billing"} to use it.`;
 }
 
-export const PLAN_GATE_PROJECTION = { plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, planGrandfatheredAt: 1, addOns: 1, pilotModulesAt: 1, billingRegion: 1 };
+export const PLAN_GATE_PROJECTION = { plan: 1, extraUsers: 1, noPlanConfirmedAt: 1, planGrandfatheredAt: 1, addOns: 1, freeAddOns: 1, pilotModulesAt: 1, billingRegion: 1 };
 
 /** Route helper: null when allowed, else { error, status: 403, code: "PLAN_UPGRADE_REQUIRED", requiredPlan }. */
 export async function requirePlanFeature(orgId, key, org = null) {

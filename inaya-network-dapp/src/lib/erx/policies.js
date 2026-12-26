@@ -51,7 +51,7 @@ export async function createPolicy({ orgId, membership, email, input }) {
   if (!canSetPolicies(membership, settings)) return fail("Only the company owner, or an admin the owner named, can set delegation rules.", 403, "POLICY_OWNER");
   const { getWorkflow } = await import("./registry.js"); const wf = getWorkflow(input?.workflow);
   if (!wf) return fail("Unknown workflow.", 404);
-  { const { orgs } = await getOrgCollections(); if (!mayActAlone(await orgs.findOne({ _id: oid(orgId) }, { projection: { plan: 1, addOns: 1, features: 1 } }))) return fail(PLUS_ONLY, 403, "PLAN_UPGRADE_REQUIRED"); }
+  { const { orgs } = await getOrgCollections(); if (!mayActAlone(await orgs.findOne({ _id: oid(orgId) }, { projection: { plan: 1, addOns: 1, freeAddOns: 1, features: 1 } }))) return fail(PLUS_ONLY, 403, "PLAN_UPGRADE_REQUIRED"); }
   const kind = kindOfWorkflow(wf); if (!kind) return fail("This action always needs a person's approval. It can't be delegated to a rule.", 400, "NOT_DELEGABLE");
   await ensureErxIndexes(); const o = oid(orgId); const sc = await scopeFor({ orgId, kind, wf, input }); if (sc.error) return sc; const { scope, unit, names } = sc;
   const num = (v) => (v === undefined || v === null || v === "" ? null : Number(v));
@@ -113,7 +113,7 @@ export const policyStamp = (p) => (p ? `${p.policyId}@${p.version}` : "none");
 export async function policyObjections({ orgId, policy, finding, now = new Date(), operationId = null }) {
   const kind = kindOf(finding.command?.type); if (!kind) return ["This action always needs a person's approval."]; if (!policy) return [KINDS[kind].needs];
   const out = []; const { n, unit } = measureOf(finding.command); const settings = await getErxSettings(orgId); const L = policy.limits; const { orgs } = await getOrgCollections();
-  if (!mayActAlone(await orgs.findOne({ _id: oid(orgId) }, { projection: { plan: 1, addOns: 1, features: 1 } }))) return [PLUS_ONLY]; // the package changed after the rule was made
+  if (!mayActAlone(await orgs.findOne({ _id: oid(orgId) }, { projection: { plan: 1, addOns: 1, freeAddOns: 1, features: 1 } }))) return [PLUS_ONLY]; // the package changed after the rule was made
   if (policy.expiresAt <= now.toISOString()) out.push(`Rule ${policy.policyId} ended on ${policy.expiresAt.slice(0, 10)}.`);
   if (unit !== policy.unit) out.push(`The rule counts in ${policy.unit}, this is now counted in ${unit}.`);
   if (!(n > 0)) out.push("There is no amount to check against the rule.");

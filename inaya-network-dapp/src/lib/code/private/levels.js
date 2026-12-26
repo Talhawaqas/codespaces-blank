@@ -11,13 +11,15 @@
 // so a space buys a "pack" for a period, through the same orders as its storage (plans.js). It lives in the space:
 //   code.pack = { id: "team" | "devops", devs, month, paidUntil, order, reminded? }     devs = extra developers above the first 10
 
-const has = (org, key) => org?.plan === "business" && org.addOns?.[key] === true; // sold for Business only, see lib/addOns.js
+import { freeNow } from "../../freeAddOns.js";
+
+const has = (org, key, now) => org?.plan === "business" && (org.addOns?.[key] === true || freeNow(org, key, now)); // sold for Business only, see lib/addOns.js
 export const DEVELOPERS = 10; // people with the company key that each add-on covers; more are bought one by one
 export const AI_PACK = { id: "ai", name: "Inaya Code AI", USD: 29 }; // per company or space, for everyone in it (founder decision 26 Dec 2026)
 /** Inaya Code AI is sold on its own, on every package that has Inaya Code: also on Enterprise, and on a free dApp space. */
 export function aiPaid(org, now = new Date()) {
   if (isSpace(org)) { const p = org.code?.aiPack; return !!p && +new Date(p.paidUntil) + GRACE_DAYS * 86400_000 > +now; }
-  return ["business", "enterprise"].includes(org?.plan) && org.addOns?.codeAi === true;
+  return ["business", "enterprise"].includes(org?.plan) && (org.addOns?.codeAi === true || freeNow(org, "codeAi", now));
 }
 export const PACKS = [{ id: "team", name: "Inaya Code Team", USD: 79, dev: 8 }, { id: "devops", name: "Inaya Code DevOps", USD: 199, dev: 20 }]; // the same dollars as lib/addOns.js (a test compares them)
 export const GRACE_DAYS = 7; export const MAX_EXTRA = 15;
@@ -25,11 +27,11 @@ export const isSpace = (org) => org?.kind === "codeSpace";
 export const packOf = (org, now = new Date()) => (isSpace(org) && org.code?.pack && +new Date(org.code.pack.paidUntil) + GRACE_DAYS * 86400_000 > +now ? org.code.pack : null);
 const RANK = { included: 0, team: 1, devops: 2 };
 const NAME = { team: "Inaya Code Team", devops: "Inaya Code DevOps" };
-export const codeLevel = (org, now) => (isSpace(org) ? packOf(org, now)?.id || "included" : org?.plan === "enterprise" || has(org, "codeDevops") ? "devops" : has(org, "codeTeam") ? "team" : "included");
+export const codeLevel = (org, now) => (isSpace(org) ? packOf(org, now)?.id || "included" : org?.plan === "enterprise" || has(org, "codeDevops", now) ? "devops" : has(org, "codeTeam", now) ? "team" : "included");
 /** How many people may have the company key, or null for "as many as the package has users". */
 export function developersOf(org, now) {
   if (isSpace(org)) { const p = packOf(org, now); return p ? DEVELOPERS + (p.devs || 0) : null; }
-  if (org?.plan === "enterprise") return null; const level = codeLevel(org); if (level === "included") return null;
+  if (org?.plan === "enterprise") return null; const level = codeLevel(org, now); if (level === "included") return null;
   return DEVELOPERS + (Number(org.addOns?.[level === "team" ? "codeTeamDevs" : "codeDevopsDevs"]) || 0);
 }
 export const reaches = (level, need) => RANK[level] >= RANK[need];

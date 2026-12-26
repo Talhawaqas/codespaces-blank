@@ -15,6 +15,7 @@
 //     note              { text }
 //     set_billing_country { country: "US" | "GB" | ... | null, reason? }   reporting only (Geo SOW G1); no price or access change
 //     set_addon         { addon: "FEATURE_COMMERCE", enabled, reason }   (paid add-ons; companies can't switch these themselves)
+//     free_addon        { addon: "codeAi", days: 7|14|30|60|90 | 0, reason }   free until that day, then it ends by itself; 0 ends it now
 //     set_order_blocks  { recurring: 0-3, reason }    extra 1,000-order blocks billed every month (owner-approved 24 Nov 2026)
 //     add_order_topup   { blocks, reason }            extra 1,000-order blocks for the current UTC month only
 import { NextResponse } from "next/server";
@@ -27,11 +28,13 @@ import { formatDeadline } from "../../../../../lib/licensing/dates.js";
 import { rowView } from "../../../../../lib/licensing/admin.js";
 import { COMMERCE_PRICING, orderBlockAllowance, checkOrderBlockChange, orderMonthKey } from "../../../../../lib/commercePricing.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { ADD_ONS, addOnForPlan, canBeFree, freeAddOnsOf } from "../../../../../lib/addOns.js";
+import { FREE_DAYS } from "../../../../../lib/freeAddOns.js";
 import { finishLater } from "../../../../../lib/finishLater.js";
 
 export const dynamic = "force-dynamic";
 const ADDONS = { FEATURE_COMMERCE: "Inaya Commerce (Point of Sale, orders, reports)", FEATURE_MANAGE_ORDERS: "Manage Orders (work and repair orders, technicians, cheques)", FEATURE_INAYA_CONNECT: "Inaya Connect (WhatsApp Business inbox, assistants, document intake)" };
-const HIGH_IMPACT = new Set(["set_addon", "set_order_blocks", "add_order_topup", "assign", "confirm_payment", "reverse_payment", "change", "extend_grace", "suspend", "reactivate", "cancel"]);
+const HIGH_IMPACT = new Set(["set_addon", "free_addon", "set_order_blocks", "add_order_topup", "assign", "confirm_payment", "reverse_payment", "change", "extend_grace", "suspend", "reactivate", "cancel"]);
 
 export async function GET(req, { params }) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
@@ -39,7 +42,7 @@ export async function GET(req, { params }) {
     const { orgId } = await params;
     let oid; try { oid = toObjectId(orgId); } catch { return NextResponse.json({ error: "Invalid company id." }, { status: 400 }); }
     const { orgs, orgMembers } = await getOrgCollections();
-    const org = await orgs.findOne({ _id: oid }, { projection: { name: 1, plan: 1, createdAt: 1, ownerEmail: 1, features: 1, commerceOrderBlocks: 1, commerceOrderTopups: 1 } });
+    const org = await orgs.findOne({ _id: oid }, { projection: { name: 1, plan: 1, createdAt: 1, ownerEmail: 1, features: 1, addOns: 1, freeAddOns: 1, commerceOrderBlocks: 1, commerceOrderTopups: 1 } });
     if (!org) return NextResponse.json({ error: "No company with that id." }, { status: 404 });
     const lic = await L.getLicense(orgId);
     const { ledger } = await L.licenseCollections();
@@ -51,7 +54,7 @@ export async function GET(req, { params }) {
     ]);
     const eff = lic ? effectiveState(lic) : null;
     return NextResponse.json({
-      company: { orgId, name: org.name, plan: org.plan || null, createdAt: org.createdAt || null, billingContacts: admins.map((a) => ({ email: a.email, role: a.role })), addons: Object.entries(ADDONS).map(([key, label]) => ({ key, label, enabled: org.features?.[key] === true })), orderBlocks: orderBlockAllowance(org) },
+      company: { orgId, name: org.name, plan: org.plan || null, createdAt: org.createdAt || null, billingContacts: admins.map((a) => ({ email: a.email, role: a.role })), addons: Object.entries(ADDONS).map(([key, label]) => ({ key, label, enabled: org.features?.[key] === true })), freeAddOns: freeAddOnsOf(org), orderBlocks: orderBlockAllowance(org) },
       license: lic ? { ...rowView({ ...lic, companyName: org.name, effective: eff }), notes: lic.notes || [], planSnapshot: lic.planSnapshot, anchorDay: lic.anchorDay, graceExtensionDays: lic.graceExtensionDays || 0, cancelEffectiveAt: lic.cancelEffectiveAt || null, deadlineText: eff?.deadline ? formatDeadline(eff.deadline) : null, stateLabel: STATE_LABELS[eff.state] } : null,
       renewalPreview: lic && !["cancelled", "expired"].includes(lic.licenseStatus) ? L.previewRenewal(lic) : null,
       history, notices, exports,
@@ -85,6 +88,17 @@ export async function POST(req, { params }) {
       case "cancel": result = await L.cancelLicense({ orgId, reason: b.reason, immediate: !!b.immediate }); break;
       case "note": result = await L.addNote({ orgId, text: b.text }); break;
       case "set_billing_country": result = await L.setBillingCountry({ orgId, country: b.country, reason: b.reason || null }); break;
+      case "free_addon": {
+        if (!canBeFree(b.addon)) return NextResponse.json({ error: "Unknown add-on." }, { status: 400 }); const days = b.days; if (days !== 0 && !FREE_DAYS.includes(days)) return NextResponse.json({ error: `Choose ${FREE_DAYS.join(", ")} days.` }, { status: 400 });
+        const reason = String(b.reason || "").trim().slice(0, 300); if (reason.length < 3) return NextResponse.json({ error: "Give a reason, for example: demo for Simon." }, { status: 400 });
+        const { orgs } = await getOrgCollections(); const _id = toObjectId(orgId); const org = await orgs.findOne({ _id }, { projection: { plan: 1 } }); if (!org) return NextResponse.json({ error: "No company with that id." }, { status: 404 });
+        if (days && !addOnForPlan(b.addon, org.plan)) return NextResponse.json({ error: `${ADD_ONS[b.addon].name.split(" (")[0]} isn't an add-on for this company's package.` }, { status: 400 });
+        const { adminActorName } = await import("../../../../../lib/licensing/config.js"); const by = `admin:${adminActorName()}`; const until = new Date(Date.now() + days * 86400_000).toISOString(); const at = `freeAddOns.${b.addon}`;
+        await orgs.updateOne({ _id }, days ? { $set: { [at]: { until, by, at: new Date().toISOString(), reason } } } : { $unset: { [at]: "" } });
+        const { logOrgActivity } = await import("../../../../../lib/org-activity-log.js");
+        await logOrgActivity({ orgId: _id, recordType: "ORG_FEATURE", recordId: _id, actorEmail: by, action: days ? "FREE_ADDON_GIVEN" : "FREE_ADDON_ENDED", previousState: null, newState: null, metadata: { addon: b.addon, reason, ...(days ? { until } : {}) } }).catch(() => {});
+        return NextResponse.json({ ok: true, until: days ? until : null });
+      }
       case "set_addon": {
         if (!ADDONS[b.addon]) return NextResponse.json({ error: "Unknown add-on." }, { status: 400 });
         const reason = String(b.reason || "").trim(); if (reason.length < 3) return NextResponse.json({ error: "Give a reason (e.g. the invoice or agreement)." }, { status: 400 });

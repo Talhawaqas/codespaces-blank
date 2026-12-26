@@ -16,7 +16,7 @@ import { badInput } from "../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
 const PAID_ADDONS = new Set(["FEATURE_COMMERCE", "FEATURE_MANAGE_ORDERS", "FEATURE_INAYA_CONNECT", "FEATURE_POWER_BI", "FEATURE_AI_GATEWAY", "FEATURE_PAYROLL_TAX_PROVIDERS", "FEATURE_QUALITY_ATP"]);
 const PILOTS = new Set(["FEATURE_ERX"]); // open beta for paying packages (src/lib/erx/levels.js); the company can always switch it off
-const mayStart = async (orgId) => { const { orgs } = await getOrgCollections(); return maySwitchOn(await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { plan: 1, addOns: 1 } })); };
+const mayStart = async (orgId) => { const { orgs } = await getOrgCollections(); return maySwitchOn(await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { plan: 1, addOns: 1, freeAddOns: 1 } })); };
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 
 export async function GET(req) {

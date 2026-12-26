@@ -9,6 +9,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getOrgCollections, canManageOrg } from "../orgs.js";
 import { envFlag } from "../featureFlags.js";
+import { hasAddOn } from "../addOns.js";
 import { ccol, oid, sid, clean, fail, nowIso, audit as baseAudit } from "../commerce/store.js";
 import { encryptIntegrationSecret, decryptIntegrationSecret, isIntegrationCryptoConfigured } from "../integrationCrypto.js";
 
@@ -38,13 +39,13 @@ export function entitledFromOrg(org, env = process.env) {
   if (e === "off" || !org) return false;
   if (org.features?.[FEATURE] === true) return true;
   if (org.features?.[FEATURE] === false) return false;
-  if (e === "on" && org.plan === "professional" && org.addOns?.connect === true) return true; // Professional add-on (src/lib/addOns.js)
+  if (e === "on" && org.plan === "professional" && hasAddOn(org, "connect")) return true; // Professional add-on (src/lib/addOns.js)
   return e === "on" && PLANS.includes(String(org.plan || "").toLowerCase());
 }
 export async function connectEntitled(orgId) {
   if (envFlag(FEATURE) === "off") return false;
   const { orgs } = await getOrgCollections();
-  return entitledFromOrg(await orgs.findOne({ _id: oid(orgId) }, { projection: { features: 1, plan: 1, addOns: 1 } }));
+  return entitledFromOrg(await orgs.findOne({ _id: oid(orgId) }, { projection: { features: 1, plan: 1, addOns: 1, freeAddOns: 1 } }));
 }
 /** need: "admin" (owner/admin: connect, settings, rules) | "agent" (inbox: owner/admin or supportRole) | "member" */
 export async function connectAccess({ orgId, membership, need = "member" }) {
