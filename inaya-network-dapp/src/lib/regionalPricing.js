@@ -50,7 +50,7 @@ export const INTL_PRICES = {
 
 // Elite (founder decision 26 Dec 2026): 50 users or more. The price is the package plus the normal extra-user price, so a customer can
 // work it out alone. Setup rises above 100 users. Above 250 users we test at that size first, so it is agreed with us, not self-serve.
-export const ELITE = { users: 50, maxUsers: 250, largeSetupFrom: 101, largeSetup: { USD: 4999, EUR: 4999, GBP: 4349 } };
+export const ELITE = { users: 50, maxUsers: 250, quoteMaxUsers: 1000, largeSetupFrom: 101, largeSetup: { USD: 4999, EUR: 4999, GBP: 4349 } };
 /** Pure: Elite's one-time setup fee for a number of users, given the package's normal setup fee. */
 export const eliteSetupFee = (currency, users, normal) => (users >= ELITE.largeSetupFrom ? ELITE.largeSetup[currency] ?? normal : normal);
 /** Pure: the examples shown on the Elite card: [{ users, monthly }]. */
