@@ -2556,12 +2556,10 @@ export default function Home() {
 
   // ========================================================
   // 📊 DAU/WAU ACTIVITY PING — fire-and-forget, never blocks the UI.
-  // Identity is the wallet address once connected, otherwise a stable
-  // anonymous id cached in localStorage — most visitors browse before
-  // ever connecting a wallet, and only counting wallet-connected
-  // sessions would badly understate real usage. Pings once on mount and
-  // again if a wallet connects afterward (covers both "arrived
-  // anonymous" and "wallet auto-restored on load").
+  // Identity is a stable anonymous id kept in this browser, also after a
+  // wallet connects, so one person counts once. Sent once per page load,
+  // at the first real touch, move or key, because programs that only
+  // load the page used to be counted as visitors.
   // ========================================================
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -2575,12 +2573,20 @@ export default function Home() {
     } catch {
       return; // localStorage unavailable — skip rather than throw
     }
-    fetch('/api/activity/ping', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ surface: 'dapp', identityId: walletAddress || visitorId }),
-    }).catch(() => {});
-  }, [walletAddress]);
+    const signs = ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown'];
+    const stop = () => signs.forEach((s) => window.removeEventListener(s, onPerson));
+    function onPerson(e) {
+      if (!e.isTrusted) return;
+      stop();
+      fetch('/api/activity/ping', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ surface: 'dapp', identityId: visitorId, person: true }),
+      }).catch(() => {});
+    }
+    signs.forEach((s) => window.addEventListener(s, onPerson, { passive: true }));
+    return stop;
+  }, []);
 
   // ========================================================
   // 3. CRYPTOGRAPHIC SIGNATURE & IDENTITY SIGNUP STATES
