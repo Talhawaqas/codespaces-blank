@@ -9,6 +9,7 @@ afterEach(() => jest.useRealTimers());
 test("where it may open", () => {
   expect(assistantMayOpen({ view: "home" })).toBe(true); expect(assistantMayOpen({ view: "home", erp: true })).toBe(false);
   expect(assistantMayOpen({ view: "actionInbox" })).toBe(false); expect(assistantMayOpen({ view: "inayaCode" })).toBe(false); expect(assistantMayOpen({ view: "home", demoPresenter: true })).toBe(false);
+  expect(assistantMayOpen({ view: "settings" })).toBe(false); window.matchMedia = () => ({ matches: true }); expect(assistantMayOpen({ view: "home" })).toBe(false); // on a phone it would fill the screen
 });
 test("it opens once on an ordinary screen, and moving to the Action Inbox in time stops it", async () => {
   const { rerender, unmount } = render(<AIWidget orgId="o1" currentView="home" autoOpen={assistantMayOpen({ view: "home" })} />);

@@ -38,6 +38,7 @@ export const PLAN_FEATURES = {
   deviceControl: { min: "business", label: "Device and session management" },
   clientPortal: { min: "business", label: "Secure client portals" },
   customDomain: { min: "business", label: "A custom domain" },
+  ownEmailAddress: { min: "business", label: "Sending emails from your own address", isNew: true },
   advancedAi: { min: "business", label: "The advanced AI assistant" },
   apiAccess: { min: "business", label: "API access" },
   sso: { min: "enterprise", label: "Single sign-on (SSO)", isNew: true }, // did not exist before the gates, so nothing to keep

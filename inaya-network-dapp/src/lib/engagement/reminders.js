@@ -46,7 +46,7 @@ export async function processDueReminders({ now = new Date(), limit = 100, sms =
       try {
         if (r.channel === "email") {
           const m = MSG.reminderEmail({ appt: a, businessName: settings.businessName, manageUrl });
-          const d = await sendEmail({ to: a.customer.email, ...m, replyTo: settings.replyToEmail || a.staffEmail });
+          const d = await sendEmail({ orgId: a.orgId, to: a.customer.email, ...m, replyTo: settings.replyToEmail || a.staffEmail });
           if (d?.sent === false) throw new Error(d.reason || "Email not sent.");
           stats.email++;
         } else if (r.channel === "sms") {

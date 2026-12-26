@@ -276,7 +276,7 @@ async function sendGuest(orgId, r, location, kind, { token = null, reason = null
   try {
     const business = location.senderName || (await businessName(orgId));
     const m = reservationEmail({ kind, r, location, business, token, reason });
-    await sendEmail({ to: r.guest.email, ...m, ...(location.email ? { replyTo: location.email } : {}) });
+    await sendEmail({ orgId, to: r.guest.email, ...m, ...(location.email ? { replyTo: location.email } : {}) });
     await c.updateOne({ _id: r._id }, { $set: { [`confirmation.${kind}`]: { status: "accepted_by_provider", at: nowIso() } } });
     return { accepted: true };
   } catch (e) {
@@ -810,7 +810,7 @@ export async function updateWaitlist({ orgId, membership, actorEmail, id, action
   if (!["WAITING", "INVITED"].includes(w.status)) return fail("This entry is already closed.", 409);
   if (action === "invite") {
     let emailed = false;
-    if (isEmail(w.guest.email)) { try { await sendEmail({ to: w.guest.email, ...waitlistInviteEmail({ entry: w, location: got.location, business: got.location.senderName || (await businessName(orgId)), holdMinutes: intIn(holdMinutes, 1, 120) }) }); emailed = true; } catch { emailed = false; } }
+    if (isEmail(w.guest.email)) { try { await sendEmail({ orgId, to: w.guest.email, ...waitlistInviteEmail({ entry: w, location: got.location, business: got.location.senderName || (await businessName(orgId)), holdMinutes: intIn(holdMinutes, 1, 120) }) }); emailed = true; } catch { emailed = false; } }
     await c.updateOne({ _id: w._id }, { $set: { status: "INVITED", invitedAt: nowIso(), invitedByEmail: actorEmail, updatedAt: nowIso() } });
     await logH({ orgId, recordType: "WAITLIST", recordId: w._id, actorEmail, action: "WAITLIST_INVITED", metadata: { emailed } });
     return { entry: waitView({ ...w, status: "INVITED", invitedAt: nowIso() }, membership), emailed };

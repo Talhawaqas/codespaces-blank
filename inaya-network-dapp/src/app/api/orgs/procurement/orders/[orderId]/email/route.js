@@ -51,7 +51,7 @@ export async function POST(req, { params }) {
       <table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>Description</th><th>Qty</th><th>Unit Price</th></tr>${rows}</table>
       ${extraLines}<p><strong>Total: ${currency} ${total.toFixed(2)}</strong></p>`;
 
-    const result = await sendEmail({ to: recipient, subject: `Purchase Order from ${org?.name || "Inaya"}`, html, text: `Purchase order, total ${currency} ${total.toFixed(2)}, status ${po.status}.` });
+    const result = await sendEmail({ orgId, to: recipient, subject: `Purchase Order from ${org?.name || "Inaya"}`, html, text: `Purchase order, total ${currency} ${total.toFixed(2)}, status ${po.status}.` });
     return NextResponse.json({ sent: result.sent, to: recipient, reason: result.reason || null });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;

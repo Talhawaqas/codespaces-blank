@@ -1,9 +1,11 @@
 // app/api/orgs/branding/route.js -- organization branding (Competitive Expansion SOW R). Owner/admin only.
 //   GET ?orgId    PUT { orgId, portalTitle, accent, supportUrl, logo, favicon, loginBackground, legal:{terms,privacy}, email:{headerColor,footerText} }
+//   POST { orgId, action: "ownEmail" | "ownEmailSet" | "ownEmailConfirm" | "ownEmailOff" }: sending from the company's own address (ownEmail.js)
 //   POST { orgId, action: "domain", domain } | { orgId, action: "verifyDomain" }
 // Images are verified PNG/JPEG/WebP data URLs; nothing is rendered as HTML.
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../lib/orgs.js";
+import * as O from "../../../../lib/ownEmail.js";
 import * as B from "../../../../lib/branding/branding.js";
 import { badInput } from "../../../../lib/badInput.js";
 export const dynamic = "force-dynamic";
@@ -18,4 +20,5 @@ async function run(req, fn) {
 }
 export const GET = (req) => run(req, ({ orgId, membership }) => B.getBranding({ orgId, membership }));
 export const PUT = (req) => run(req, ({ orgId, membership, actorEmail, body }) => { const { orgId: _o, ...input } = body; return B.setBranding({ orgId, membership, actorEmail, input }); });
-export const POST = (req) => run(req, ({ orgId, membership, actorEmail, body }) => (body.action === "verifyDomain" ? B.verifyCustomDomain({ orgId, membership, actorEmail }) : B.setCustomDomain({ orgId, membership, actorEmail, domain: body.domain })));
+const OWN = { ownEmail: O.getOwnEmail, ownEmailSet: O.setOwnEmail, ownEmailConfirm: O.confirmOwnEmail, ownEmailOff: O.removeOwnEmail };
+export const POST = (req) => run(req, async ({ orgId, membership, actorEmail, body }) => { if (Object.hasOwn(OWN, body.action)) { const r = await OWN[body.action]({ orgId, membership, actorEmail, input: body.input, code: body.code }); if (r.error) throw new B.BrandingError(r.status, r.error); return r; } return (body.action === "verifyDomain" ? B.verifyCustomDomain({ orgId, membership, actorEmail }) : B.setCustomDomain({ orgId, membership, actorEmail, domain: body.domain })); });

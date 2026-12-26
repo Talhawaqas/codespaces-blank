@@ -143,7 +143,7 @@ export async function notifyCustomer({ orgId, orderId, event }) {
   const html = `<p>Hello,</p><p>${esc(SUBJECTS[event])} — order <b>${esc(o.orderNumber)}</b> from ${esc(shop)}.</p>${extra}<p>Total: ${esc(o.currency)} ${Number(o.total).toFixed(2)}</p><p>Thank you for shopping with ${esc(shop)}.</p>`;
   if (isTestEnv()) return { sent: false, reason: "test_environment", subject: SUBJECTS[event] };
   const { sendEmail } = await import("../email.js");
-  return sendEmail({ to: o.customerEmail, subject: `${SUBJECTS[event]} (${o.orderNumber})`, html, text: html.replace(/<[^>]+>/g, " ") });
+  return sendEmail({ orgId, to: o.customerEmail, subject: `${SUBJECTS[event]} (${o.orderNumber})`, html, text: html.replace(/<[^>]+>/g, " ") });
 }
 
 /** Called by the order engine after a staff transition on a channel order: notifies the customer and syncs the status back

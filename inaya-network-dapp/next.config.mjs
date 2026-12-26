@@ -70,7 +70,7 @@ const nextConfig = {
   // routes -- the whole module graph fails to build). Found live: the
   // ODBC driver's Driver-Manager-mediated health check returned a 500
   // with an empty body the moment this connector was registered.
-  serverExternalPackages: ["pdfkit", "ssh2"],
+  serverExternalPackages: ["pdfkit", "ssh2", "nodemailer"],
   // Next.js 15 upgrade: this repo sits inside a monorepo with sibling packages that carry their own
   // lockfiles (inaya-migration-agent, custody-sdk, etc.) -- Next's own root-inference picked the OUTER
   // monorepo folder as the workspace root, which risks every relative path below (and the whole point of
