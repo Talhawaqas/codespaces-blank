@@ -17,6 +17,7 @@ import { planSwitch, runSwitch } from "./switchover.js";
 import { deletableCompany } from "./adminCleanup.js";
 import { updateSettings as updateCommerceSettings } from "./commerce/store.js";
 import { seedStory } from "./erx/demo.js";
+import { seedPractice } from "./demoPractice.js";
 
 export const DEMO_OWNER = "demo-owner@inaya-demo.test";
 export const DEMO_NAME = "Crescent Home & Grocery (demo)";
@@ -69,7 +70,7 @@ export function demoRecords() {
   ];
 }
 
-export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length + 3 /* milk, coffee and eggs of the ERX examples, erx/demo.js and erx/demo-packs.js */, employees: EMPLOYEES.length };
+export const DEMO_COUNTS = { suppliers: SUPPLIERS.length, customers: CUSTOMERS.length, products: PRODUCTS.length + 4 /* milk, coffee and eggs of the ERX examples (erx/demo.js, erx/demo-packs.js) and the breakfast box (demoPractice.js) */, employees: EMPLOYEES.length };
 
 const DEMO_FILTER = { isDemo: true, ownerEmail: { $regex: "@inaya-demo\\.test$" } };
 const oidOf = (id) => (/^[a-f0-9]{24}$/i.test(String(id || "")) ? toObjectId(String(id)) : null);
@@ -126,7 +127,9 @@ async function seed(orgId, ownerEmail, presenter = null) {
   // The ERX story: a second branch about to run out of milk, and what the main warehouse can spare.
   const story = await seedStory({ orgId: String(orgId), ownerEmail, presenter });
   // the shop itself is complete without the story, so a problem there never costs a presenter their demo company
-  const missing = story.error ? ["the ERX examples"] : story.missing || [];
+  const missing = story.error ? ["the ERX examples"] : [...(story.missing || [])];
+  // Sales history, invoices, a delivery, a recipe, a project, a van, pay and a budget: enough to try the whole ERP.
+  missing.push(...(await seedPractice({ orgId: String(orgId), ownerEmail, presenter })).missing);
   return { status: run.plan?.status || null, missing, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
 }
 

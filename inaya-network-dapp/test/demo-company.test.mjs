@@ -85,3 +85,20 @@ test("production never mails reserved demo/test addresses; real addresses are un
     await E.sendEmail({ to: ["amira.haddad@customer.test", "owner@realco.com"], subject: "Invoice", text: "x" }); assert.equal(calls, 1, "a real recipient still gets it");
   } finally { process.env.VERCEL_ENV = keep.env ?? ""; if (keep.env === undefined) delete process.env.VERCEL_ENV; if (keep.key === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = keep.key; globalThis.fetch = keep.fetch; }
 });
+
+test("the practice records: every group loads, stock and books agree, and a reset gives the same numbers again", async () => {
+  const { getOrgCollections, toObjectId } = await import("../src/lib/orgs.js"); const { PRACTICE, seedPractice } = await import("../src/lib/demoPractice.js"); const L = await import("../src/lib/ledger.js");
+  await D.buildDemo({ presenters: "presenter-c@example.test", actor: "test" }); const copy = (await D.listDemos()).find((x) => x.presenter === "presenter-c@example.test"); const o = toObjectId(copy.orgId); const c = await getOrgCollections(); const d = await db();
+  const look = async () => {
+    const levels = await c.stockLevels.find({ orgId: o }).toArray(); for (const l of levels) { const moved = (await c.stockMovements.find({ orgId: o, productId: l.productId, warehouseId: l.warehouseId }).toArray()).reduce((n, m) => n + m.delta, 0); assert.equal(moved, l.quantity, "stock on the shelf = everything that moved"); assert.ok(l.quantity >= 0); }
+    const tb = await L.trialBalance(copy.orgId, {}); const sum = (k) => Math.round(tb.rows.reduce((n, r) => n + r[k], 0) * 100); assert.equal(sum("debit"), sum("credit"), "the books balance"); assert.ok(sum("debit") > 0);
+    const kinds = Object.fromEntries((await d.collection("calendar_records").aggregate([{ $match: { orgId: o } }, { $group: { _id: "$kind", n: { $sum: 1 } } }]).toArray()).map((k) => [k._id, k.n]));
+    for (const [k, n] of Object.entries({ x_budget: 2, x_vehicle: 1, x_equipment: 1, x_asset: 1, x_workcentre: 1, x_routing: 1, x_plan: 1, x_job: 1, x_candidate: 2, x_svc: 1, x_contract: 1, p_profile: 4, c_register: 1 })) assert.equal(kinds[k], n, k);
+    const sales = await c.salesOrders.find({ orgId: o, channel: "POS" }).toArray(); assert.ok(sales.length >= 90); assert.ok(await c.products.findOne({ orgId: o, sku: PRACTICE.box.sku })); assert.equal(await c.purchaseOrders.countDocuments({ orgId: o, status: "ORDERED", "items.sku": "WTR-6P" }), 1);
+    for (const e of JSON.stringify([await c.crmContacts.find({ orgId: o }).toArray(), await d.collection("calendar_records").find({ orgId: o, kind: "x_candidate" }).toArray()]).match(/[\w.+-]+@[\w.-]+/g) || []) assert.match(e, /\.test$/, e);
+    return { sales: sales.reduce((n, s) => n + s.totals.totalMinor, 0), books: sum("debit") };
+  };
+  const first = await look(); const r = await D.presenterReset({ orgId: copy.orgId, email: "presenter-c@example.test" }); assert.equal(r.ok, true, r.error); assert.ok(!r.missing?.length, JSON.stringify(r.missing)); assert.deepEqual(await look(), first);
+  // a company that isn't a demo never gets practice records
+  const real = { _id: toObjectId("6a0000000000000000000abc"), name: "Not a demo", ownerEmail: "real@example.test" }; await c.orgs.insertOne(real); assert.deepEqual(await seedPractice({ orgId: String(real._id), ownerEmail: real.ownerEmail }), { missing: ["the practice records"] }); assert.equal(await c.salesOrders.countDocuments({ orgId: real._id }), 0); await c.orgs.deleteOne({ _id: real._id });
+});
