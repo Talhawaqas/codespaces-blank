@@ -990,11 +990,13 @@ function LedgerTab({ orgId }) {
 
 function LedgerStatements({ orgId }) {
   const [type, setType] = useState("trial-balance");
-  const [report, setReport] = useState(null);
+  const [loaded, setLoaded] = useState(null); // { type, data }: each statement has its own shape, so one is never drawn with another's numbers
+  const report = loaded?.type === type ? loaded.data : null;
   const [error, setError] = useState("");
   useEffect(() => {
-    setReport(null);
-    api(`/api/orgs/finance/ledger/reports?orgId=${orgId}&type=${type}`).then((r) => { setReport(r); setError(""); }).catch((err) => setError(err.message));
+    let current = true;
+    api(`/api/orgs/finance/ledger/reports?orgId=${orgId}&type=${type}`).then((data) => { if (current) { setLoaded({ type, data }); setError(""); } }).catch((err) => { if (current) setError(err.message); });
+    return () => { current = false; };
   }, [orgId, type]);
 
   const Rows = ({ title, rows, total }) => (
