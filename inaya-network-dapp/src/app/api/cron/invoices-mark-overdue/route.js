@@ -11,6 +11,8 @@ import { NextResponse } from "next/server";
 import { markOverdueInvoices } from "../../../../lib/invoice-workflow.js";
 
 import { isAuthorizedCron } from "@/lib/cronAuth";
+export const maxDuration = 300; // goes through every company
+
 export async function GET(request) {
   const authHeader = request.headers.get("authorization");
   if (!isAuthorizedCron(authHeader)) {
