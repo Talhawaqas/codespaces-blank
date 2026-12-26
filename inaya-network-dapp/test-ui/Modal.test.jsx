@@ -56,3 +56,15 @@ test("wide prop widens the panel", () => {
   expect(narrow.querySelector(".max-w-md")).toBeTruthy();
   expect(wide.querySelector(".max-w-lg")).toBeTruthy();
 });
+
+test("is announced as a dialog, closes with Escape and gives the focus back", () => {
+  const onClose = jest.fn(); const b = document.createElement("button"); document.body.appendChild(b); b.focus();
+  const { unmount } = render(<Modal title="Edit order" onClose={onClose}><input aria-label="Name" /></Modal>);
+  const d = screen.getByRole("dialog", { name: "Edit order" }); expect(d).toHaveAttribute("aria-modal", "true"); expect(d.contains(document.activeElement)).toBe(true);
+  fireEvent.keyDown(document, { key: "Escape" }); expect(onClose).toHaveBeenCalledTimes(1); unmount(); expect(document.activeElement).toBe(b); b.remove();
+});
+
+test("only the window on top answers Escape", () => {
+  const under = jest.fn(), top = jest.fn(); render(<><Modal title="Under" onClose={under}>a</Modal><Modal title="Top" onClose={top}>b</Modal></>);
+  fireEvent.keyDown(document, { key: "Escape" }); expect(top).toHaveBeenCalledTimes(1); expect(under).not.toHaveBeenCalled();
+});

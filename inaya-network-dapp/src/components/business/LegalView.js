@@ -11,6 +11,7 @@
 import { useState, useEffect, useCallback } from "react";
 import EmptyState from "../EmptyState";
 import { useErpSection } from "./erp/ErpNavContext";
+import BaseModal from "./ui/Modal.js";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -826,16 +827,4 @@ function Empty() {
   return <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono">None.</p>;
 }
 
-function Modal({ title, onClose, children, wide }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className={`bg-[var(--inaya-surface)] border border-white/10 rounded-2xl p-5 w-full ${wide ? "max-w-2xl" : "max-w-md"} max-h-[85vh] overflow-y-auto`}>
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <h3 className="text-[var(--inaya-text-primary)] font-bold text-sm truncate">{title}</h3>
-          <button onClick={onClose} className="text-[var(--inaya-text-muted)] hover:text-[var(--inaya-text-primary)] text-lg leading-none shrink-0">×</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
+function Modal({ wide, ...rest }) { return <BaseModal {...rest} wide={wide ? "max-w-2xl" : "max-w-md"} />; }

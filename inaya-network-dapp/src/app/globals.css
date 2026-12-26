@@ -208,6 +208,9 @@ select:focus {
    whole class token, so hover:/focus: variants only apply on hover/focus.
    New code should use the --inaya-* tokens directly instead.
    ========================================================================== */
+/* the browser's own parts of a field (calendar and clock icon, list arrows) follow the theme */
+html:has(.bw) :is(input,select,textarea) { color-scheme: dark; }
+html[data-theme="white"]:has(.bw) :is(input,select,textarea) { color-scheme: light; }
 html[data-theme="white"]:has(.bw) body { background: var(--inaya-bg); }
 .bw { font-family: var(--font-workspace), system-ui, -apple-system, "Segoe UI", sans-serif; }
 html[data-theme="white"]:has(.bw) [data-globe-bg] { display: none; }

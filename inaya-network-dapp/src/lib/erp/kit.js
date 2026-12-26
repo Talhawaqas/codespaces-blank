@@ -280,6 +280,16 @@ export const everyone = (ctx) => ({ ...ctx, system: true });
 let ready = null;
 export async function ensureErpIndexes() { ready ||= (async () => { const c = await ccol(); await Promise.all([c.createIndex({ orgId: 1, kind: 1, status: 1 }, { name: "x_status", partialFilterExpression: { x: true } }), c.createIndex({ "s.tokenHash": 1 }, { name: "x_token", partialFilterExpression: { "s.tokenHash": { $type: "string" } } })]); })().catch((e) => { ready = null; throw e; }); return ready; }
 
+/** One at a time for `key` (one machine, one number plate): waits its turn, gives back a function that ends the turn. A turn that is never
+ *  ended (the server stopped) is over after `ms`. */
+export async function turn(ctx, key, ms = 8000) {
+  const c = await ccol(); const _id = fixedId(ctx.orgId, "turn", key); const mine = randomBytes(8).toString("hex"); const t0 = Date.now();
+  while (Date.now() - t0 < 12000) {
+    const now = Date.now(); try { const r = await c.updateOne({ _id, until: { $lt: now } }, { $set: { orgId: oid(ctx.orgId), kind: "x_turn", mine, until: now + ms } }, { upsert: true }); if (r.modifiedCount || r.upsertedCount) return () => c.updateOne({ _id, mine }, { $set: { until: 0 } }); } catch (e) { if (e?.code !== 11000) throw e; }
+    await new Promise((r) => setTimeout(r, 40 + Math.random() * 60));
+  }
+  return null;
+}
 /** Takes `n` of a shared limit (an agreed amount, open places) for `key`, on the record that owns it. Safe when two people press
  *  at the same second, and doing it twice for the same key counts once. Gives { ok, used }: what the others already took. */
 export async function claim(ctx, type, id, key, n, limit) {
