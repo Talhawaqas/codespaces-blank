@@ -21,6 +21,7 @@
 // cycle, now that Inventory (Phase 4) ships in the same pass as this.
 
 import { getOrgCollections, canAccessDepartment, canManageOrg, toObjectId } from "./orgs.js";
+import { checkOwnSpending } from "./segregation-of-duties.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { recordStockMovement } from "./inventory.js";
 import { normalizeExpiryDate } from "./inventory-lots.js";
@@ -149,6 +150,8 @@ export async function approvePurchaseOrder({ orgId, poId, membership, actorEmail
   if (!canAccessDepartment(membership, po.departmentId)) return { error: "You don't have permission to do that.", status: 403 };
   if (po.status !== "PENDING_APPROVAL") return { error: `This purchase order isn't in PENDING_APPROVAL state (it's currently ${po.status}), so "approve" can't be applied.`, status: 409 };
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can do that.", status: 403 };
+  const own = await checkOwnSpending({ orgId, actorEmail, createdByEmail: po.createdByEmail, what: "purchase order" });
+  if (own.error) return own;
   const { requiredPoApprovals } = await import("./stock-control/purchasing.js");
   const need = await requiredPoApprovals(orgId, po);
   const done = po.approvals || []; const level = need.levels[done.length];
@@ -157,9 +160,9 @@ export async function approvePurchaseOrder({ orgId, poId, membership, actorEmail
   if (level.role === "owner" && membership?.role !== "owner") return { error: `Orders above ${need.currency} ${level.above} need the owner's approval.`, status: 403, code: "OWNER_APPROVAL" };
   const now = new Date().toISOString(); const last = done.length + 1 === need.levels.length;
   const updated = await purchaseOrders.findOneAndUpdate({ _id: po._id, status: "PENDING_APPROVAL", [`approvals.${done.length}`]: { $exists: false } },
-    { $push: { approvals: { level: done.length + 1, role: level.role, by: actorEmail, at: now, value: need.value, currency: need.currency } }, $set: { ...(last ? { status: "APPROVED" } : {}), updatedAt: now } }, { returnDocument: "after" });
+    { $push: { approvals: { level: done.length + 1, role: level.role, by: actorEmail, at: now, value: need.value, currency: need.currency, ...(own.own ? { own: true } : {}) } }, $set: { ...(last ? { status: "APPROVED" } : {}), ...(own.own ? { selfApproved: true } : {}), updatedAt: now } }, { returnDocument: "after" });
   if (!updated) return { error: "This purchase order changed since it was loaded — reload and try again.", status: 409 };
-  await logOrgActivity({ orgId: toObjectId(orgId), recordType: "PURCHASE_ORDER", recordId: po._id, actorEmail, action: last ? "PO_APPROVED" : "PO_APPROVAL_LEVEL", previousState: "PENDING_APPROVAL", newState: updated.status, metadata: { level: done.length + 1, of: need.levels.length, value: need.value, currency: need.currency, ...(note ? { note } : {}) } });
+  await logOrgActivity({ orgId: toObjectId(orgId), recordType: "PURCHASE_ORDER", recordId: po._id, actorEmail, action: last ? "PO_APPROVED" : "PO_APPROVAL_LEVEL", previousState: "PENDING_APPROVAL", newState: updated.status, metadata: { level: done.length + 1, of: need.levels.length, value: need.value, currency: need.currency, ...(note ? { note } : {}), ...(own.own ? { selfApproved: true } : {}) } });
   return { po: updated, approvalsNeeded: need.levels.length, approvalsDone: done.length + 1 };
 }
 

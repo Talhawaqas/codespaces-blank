@@ -9,6 +9,7 @@
 
 import { getOrgCollections, canAccessDepartment, canAccessFinance, canManageFinance, toObjectId } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
+import { checkOwnSpending } from "./segregation-of-duties.js";
 
 export const EXPENSE_STATES = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "CANCELLED"];
 
@@ -36,12 +37,15 @@ export async function transitionExpense({ orgId, expenseId, action, membership, 
     return { error: "Only a Finance Manager or an owner/admin can do that.", status: 403 };
   }
 
+  const own = action === "approve" ? await checkOwnSpending({ orgId, actorEmail, createdByEmail: expense.createdByEmail, what: "expense" }) : {};
+  if (own.error) return own;
+
   const fromFilter = Array.isArray(definition.from) ? { $in: definition.from } : definition.from;
   const now = new Date().toISOString();
 
   const updated = await expenses.findOneAndUpdate(
     { _id: expenseObjectId, orgId: orgObjectId, status: fromFilter },
-    { $set: { status: definition.to, updatedAt: now, ...(definition.requiresManage ? { decidedBy: actorEmail, decidedAt: now, decisionNote: note ? String(note).slice(0, 500) : null } : {}) } },
+    { $set: { status: definition.to, updatedAt: now, ...(definition.requiresManage ? { decidedBy: actorEmail, decidedAt: now, decisionNote: note ? String(note).slice(0, 500) : null } : {}), ...(own.own ? { selfApproved: true } : {}) } },
     { returnDocument: "after" }
   );
   if (!updated) {
@@ -53,7 +57,7 @@ export async function transitionExpense({ orgId, expenseId, action, membership, 
     orgId: orgObjectId, recordType: "EXPENSE", recordId: expenseObjectId, actorEmail,
     action: definition.activityAction,
     previousState: Array.isArray(definition.from) ? expense.status : definition.from,
-    newState: definition.to, metadata: note ? { note } : {},
+    newState: definition.to, metadata: { ...(note ? { note } : {}), ...(own.own ? { selfApproved: true } : {}) },
   });
 
   return { expense: updated };

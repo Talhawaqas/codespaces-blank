@@ -444,7 +444,7 @@ export function PoControls({ orgId, po, onChanged }) {
   const locked = (po.items || []).some((i) => (i.receivedQuantity || 0) > 0) || ["CANCELLED", "REJECTED", "RECEIVED"].includes(po.status);
   const call = async (path, body, msg) => { setErr(""); setOk(""); try { await api(`purchase-orders/${po.id}/${path}`, { orgId, method: "POST", body }); setOk(msg); onChanged?.(); } catch (e) { setErr(e.message); } };
   return <div className="space-y-2 border-t border-white/5 pt-3 text-xs">
-    {po.approvals?.length > 0 && <p className={muted}>Approvals: {po.approvals.map((a) => `level ${a.level} by ${a.by}`).join(" · ")}</p>}
+    {po.approvals?.length > 0 && <p className={muted}>Approvals: {po.approvals.map((a) => `level ${a.level} by ${a.by}${a.own ? " (the owner's own order)" : ""}`).join(" · ")}</p>}
     <p className="font-bold uppercase text-[11px] text-[var(--inaya-text-muted)]">Landed costs (freight, insurance, duty, handling)</p>
     {charges.map((c, i) => <div key={i} className="grid grid-cols-[110px_90px_110px_1fr_auto] gap-1.5"><select aria-label="Charge type" disabled={locked} className={f} value={c.type} onChange={(e) => setCharges(charges.map((y, k) => (k === i ? { ...y, type: e.target.value } : y)))}>{["FREIGHT", "INSURANCE", "DUTY", "HANDLING", "OTHER"].map((t) => <option key={t}>{t}</option>)}</select>
       <input aria-label="Charge amount" disabled={locked} className={f} type="number" min="0" value={c.amount} onChange={(e) => setCharges(charges.map((y, k) => (k === i ? { ...y, amount: e.target.value } : y)))} />

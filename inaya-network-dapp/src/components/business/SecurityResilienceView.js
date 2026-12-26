@@ -646,6 +646,16 @@ function DataResidencyTab({ orgId }) {
 // ============================================================
 // SEGREGATION OF DUTIES (§61)
 // ============================================================
+const SOD_WORDS = {
+  requester_approves_own_request: ["Nobody approves their own document request", "For official documents. Purchase requests and orders always need another person."],
+  creator_approves_own_payment: ["Nobody approves their own payment document", ""],
+  analyst_approves_own_exception: ["Nobody accepts their own compliance exception", ""],
+  administrator_approves_own_access: ["Nobody approves their own extra access", ""],
+  portfolio_manager_approves_own_valuation: ["Nobody approves their own valuation", ""],
+  compliance_user_changes_evidence_without_review: ["Changed compliance evidence needs a review", ""],
+  ai_proposal_self_approves: ["The AI never approves its own proposal", ""],
+  owner_needs_second_person: ["The owner needs a second person too", "Off: the owner may approve their own purchase or expense, and the record says so. On: another manager must do it. Everyone else always needs another person."],
+};
 function SodRulesTab({ orgId }) {
   const [rules, setRules] = useState(null);
   const [error, setError] = useState("");
@@ -679,10 +689,11 @@ function SodRulesTab({ orgId }) {
           <div className="space-y-2">
             {rules.map((r) => (
               <div key={r.ruleType} className="flex items-center justify-between gap-3 bg-black/20 border border-white/5 rounded-lg p-3">
-                <span className="text-[var(--inaya-text-primary)] text-sm">{r.ruleType.replace(/_/g, " ")}</span>
-                <button onClick={() => toggle(r.ruleType, r.enabled)} className={`text-[11px] font-bold uppercase px-2.5 py-1 rounded-full border ${r.enabled ? "border-emerald-400/30 text-emerald-400" : "border-white/10 text-[var(--inaya-text-muted)]"}`}>{r.enabled ? "enabled" : "disabled"}</button>
+                <span className="text-[var(--inaya-text-primary)] text-sm">{(SOD_WORDS[r.ruleType] || [r.ruleType.replace(/_/g, " ")])[0]}{SOD_WORDS[r.ruleType]?.[1] && <span className="block text-xs text-[var(--inaya-text-muted)]">{SOD_WORDS[r.ruleType][1]}</span>}</span>
+                <button onClick={() => toggle(r.ruleType, r.enabled)} className={`text-[11px] font-bold uppercase px-2.5 py-1 rounded-full border ${r.enabled ? "border-emerald-400/30 text-emerald-400" : "border-white/10 text-[var(--inaya-text-muted)]"}`}>{r.enabled ? "On" : "Off"}</button>
               </div>
             ))}
+            <p className="text-xs text-[var(--inaya-text-muted)]">Only the owner can change these rules.</p>
           </div>
         )}
       </div>

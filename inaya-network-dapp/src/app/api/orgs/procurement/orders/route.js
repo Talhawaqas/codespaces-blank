@@ -30,7 +30,7 @@ function serializeOrder(po) {
       unit: item.unit || null, unitsPerPurchaseUnit: item.unitsPerPurchaseUnit ?? null, stockUnit: item.stockUnit || null,
     })),
     currency: po.currency || "USD",
-    status: po.status, createdByEmail: po.createdByEmail, createdAt: po.createdAt, updatedAt: po.updatedAt,
+    status: po.status, createdByEmail: po.createdByEmail, selfApproved: !!po.selfApproved, createdAt: po.createdAt, updatedAt: po.updatedAt,
     expectedDeliveryDate: po.expectedDeliveryDate || null, orderedAt: po.orderedAt || null,
     landedCharges: po.landedCharges || [], landedTotal: Math.round((po.landedCharges || []).reduce((n, c) => n + c.amount, 0) * 100) / 100,
     approvals: po.approvals || [], amendments: po.amendments || [], receipts: (po.receipts || []).slice(-20),

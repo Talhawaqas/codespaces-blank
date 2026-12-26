@@ -10,6 +10,7 @@
 
 import { getOrgCollections, canAccessDepartment, canManageOrg, toObjectId } from "./orgs.js";
 import { logOrgActivity } from "./org-activity-log.js";
+import { checkOwnSpending } from "./segregation-of-duties.js";
 
 export const PURCHASE_REQUEST_STATES = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "CANCELLED"];
 
@@ -37,12 +38,15 @@ export async function transitionPurchaseRequest({ orgId, requestId, action, memb
     return { error: "Only the owner or an admin can do that.", status: 403 };
   }
 
+  const own = action === "approve" ? await checkOwnSpending({ orgId, actorEmail, createdByEmail: request.createdByEmail, what: "purchase request" }) : {};
+  if (own.error) return own;
+
   const fromFilter = Array.isArray(definition.from) ? { $in: definition.from } : definition.from;
   const now = new Date().toISOString();
 
   const updated = await purchaseRequests.findOneAndUpdate(
     { _id: requestObjectId, orgId: orgObjectId, status: fromFilter },
-    { $set: { status: definition.to, updatedAt: now } },
+    { $set: { status: definition.to, updatedAt: now, ...(definition.requiresManage ? { decidedBy: actorEmail, decidedAt: now } : {}), ...(own.own ? { selfApproved: true } : {}) } },
     { returnDocument: "after" }
   );
   if (!updated) {
@@ -58,7 +62,7 @@ export async function transitionPurchaseRequest({ orgId, requestId, action, memb
     action: definition.activityAction,
     previousState: Array.isArray(definition.from) ? request.status : definition.from,
     newState: definition.to,
-    metadata: note ? { note } : {},
+    metadata: { ...(note ? { note } : {}), ...(own.own ? { selfApproved: true } : {}) },
   });
 
   return { request: updated };
