@@ -9,6 +9,7 @@
 //   POST runs/{id}/{submit|approve|reopen|cancel|pay} { reason }      GET runs/{id}/bank-file?format=csv|wps
 //   POST runs/{id}/deliver { channels: ["email","whatsapp"] }
 //   GET my/payslips     PUT my/options { payslipPassword, whatsapp }   GET payslips/{id}   GET payslips/{id}/pdf
+import { csvRows, noteExport } from "../../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import * as P from "../../../../../lib/payroll/store.js";
@@ -53,6 +54,7 @@ async function handle(req, ctx) {
       if (c === "deliver" && method === "POST") return out(await P.deliverRun({ ...base, runId: b, channels: Array.isArray(body.channels) ? body.channels.filter((x) => ["email", "whatsapp"].includes(x)) : ["email"] }));
       if (c === "bank-file" && method === "GET") {
         const r = await P.bankFile({ ...base, runId: b, format: q.format === "wps" ? "wps" : "csv", part: q.part === "left-out" ? "left-out" : "all" }); if (r.error) return out(r);
+        noteExport({ orgId: base.orgId, actorEmail: base.actorEmail, what: r.filename, rows: csvRows(r.content) });
         return new NextResponse(r.content, { status: 200, headers: { "Content-Type": r.contentType, "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } });
       }
     }

@@ -95,8 +95,8 @@ export async function updatePurchaseOrderItems({ orgId, poId, items, membership,
   return { po: updated };
 }
 
-export async function transitionPurchaseOrder({ orgId, poId, action, membership, actorEmail, note }) {
-  if (action === "approve") return approvePurchaseOrder({ orgId, poId, membership, actorEmail, note });
+export async function transitionPurchaseOrder({ orgId, poId, action, membership, actorEmail, note, proposed = false }) {
+  if (action === "approve") return approvePurchaseOrder({ orgId, poId, membership, actorEmail, note, proposed });
   const definition = PO_TRANSITIONS[action];
   if (!definition) return { error: `Unknown action "${action}".`, status: 400 };
 
@@ -143,14 +143,14 @@ export async function transitionPurchaseOrder({ orgId, poId, action, membership,
 /** Approval in levels (Inaya Commerce Phase 3, Master SOW 7.8): the company's thresholds decide how many approvals a PO
  *  needs (default: one owner/admin, the long-standing behaviour). Each level needs a different person, and an "owner"
  *  level needs the owner. The PO becomes APPROVED when the last level approves. */
-export async function approvePurchaseOrder({ orgId, poId, membership, actorEmail, note }) {
+export async function approvePurchaseOrder({ orgId, poId, membership, actorEmail, note, proposed = false }) {
   const { purchaseOrders } = await getOrgCollections();
   const po = await purchaseOrders.findOne({ _id: toObjectId(poId), orgId: toObjectId(orgId), deletedAt: null });
   if (!po) return { error: "Purchase order not found.", status: 404 };
   if (!canAccessDepartment(membership, po.departmentId)) return { error: "You don't have permission to do that.", status: 403 };
   if (po.status !== "PENDING_APPROVAL") return { error: `This purchase order isn't in PENDING_APPROVAL state (it's currently ${po.status}), so "approve" can't be applied.`, status: 409 };
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can do that.", status: 403 };
-  const own = await checkOwnSpending({ orgId, actorEmail, createdByEmail: po.createdByEmail, what: "purchase order" });
+  const own = await checkOwnSpending({ orgId, actorEmail, createdByEmail: po.createdByEmail, what: "purchase order", proposed });
   if (own.error) return own;
   const { requiredPoApprovals } = await import("./stock-control/purchasing.js");
   const need = await requiredPoApprovals(orgId, po);

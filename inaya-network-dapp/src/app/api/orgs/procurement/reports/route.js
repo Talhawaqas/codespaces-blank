@@ -10,6 +10,7 @@
 // existing payments ledger's INCOMING entries against invoices, distinct
 // from every other report here (all accounts-payable/PO-side).
 
+import { noteExport } from "../../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
 import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
@@ -88,7 +89,7 @@ export async function GET(req) {
     }
 
     if (format === "csv") {
-      const csv = toCsv(rows, columns);
+      const csv = toCsv(rows, columns); noteExport({ orgId, actorEmail: auth.session.email, what: filenamePart, rows: rows.length });
       return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filenamePart}-${orgId}.csv"` } });
     }
     return NextResponse.json({ type, count: rows.length, rows });

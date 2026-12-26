@@ -29,6 +29,7 @@
 //   POST quality/movements/{id}/reverse { reason }   POST quality/dispose { productId, warehouseId, quantity, fromStatus, method: WRITE_OFF|SUPPLIER_RETURN, reason, supplierId?, lotNumber? }
 //   GET  quality/reports/{summary|inspections|holds|restricted|suppliers|blocked|incoming|branches|history} (?warehouseId&productId&supplierId&category&status&from&to&page)
 //   GET  quality/at-risk (?warehouseId&productId)   GET quality/reconcile   GET quality/me
+import { csvRows, noteExport } from "../../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import { availability } from "../../../../../lib/stock-control/availability.js";
@@ -78,7 +79,7 @@ export async function GET(req, { params }) {
     }
     if (path === "transfers") return json(await TR.listTransfers({ orgId, status: qs.get("status") }));
     if (path === "counts") return json(await CT.listCounts({ orgId }));
-    if (seg[0] === "counts" && seg[1] && seg[2] === "export") { const r = await CT.exportCountCsv({ ...base, countId: seg[1] }); if (r.error) return out(r); return new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } }); }
+    if (seg[0] === "counts" && seg[1] && seg[2] === "export") { const r = await CT.exportCountCsv({ ...base, countId: seg[1] }); if (r.error) return out(r); noteExport({ orgId: base.orgId, actorEmail: c.actorEmail, what: r.filename, rows: csvRows(r.csv) }); return new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } }); }
     if (seg[0] === "counts" && seg[1] && !seg[2]) return out(await CT.getCount({ ...base, countId: seg[1] }));
     if (path === "settings") return json({ settings: await PU.getStockSettings(orgId) });
     if (path === "supplier-items") return json(await PU.listSupplierItems({ orgId, supplierId: qs.get("supplierId"), productId: qs.get("productId") }));

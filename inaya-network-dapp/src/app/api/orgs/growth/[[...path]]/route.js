@@ -16,6 +16,7 @@
 //   GET  assistant/at-risk   GET assistant/next-products?customerId   GET assistant/patterns   GET assistant/summary?customerId
 //   GET  assistant/segment?segmentId   GET assistant/campaign?campaignId   POST assistant/draft { goal, segmentId? }
 //   GET  segments/{id}/export (CSV)
+import { csvRows, noteExport } from "../../../../../lib/exportWatch.js";
 import { NextResponse } from "next/server";
 import { ensureOrgIndexes, requireMembership } from "../../../../../lib/orgs.js";
 import * as C360 from "../../../../../lib/growth/customer360.js";
@@ -65,7 +66,7 @@ export async function GET(req, { params }) {
     if (path === "assistant/summary") return out(await AS.relationshipSummary({ ...b, customerId: qs.get("customerId") }));
     if (path === "assistant/segment") return out(await AS.summarizeSegment({ ...b, segmentId: qs.get("segmentId") }));
     if (path === "assistant/campaign") return out(await AS.explainCampaign({ ...b, campaignId: qs.get("campaignId") }));
-    if (seg[0] === "segments" && seg[1] && seg[2] === "export") { const r = await exportSegment({ ...b, actorEmail: c.actorEmail, segmentId: seg[1] }); if (r.error) return out(r); return new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } }); }
+    if (seg[0] === "segments" && seg[1] && seg[2] === "export") { const r = await exportSegment({ ...b, actorEmail: c.actorEmail, segmentId: seg[1] }); if (r.error) return out(r); noteExport({ orgId: b.orgId, actorEmail: c.actorEmail, what: r.filename, rows: csvRows(r.csv) }); return new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } }); }
     return json({ error: "Not found." }, 404);
   } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("orgs/growth GET failed:", path, err?.message); return json({ error: "Could not load." }, 500); }
 }
