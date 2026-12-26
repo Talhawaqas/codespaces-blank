@@ -44,7 +44,7 @@ export const ERP_MODULES = [
     groups: [
       { id: "overview", label: "Overview", items: ["moduleOverview:sales"] },
       { id: "tasks", label: "My tasks", items: ["crm:contacts!new", "crm:deals!new", "crm:orders!new"] },
-      { id: "customers", label: "Customers and deals", items: ["crm:contacts", "crm:deals", "crm:orders"] },
+      { id: "customers", label: "Customers and deals", items: ["crm:contacts", "crm:deals", "crm:orders", "crm:forecast", "crm:campaigns"] },
       { id: "store", label: "Shop counter", items: ["pos"] },
       { id: "growth", label: "Customer growth", items: ["growth", "appointments", "campaigns"] },
       { id: "online", label: "Online store & Shopify / WooCommerce", items: ["online"] },
@@ -158,6 +158,8 @@ const ERP_LABELS = {
   "crm:deals": "Deals and pipeline",
   "crm:orders!new": "New sales order",
   "crm:orders": "Sales orders",
+  "crm:forecast": "Sales forecast and targets",
+  "crm:campaigns": "Sales from campaigns",
   "procurement:requests!new": "New purchase request",
   "procurement:orders!new": "New purchase order",
   "procurement:suppliers!new": "New supplier",

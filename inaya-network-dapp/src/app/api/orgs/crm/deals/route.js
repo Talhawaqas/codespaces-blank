@@ -3,7 +3,7 @@
 // GET  /api/orgs/crm/deals?orgId=...&departmentId=...&contactId=...&stage=...
 //   -> department-filtered, contact-filtered, or the caller's full
 //      accessible scope with no filter.
-// POST /api/orgs/crm/deals  { orgId, departmentId, contactId, title, value?, projectId? }
+// POST /api/orgs/crm/deals  { orgId, departmentId, contactId, title, value?, projectId?, expectedClose?, chance?, ownerEmail?, areaId?, campaignId? }
 //   -> create, starts at stage NEW. `projectId` is optional and is the
 //      field that completes Customer -> Deal -> Project -> Task ->
 //      Document per the SOW — linking a deal to an existing project
@@ -16,16 +16,10 @@ import { getAccessibleScope } from "../../../../../lib/document-permissions.js";
 import { DEAL_STAGES } from "../../../../../lib/deal-workflow.js";
 import { filterVisibleRecords } from "../../../../../lib/record-grants.js";
 import { badInput } from "../../../../../lib/badInput.js";
+import { dealView as serializeDeal, readDealFields } from "../../../../../lib/crm/forecast.js";
+import { lastClick } from "../../../../../lib/crm/campaignSales.js";
 import { bigJson } from "../../../../../lib/bigJson.js";
 
-function serializeDeal(d) {
-  return {
-    id: d._id.toString(), orgId: d.orgId.toString(), departmentId: d.departmentId.toString(),
-    contactId: d.contactId.toString(), projectId: d.projectId ? d.projectId.toString() : null,
-    title: d.title, value: d.value ?? null, status: d.status,
-    createdByEmail: d.createdByEmail, createdAt: d.createdAt, updatedAt: d.updatedAt, closedAt: d.closedAt || null,
-  };
-}
 
 export async function GET(req) {
   try {
@@ -75,7 +69,7 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
-    const { orgId, departmentId, contactId, title: rawTitle, value, projectId } = ((await req.json()) ?? {});
+    const body = ((await req.json()) ?? {}); const { orgId, departmentId, contactId, title: rawTitle, value, projectId } = body;
     const title = String(rawTitle || "").trim();
     if (!orgId || !departmentId || !contactId) return NextResponse.json({ error: "orgId, departmentId, and contactId are required." }, { status: 400 });
     if (!title) return NextResponse.json({ error: "Deal title is required." }, { status: 400 });
@@ -106,18 +100,18 @@ export async function POST(req) {
       }
     }
 
+    const extra = await readDealFields({ orgId, departmentId, input: body }); if (extra.error) return NextResponse.json({ error: extra.error }, { status: extra.status });
+    // Nobody chose a campaign: take the one this customer clicked in the last 30 days.
+    if (body.campaignId === undefined) { const click = await lastClick({ orgId, contact }); if (click) Object.assign(extra.set, { campaignId: toObjectId(click.campaignId), campaignFrom: "click" }); }
     const now = new Date().toISOString();
-    const result = await crmDeals.insertOne({
+    const doc = {
       orgId: orgObjectId, departmentId: departmentObjectId, contactId: contactObjectId, projectId: projectObjectId,
       title, value: value ?? null, status: "NEW",
-      createdByEmail: auth.session.email, createdAt: now, updatedAt: now, closedAt: null, deletedAt: null,
-    });
+      createdByEmail: auth.session.email, createdAt: now, updatedAt: now, closedAt: null, deletedAt: null, ownerEmail: auth.session.email, ...extra.set,
+    };
+    const result = await crmDeals.insertOne(doc);
 
-    return NextResponse.json(serializeDeal({
-      _id: result.insertedId, orgId: orgObjectId, departmentId: departmentObjectId, contactId: contactObjectId,
-      projectId: projectObjectId, title, value: value ?? null, status: "NEW",
-      createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
-    }));
+    return NextResponse.json(serializeDeal({ ...doc, _id: result.insertedId }));
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/crm/deals POST failed:", err);
