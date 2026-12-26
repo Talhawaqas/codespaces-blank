@@ -7,19 +7,21 @@
 // rather than named actions — nothing in this codebase did that before.
 //
 // One doc per identity+surface+day (upserted, not inserted per ping) —
-// dedup is structural, not query-time logic. "Identity" is a wallet
-// address when connected (dApp/mobile) or a stable anonymous id
-// generated client-side and cached in localStorage/AsyncStorage
-// otherwise, since most visitors browse before ever connecting a wallet
-// and undercounting to "only wallet-connected sessions" would badly
-// understate real usage. Business Workspace is always authenticated, so
-// its identity is always the session email — no anonymous case there.
+// dedup is structural, not query-time logic. "Identity" is:
+//   dapp      a stable anonymous id kept in the browser, also after a wallet connects (one person, one count)
+//   mobile    the wallet address when connected, otherwise a device id
+//   business  the email of the signed-in session, read on the server
+//
+// Bots: on 26 December three quarters of the devices that called the ping for the dApp were programs. A dApp visit now counts only when a
+// real browser sent it from our own page after a person touched, moved or typed (isPersonVisit). This filters ordinary bots; it is not
+// proof of a person, because anyone can write a program that imitates a browser completely.
 
 import { connectToDatabase } from "./mongodb.js";
 
 export const ACTIVITY_SURFACES = ["dapp", "business", "mobile"];
 const MAX_IDENTITY_LEN = 200;
-const WAU_WINDOW_DAYS = 7;
+const WAU_WINDOW_DAYS = 7; // today and the six days before it
+const PROGRAM = /bot|crawl|spider|headless|phantom|selenium|puppeteer|playwright|python|curl|wget|okhttp|axios|node-fetch|go-http|java\//i;
 
 function todayUtc() {
   return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
@@ -65,12 +67,26 @@ export function validateActivityPingInput(input) {
   return { surface, identityId: identityId.trim() };
 }
 
+/** True when a dApp ping looks like it came from a person using our page: a normal browser, our own origin, and a real touch, move or key. */
+export function isPersonVisit(headers, body) {
+  if (body?.person !== true) return false;
+  const agent = headers.get("user-agent") || "";
+  if (!agent.startsWith("Mozilla/") || PROGRAM.test(agent)) return false;
+  let originHost = "";
+  try { originHost = new URL(headers.get("origin") || "").host; } catch { return false; }
+  if (!originHost || originHost !== headers.get("host")) return false;
+  // Every current browser says where a request started. Older Safari does not, so it is only required from Chrome and Firefox.
+  const site = headers.get("sec-fetch-site");
+  if (site ? site !== "same-origin" : /Chrome\/|Firefox\//.test(agent)) return false;
+  return true;
+}
+
 export async function recordActivityPing({ surface, identityId }) {
   await ensureActivityIndexes();
   const { pings } = await getActivityCollections();
   await pings.updateOne(
     { surface, identityId, date: todayUtc() },
-    { $setOnInsert: { surface, identityId, date: todayUtc(), createdAt: new Date().toISOString() } },
+    { $setOnInsert: { surface, identityId, date: todayUtc(), createdAt: new Date().toISOString() }, ...(surface === "dapp" ? { $set: { person: true } } : {}) },
     { upsert: true }
   );
 }
@@ -82,9 +98,11 @@ export async function getActiveUserStats(surface) {
   await ensureActivityIndexes();
   const { pings } = await getActivityCollections();
 
+  // Older dApp records have no "person" mark and include bots, so they are left out.
+  const counted = surface === "dapp" ? { surface, person: true } : { surface };
   const [dauIds, wauIds] = await Promise.all([
-    pings.distinct("identityId", { surface, date: todayUtc() }),
-    pings.distinct("identityId", { surface, date: { $gte: daysAgoUtc(WAU_WINDOW_DAYS) } }),
+    pings.distinct("identityId", { ...counted, date: todayUtc() }),
+    pings.distinct("identityId", { ...counted, date: { $gte: daysAgoUtc(WAU_WINDOW_DAYS - 1) } }),
   ]);
 
   return { dau: dauIds.length, wau: wauIds.length };
