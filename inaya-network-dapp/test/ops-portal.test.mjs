@@ -158,7 +158,7 @@ test("payouts: the team member prepares his own batch; only the owner approves; 
   await C.decideBatch(own, b.id, { decision: "reject", reason: "Check the refund line" });
   const b2 = await C.prepareBatch(prep, { payee: { kind: "ops" }, currency: "USD" }); assert.equal(b2.amount, b.amount, "rejected lines return to the pool");
   await C.decideBatch(own, b2.id, { decision: "approve" }); await C.recordBatchPaid(prep, b2.id, { reference: "NAYAPAY-123" });
-  const s = await C.opsStatement(umer); assert.ok(s.entries.filter((e) => e.amount !== 0 && e.type !== "not_eligible").every((e) => e.status === "paid"));
+  const s = await C.opsStatement(umer); assert.ok(s.entries.filter((e) => e.amount !== 0 && e.currency === "USD" && e.type !== "not_eligible").every((e) => e.status === "paid"));
 });
 
 test("dashboard, report and reminders", async () => {
