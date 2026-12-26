@@ -171,7 +171,7 @@ const APPS = [
     id: "inaya-code",
     name: "Inaya Code",
     tagline: "Private code storage for companies, teams and developers",
-    description: "Save your code with full history. Everything is encrypted on your computer before it is sent, and only your team holds the key. Works with git, and has a command line for developers. Companies: part of Inaya Business OS on the Business and Enterprise packages. Everyone else: open inayanetwork.com/code, with 1 GB free.",
+    description: "Save your code with full history. Everything is encrypted on your computer before it is sent, and only your team holds the key. Works with git, and has a command line for developers. Optional: builds on your own computer or your own GitHub account, and an AI that sees only the files you pick. Companies: part of Inaya Business OS on the Business and Enterprise packages. Everyone else: open inayanetwork.com/code, with 1 GB free.",
     note: null,
     webLink: { href: "/code", label: "inayanetwork.com/code" },
     downloads: [

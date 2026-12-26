@@ -48,7 +48,7 @@ const sections = [
       "Stripe — card payment processing for Business Workspace and Corporate Reserve purchases.",
       "Google — OAuth sign-in for Business Workspace accounts (optional; magic-link email sign-in is always available as an alternative).",
       "Pinata and Filebase — encrypted file storage.",
-      "Google (Gemini API) — the AI assistant and support AI. When you ask the assistant a question, or choose to let the support AI read a screenshot or video you attach, that content is sent to Google to produce the answer.",
+      "Google (Gemini API) — the AI assistant and support AI. When you ask the assistant a question, or choose to let the support AI read a screenshot or video you attach, that content is sent to Google to produce the answer. Inaya Code AI, a separate add-on that is off until the owner switches it on, sends only your question and the files you tick.",
       "Resend — sending e-mail from Inaya (sign-in links, invitations, notifications) and receiving replies to our support address.",
       "Vercel — application hosting, analytics, and performance monitoring.",
       "MongoDB Atlas — application database hosting.",
