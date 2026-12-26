@@ -3,6 +3,7 @@
 // src/components/business/admin/BrandingPanel.js -- organization branding (Competitive Expansion SOW R). Owner/admin only. Images are checked on the
 // server (PNG/JPEG/WebP only); text is shown as text everywhere, never as HTML.
 import { useCallback, useEffect, useState } from "react";
+import OwnEmail from "./OwnEmail";
 
 const muted = "text-[var(--inaya-text-muted)]";
 const field = "w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-2 py-1.5 text-[12px] text-[var(--inaya-text-primary)]";
@@ -40,6 +41,7 @@ export default function BrandingPanel({ orgId, canManage }) {
           <div><label className={`text-[11px] font-bold uppercase ${muted}`} htmlFor="br-ecolor">Email header colour</label><input id="br-ecolor" className={field} placeholder="#0b1220" defaultValue={b.email.headerColor || ""} onBlur={(e) => e.target.value !== (b.email.headerColor || "") && save({ email: { ...b.email, headerColor: e.target.value } })} /></div>
           <div><label className={`text-[11px] font-bold uppercase ${muted}`} htmlFor="br-efoot">Email footer text</label><input id="br-efoot" className={field} defaultValue={b.email.footerText || ""} onBlur={(e) => e.target.value !== (b.email.footerText || "") && save({ email: { ...b.email, footerText: e.target.value } })} /></div>
         </div>
+        <OwnEmail orgId={orgId} />
         <div className="border-t border-[var(--inaya-overlay-10)] pt-3 space-y-2"><p className="text-[12px] font-bold">Custom domain</p>
           {b.customDomain ? <div className="text-[12px]"><p><b>{b.customDomain.domain}</b> · DNS {b.customDomain.status.replace("_", " ").toLowerCase()} · routing {b.customDomain.routing.replace("_", " ").toLowerCase()}</p><p className={muted}>Add a TXT record named <code>{b.customDomain.txtName}</code> with the value <code>{b.customDomain.txtValue}</code>.</p><p className={muted}>{b.customDomain.note}</p>
             <button className={`${btn} mt-1`} onClick={async () => { setErr(""); try { await j("/api/orgs/branding", { method: "POST", body: JSON.stringify({ orgId, action: "verifyDomain" }) }); await load(); } catch (e) { setErr(e.message); } }}>Check DNS</button></div> : null}

@@ -98,7 +98,7 @@ export const MORE = {
       const { recipient } = await import("./own-sources.js"); const who = await recipient({ orgId, source: args.source, recordId: args.recordId }); if (!who || who.email !== args.to) return fail("The address on the record changed in the meantime.", 409, "CHANGED");
       if (who.departmentId && !canAccessDepartment(membership, who.departmentId) && !canManageOrg(membership)) return fail("You don't have access to this record's department.", 403);
       return once({ orgId, operationId, type: "message.send", actorEmail, run: async () => {
-        const d = await deliver({ to: args.to, subject: args.subject, text: args.text, replyTo: args.replyTo, company: args.company, operationId }); if (d.error) return d;
+        const d = await deliver({ to: args.to, subject: args.subject, text: args.text, replyTo: args.replyTo, company: args.company, operationId, orgId }); if (d.error) return d;
         if (who.contactId) await logContact({ orgId, who, actorEmail, args, operationId, origin }); // the customer's file shows it, so nobody writes twice
         return { receipt: receipt("EMAIL", args.recordId, `Email to ${args.to}`, linkOf(args), { mail: d.state }) };
       } });

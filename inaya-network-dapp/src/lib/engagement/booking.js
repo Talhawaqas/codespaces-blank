@@ -198,7 +198,7 @@ export async function publicEnquiry(slug, { name, email, phone, company, message
   let welcomeSent = false;
   if (settings.enquiryWelcome) {
     const w = MSG.enquiryWelcomeEmail({ name: n, businessName: settings.businessName, bookingUrl: `${MSG.appUrl()}/book/${p.slug}`, message: settings.enquiryWelcomeMessage || null });
-    const d = await sendEmail({ to: e, ...w, replyTo: settings.replyToEmail || undefined }).catch(() => ({ sent: false }));
+    const d = await sendEmail({ orgId: p.orgId, to: e, ...w, replyTo: settings.replyToEmail || undefined }).catch(() => ({ sent: false }));
     welcomeSent = d?.sent !== false;
   }
   const managers = (await listOrgMembers(orgId)).filter((m) => m.role === "owner" || m.role === "admin" || m.calendarRole === "manager");

@@ -471,7 +471,7 @@ export async function bookAppointment({ orgId, typeId, staffEmail, start, custom
 
   const manageUrl = manageUrlFor(token);
   const conf = MSG.confirmationEmail({ appt: doc, businessName: settings.businessName, manageUrl, pending: status === "PENDING" });
-  const delivery = await sendEmail({ to: email, ...conf, replyTo: settings.replyToEmail || chosen, attachments: status === "CONFIRMED" ? [{ filename: "invite.ics", content: Buffer.from(inviteFor(doc, settings, { manageUrl })).toString("base64"), contentType: "text/calendar; method=REQUEST" }] : undefined }).catch((e) => ({ sent: false, reason: e?.message }));
+  const delivery = await sendEmail({ orgId, to: email, ...conf, replyTo: settings.replyToEmail || chosen, attachments: status === "CONFIRMED" ? [{ filename: "invite.ics", content: Buffer.from(inviteFor(doc, settings, { manageUrl })).toString("base64"), contentType: "text/calendar; method=REQUEST" }] : undefined }).catch((e) => ({ sent: false, reason: e?.message }));
   await notifyStaff(orgId, doc, "booked", settings);
   if (crm?.contact) {
     await logActivity({ orgId, contact: crm.contact, type: "NOTE", subject: `Booked: ${type.name}`, body: `${type.name} on ${s.toISOString()} with ${chosen} (${source}).`, at: nowIso(), actorEmail: actorEmail || "appointments", extra: { appointmentId: String(doc._id) } }).catch(() => {});
@@ -510,7 +510,7 @@ export async function transitionAppointment({ orgId, membership, actorEmail, app
   if (toStatus === "CANCELLED") {
     const page = a.pageId ? await calendar.findOne({ _id: a.pageId, kind: "page" }) : null;
     const m = MSG.cancellationEmail({ appt: next, businessName: settings.businessName, rebookUrl: page?.active ? `${MSG.appUrl()}/book/${page.slug}` : null, reason: set.cancelReason });
-    await sendEmail({ to: a.customer.email, ...m, replyTo: settings.replyToEmail || a.staffEmail, attachments: [{ filename: "cancel.ics", content: Buffer.from(inviteFor(next, settings, { method: "CANCEL", manageUrl: "" })).toString("base64"), contentType: "text/calendar; method=CANCEL" }] }).catch(() => {});
+    await sendEmail({ orgId, to: a.customer.email, ...m, replyTo: settings.replyToEmail || a.staffEmail, attachments: [{ filename: "cancel.ics", content: Buffer.from(inviteFor(next, settings, { method: "CANCEL", manageUrl: "" })).toString("base64"), contentType: "text/calendar; method=CANCEL" }] }).catch(() => {});
     await notifyStaff(orgId, next, "cancelled", settings);
   }
   if (toStatus === "CONFIRMED" && a.status === "PENDING") {
@@ -521,7 +521,7 @@ export async function transitionAppointment({ orgId, membership, actorEmail, app
       await calendar.updateOne({ _id: a._id }, { $set: { manageTokenHash: hashToken(token), manageTokenSealed: seal(token) } });
       const manageUrl = manageUrlFor(token);
       const conf = MSG.confirmationEmail({ appt: next, businessName: settings.businessName, manageUrl, pending: false });
-      await sendEmail({ to: a.customer.email, ...conf, replyTo: settings.replyToEmail || a.staffEmail, attachments: [{ filename: "invite.ics", content: Buffer.from(inviteFor(next, settings, { manageUrl })).toString("base64"), contentType: "text/calendar; method=REQUEST" }] }).catch(() => {});
+      await sendEmail({ orgId, to: a.customer.email, ...conf, replyTo: settings.replyToEmail || a.staffEmail, attachments: [{ filename: "invite.ics", content: Buffer.from(inviteFor(next, settings, { manageUrl })).toString("base64"), contentType: "text/calendar; method=REQUEST" }] }).catch(() => {});
     }
   }
   if (toStatus === "COMPLETED" && a.contactId) {
@@ -576,7 +576,7 @@ export async function rescheduleAppointment({ orgId, membership, actorEmail, app
   await calendar.updateOne({ _id: a._id }, { $set: { manageTokenHash: hashToken(token), manageTokenSealed: seal(token) } });
   const manageUrl = manageUrlFor(token);
   const m = MSG.rescheduleEmail({ appt: next, businessName: settings.businessName, manageUrl, previousStart: a.start });
-  await sendEmail({ to: a.customer.email, ...m, replyTo: settings.replyToEmail || targetStaff, attachments: [{ filename: "invite.ics", content: Buffer.from(inviteFor(next, settings, { manageUrl })).toString("base64"), contentType: "text/calendar; method=REQUEST" }] }).catch(() => {});
+  await sendEmail({ orgId, to: a.customer.email, ...m, replyTo: settings.replyToEmail || targetStaff, attachments: [{ filename: "invite.ics", content: Buffer.from(inviteFor(next, settings, { manageUrl })).toString("base64"), contentType: "text/calendar; method=REQUEST" }] }).catch(() => {});
   await notifyStaff(orgId, next, "rescheduled", settings);
   await logOrgActivity({ orgId: toObjectId(orgId), recordType: "APPOINTMENT", recordId: a._id, actorEmail: byCustomer ? a.customer?.email : actorEmail, action: "RESCHEDULED", previousState: new Date(a.start).toISOString(), newState: s.toISOString(), metadata: { byCustomer } }).catch(() => {});
   emitEvent(orgId, "appointment.rescheduled", next);

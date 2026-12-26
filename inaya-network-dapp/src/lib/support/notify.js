@@ -79,7 +79,7 @@ export async function notifyCustomer({ orgId, settings, to, type, ticket = null,
     try { await supportCustomerNotifications.insertOne(doc); } catch (err) { if (err?.code === 11000) return { created: false, emailed: false, skipped: "duplicate" }; throw err; }
     let emailed = false;
     if (email && isEmailish(doc.email)) {
-      const r = await sendEmail({ to: doc.email, subject: email.subject, html: email.html, text: email.text, headers: email.headers, replyTo: email.replyTo });
+      const r = await sendEmail({ orgId, to: doc.email, subject: email.subject, html: email.html, text: email.text, headers: email.headers, replyTo: email.replyTo });
       emailed = r.sent === true;
       await supportCustomerNotifications.updateOne({ orgId: oid, dedupeKey }, { $set: { emailStatus: emailed ? "SENT" : `NOT_SENT:${r.reason || "unknown"}` } });
     }

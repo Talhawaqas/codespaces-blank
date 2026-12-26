@@ -29,6 +29,19 @@ A passkey lets you sign in with your fingerprint, your face or your device PIN i
 - **Desktop app (Mac, version 0.3.3 or later):** "Sign in with a passkey" opens Safari. Approve with Touch ID (or your iPhone), and the app continues signed in on its own. You can then close the Safari tab.
 - **Android app:** tap "Sign in with a passkey". A secure browser tab opens, you confirm with your passkey, and you're back in the app signed in.
 
+## Send emails from your own address: Business and Enterprise
+
+Customers and suppliers can get your purchase orders, reminders, online order updates, bookings, receipts, shared documents and support replies from your own address, for example sales@yourcompany.com, instead of ours.
+
+1. Open **Settings > Branding > Send from your own address** and press **Set up**. Only an owner or admin can do this.
+2. Choose your mail provider, enter the address, the name people should see and an **app password**. Google and Zoho let you make one in your account settings. Microsoft 365 works only if your administrator allows "Authenticated SMTP" for that mailbox.
+3. Press **Try it**. We send a 6-digit code to that address. Type it in, and you're done.
+
+- The password is stored encrypted and never shown again. **Turn off** deletes it.
+- If your mailbox refuses a message, it goes out from Inaya's address instead, and you see the reason in Settings. We try your mailbox again every 10 minutes.
+- Your provider's daily sending limit applies.
+- Sign-in links, alerts to your own team and marketing campaigns still come from Inaya.
+
 ## Company single sign-on (SSO): Enterprise
 
 Your staff sign in with your company's own identity provider. Both standards are supported: **OpenID Connect** (Microsoft Entra ID, Google Workspace, Okta, Auth0, Keycloak) and **SAML 2.0** (the same providers plus ADFS and older corporate systems). Choose one in **Settings > Single sign-on (SSO)**.

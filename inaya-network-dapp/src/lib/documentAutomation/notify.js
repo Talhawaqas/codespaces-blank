@@ -76,7 +76,7 @@ export async function sendDeliveryEmail({ orgId, doc, delivery, url, senderName 
   let state = "SENT";
   let error = null;
   try {
-    const r = await sendEmail({ to: delivery.recipientEmail, subject, html, text });
+    const r = await sendEmail({ orgId, to: delivery.recipientEmail, subject, html, text });
     if (!r?.sent) { state = r?.reason === "not_configured" ? "NOT_CONFIGURED" : "FAILED"; error = r?.reason || "unknown"; }
   } catch (err) {
     state = "FAILED";

@@ -30,12 +30,14 @@ export function senderLine(fromName, from = fromEmail()) {
   const name = String(fromName || "").replace(/[^\p{L}\p{N} .,&'()-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60); if (!name) return from;
   const address = /<([^<>\s]+@[^<>\s]+)>/.exec(from)?.[1] || from.trim(); return `"${name} via Inaya" <${address}>`;
 }
-export async function sendEmail({ to, subject, html, text, headers, replyTo, attachments, fromName, idempotencyKey }) {
+// `orgId`: a company writes to its own customer or supplier. If it set up its own address (ownEmail.js) the message leaves from there.
+export async function sendEmail({ to, subject, html, text, headers, replyTo, attachments, fromName, idempotencyKey, orgId }) {
   const RESEND_API_KEY = resendKey(); const FROM_EMAIL = senderLine(fromName);
   // Production only (tests capture mail to these addresses): the demo company and test companies use reserved
   // addresses; sending to them would only bounce and hurt our sending reputation.
   const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
   if (process.env.VERCEL_ENV === "production" && recipients.length && recipients.every(isReservedAddress)) return { sent: false, reason: "reserved_test_address" };
+  if (orgId) { const { sendOwn } = await import("./ownEmail.js"); const own = await sendOwn(orgId, { to, subject, html, text, headers, replyTo, attachments, idempotencyKey }); if (own) return own; }
   if (!RESEND_API_KEY) {
     console.warn(`sendEmail: RESEND_API_KEY not set — skipping real delivery to ${to}. Set RESEND_API_KEY in .env.local to enable.`);
     return { sent: false, reason: "not_configured" };

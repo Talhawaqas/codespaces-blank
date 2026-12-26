@@ -21,10 +21,10 @@ export async function writtenBy(orgId) {
   return { company: clean(b.legalName || org?.name || "Our company", 80), replyTo };
 }
 /** -> { state: "SENT" | "DEMO" } | { error, status, code }. A lost answer throws, so the engine treats it as unknown and looks again. */
-export async function deliver({ to, subject, text, replyTo, company, operationId }) {
+export async function deliver({ to, subject, text, replyTo, company, operationId, orgId }) {
   if (!sender && isReservedAddress(to)) return { state: "DEMO" };
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111827;max-width:600px">${text.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
-  const r = await (sender || sendEmail)({ to, subject, text, html, replyTo, fromName: company, idempotencyKey: operationId });
+  const r = await (sender || sendEmail)({ to, subject, text, html, replyTo, fromName: company, idempotencyKey: operationId, orgId });
   if (r?.sent) return { state: "SENT" }; if (r?.reason === "reserved_test_address") return { state: "DEMO" }; if (r?.reason === "network_error") throw new Error("The mail service didn't answer.");
   return r?.reason === "not_configured" ? { error: "Email isn't set up on this server, so nothing was sent.", status: 409, code: "EMAIL_OFF" } : { error: "The mail service refused the message. Nothing was sent.", status: 502, code: "EMAIL_REFUSED" };
 }

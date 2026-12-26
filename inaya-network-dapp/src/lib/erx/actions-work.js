@@ -54,7 +54,7 @@ export const WORK = {
       if (!mine || !LEFT[po.supplierMail.state]) {
         po = await purchaseOrders.findOneAndUpdate({ ...q, status: "APPROVED", $or: [{ "supplierMail.operationId": operationId }, { "supplierMail.state": { $nin: ["SENDING", "SENT", "DEMO"] } }] }, { $set: { supplierMail: { operationId, state: "SENDING", to: args.to, by: actorEmail, at: nowIso(), actionNumber: origin.actionNumber } } }, { returnDocument: "after" });
         if (!po) return fail("This order was sent or changed in the meantime.", 409, "CHANGED");
-        const d = await deliver({ ...args, operationId }); const state = d.error ? "FAILED" : d.state; await purchaseOrders.updateOne({ ...q, "supplierMail.operationId": operationId }, { $set: { "supplierMail.state": state, "supplierMail.at": nowIso() } }); if (d.error) return d;
+        const d = await deliver({ ...args, operationId, orgId }); const state = d.error ? "FAILED" : d.state; await purchaseOrders.updateOne({ ...q, "supplierMail.operationId": operationId }, { $set: { "supplierMail.state": state, "supplierMail.at": nowIso() } }); if (d.error) return d;
         await logOrgActivity({ orgId: oid(orgId), recordType: "PURCHASE_ORDER", recordId: po._id, actorEmail, action: "PO_EMAILED", previousState: null, newState: state, metadata: { action: origin.actionNumber } }).catch(() => {});
       }
       if (po.status === "APPROVED") { const r = await transitionPurchaseOrder({ orgId, poId: args.orderId, action: "order", membership, actorEmail, note: `Sent to the supplier by action ${origin.actionNumber}` }); if (r.error) return r; }
@@ -111,7 +111,7 @@ export const WORK = {
       const row = (inv.reminders || []).find((r) => r.operationId === operationId); if (row && LEFT[row.state]) return { receipt: this.toReceipt(inv, row), duplicate: true };
       const at = nowIso(); const u = row ? await invoices.updateOne({ ...q, "reminders.operationId": operationId }, { $set: { "reminders.$.state": "SENDING", "reminders.$.at": at } }) : await invoices.updateOne({ ...q, status: { $in: ["SENT", "OVERDUE"] }, "reminders.operationId": { $ne: operationId }, "reminders.state": { $ne: "SENDING" } }, { $push: { reminders: { operationId, state: "SENDING", round: args.round, to: args.to, by: actorEmail, at, actionNumber: origin.actionNumber } } });
       if (!u.modifiedCount) return fail("This invoice was paid or changed in the meantime.", 409, "CHANGED");
-      const d = await deliver({ ...args, operationId }); const state = d.error ? "FAILED" : d.state; await invoices.updateOne({ ...q, "reminders.operationId": operationId }, { $set: { "reminders.$.state": state, "reminders.$.at": nowIso() } }); if (d.error) return d;
+      const d = await deliver({ ...args, operationId, orgId }); const state = d.error ? "FAILED" : d.state; await invoices.updateOne({ ...q, "reminders.operationId": operationId }, { $set: { "reminders.$.state": state, "reminders.$.at": nowIso() } }); if (d.error) return d;
       await logOrgActivity({ orgId: oid(orgId), recordType: "INVOICE", recordId: inv._id, actorEmail, action: "INVOICE_REMINDER_SENT", previousState: null, newState: state, metadata: { round: args.round, action: origin.actionNumber } }).catch(() => {});
       const now = await invoices.findOne(q); return { receipt: this.toReceipt(now, now.reminders.find((r) => r.operationId === operationId)) };
     },
