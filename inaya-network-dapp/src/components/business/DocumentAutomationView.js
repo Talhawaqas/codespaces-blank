@@ -11,6 +11,7 @@ import EmptyState from "../EmptyState";
 import { api, BASE, Button, ErrorNote, StatusPill, PipelinePill, Pill, money, fmtDate, STATUS_LABELS, inputClass } from "./documents/shared";
 import CreateDocumentWizard from "./documents/CreateDocumentWizard";
 import DocumentDetail from "./documents/DocumentDetail";
+import ScanPaper from "./documents/ScanPaper";
 import TemplatesPanel from "./documents/TemplatesPanel";
 import SettingsPanel from "./documents/SettingsPanel";
 import { VerifyPanel, HealthPanel } from "./documents/VerifyHealthPanels";
@@ -27,6 +28,7 @@ export default function DocumentAutomationView({ orgId, canManage, initialDocume
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [error, setError] = useState("");
+  const [scan, setScan] = useState(false);
 
   const loadMeta = useCallback(async () => {
     try { setMeta(await api(`${BASE}/types?orgId=${orgId}`)); } catch (e) { setError(e.message); }
@@ -71,7 +73,9 @@ export default function DocumentAutomationView({ orgId, canManage, initialDocume
             <select className={`${inputClass} max-w-[200px]`} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter by type"><option value="">All types</option>{meta.types.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
             <select className={`${inputClass} max-w-[200px]`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status"><option value="">All statuses</option>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <Button tone="primary" onClick={() => setTab("Create")}>Create document</Button>
+            <Button onClick={() => setScan(!scan)}>Scan a paper</Button>
           </div>
+          {scan && <ScanPaper orgId={orgId} onOpen={(id) => { setScan(false); setSelected(id); }} onClose={() => setScan(false)} />}
           {docs === null ? <div className="text-sm text-[var(--inaya-text-muted)]">Loading...</div> : docs.length === 0 ? (
             <EmptyState title="No documents yet" description="Generate an official, numbered, encrypted, verifiable document from an invoice, purchase order, quotation, payment, customer or report." ctaLabel="Create document" onCta={() => setTab("Create")} />
           ) : (

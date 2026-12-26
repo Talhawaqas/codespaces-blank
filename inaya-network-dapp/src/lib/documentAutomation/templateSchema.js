@@ -75,7 +75,7 @@ const KEYSETS = {
   margins: ["top", "right", "bottom", "left"],
   style: ["accentColor", "fontScale", "showLogo"],
   numbering: ["prefix", "fiscalYearReset"],
-  footer: ["text", "pageNumbers", "showDocumentId", "showHash", "showVerify"],
+  footer: ["text", "pageNumbers", "showDocumentId", "showHash", "showVerify", "showQr"],
   header: ["type", "titleLabel", "showLogo", "showOrgAddress", "showTaxId", "fields", "when"],
   parties: ["type", "columns", "when"],
   partyColumn: ["titleLabel", "lines", "when"],
@@ -392,7 +392,7 @@ export function validateTemplateSpec(input, { expectedType } = {}) {
       rejectUnknownKeys(input.footer, KEYSETS.footer, "footer", errors);
       spec.footer = {};
       if (input.footer.text !== undefined) spec.footer.text = checkTemplateString(input.footer.text, "footer.text", errors);
-      for (const k of ["pageNumbers", "showDocumentId", "showHash", "showVerify"]) if (input.footer[k] !== undefined) { if (typeof input.footer[k] !== "boolean") errors.push(`footer.${k} must be true/false.`); else spec.footer[k] = input.footer[k]; }
+      for (const k of ["pageNumbers", "showDocumentId", "showHash", "showVerify", "showQr"]) if (input.footer[k] !== undefined) { if (typeof input.footer[k] !== "boolean") errors.push(`footer.${k} must be true/false.`); else spec.footer[k] = input.footer[k]; }
     }
   }
 
