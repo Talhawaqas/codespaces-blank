@@ -8,7 +8,7 @@ const STORY = [
   { time: "09:20", title: "A second person says no", text: "The old account is back, and everyone who looks after payroll is told." },
 ];
 const CARDS = [
-  { title: "Nobody approves their own spending", text: "Orders, expenses and payroll need a second person. Only the owner can approve their own, and that is always marked." },
+  { title: "Nobody approves their own spending", text: "Orders, expenses and payroll go to a second person. Only an owner can approve their own order or expense, and that is always marked." },
   { title: "Only your people get in", text: "A second check at sign-in, an email when a new device signs in, and one button to sign out everywhere." },
   { title: "Your documents are locked before they leave your device", text: <>Hybrid post-quantum encryption, using the NIST standard <span className="whitespace-nowrap">ML-KEM-768</span>.</> },
   { title: "Attacked? Go back to a clean day", text: "Encrypted backups every night, kept in two places. We practise the restore." },
