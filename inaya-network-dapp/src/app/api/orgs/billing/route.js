@@ -10,7 +10,7 @@ import { getOrgCollections, ensureOrgIndexes, requireMembership, canManageOrg, t
 import { getOrgPlan, getOrgUsage, PACKAGES, PACKAGE_ORDER } from "../../../../lib/orgPlans.js";
 import { pricingRegion, toPkPlan } from "../../../../lib/pkPricing.js";
 import { currencyOfRegion, toIntlPlan } from "../../../../lib/regionalPricing.js";
-import { ADD_ON_PLANS, addOnForPlan } from "../../../../lib/addOns.js";
+import { ADD_ON_PLANS, addOnForPlan, freeAddOnsOf } from "../../../../lib/addOns.js";
 import { badInput } from "../../../../lib/badInput.js";
 
 const BYTES_PER_GB = 1073741824;
@@ -53,6 +53,7 @@ export async function GET(req) {
         maxStorageGB: plan.maxStorageGB === Infinity ? null : plan.maxStorageGB,
         maxFileSizeMB: plan.maxFileSizeMB === Infinity ? null : plan.maxFileSizeMB,
         addOns: ADD_ON_PLANS.includes(plan.id) ? Object.fromEntries(Object.entries(org.addOns || {}).filter(([k]) => addOnForPlan(k, plan.id))) : {},
+        freeAddOns: freeAddOnsOf(org).filter((a) => a.until).map(({ id, name, until }) => ({ id, name, until })),
       },
       usage: {
         users: { used: usage.activeUsers, max: plan.maxUsers === Infinity ? null : plan.maxUsers },

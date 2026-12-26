@@ -19,6 +19,7 @@
 import { INTL_PRICES, formatMoney } from "./regionalPricing.js";
 import { PLANS } from "./orgPlans.js";
 import { PK_PACKAGES } from "./pkPricing.js";
+import { freeNow } from "./freeAddOns.js";
 
 export const ADD_ON_PLAN = "professional";
 export const MAX_STORAGE_TB = 4; // Professional 500 GB + 4 TB; past that, Business is the answer
@@ -109,8 +110,12 @@ export function upgradeHint(addOns, { currency = "USD" } = {}) {
     : `Professional with these add-ons is ${fmt(total)} a month. For ${fmt(biz - total)} more, Business includes all of them, plus 5 TB, 10 users and the admin features.`;
 }
 
-/** Pure: does this company have the add-on in force? Only while it is on a package that sells it. */
-export function hasAddOn(org, key) { return addOnForPlan(key, org?.plan) && units(org?.addOns, key) > 0; }
+/** Pure: does this company have the add-on in force, paid or free for now? Only while it is on a package that sells it. */
+export function hasAddOn(org, key, now) { return addOnForPlan(key, org?.plan) && (units(org?.addOns, key) > 0 || (canBeFree(key) && freeNow(org, key, now))); }
+/** Pure: Inaya can give this one for free for a while. Not what is counted in units, a whole package, or what isn't on sale. */
+export const canBeFree = (key) => !!ADD_ONS[key] && !ADD_ONS[key].perUnit && !ADD_ONS[key].asPackage && ADD_ONS[key].forSale;
+/** Pure: what the company has for free right now, and what it could get: [{ id, name, until, paid }]. */
+export function freeAddOnsOf(org, now) { return ADD_ON_KEYS.filter((k) => canBeFree(k) && addOnForPlan(k, org?.plan)).map((k) => ({ id: k, name: ADD_ONS[k].name, until: freeNow(org, k, now) ? org.freeAddOns[k].until : null, paid: units(org?.addOns, k) > 0 })); }
 /** Pure: extra storage in GB the company's add-ons give it. */
 export function addOnStorageGB(org) { return org?.plan === ADD_ON_PLAN ? Math.min(Number(org?.addOns?.storageTB || 0), MAX_STORAGE_TB) * 1000 : 0; }
 
