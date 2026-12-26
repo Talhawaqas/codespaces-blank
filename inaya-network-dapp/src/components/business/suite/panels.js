@@ -6,6 +6,7 @@ import { f, pb, gb, db, card, mu, L, H, Msg, Hint, Tbl, Tiles, Chip, Warn, Pick,
 import { ChartColours, Columns, Lines, Bars, Gantt } from "./charts";
 import { ReportCard, Auto, yearStart } from "./Report";
 import { Builder } from "./reportBuilder";
+export { KeyFigures } from "./keyFigures";
 import { Configure } from "./details";
 
 const thisYear = () => localDay().slice(0, 4); const span = [{ k: "from", l: "From", t: "date", d: yearStart() }, { k: "to", l: "To", t: "date", d: localDay() }];

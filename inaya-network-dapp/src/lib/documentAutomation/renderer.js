@@ -465,11 +465,11 @@ export function renderDocumentPdf({ spec, view: inputView, locale = "en-US", ass
             for (const row of rows) {
               checkTime();
               const cells = cols.map((c, i) => ({ text: cellValue(row, c, view, locale), c, w: widths[i] - pad * 2 }));
-              const rowH = Math.max(...cells.map((cell) => p.measure(cell.text, cell.w, size(9), false))) + 7;
+              const rowH = Math.max(...cells.map((cell) => p.measure(cell.text, cell.w, size(9), !!row.__bold))) + 7;
               ensure(rowH + 4, block.repeatHeader !== false && block.source !== "bulletRows" ? drawHeader : undefined);
               cells.forEach((cell, i) => {
                 const align = cell.c.align === "end" ? "end" : cell.c.align === "center" ? "center" : "start";
-                p.paragraph(cell.text, colX[i] + pad, y + 1, cell.w, { size: size(9), color: ink, align });
+                p.paragraph(cell.text, colX[i] + pad, y + 1, cell.w, { size: size(9), bold: !!row.__bold, color: ink, align });
               });
               y += rowH;
               doc.moveTo(x0, y - 2).lineTo(x0 + W, y - 2).strokeColor(line).lineWidth(0.5).stroke();

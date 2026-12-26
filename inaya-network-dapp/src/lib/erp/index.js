@@ -28,7 +28,7 @@ export const doneAt = (v, now = Date.now()) => { const t = Date.parse(String(v))
 /** The whole ERP API in one place, for the app and for the open API. `seg` = path after /erp. */
 export async function handle(ctx, method, seg, query = {}, body = {}) {
   await ensureErpIndexes(); const [area, what, name, id, action] = seg; if (area === "offline" && what === "pack" && method === "GET") return (await import("./offlinePack.js")).offlinePack(ctx); if (body.at && body.opId) ctx = { ...ctx, at: doneAt(body.at) }; const A = OWN(AREAS, area); if (!A) return fail("Not found.", 404); const m = ctx.membership; const G = method === "GET"; const W = method === "POST";
-  if (what === "me" && G) return { area, email: ctx.actorEmail, levels: levelsFor(m, area), types: Object.keys(TYPES).filter((t) => TYPES[t].area === area) };
+  if (what === "me" && G) return { area, email: ctx.actorEmail, levels: { ...levelsFor(m, area), ...(area === "reports" ? { figures: KIT.canManageOrg(m) || KIT.canAccessFinance(m) } : {}) }, types: Object.keys(TYPES).filter((t) => TYPES[t].area === area) };
   if (what === "lookup" && name && G) { if (!can(m, area, "view") && !can(m, area, "self")) return need(ctx, area); return lookup(ctx, name, query.q); }
   if (what === "report" && name && G) { const f = OWN(REPORTS[area], name); if (!f) return fail("Not found.", 404); if (!f.open) { const e = need(ctx, area, "view"); if (e) return e; } return f(ctx, query); }
   if (what === "do" && name && W) { const f = OWN(DO[area], name); if (!f) return fail("Not found.", 404); if (!f.open) { const e = need(ctx, area, "view"); if (e) return e; } return f(ctx, body); }
