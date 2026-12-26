@@ -25,6 +25,7 @@ import SectionTabs from "./ui/SectionTabs";
 import { useTerms } from "../../lib/customization/client";
 import { showDay } from "../../lib/calendar-day.js";
 import Shown from "./Shown";
+import Modal from "./ui/Modal.js";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -1105,16 +1106,3 @@ function AccountModal({ orgId, onClose, onCreated }) {
   );
 }
 
-function Modal({ title, onClose, children, wide }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className={`bg-[var(--inaya-surface)] border border-white/10 rounded-2xl p-5 w-full ${wide ? "max-w-lg" : "max-w-md"} max-h-[85vh] overflow-y-auto`}>
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <h3 className="text-[var(--inaya-text-primary)] font-bold text-sm truncate">{title}</h3>
-          <button onClick={onClose} className="text-[var(--inaya-text-muted)] hover:text-[var(--inaya-text-primary)] text-lg leading-none shrink-0">×</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}

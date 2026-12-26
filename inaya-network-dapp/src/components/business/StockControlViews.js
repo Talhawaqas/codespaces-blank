@@ -13,6 +13,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavRecord } from "./erp/ErpNavContext";
 import Shown from "./Shown";
+import BaseModal from "./ui/Modal";
 
 const f = "w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 const pbtn = "py-2 px-3 rounded-xl text-[11px] font-bold uppercase bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40";
@@ -35,11 +36,7 @@ function useLists(orgId) {
   }, [orgId]);
   return { products, warehouses, suppliers };
 }
-function Modal({ title, onClose, children }) {
-  return <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-2" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-    <div className="bg-[var(--inaya-surface)] border border-white/10 rounded-2xl p-4 w-full max-w-2xl max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center mb-3"><h3 className="font-bold text-sm text-[var(--inaya-text-primary)] flex-1">{title}</h3><button className={gbtn} aria-label="Close" onClick={onClose}>✕</button></div>{children}</div></div>;
-}
+function Modal(p) { return <BaseModal {...p} wide="max-w-2xl" />; }
 const Msg = ({ ok, err }) => <>{ok && <p className="text-emerald-400 text-xs">{ok}</p>}{err && <p className="text-red-400 text-xs" role="alert">{err}</p>}</>;
 const STATUS_TONE = { OUT: "text-red-400", BELOW_SAFETY: "text-red-400", REORDER: "text-amber-400", OVER_MAX: "text-amber-400", QUARANTINE: "text-[#a78bfa]", OK: "text-emerald-400" };
 
