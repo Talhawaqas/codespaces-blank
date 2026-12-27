@@ -624,8 +624,12 @@ export async function ensureOrgIndexes() {
     // One marker per fingerprint: dev (plain source) and production (minified) differ, and must not undo each other.
     const markerId = `orgIndexes:${signature}`;
     if (!(await db.collection("_meta").findOne({ _id: markerId }))) {
-      await createAllOrgIndexes();
-      await db.collection("_meta").updateOne({ _id: markerId }, { $set: { appliedAt: new Date().toISOString() } }, { upsert: true });
+      // An index that can't be made (27 Dec 2026: "already using 500 collections of 500") must never close every company page.
+      // It is logged as an error and tried again by the next instance; the pages work without it.
+      try {
+        await createAllOrgIndexes();
+        await db.collection("_meta").updateOne({ _id: markerId }, { $set: { appliedAt: new Date().toISOString() } }, { upsert: true });
+      } catch (e) { console.error("ensureOrgIndexes: an index could not be made:", e.message); }
     }
     indexesEnsured = true;
   })().finally(() => { indexesPending = null; });
@@ -697,10 +701,6 @@ async function createAllOrgIndexes() {
     sessions.createIndex({ tokenHash: 1 }, { unique: true }),
     sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     sessions.createIndex({ email: 1, createdAt: -1 }),
-    db.collection("export_watch").createIndex({ orgId: 1, email: 1, at: -1 }),
-    db.collection("export_watch").createIndex({ at: 1 }, { expireAfterSeconds: 30 * 86400 }),
-    db.collection("sign_in_devices").createIndex({ email: 1 }),
-    db.collection("sign_in_devices").createIndex({ lastAt: 1 }, { expireAfterSeconds: 400 * 86400 }),
     orgDocuments.createIndex({ orgId: 1, departmentId: 1, projectId: 1 }),
     orgDocuments.createIndex({ fileHash: 1 }, { unique: true }),
     documentActivity.createIndex({ documentId: 1, timestamp: 1 }),
