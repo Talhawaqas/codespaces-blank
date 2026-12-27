@@ -92,6 +92,8 @@ import OsHomeView from "../../components/business/OsHomeView";
 import SimpleHomeView from "../../components/business/SimpleHomeView";
 import MfaVerifyScreen from "../../components/business/MfaVerifyScreen";
 const MicrosoftSignIn = dynamic(() => import("../../components/business/MicrosoftSignIn"), { ssr: false, loading: () => null });
+const SecurityReview = dynamic(() => import("../../components/business/SecurityReview"), { ssr: false, loading: () => null });
+const PlaceBlockedScreen = dynamic(() => import("../../components/business/SecurityReview").then((m) => m.PlaceBlockedScreen), { ssr: false, loading: () => null });
 const SignIns = dynamic(() => import("../../components/business/SignIns"), { ssr: false, loading: () => null });
 const CompanyMfa = dynamic(() => import("../../components/business/CompanyMfa"), { ssr: false, loading: () => null });
 const MfaDutyScreen = dynamic(() => import("../../components/business/CompanyMfa").then((m) => m.MfaDutyScreen), { ssr: false, loading: () => null });
@@ -124,7 +126,7 @@ const SharesView = dynamic(() => import("../../components/business/shares/Shares
 const NotesView = dynamic(() => import("../../components/business/notes/NotesView"), { ssr: false, loading: ScreenLoading });
 const AdminRolesPanel = dynamic(() => import("../../components/business/AdminRolesPanel"), { ssr: false, loading: () => null });
 import { hasAdminRole } from "../../lib/orgGates";
-import { NAV_ITEMS, GROUP_LABELS, isNavItemVisible } from "../../lib/navigation/navItems";
+import { NAV_ITEMS, GROUP_LABELS, isNavItemVisible, isOutsider, OUTSIDE_VIEWS } from "../../lib/navigation/navItems";
 import { useWorkspaceBrand, brandCss, brandNavItems, clearBrandCache, BrandContext } from "../../lib/customization/client";
 import { viewUrl, breadcrumbs } from "../../lib/business-nav.js";
 import { sidebarSections, labelFor, readNavPrefs, writeNavPrefs, defaultPins, EXTRA_DESCRIPTIONS } from "../../lib/navigation/launcher.js";
@@ -372,6 +374,13 @@ export default function BusinessPage({ initialSignedOut = false }) {
 
   const currentMembership = session.orgs.find((o) => o.orgId === selectedOrgId) || session.orgs.find((o) => !(o.requiresPlanSelection && !o.plan)) || session.orgs[0];
 
+  if (currentMembership?.placeBlocked) {
+    return (
+      <div className="bw min-h-screen bg-[#060913] text-[#e2e8f0] font-sans">
+        <PlaceBlockedScreen orgName={currentMembership.orgName} orgs={session.orgs} orgId={currentMembership.orgId} onSwitchOrg={setSelectedOrgId} onLogout={handleLogout} />
+      </div>
+    );
+  }
   // The company asks for an authenticator app and the day has come: nothing else opens until it is set up (the server refuses too).
   if (currentMembership?.mfaDuty?.now) {
     return (
@@ -1506,6 +1515,9 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     const v = new URLSearchParams(window.location.search).get("view") || "osHome";
     return ["departments", "projects", "documents"].includes(v) ? "browse" : v;
   });
+  // An accountant or auditor from another firm has a few screens only, so they never land on an empty one.
+  const outsider = isOutsider(membership);
+  useEffect(() => { if (outsider && !OUTSIDE_VIEWS.includes(activeView)) setActiveView("finance"); }, [outsider, activeView]);
   // Business OS redesign: this person's pinned apps and whether they
   // have seen the first-run welcome, per company, kept in this browser.
   const [navPrefs, setNavPrefs] = useState(() => (typeof window === "undefined" ? null : readNavPrefs(window.localStorage, orgId)));
@@ -1752,6 +1764,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     pos: { title: "Point of Sale", description: "Sell at the counter: scan or search, discounts with approval, split payments, receipts and parked sales." },
     hospitality: { title: "Hospitality OS", description: "Reservations, tables, guests, menu, stock, shifts and daily checklists for restaurants, cafes and caterers." },
     resilience: { title: "Security & Resilience Controls", description: "Vendors, ICT assets, privileged access, and resilience policy." },
+    securityReview: { title: "Security Score", description: "How well your company is protected, and what to do next." },
     resilienceTesting: { title: "Resilience Testing", description: "Disaster-recovery test results, RTO/RPO compliance, and test history." },
     integrations: { title: "Integrations", description: "Connect external identity, productivity, and financial systems." },
     powerBi: { title: "Microsoft Power BI", description: "Read-only Power BI reports on your Inaya data (Enterprise)." },
@@ -1918,6 +1931,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
       {activeView === "hospitality" && industryOpen && <HospitalityView orgId={orgId} canManage={canManage} email={email} />}
       {activeView === "financial" && industryOpen && <FinancialView orgId={orgId} canManage={canManage} email={email} vertical={orgVertical} />}
       {activeView === "resilience" && <SecurityResilienceView orgId={orgId} email={email} />}
+      {activeView === "securityReview" && canManage && <SecurityReview orgId={orgId} onNavigate={navigate} />}
       {activeView === "resilienceTesting" && <ResilienceView orgId={orgId} />}
       {activeView === "integrations" && <IntegrationsView orgId={orgId} email={email} />}
       {activeView === "powerBi" && <PowerBiView orgId={orgId} />}
@@ -2015,7 +2029,7 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
         onStartGuidedTask={startGuidedTaskFromHint}
         orgVoiceEnabled={!!orgAiPolicy?.voiceEnabled}
       />
-      {!navPrefs?.welcomed && (
+      {!navPrefs?.welcomed && !outsider && (
         <WelcomeView
           onChoose={(useCaseId) => { saveNavPrefs({ pins: defaultPins(useCaseId), useCase: useCaseId, welcomed: true, simple: true }); if (erp.active) erp.update({ layout: "standard" }); }}
           onFull={() => saveNavPrefs({ pins, useCase: null, welcomed: true })}

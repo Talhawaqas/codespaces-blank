@@ -81,6 +81,7 @@ export const NAV_ITEMS = [
   { key: "education", label: "Education OS", icon: "education", verticalOnly: "education", group: "industry" },
   { key: "hospitality", label: "Hospitality OS", icon: "hospitality", verticalOnly: "hospitality", group: "industry" },
   { key: "security", label: "Account Security", icon: "activity", group: "trust" },
+  { key: "securityReview", label: "Security Score", icon: "lock", manageOnly: true, group: "trust" },
   { key: "resilience", label: "Security & Resilience Controls", icon: "resilience", manageOnly: true, group: "trust" },
   { key: "resilienceTesting", label: "Resilience Testing", icon: "resilience", manageOnly: true, group: "trust" },
   { key: "approvals", label: "Approvals", icon: "approvals", manageOnly: true, group: "trust" },
@@ -139,7 +140,11 @@ export const GROUP_LABELS = {
 /** The exact visibility predicate the sidebar has always used (src/app/business/page.js),
  *  lifted out so the command palette's search index can apply identical gating instead of
  *  drifting from it (the 17-vs-72 entry gap this module fixes was exactly that kind of drift). */
+/** An accountant or auditor from another firm (lib/outsideAccess.js) sees only these screens; the server refuses the rest. */
+export const OUTSIDE_VIEWS = ["finance", "finPlan", "reportBuilder", "security"];
+export const isOutsider = (membership) => !!membership?.accessScope?.startsWith?.("outside_");
 export function isNavItemVisible(item, { canManage, membership, vertical }) {
+  if (isOutsider(membership)) return OUTSIDE_VIEWS.includes(item.key);
   return (
     (!item.manageOnly || canManage || (item.adminRole && hasAdminRole(membership, item.adminRole, { read: true }))) &&
     (!item.verticalOnly || (Array.isArray(item.verticalOnly) ? item.verticalOnly.includes(vertical) : item.verticalOnly === vertical)) &&

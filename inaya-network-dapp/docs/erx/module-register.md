@@ -2,7 +2,7 @@
 
 Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folders, the scheduled jobs and the feature switches. Don't edit it by hand: a test fails when it is out of date.
 
-**Covered: 105 of 105 modules (100%).** 0 blocked. 129 rules, 10 of them shown end to end in the demo company.
+**Covered: 106 of 106 modules (100%).** 0 blocked. 129 rules, 10 of them shown end to end in the demo company.
 
 - *Covered* means: a rule finds something real in the module's own records, a person (or a limited rule the owner made) approves, one record is made, and the result is checked in the module again. All of it runs in an automated test against a real database.
 - A blocked module stays in the total.
@@ -76,6 +76,7 @@ Made by `scripts/erx-register.mjs` from the navigation, the rules, the API folde
 | Education OS | Industry | Built and tested | 2 | API: education; industry: education |
 | Hospitality OS | Industry | Built and tested | 3 | API: hospitality; industry: hospitality |
 | Account Security | Trust & Security | Built and tested | 1 | API: mfa, sign-ins, passkeys, security, step-up |
+| Security Score | Trust & Security | Built and tested | 1 | API: security-review |
 | Security & Resilience Controls | Trust & Security | Built and tested | 5 | API: continuity-plans, critical-functions, dr-runbooks, ict-assets, incidents, operational-resilience, privileged-sessions, resilience, risk-register, sod-rules, vendor-records |
 | Resilience Testing | Trust & Security | Built and tested | 1 | API: resilience-tests; jobs: resilience-tests |
 | Approvals | Trust & Security | Built and tested | 4 | API: pending-approvals |
@@ -426,6 +427,10 @@ Outside services: Cloud storage and databases (AWS, Azure, Google, NAS devices).
 - **Owner:** Each owner or admin, for their own sign-in. **Seen by:** any member the record is about or open to. **Approved by:** any member the record is about or open to; or by a limited rule the company owner made.
 - **Solved when:** A second step is switched on. Checked again after 2160 hours if it isn't.
 - **Tests:** erx-modules-trust.test.mjs
+
+### Security Score
+
+- **Admin sign-in without a second step** (`security.second_step`): see Account Security.
 
 ### Security & Resilience Controls
 

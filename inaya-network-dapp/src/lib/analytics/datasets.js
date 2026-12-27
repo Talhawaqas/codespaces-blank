@@ -116,7 +116,7 @@ export const DATASETS = {
     fields: [F("id", "id", "Product ID"), F("sku", "text", "SKU"), F("name", "text", "Name"), F("category", "text", "Category"), F("productType", "text", "Type"), F("unit", "text", "Unit"), F("status", "text", "Status"),
       F("unitPrice", "money", "Selling price"), F("averageCost", "money", "Average cost"), F("reorderAt", "number", "Reorder level"), F("createdAt", "datetime", "Created"), F("isDeleted", "boolean", "Deleted in Inaya")],
     map: (r, m) => ({ id: s(r._id), sku: r.sku || null, name: r.name || null, category: r.category || "Uncategorised", productType: r.productType || null, unit: r.unit || null, status: r.status || null, unitPrice: num(r.unitPrice),
-      averageCost: PERMISSIONS.commerce.test(m) ? num(r.avgCost ?? r.costPrice) : null, reorderAt: num(r.reorderThreshold), createdAt: d(r.createdAt), isDeleted: !!r.deletedAt }),
+      averageCost: PERMISSIONS.commerce.test(m) && !m?.noCosts ? num(r.avgCost ?? r.costPrice) : null, reorderAt: num(r.reorderThreshold), createdAt: d(r.createdAt), isDeleted: !!r.deletedAt }),
   },
   stock_balances: {
     title: "Stock on hand", module: "Inventory", permission: "any", source: "stock_levels", window: null,
@@ -210,6 +210,7 @@ export function parseWindow({ from, to }, now = Date.now()) {
 /** Reads one page of a dataset. Returns { dataset, rows, next, window, rowCount }. */
 export async function readDataset({ orgId, membership, name, query = {} }) {
   const ds = Object.hasOwn(DATASETS, String(name)) ? DATASETS[name] : null; if (!ds) fail(404, "Unknown dataset.");
+  if (name === "products" && !membership?.noCosts && (await (await import("../costVisibility.js")).costsHidden(orgId, membership))) membership = { ...membership, noCosts: true };
   if (!PERMISSIONS[ds.permission].test(membership)) fail(403, `This dataset needs: ${PERMISSIONS[ds.permission].label}.`);
   const limit = Math.min(Math.max(1, Number(query.limit) || 1000), MAX_PAGE);
   const field = query.by === "changed" && ds.incremental ? ds.incremental : ds.window; // by=changed also finds old rows that changed in the window

@@ -20,6 +20,17 @@ Every line below was checked against the code, not against older notes.
 | "Explain this report" | Reports | The code works out the facts, the AI only words them. An answer with a number that isn't in the facts is thrown away. Customer and product names may be sent (owner's decision, 27 December); reports about staff never | `erp-report-explain` |
 | Attendance machine import (beta) | Time & Rota, Attendance machine | Files only, no direct connection to a machine. Tested with sample files, not yet with a file from a real machine | `attendance-machine` |
 
+## Security, 27 December (`test/security-score.test.mjs`)
+| Feature | Where | What it does not do |
+|---|---|---|
+| Security score out of 100, nine checks with points, weekly history, Monday email | Security Score | Measures the company's own settings. Not a certificate, not an audit. The email is off until the owner switches it on |
+| Keys and connected apps on one page, with "End it" | Security Score | Never shows a key. Inaya Code and storage keys have no "last used" date |
+| Roles that should be apart; people who left | Security Score | Owners and admins hold every role, so they are not listed. Leavers are known only when HR marks them or their access ended |
+| Outside accountant or auditor until a date | Security Score | Uses one of the package's user places. The accountant prepares, never approves or pays |
+| Hide cost prices and margins | Security Score (owner only) | Purchase orders and supplier quotes keep their prices for the people who buy |
+| Open the company only from some countries or office addresses | Security Score (owner only) | Keys, connected apps and owners are not covered. Country comes from the internet address, so a VPN can hide it |
+| Email to Inaya when the daily backup can't be read back | Daily backup | Goes to Inaya, not to customers |
+
 ## Not built yet
 | Feature | Why it waits |
 |---|---|

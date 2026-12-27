@@ -648,7 +648,7 @@ function Reports({ orgId, settings, role }) {
         <Tile k="Tax" v={money(T.tax, cur)} />
         <Tile k="Total collected" v={money(T.totalCollected, cur)} />
         <Tile k="Average sale" v={money(T.atv, cur)} sub={`${T.upt} items per sale`} />
-        <Tile k="Gross margin" v={T.grossMargin.percent === null ? "-" : `${money(T.grossMargin.amount, cur)} (${T.grossMargin.percent}%)`} sub={T.grossMargin.reliable ? "every item has a cost" : `partial: cost known for ${T.grossMargin.costCoverage ?? 0}% of items`} />
+        {T.grossMargin && <Tile k="Gross margin" v={T.grossMargin.percent === null ? "-" : `${money(T.grossMargin.amount, cur)} (${T.grossMargin.percent}%)`} sub={T.grossMargin.reliable ? "every item has a cost" : `partial: cost known for ${T.grossMargin.costCoverage ?? 0}% of items`} />}
         <Tile k="Voids" v={`${T.voids.count} · ${money(T.voids.total, cur)}`} onClick={() => showDrill("Voided sales", "&kind=void")} />
         <Tile k="Overrides" v={`${T.overrides.priceOverrides} price change(s)`} sub={`${T.overrides.approvedSales} sale(s) needed approval`} />
         <Tile k="Cash over / short" v={money(rep.cashOverShortTotal, cur)} sub={`${rep.cashDrawers.length} shift(s) closed`} />

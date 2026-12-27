@@ -18,6 +18,7 @@ import { isLowStock } from "../../../../../lib/inventory.js";
 import { findOpenReorderRequest } from "../../../../../lib/inventory-reorder.js";
 import { validateUnitFields, DEFAULT_UNIT } from "../../../../../lib/inventory-units.js";
 import { validateCatalogueFields, catalogueView } from "../../../../../lib/commerce/catalogue.js";
+import { forViewer, costsHidden, dropCostInput } from "../../../../../lib/costVisibility.js";
 import { badInput } from "../../../../../lib/badInput.js";
 import { bigJson } from "../../../../../lib/bigJson.js";
 
@@ -88,7 +89,7 @@ export async function GET(req) {
     if (barcode) serialized = serialized.filter((p) => p.barcode === String(barcode).trim());
     serialized = await attachOpenReorders(orgId, serialized);
 
-    return await bigJson(req, { products: serialized });
+    return await bigJson(req, await forViewer(orgId, auth.membership, { products: serialized }));
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products GET failed:", err);
@@ -127,7 +128,7 @@ export async function POST(req) {
     if (existing) return NextResponse.json({ error: `A product with SKU "${sku}" already exists in this company.` }, { status: 409 });
     const units = validateUnitFields(body);
     if (units.error) return NextResponse.json({ error: units.error }, { status: 400 });
-    const cat = validateCatalogueFields(body);
+    const cat = validateCatalogueFields((await costsHidden(orgId, auth.membership)) ? dropCostInput(body) : body);
     if (cat.error) return NextResponse.json({ error: cat.error }, { status: 400 });
     if (units.fields.barcode && await products.findOne({ orgId: orgObjectId, barcode: units.fields.barcode })) {
       return NextResponse.json({ error: `Barcode "${units.fields.barcode}" is already used by another product.` }, { status: 409 });
@@ -148,11 +149,11 @@ export async function POST(req) {
       throw e;
     }
 
-    return NextResponse.json(serializeProduct({
+    return NextResponse.json(await forViewer(orgId, auth.membership, serializeProduct({
       _id: result.insertedId, orgId: orgObjectId, departmentId: departmentObjectId, sku, name, description,
       unitPrice: unitPrice ?? null, reorderThreshold: reorderThreshold ?? 0, status: "ACTIVE", ...unitDoc, ...cat.fields, trackLots: trackLots === true,
       createdByEmail: auth.session.email, createdAt: now, updatedAt: now,
-    }, 0));
+    }, 0)));
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products POST failed:", err);

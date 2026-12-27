@@ -7,7 +7,13 @@
 // "finance_sales_ops": Inaya's Finance & Sales Operations Lead. Works in /ops (and /partners, which uses the sales
 // portal's own checks). Never: data rooms, cap table, investor or founder records, settings, members, HR, admin.
 
+// "outside_accountant" and "outside_auditor": somebody from another firm, invited until a date (lib/outsideAccess.js). They see the
+// books and the reports, nothing else. The accountant may also prepare entries; approving stays with the company. The auditor only reads.
+
 const READ = new Set(["GET", "HEAD"]);
+const OWN = { re: /^\/api\/orgs\/(notifications|mfa|passkeys|step-up|sign-ins)(\/|$)/ }; // their own account
+const BOOKS = /^\/api\/orgs\/(finance|erp\/finance|erp\/reports)(\/|$)/;
+const LOOK = { re: /^\/api\/orgs\/(departments|features|crm\/contacts|procurement\/suppliers|procurement\/orders|customization|erp\/[a-z]+\/me|erp\/finance)(\/|$)/, readOnly: true };
 
 export const SCOPES = {
   finance_sales_ops: [
@@ -17,6 +23,8 @@ export const SCOPES = {
     { re: /^\/api\/orgs\/finance\/(invoices|payments|reports)(\/|$)/, readOnly: true },
     { re: /^\/api\/orgs\/(notifications|mfa|passkeys|step-up)(\/|$)/ },
   ],
+  outside_accountant: [OWN, LOOK, { re: BOOKS }],
+  outside_auditor: [OWN, LOOK, { re: BOOKS, readOnly: true }],
 };
 
 /** Pure: may this scope call this method + path? */
