@@ -23,9 +23,9 @@ export const ecosystemOverview = {
     title: "The Inaya Ecosystem, End to End",
     subtitle:
       "How the storage protocol, the applications built on it, and the AI layer all fit together — the shape of the system, without the code.",
-    docLine: "Document INAYA-OV-2026-V1 · Classification Internal · November 2026",
+    docLine: "Document INAYA-OV-2026-V1 · Classification Internal · December 2026",
   },
-  docId: "INAYA-OV-2026-V1",
+  docId: "INAYA-OV-2026-V2",
   sections: [
     {
       number: "01",
@@ -1090,6 +1090,120 @@ export const ecosystemOverview = {
         {"type":"lead","text":"Business owners in our markets run their day on WhatsApp. Inaya Connect plugs a company's own WhatsApp Business number into Inaya Business OS, on the Business and Enterprise plans."},
         {"type":"bullets","items":["A business assistant for staff: link a phone in one tap, then ask about sales, stock, work and repair orders, orders waiting to go out and today's rota. Answers follow each person's permissions and branches; WhatsApp is read-only.","Documents on WhatsApp: bills, invoices and receipts (recognised from the caption, or by AI from the image) go to AI Bookkeeper as drafts; other files are saved in a dated Inaya Connect folder and the sender is emailed the path.","One team inbox for customer chats: reply, take over or resume the assistant, assign, internal notes and one-click Support Desk tickets, with WhatsApp's 24-hour rule enforced.","An optional customer assistant: answers from help articles, and a customer's own orders, repairs, appointments and invoices only after a 6-digit email code."]},
         {"type":"note","label":"What's live today vs. what's next.","text":"Built, tested and verified live on our own WhatsApp number on 26 November 2026. Setup is guided in the customer's own Meta account; one-click sign-up follows Meta Tech Provider status, which needs company verification. Proactive template alerts are not in this release."},
+      ],
+    },
+    {
+      number: "47",
+      title: "Payroll and 22 Local Currencies (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Monthly payroll sits on top of the HR, clock-in and leave records a company already keeps, so nothing is typed twice."},
+        {"type":"bullets","items":["Salary structures, allowances and deductions, overtime taken from real clock-ins, unpaid leave, and loans and advances repaid over time.","Country tax and contribution rules that the company reviews and confirms rather than accepts blindly, with a second approver before a run is posted.","Payslips, bank files and 22 local currencies, so a company pays people in the money they actually use."]},
+      ],
+    },
+    {
+      number: "48",
+      title: "Microsoft Power BI (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Companies that already report in Power BI can point it at their Inaya data instead of exporting spreadsheets. Included with Enterprise; Business companies can add it for $79 a month."},
+      ],
+    },
+    {
+      number: "49",
+      title: "AI Gateway: Claude and ChatGPT on Your Own Inaya Data (December 2026)",
+      blocks: [
+        {"type":"lead","text":"A company can connect Claude or ChatGPT to its own Inaya records and ask questions in the assistant it already uses. Access follows the same permissions as the workspace, so an assistant can only read what the person behind it could open themselves. $99 a month on Business and above."},
+      ],
+    },
+    {
+      number: "50",
+      title: "Payroll and Tax Provider Integrations (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Keep the payroll and tax services you already pay for. Inaya brings in Employment Hero pay runs, matches staff by email address, checks each run against the books, posts it once and warns about double payroll. For UK companies it syncs HMRC VAT periods and prepares the nine-box return for a person to review."},
+      ],
+    },
+    {
+      number: "51",
+      title: "Quality Control and Available-to-Promise (December 2026)",
+      blocks: [
+        {"type":"lead","text":"One rule for what a company can actually sell or promise, used everywhere at once."},
+        {"type":"bullets","items":["Usable stock is what is on hand minus anything awaiting inspection, on hold, damaged, rejected or expired.","The same number is read by the till, sales orders, the web store, Shopify, WooCommerce and Inaya Connect, so a branch cannot promise stock it is not allowed to ship.","A $29 a month add-on on Professional and Business; on by default for paying companies."]},
+      ],
+    },
+    {
+      number: "52",
+      title: "Your Own Storage, Faster Restores, and Euro and Pound Prices (December 2026)",
+      blocks: [
+        {"type":"lead","text":"A round of work for IT teams, and for customers outside Pakistan."},
+        {"type":"bullets","items":["Route a bucket to the company's own S3-compatible storage: AWS S3 in a chosen region, MinIO, Ceph, Wasabi and others. The data is still encrypted and split with the company's own key before it leaves Inaya, so the provider sees only ciphertext.","Snapshot restore, copy and clone that reuse the stored encrypted pieces instead of re-uploading. Deleted documents can be restored for 30 days, then their bytes are removed, with legal holds and retention dates respected.","Sovereign NAS: replication to a second machine over SSH with checksums, Active Directory and LDAP sign-in for shares, and Azure Blob Storage as a backup target.","Prices in euros for Europe and pounds for the UK, a card payment link on larger invoices alongside bank transfer and NayaPay, and a Mac desktop app for Apple Silicon and Intel."]},
+        {"type":"note","label":"Who can do it.","text":"Only owners and admins can route a bucket, and only to a storage connection that has passed its own write, read and delete test. NAS directory join passwords are passed through and never stored."},
+      ],
+    },
+    {
+      number: "53",
+      title: "Show the Problem: Screenshots and Video in Help, a Business AI for Every Module, and Customization Studio (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Customers can show a problem instead of describing it, and the workspace can be made to look and sound like the company that runs it."},
+        {"type":"bullets","items":["The + button in Help attaches a screenshot or a video of up to 60 seconds, with parts of an image covered before sending. The AI reads it only when the person ticks the box, every time, and asks them to cover any password it sees.","Images are re-encoded and videos stripped of location and device data before storage. Files are scanned, stored privately and deleted after 24 hours unless attached to a ticket.","The same + button appears in each company's own customer portal, switched off until the company turns it on.","A Business AI inside the workspace that answers about every module a person can open. Every tool reads through that module's own access rules, and anything that would change a record is proposed for a person to approve.","Customization Studio: a company's own colours, logo, wording, Home cards and custom fields, carried through to invoices, receipts, quotes and reports."]},
+      ],
+    },
+    {
+      number: "54",
+      title: "Moving In: Switch to Inaya, Data Import, a Public Status Page and the Migration Agent (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Everything a new company needs to move in and to check that the service is healthy."},
+        {"type":"bullets","items":["Switch to Inaya: customers, suppliers, products, account names and types, open invoices and bills, sales history and attached documents brought over in one go, or in parts for a large move, and routed to the right department.","Import from CSV or Excel for products, customers, suppliers, opening stock, employees and opening balances, with a column check and a preview before anything is written.","A public status page at /status covering five areas, measured every minute.","Daily backup with a second encrypted copy kept 14 days, and a restore check that rebuilds every record rather than only reporting success.","A Migration Agent desktop app for Windows, Mac and Linux that moves files from AWS, Azure or Google Cloud, with a progress bar, time remaining, Stop, and resume mid-file."]},
+        {"type":"note","label":"Keys stay with the customer.","text":"A success manager can run Switch to Inaya only with the owner's permission, and every step is recorded. The Migration Agent keeps cloud keys on the customer's own computer and never sends them to Inaya."},
+      ],
+    },
+    {
+      number: "55",
+      title: "Inaya Development OS — A Private Home for Source Code (December 2026)",
+      blocks: [
+        {"type":"lead","text":"The fourth product on the same foundation. A company keeps its source code in Inaya with full history, invites its team, and works with ordinary git or with an app for Windows, Mac and Linux. The code is encrypted on the developer's own device before it is sent, so Inaya holds ciphertext and cannot read it."},
+        {"type":"bullets","items":["Projects, history, version comparison and search in the browser; invite codes, joining from a phone, per-computer access codes and company key rotation.","Files up to 5 GB each with Git LFS, apps for all three desktop systems, and a command line for developers.","Imports from GitHub, GitLab and Bitbucket; builds and tests that run on the customer's own GitHub account or their own computer.","Ask AI about the files you choose: it suggests a change and a developer presses Apply. An add-on, with the option of using the company's own AI key.","A single-person version on the Inaya dApp, with the encrypted files on IPFS."]},
+        {"type":"note","label":"Honest limits.","text":"Keys are made and kept on the customer's devices; each person saves a backup file and the company saves a recovery file, because a lost key cannot be reset. Uploads carrying a private key are refused. Deleting a project removes it from storage at once and its key leaves our backups within 14 days. A review by an outside security expert has not yet happened, and the desktop installers are not yet code-signed. Part of Business and Enterprise with 20 GB free; the dApp version has 1 GB free."},
+      ],
+    },
+    {
+      number: "56",
+      title: "Planning and Control — the Eleven Screens That Complete the ERP (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Seventy additions, built on the products, customers, suppliers, invoices and employees a company already has in Inaya, so none of it is a separate system."},
+        {"type":"bullets","items":["Money and buying: budgets, a 13-week cash forecast, closed months, fixed assets with monthly depreciation, deferred income, tax returns, group accounts, requests for quotes that suppliers answer on their own page, contracts with reminders and spending analysis.","Making, moving and quality: multi-level material planning, a schedule per machine, shop-floor reporting, design changes, shipments with a tracking page, delivery trips, inter-branch planning, RFID, consignment and customs papers, quality problems, corrective actions, control charts, measuring tools and safety plans.","Projects, people and service: time charts, hours, costs, invoices, subcontractors and profit per project; open positions with a public page, reviews, courses, benefits and a staff plan; service contracts, equipment readings, vehicles and maps.","Reports, forms and privacy requests, each sitting inside the same permissions as everything else."]},
+        {"type":"note","label":"Who approves what.","text":"Each person sees what their role and department allow. A second person approves hours, tax returns, design changes and contracts. Suppliers, customers and applicants open private pages showing only their own data. Keys for outside services are stored encrypted and never shown again."},
+      ],
+    },
+    {
+      number: "57",
+      title: "ERX — Enterprise Resource Execution (Open Beta, December 2026)",
+      blocks: [
+        {"type":"lead","text":"An ERP records a business. ERX helps run it. Inaya reads a company's own records, finds what needs attention, shows the numbers behind it and prepares one step. A person approves, and Inaya creates the record in the right module and follows it to the result."},
+        {"type":"bullets","items":["In our demo, Inaya detects a projected shortage at a branch, checks another branch and creates the transfer request when the manager approves.","Bank lines matched to one invoice, with anything unclear left for a person. Paid web orders nobody has started, and shifts without enough people.","Buying shown as one case from supplier order to email, delivery and bill, which stops when a price or a quantity differs.","Payment reminders in the company's own wording, customer orders reserved and started, and open shifts offered to staff who are free.","Rules written for all 105 modules, each with its own automated test."]},
+        {"type":"note","label":"Status and limits.","text":"Open beta on Professional, Business and Enterprise, free during the beta, and off until an owner or admin turns it on, with every check starting switched off. Approval uses the approver's own permissions, and stock, limits and permissions are read again immediately before anything is created. Paying suppliers, payroll, access changes and sending or receiving stock always stay with a person. Every decision is written to the company's audit trail."},
+      ],
+    },
+    {
+      number: "58",
+      title: "Hybrid Post-Quantum Encryption in the Apps (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Hybrid post-quantum encryption, using the NIST standard ML-KEM-768, is now connected to the applications rather than existing only as a library. It runs alongside the existing encryption, not in place of it, so a weakness in either one on its own does not expose a file. The wider security stage it belongs to is still in progress, and no outside expert has reviewed it yet."},
+      ],
+    },
+    {
+      number: "59",
+      title: "What Inaya Costs (December 2026)",
+      blocks: [
+        {"type":"lead","text":"Six packages, all paid by bank transfer or NayaPay with no card required, each with a one-time setup fee that covers data import, configuration and training. Yearly billing saves 17 per cent."},
+        {"type":"bullets","items":["Starter: $7.99 a month or $79 a year. 2 users, 250 GB. Setup $99.","Professional: $39 a month or $390 a year. 5 users, 500 GB. Setup $299.","Business: $199 a month or $1,990 a year. 10 users, 5 TB, and 20 GB of private code storage. Setup $599.","Business ERP: $299 a month or $2,990 a year. Everything in Business, plus manufacturing, quality, project control, shipping, maintenance and vehicles.","Enterprise: $799 a month or $7,990 a year. Up to 25 users, 10 TB, SSO, custom retention, and Inaya Code DevOps and Power BI included. Setup $1,499.","Elite: $1,299 a month or $12,990 a year for 50 users, rising with headcount. Everything in Enterprise with Inaya Commerce, a custom demo built around the customer's own process, migration, three walkthroughs and a named support contact. Setup $2,999 up to 100 users, $4,999 up to 250."]},
+        {"type":"note","label":"Add-ons.","text":"Professional can take single Business features rather than the whole package: payroll, appointments, email campaigns, Inaya Connect, a client portal, a custom domain, API access, extra storage and quality control. Business and above can add the AI Gateway, Inaya Code Team or DevOps, Inaya Code AI and Power BI. Prices are also published in euros, pounds and Pakistani rupees."},
+      ],
+    },
+    {
+      number: "60",
+      title: "Where This Stands",
+      blocks: [
+        {"type":"lead","text":"Commercial launch is 1 January 2027. The company behind Inaya is not yet incorporated; incorporation is planned for March 2027. $INAYA exists only as a testnet token on BNB Chain Testnet: there is no listing, no sale and no mainnet, and anyone offering it for sale is not acting for us."},
+        {"type":"bullets","items":["Four products on one foundation: the storage protocol and dApp, Inaya Business OS, Inaya Development OS, and ERX across all of them.","Not yet done, and stated plainly rather than buried: an outside security review of Inaya Code, code-signed desktop installers, and the first paying customer.","What exists today has been built and tested, including a full security and load review across the workspace, but it has not been through an independent audit."]},
       ],
     },
   ],
