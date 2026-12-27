@@ -24,7 +24,7 @@ const sections = [
     body: null,
     list: [
       "Wallet address, once you connect a wallet — used as your identity for on-chain features (staking, referrals, Genesis Airdrop, node registration).",
-      "Identity verification data submitted during KYC, processed by our third-party verification provider, Didit — used to activate referral rewards and prevent Sybil abuse of reward programs.",
+      "Identity verification data submitted during KYC, processed by our third-party verification provider, Didit (or ID Analyzer when Didit is unavailable) — used to activate referral rewards and prevent Sybil abuse of reward programs.",
       "Email address, for Business Workspace accounts (magic-link sign-in or Google Sign-In), referral program activation, and Investor Data Room access requests.",
       "Encrypted file metadata (filename, size, shard locations, timestamps) — never the decrypted file contents.",
       "Inaya Code: your company or team name, the people in it, how many projects you have, the storage used, and when changes are saved, by whom and how big they are. Code, file names and project names are encrypted on your own device first. We don't have the key, so we can't read them.",
@@ -45,6 +45,7 @@ const sections = [
     body: null,
     list: [
       "Didit — identity verification (KYC) for referral program activation.",
+      "ID Analyzer — backup identity verification, used only when Didit is unavailable. We ask it to delete the check, including the ID pictures, once your result is final.",
       "Stripe — card payment processing for Business Workspace and Corporate Reserve purchases.",
       "Google — OAuth sign-in for Business Workspace accounts (optional; magic-link email sign-in is always available as an alternative).",
       "Pinata and Filebase — encrypted file storage.",

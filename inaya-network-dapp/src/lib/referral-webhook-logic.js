@@ -12,6 +12,7 @@ import {
   getReferralCollections,
   generateReferralCode,
   computeIdentityFingerprint,
+  identityMatch,
   extractIdentityFromDecision,
   atomicCappedIncrement,
   MAX_REFERRALS_PER_REFERRER,
@@ -63,8 +64,9 @@ export async function handleActivationDecision(referrerId, decision) {
     return;
   }
 
-  const priorIdentity = await kycIdentities.findOne({ identityFingerprint: fingerprint });
-  if (priorIdentity && priorIdentity.email !== referrer.email) {
+  const match = identityMatch(identity);
+  const priorIdentity = await kycIdentities.findOne({ ...match.filter, email: { $ne: referrer.email } });
+  if (priorIdentity) {
     await referrers.updateOne({ _id: referrer._id }, { $set: { status: "rejected", rejectionReason: "duplicate_identity", updatedAt: now } });
     return;
   }
@@ -74,7 +76,7 @@ export async function handleActivationDecision(referrerId, decision) {
   await Promise.all([
     kycIdentities.updateOne(
       { email: referrer.email },
-      { $set: { email: referrer.email, identityFingerprint: fingerprint, verifiedAt: now } },
+      { $set: { email: referrer.email, identityFingerprint: fingerprint, identityKeys: match.keys, verifiedAt: now } },
       { upsert: true }
     ),
     referrers.updateOne(
@@ -124,8 +126,9 @@ export async function handleReferralDecision(referralId, decision) {
 
   // Self-referral: compare against the REFERRER's own verified identity,
   // not email strings.
-  const referrerIdentity = await kycIdentities.findOne({ email: referral.referrerEmail });
-  if (referrerIdentity && referrerIdentity.identityFingerprint === fingerprint) {
+  const match = identityMatch(identity);
+  const referrerIdentity = await kycIdentities.findOne({ email: referral.referrerEmail, ...match.filter });
+  if (referrerIdentity) {
     await referrals.updateOne({ _id: referral._id }, { $set: { status: "rejected", rejectionReason: "self_referral", updatedAt: now } });
     return;
   }
@@ -133,17 +136,24 @@ export async function handleReferralDecision(referralId, decision) {
   // Duplicate-identity: this physical document already used under a
   // different email anywhere in the program (farming multiple referredEmail
   // rewards off one real identity).
-  const priorIdentity = await kycIdentities.findOne({ identityFingerprint: fingerprint });
-  if (priorIdentity && priorIdentity.email !== referral.referredEmail) {
+  const priorIdentity = await kycIdentities.findOne({ ...match.filter, email: { $ne: referral.referredEmail } });
+  if (priorIdentity) {
     await referrals.updateOne({ _id: referral._id }, { $set: { status: "rejected", rejectionReason: "duplicate_identity", updatedAt: now } });
     return;
   }
 
   await kycIdentities.updateOne(
     { email: referral.referredEmail },
-    { $set: { email: referral.referredEmail, identityFingerprint: fingerprint, verifiedAt: now } },
+    { $set: { email: referral.referredEmail, identityFingerprint: fingerprint, identityKeys: match.keys, verifiedAt: now } },
     { upsert: true }
   );
+
+  // The webhook and a status poll can land at the same moment. Only one of them may credit this referral.
+  const claim = await referrals.findOneAndUpdate(
+    { _id: referral._id, status: { $ne: "verified" }, $or: [{ creditingAt: { $exists: false } }, { creditingAt: { $lt: new Date(Date.now() - 60000).toISOString() } }] },
+    { $set: { creditingAt: now } }
+  );
+  if (!claim) return;
 
   // Atomic cap enforcement: global cap first (the hard stop), then the
   // per-referrer cap; if the per-referrer cap fails after the global

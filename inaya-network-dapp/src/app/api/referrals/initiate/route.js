@@ -13,7 +13,9 @@
 // self-referral, cap headroom) that are worth failing fast on.
 
 import { NextResponse } from "next/server";
-import { createDiditSession, DiditOutOfCreditsError } from "../../../../lib/didit.js";
+import { DiditOutOfCreditsError } from "../../../../lib/didit.js";
+import { createIdentitySession } from "../../../../lib/identityCheck.js";
+import { getClientIp } from "../../../../lib/rateLimit.js";
 import { sendMagicLinkEmail } from "../../../../lib/email.js";
 import { enforceRiskGate, RISK_GATE_REJECTION } from "../../../../lib/riskGate.js";
 import {
@@ -96,7 +98,7 @@ export async function POST(req) {
     );
     const referralDoc = await referrals.findOne({ referrerEmail, referredEmail });
 
-    const session = await createDiditSession({ vendorData: `referral:${referralDoc._id.toString()}` });
+    const session = await createIdentitySession({ vendorData: `referral:${referralDoc._id.toString()}`, clientKey: getClientIp(req) });
 
     await referrals.updateOne(
       { _id: referralDoc._id },

@@ -7,7 +7,8 @@
 // status's own polling would have caught it.
 
 import { getReferralCollections } from "./referrals.js";
-import { getDiditDecision, DiditSessionNotFoundError, deriveAwaitingStep } from "./didit.js";
+import { DiditSessionNotFoundError, deriveAwaitingStep } from "./didit.js";
+import { getIdentityDecision, forgetSettledCheck } from "./identityCheck.js";
 import { handleActivationDecision, handleReferralDecision } from "./referral-webhook-logic.js";
 
 // A record only lacks a diditSessionId while /api/referrals/activate (or
@@ -53,9 +54,10 @@ export async function reconcilePendingReferrer(referrer) {
   }
 
   try {
-    const decision = await getDiditDecision(referrer.diditSessionId);
+    const decision = await getIdentityDecision(referrer.diditSessionId);
     await handleActivationDecision(referrer._id.toString(), decision);
     const updated = (await referrers.findOne({ _id: referrer._id })) || referrer;
+    await forgetSettledCheck(updated);
     return updated.status === "pending" ? { ...updated, awaitingStep: deriveAwaitingStep(decision) } : updated;
   } catch (err) {
     if (err instanceof DiditSessionNotFoundError) {
@@ -85,9 +87,10 @@ export async function reconcilePendingReferral(referral) {
   }
 
   try {
-    const decision = await getDiditDecision(referral.diditSessionId);
+    const decision = await getIdentityDecision(referral.diditSessionId);
     await handleReferralDecision(referral._id.toString(), decision);
     const updated = (await referrals.findOne({ _id: referral._id })) || referral;
+    await forgetSettledCheck(updated);
     return updated.status === "pending" ? { ...updated, awaitingStep: deriveAwaitingStep(decision) } : updated;
   } catch (err) {
     if (err instanceof DiditSessionNotFoundError) {
