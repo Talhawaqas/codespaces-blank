@@ -17,6 +17,7 @@ export const LEAD_STATUS = ["submitted", "under_review", "duplicate_review", "cl
 export const STAGES = [["new", "New lead"], ["contacted", "Contacted"], ["discovery_scheduled", "Discovery scheduled"], ["discovery_done", "Discovery completed"], ["demo_scheduled", "Demo scheduled"], ["demo_done", "Demo completed"], ["proposal_sent", "Proposal sent"], ["negotiation", "Negotiation"], ["won", "Won"], ["lost", "Lost"], ["disqualified", "Disqualified"]];
 export const TASK_TYPES = ["call", "email", "demo", "follow_up", "proposal", "meeting", "other"];
 export const ACTIVITY_TYPES = ["call", "email", "meeting", "demo", "proposal", "follow_up", "note"];
+export const RATE_PACKAGES = ["business", "enterprise", "elite"]; // rates can be set for these; Elite is enterprise + its `elite` part
 export const PACKAGES = ["business", "enterprise"]; // commissionable (agreement Schedule A); Starter/Professional are not
 export const DEFAULT_CHECKLIST = [
   ["profile", "Personal and professional profile, contact details and time zone", "partner"],
@@ -85,7 +86,7 @@ export async function isSignInPartner(email) {
 }
 
 // ---------------------------------------------------------------- partners (management)
-export const partnerView = (p, full = false) => ({ id: sid(p._id), name: p.name, email: p.email, status: p.status, timeZone: p.timeZone || null, country: p.country || null, phone: full ? p.phone || null : undefined, title: p.title || null, activatedAt: p.activatedAt || null, lastLoginAt: p.lastLoginAt || null, createdAt: p.createdAt, termination: full ? p.termination || null : undefined, agreement: full ? p.agreement || null : undefined });
+export const partnerView = (p, full = false) => ({ id: sid(p._id), name: p.name, email: p.email, status: p.status, timeZone: p.timeZone || null, country: p.country || null, phone: full ? p.phone || null : undefined, title: p.title || null, activatedAt: p.activatedAt || null, lastLoginAt: p.lastLoginAt || null, createdAt: p.createdAt, termination: full ? p.termination || null : undefined, agreement: full ? p.agreement || null : undefined, rateOverride: p.rateOverride || null });
 
 export async function invitePartner(ctx, { name, email }) {
   need(ctx, "manager"); const e = normalizeEmail(email);
@@ -138,6 +139,46 @@ export async function recordAgreement(ctx, id, { signedAt, reference, documentUr
   const agreement = { signedAt: signedAt ? new Date(signedAt).toISOString() : nowIso(), reference: t(reference, 200) || null, documentUrl: /^https:\/\//.test(String(documentUrl || "")) ? String(documentUrl).slice(0, 500) : null, recordedBy: ctx.email, recordedAt: nowIso() };
   await c.updateOne({ _id: p._id }, { $set: { agreement } }); await setChecklistItem(ctx, String(p._id), "agreement_signed", true, "Recorded by management");
   await audit(ctx.email, "SALES_AGREEMENT_RECORDED", p._id, { reference: agreement.reference }); return agreement;
+}
+
+/** An agreed rate for ONE partner that replaces the policy rate (founder decision 27 Dec 2026, for a rate promised
+ *  before the policy changed). Owner only; shown to the partner in their own portal so their numbers match their offer. */
+export async function setPartnerRates(ctx, id, { rates, reason, effectiveFrom, clear }) {
+  if (!ctx.isOwner) fail(403, "Only the owner can agree a different commission rate.", "OWNER_ONLY");
+  const p = await partnerById(id); const c = await col();
+  if (p.type === "affiliate") fail(409, "Affiliate rates come from the affiliate terms.", "AFFILIATE");
+  if (clear) {
+    await c.updateOne({ _id: p._id }, { $unset: { rateOverride: "" } });
+    await audit(ctx.email, "SALES_PARTNER_RATE_CLEARED", p._id, {}); return null;
+  }
+  const why = t(reason, 500); if (!why) fail(400, "Give the reason for the agreed rate.", "REASON");
+  const out = {};
+  for (const [pk, r] of Object.entries(rates || {})) {
+    if (!RATE_PACKAGES.includes(pk)) fail(400, "Rates can be set for Business, Enterprise and Elite.", "PACKAGE");
+    const o = {};
+    for (const b of ["annual", "monthly"]) {
+      if (r?.[b] === undefined || r?.[b] === null || r?.[b] === "") continue;
+      const v = Number(r[b]); if (!(v >= 0 && v <= 0.5)) fail(400, "Rates must be between 0% and 50%.", "RATE");
+      o[b] = v;
+    }
+    if (Object.keys(o).length) out[pk] = o;
+  }
+  if (!Object.keys(out).length) fail(400, "Set at least one rate.", "EMPTY");
+  const from = effectiveFrom ? String(effectiveFrom).slice(0, 10) : nowIso().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) fail(400, "Enter the date it applies from.", "BAD_DATE");
+  const rateOverride = { rates: out, reason: why, effectiveFrom: from, setBy: ctx.email, setAt: nowIso() };
+  await c.updateOne({ _id: p._id }, { $set: { rateOverride } });
+  await audit(ctx.email, "SALES_PARTNER_RATE_SET", p._id, { rates: out, effectiveFrom: from });
+  return rateOverride;
+}
+/** The rates that apply to one partner: the policy, with any agreed rate of theirs on top from its date. */
+export function ratesFor(partner, policy, at) {
+  const base = policy.rates || DEFAULT_POLICY.rates; const o = partner?.rateOverride;
+  if (!o?.rates) return base;
+  if (at && Date.parse(String(at).slice(0, 10)) < Date.parse(o.effectiveFrom)) return base;
+  const out = { ...base };
+  for (const [pk, r] of Object.entries(o.rates)) out[pk] = { ...(base[pk] || DEFAULT_POLICY.rates[pk] || {}), ...r };
+  return out;
 }
 
 // ---------------------------------------------------------------- partner profile

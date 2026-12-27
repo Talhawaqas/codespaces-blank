@@ -9,7 +9,7 @@
 //   termination: without cause -> monthly continues, annual only if it clears within 60 days of the end date;
 //   resigned -> payments confirmed up to 30 days after the end date; for cause -> payments up to the end date.
 import { getOrgCollections } from "../orgs.js";
-import { col, K, scope, currentPolicy, DEFAULT_POLICY, audit, fail, need, oid, sid, PACKAGES, DAY } from "./core.js";
+import { col, K, scope, currentPolicy, DEFAULT_POLICY, ratesFor, audit, fail, need, oid, sid, PACKAGES, DAY } from "./core.js";
 import { nowIso } from "../commerce/store.js";
 import { affiliateDecision, MIN_PAYOUT } from "./affiliate.js";
 
@@ -60,7 +60,8 @@ export async function syncCommissions() {
         else {
           const term = terminationAllows(partner, billing, pay.confirmedAt, policy);
           // Elite is the enterprise plan plus its `elite` part, with its own rate (founder, 27 Dec 2026). Saved policies without one use the default.
-          const rate = (lic.addOns?.elite === true && pkg === "enterprise" ? policy.rates.elite || DEFAULT_POLICY.rates.elite : policy.rates[pkg])[billing];
+          const rates = ratesFor(partner, policy, pay.confirmedAt);
+          const rate = (lic.addOns?.elite === true && pkg === "enterprise" ? rates.elite || DEFAULT_POLICY.rates.elite : rates[pkg])[billing];
           if (!term.ok) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate, amount: 0, explanation: `Not commissionable: payment ${term.why}.` };
           else if (billing === "annual") {
             const prior = await c.findOne({ ...scope(), kind: K.ledger, oppId: o._id, type: "earned", billing: "annual" });
