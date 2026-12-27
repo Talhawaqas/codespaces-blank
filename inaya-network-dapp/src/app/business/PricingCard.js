@@ -63,7 +63,7 @@ const pkr = (n) => `PKR ${Math.round(n).toLocaleString("en-US")}`;
 
 const PLAN_ICON_GLYPH = { starter: "🌱", professional: "💼", business: "🏢", business_erp: "🏭", enterprise: "🛡️", elite: "👑" };
 
-export function PricingCard({ plan, current = false, loading = false, onSelect, ctaLabelOverride, compact = false }) {
+export function PricingCard({ plan, current = false, loading = false, onSelect, ctaLabelOverride, compact = false, buyLink = "" }) {
   const c = COLOR_STYLES[plan.color] || COLOR_STYLES.cyan;
   // PKR packages (src/lib/pkPricing.js) are paid by bank transfer, so they are requested, not bought.
   const isPkr = plan.currency === "PKR";
@@ -71,6 +71,16 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
   const intl = plan.currency === "EUR" || plan.currency === "GBP"; const setup = intl ? plan.setupFee : plan.setupFeeUsd;
   // Every package is requested (NayaPay or bank transfer), never bought by card (15 Nov 2026).
   const ctaLabel = ctaLabelOverride || (current ? "Current plan" : "Request activation");
+  // "Buy now" (owner, 28 Dec 2026): USD / EUR / GBP cards open the open-amount Payoneer link for their currency,
+  // saved on /admin/billing. PKR stays "Request activation" (NayaPay or bank). Starter stays "Request activation"
+  // too, because card payments start at 20, and offers 3 months for 20 by card instead.
+  const cur = plan.currency || "USD";
+  const isStarter = plan.id === "starter";
+  const canBuy = !!buyLink && !isPkr && !current && !compact;
+  const buyNow = canBuy && !isStarter;
+  const starterCard = canBuy && isStarter;
+  const firstMonth = (plan.priceMonthly || 0) + (setup || 0);
+  const firstYear = (plan.priceYearly || 0) + (setup || 0);
 
   return (
     <div
@@ -150,9 +160,40 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. One-time setup {pkr(plan.setupFee)} ({pkr(plan.pilotSetupFee)} for pilot companies).</p>
       )}
       {!isPkr && !compact && (
-        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">{intl ? `Paid by bank transfer in ${plan.currency}, invoiced in ${plan.currency}. No card needed. Prices exclude VAT.` : "Paid by NayaPay or bank transfer. No card needed."}{setup ? ` One-time setup ${formatMoney(plan.currency || "USD", setup)}${plan.id === "elite" ? ` up to 100 users, ${formatMoney(plan.currency || "USD", ELITE.largeSetup[plan.currency || "USD"])} up to 250` : ""}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
+        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">{buyNow ? `Pay by card or bank transfer through Payoneer, in ${cur}.${intl ? " Prices exclude VAT." : ""}` : intl ? `Paid by bank transfer in ${plan.currency}, invoiced in ${plan.currency}. No card needed. Prices exclude VAT.` : "Paid by NayaPay or bank transfer. No card needed."}{setup ? ` One-time setup ${formatMoney(plan.currency || "USD", setup)}${plan.id === "elite" ? ` up to 100 users, ${formatMoney(plan.currency || "USD", ELITE.largeSetup[plan.currency || "USD"])} up to 250` : ""}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>
       )}
-      <button
+      {buyNow && (
+        <>
+          <p className="text-slate-300 text-[11px] mb-3 text-center">
+            On the Payoneer page, enter <span className="font-bold text-white">{formatMoney(cur, firstMonth)}</span> for the first month
+            or <span className="font-bold text-white">{formatMoney(cur, firstYear)}</span> for a year, setup included. Pay with the email
+            you use for Inaya, or create your company with it afterwards. We activate your package within one working day.
+          </p>
+          <a
+            href={buyLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`block w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide text-center ${c.button}`}
+          >
+            Buy now
+          </a>
+        </>
+      )}
+      {starterCard && (
+        <div className="text-center mb-3 space-y-2">
+          <p className="text-[#94a3b8] text-[11px]">Monthly: request it below and pay by NayaPay or bank transfer. By card (minimum {formatMoney(cur, 20)}):</p>
+          <a href={buyLink} target="_blank" rel="noopener noreferrer" className={`block w-full py-2 rounded-xl text-[11px] font-bold uppercase tracking-wide text-center ${c.button}`}>
+            Buy a year by card: {formatMoney(cur, firstYear)}
+          </a>
+          <p className="text-[#94a3b8] text-[10px]">{formatMoney(cur, plan.priceYearly)} for the year + {formatMoney(cur, setup || 0)} one-time setup. Enter this amount on the Payoneer page.</p>
+          <p className="text-emerald-400 text-[12px] font-bold pt-1">Card offer: 3 months of Starter for {formatMoney(cur, 20)}</p>
+          <a href={buyLink} target="_blank" rel="noopener noreferrer" className="block w-full py-2 rounded-xl text-[11px] font-bold uppercase tracking-wide text-center border border-emerald-400/50 text-emerald-300">
+            Buy 3 months by card: {formatMoney(cur, 20)}
+          </a>
+          <p className="text-[#94a3b8] text-[10px]">Pay with the email you use for Inaya. We activate your package within one working day.</p>
+        </div>
+      )}
+      {!buyNow && <button
         onClick={onSelect}
         disabled={current || loading}
         className={`w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide disabled:opacity-50 ${
@@ -160,7 +201,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
         }`}
       >
         {loading ? "Working…" : ctaLabel}
-      </button>
+      </button>}
     </div>
   );
 }

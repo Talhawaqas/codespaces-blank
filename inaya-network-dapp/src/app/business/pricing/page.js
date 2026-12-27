@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from "react";
 import { PricingCard } from "../PricingCard";
+import { useBuyLinks } from "../useBuyLinks";
 import SupportPhone from "../../../components/business/support/SupportPhone.js";
 import { DESK_CHANNELS, DESK_HOURS_SHORT } from "../../../lib/supportHours.js";
 
@@ -78,6 +79,7 @@ export default function PricingPage() {
 
   // Every package (Enterprise included) goes through the activation request form, which opens in the
   // workspace once the visitor has signed in / created their company (15 Nov 2026: no card checkout).
+  const buyLinks = useBuyLinks();
   function handleSelect(plan, commerce = null) {
     try { localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ planId: plan.id, planName: plan.name, commerce, interval: "month" })); } catch { /* storage blocked */ }
     window.location.href = "/business#workspace-signin";
@@ -121,7 +123,7 @@ export default function PricingPage() {
         {plans && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {plans.map((plan) => (
-              <PricingCard key={plan.id} plan={plan} onSelect={() => handleSelect(plan)} />
+              <PricingCard key={plan.id} plan={plan} buyLink={buyLinks[plan.currency || "USD"] || ""} onSelect={() => handleSelect(plan)} />
             ))}
           </div>
         )}

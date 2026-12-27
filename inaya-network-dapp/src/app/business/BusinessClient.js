@@ -39,6 +39,7 @@ function ScreenLoading() {
   return <p className="text-[var(--inaya-text-muted)] text-sm p-4">Loading…</p>;
 }
 import { PricingCard } from "./PricingCard";
+import { useBuyLinks } from "./useBuyLinks";
 import ActivationRequestModal from "./ActivationRequestModal";
 const SupportAgentPanel = dynamic(() => import("../../components/business/SupportAgentPanel"), { ssr: false, loading: () => null });
 import EmptyState from "../../components/EmptyState";
@@ -456,6 +457,7 @@ function DemoResetBar({ orgId }) {
 // differently here.
 // ============================================================
 function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout }) {
+  const buyLinks = useBuyLinks();
   const [plans, setPlans] = useState(null);
   const [error, setError] = useState("");
   const [switchingPlanId, setSwitchingPlanId] = useState(null);
@@ -582,7 +584,7 @@ function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout
         {plans && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {plans.map((plan) => (
-              <PricingCard key={plan.id} plan={plan} loading={switchingPlanId === plan.id} onSelect={() => handleSelect(plan)} />
+              <PricingCard key={plan.id} plan={plan} buyLink={buyLinks[plan.currency || "USD"] || ""} loading={switchingPlanId === plan.id} onSelect={() => handleSelect(plan)} />
             ))}
           </div>
         )}
@@ -614,6 +616,7 @@ function CenteredShell({ children }) {
 // AUTH SCREEN
 // ============================================================
 function AuthScreen({ notice, onAuthed, onMfaRequired }) {
+  const buyLinks = useBuyLinks();
   // Already in the desktop app: no point offering to download it. Read after mount (server-rendered page).
   const [inDesktopApp, setInDesktopApp] = useState(false);
   useEffect(() => { setInDesktopApp(!!window.__TAURI__); }, []);
@@ -1029,6 +1032,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
               <PricingCard
                 key={p.id}
                 plan={p}
+                buyLink={buyLinks[p.currency || "USD"] || ""}
                 onSelect={() => choose(p.id, p.name)}
               />
             ))}
@@ -3279,6 +3283,7 @@ function UsageBar({ label, used, max, unit = "" }) {
 }
 
 function BillingView({ orgId, canManage }) {
+  const buyLinks = useBuyLinks();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -3427,6 +3432,7 @@ function BillingView({ orgId, canManage }) {
               <PricingCard
                 key={p.id}
                 plan={p}
+                buyLink={buyLinks[p.currency || "USD"] || ""}
                 current={(plan.packageId || plan.id) === p.id}
                 loading={switchingPlanId === p.id}
                 onSelect={() => handleSwitch(p.id)}
