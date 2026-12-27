@@ -56,6 +56,11 @@ export async function slidingWindowCheck({ action, key, max, windowMs = DEFAULT_
   return r.allowed ? { allowed: true, count: r.count } : r;
 }
 
+/** How many sign-ins one internet address may start in a window. A whole office shares one address, so this has to fit
+ *  every person of a 100-person company arriving at nine o'clock, with a second try each. The tight limit is the one per
+ *  email address (5), which is what stops somebody flooding an inbox. */
+export const OFFICE_SIGN_INS = 250;
+
 /** Best-effort caller IP from standard proxy headers. On a normal Vercel deployment,
  *  x-forwarded-for is set by Vercel itself and client-supplied values are explicitly rejected
  *  (per Vercel's own docs: "we ... overwrite the X-Forwarded-For header and do not forward
