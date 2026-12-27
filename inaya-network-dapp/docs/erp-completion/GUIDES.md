@@ -27,7 +27,7 @@ Every line below was checked against the code, not against older notes.
 | Keys and connected apps on one page, with "End it" | Security Score | Never shows a key. Inaya Code and storage keys have no "last used" date |
 | Roles that should be apart; people who left | Security Score | Owners and admins hold every role, so they are not listed. Leavers are known only when HR marks them or their access ended |
 | Outside accountant or auditor until a date | Security Score | Uses one of the package's user places. The accountant prepares, never approves or pays |
-| Hide cost prices and margins | Security Score (owner only) | Purchase orders and supplier quotes keep their prices for the people who buy |
+| Hide cost prices and margins | Security Score (owner only) | Purchase orders, supplier quotes, restaurant recipes and repair jobs keep their costs for the people who work with them |
 | Open the company only from some countries or office addresses | Security Score (owner only) | Keys, connected apps and owners are not covered. Country comes from the internet address, so a VPN can hide it |
 | Email to Inaya when the daily backup can't be read back | Daily backup | Goes to Inaya, not to customers |
 
