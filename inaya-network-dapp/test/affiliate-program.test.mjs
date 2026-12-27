@@ -7,6 +7,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
+import { PACKAGES } from "../src/lib/orgPlans.js";
 import { connectToDatabase } from "../src/lib/mongodb.js";
 import mongoClientPromise from "../src/lib/mongodb.js";
 
@@ -91,13 +92,14 @@ test("cookie parsing: 90-day expiry, malformed values ignored", () => {
   assert.equal(A.parseRefCookie("x;drop"), null);
 });
 
-let cAnnual, cMonthly, cEnt, cPk;
+let cAnnual, cMonthly, cEnt, cElite, cPk;
 test("attribution: link credits the affiliate; self-referral, existing customer, two codes and AM-protected leads go to review", async () => {
   cAnnual = (await signup(`Annual Co ${RUN}`, `boss-${RUN}@annualco.test`, { cookieCode: codeA })).orgId;
   const opp = await (await db()).collection("calendar_records").findOne({ orgId: HOME, kind: "sp_opp", "customer.orgId": cAnnual });
   assert.ok(opp?.affiliate); assert.equal(String(opp.partnerId), String(pa._id));
   cMonthly = (await signup(`Monthly Co ${RUN}`, `m-${RUN}@monthlyco.test`, { typedCode: codeA, cycle: "monthly" })).orgId;
   cEnt = (await signup(`Ent Co ${RUN}`, `e-${RUN}@entco.test`, { cookieCode: codeB, plan: "enterprise" })).orgId;
+  cElite = (await signup(`Elite Co ${RUN}`, `el-${RUN}@eliteco.test`, { cookieCode: codeB, plan: "enterprise" })).orgId; // Elite is stored as enterprise plus the elite part
   cPk = (await signup(`Karachi Co ${RUN}`, `k-${RUN}@karachico.test`, { cookieCode: codeB, currency: "PKR" })).orgId;
   // self-referral: same company domain as the affiliate
   const self = await signup(`Self ${RUN}`, `other@agency-${RUN}.test`, { cookieCode: codeA }); assert.equal(self.r.reason, "self_referral");
@@ -151,12 +153,14 @@ test("commission: annual only, 15%/20%, PKR included, once, idempotent, 30-day h
   const early = await signup(`Early ${RUN}`, `early-${RUN}@earlyco.test`, { cookieCode: codeA }); await pay(early.orgId, 1990, { at: new Date(now - 2 * DAY) });
   await pay(cMonthly, 199, { billingCycle: "monthly" });
   await pay(cEnt, 7990);
+  await pay(cElite, PACKAGES.elite.priceYearly);
   const pk = await pay(cPk, 100000, { currency: "PKR" });
   await C.syncCommissions(); await C.syncCommissions(); // twice: still one entry per payment
   const [ea] = await entriesFor(cAnnual); assert.equal(ea.amount, 298.5); assert.equal(ea.rate, 0.15); assert.ok(ea.holdUntil);
   const [eEarly] = await entriesFor(early.orgId); assert.equal(eEarly.amount, 0); assert.match(eEarly.explanation, /before the referral/);
   const [em] = await entriesFor(cMonthly); assert.equal(em.amount, 0); assert.match(em.explanation, /Monthly subscriptions are not eligible/);
   const [ee] = await entriesFor(cEnt); assert.equal(ee.amount, 1598); assert.equal(ee.rate, 0.2);
+  const [el] = await entriesFor(cElite); assert.equal(el.amount, 2598); assert.equal(el.rate, 0.2);
   const [ep] = await entriesFor(cPk); assert.equal(ep.amount, 15000); assert.equal(ep.currency, "PKR");
   // renewal a year later: nothing
   await pay(cAnnual, 1990, { at: new Date(now - 5 * DAY) }); await C.syncCommissions();
