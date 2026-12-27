@@ -1387,7 +1387,7 @@ export const ROADMAP_STAGES = [
     securityStatement: "Keys are made and kept on the customer's devices. Each person saves a backup file and the company saves a recovery file, because we can't reset a lost key. Uploads that carry a private key are refused. Deleting a project removes it from storage straight away, and its key disappears from our backups within 14 days.",
     groups: [
       { title: "Built and tested", items: ["Projects, history, comparing versions and search in the browser", "Invite codes, joining from a phone, access codes for each computer and changing the company key", "Big files up to 5 GB each with Git LFS", "Apps for Windows, Mac and Linux, and a command line for developers", "A version for one person or a small team on the Inaya dApp, with the encrypted files on IPFS", "More storage by the month or by the year"] },
-      { title: "New in December 2026", items: ["Ask AI about the files you pick. It suggests a change and a developer presses Apply. An add-on, with your own AI key as an option", "Builds and tests on your own GitHub account or your own computer"] },
+      { title: "New in December 2026", items: ["Inaya Code AI: ask about the files you pick. It suggests a change and a developer presses Apply. An add-on, with your own AI key as an option", "Builds and tests on your own GitHub account or your own computer"] },
       { title: "Still to do", items: ["A review by an outside security expert"] },
     ],
     notes: "Part of the Business and Enterprise packages with 20 GB free. The dApp version has 1 GB free.",
@@ -1408,6 +1408,42 @@ export const ROADMAP_STAGES = [
       { title: "Still to do", items: ["App Store version for iPhone, after the Apple developer account in March 2027", "Filing tax returns directly with more tax offices"] },
     ],
     notes: "Manufacturing, quality, project control, shipping and maintenance are part of Business ERP and Enterprise; the others start at Business, and privacy requests are in every package. Tested by automated tests against a real database and in a demo company with fictional data. Bank connections, live delivery prices, supplier shops and social messages need the company's own account with that service.",
+  },
+  {
+    number: 58,
+    title: "December 2026: Six Packages, a New Business ERP Tier, and Elite for Larger Companies",
+    status: ROADMAP_STATUS.LIVE,
+    description: "The packages were rebuilt around what companies actually buy. There are now six, from one person starting out to a company of 250 and more, with a tier for companies that make, move or maintain things, and a tier for larger companies that want the work done with them rather than handed over. Every package is paid by bank transfer or NayaPay, with no card needed, and yearly billing saves 17 per cent.",
+    securityStatement: "Prices, limits and what each package includes are the same for everyone and published on the pricing page; nothing is quoted privately. A package change never alters a company's data, keys or access, and seat and storage limits are enforced by the same checks that were already in place.",
+    groups: [
+      {
+        title: "The six packages",
+        items: [
+          "Starter, $7.99 a month or $79 a year: 2 users, 250 GB, for one person or a very small team",
+          "Professional, $39 a month or $390 a year: 5 users, 500 GB, finance, inventory and HR, and one industry edition",
+          "Business, $199 a month or $1,990 a year: 10 users, 5 TB, payroll, appointments, API, and 20 GB of private code storage in Inaya Code",
+          "Business ERP, $299 a month or $2,990 a year: everything in Business, plus manufacturing, quality, project control, shipping, maintenance and vehicles",
+          "Enterprise, $799 a month or $7,990 a year: up to 25 users, 10 TB, single sign-on, custom retention, and Inaya Code DevOps and Power BI included",
+          "Elite, $1,299 a month or $12,990 a year for 50 users and rising with headcount: everything in Enterprise with Inaya Commerce, a custom demo built around the company's own process, migration, three walkthroughs for managers, staff and administrators, and a named support contact",
+        ],
+      },
+      {
+        title: "Add-ons instead of a bigger package",
+        items: [
+          "Professional can take single Business features on their own: payroll, appointments, email campaigns, Inaya Connect, a client portal, a custom domain, API access, extra storage, and quality control",
+          "Business and above can add the AI Gateway for ChatGPT and Claude, Inaya Code Team or DevOps, Inaya Code AI, and Microsoft Power BI",
+          "Prices are published in US dollars, euros, pounds and Pakistani rupees",
+        ],
+      },
+      {
+        title: "Setting up",
+        items: [
+          "A one-time setup fee covers data import, configuration and training: $99 on Starter, $299 on Professional, $599 on Business and Business ERP, $1,499 on Enterprise, and $2,999 up to 100 users or $4,999 up to 250 on Elite",
+          "Companies above 250 users are tested at their own size before a price is agreed",
+        ],
+      },
+    ],
+    notes: "Live since 26 December 2026 on the pricing page. Prices exclude VAT where it applies. Nothing has been sold yet: commercial launch is 1 January 2027.",
   },
 ];
 
