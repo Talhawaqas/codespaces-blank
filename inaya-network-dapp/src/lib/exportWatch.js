@@ -17,11 +17,12 @@ export const csvRows = (csv) => Math.max(0, String(csv || "").split("\n").filter
 
 export async function recordExport({ orgId, actorEmail, what, rows, full = false, now = new Date() }) {
   const who = normalizeEmail(actorEmail); const n = Math.max(0, Math.round(Number(rows) || 0)); if (!n && !full) return { warned: false };
-  const { db } = await getOrgCollections(); const c = db.collection("export_watch"); const o = toObjectId(orgId);
-  await c.insertOne({ orgId: o, email: who, what, rows: n, at: now });
+  const { db } = await getOrgCollections(); const c = db.collection("calendar_records"); const kind = "export_watch"; const o = toObjectId(orgId); // an existing collection: the database is at its limit
+  await c.insertOne({ orgId: o, kind, email: who, what, rows: n, at: now });
+  await c.deleteMany({ orgId: o, kind, at: { $lt: new Date(now.getTime() - 30 * DAY) } });
   // The whole-company copy keeps its own older audit line (DATA_EXPORTED), written by its route.
   if (!full) await logOrgActivity({ orgId, recordType: "EXPORT", recordId: null, actorEmail: who, action: "RECORDS_DOWNLOADED", metadata: { what, records: n } });
-  const [sum] = await c.aggregate([{ $match: { orgId: o, email: who, at: { $gt: new Date(now.getTime() - DAY), $lte: now } } }, { $group: { _id: null, rows: { $sum: "$rows" }, files: { $sum: 1 } } }]).toArray();
+  const [sum] = await c.aggregate([{ $match: { orgId: o, kind, email: who, at: { $gt: new Date(now.getTime() - DAY), $lte: now } } }, { $group: { _id: null, rows: { $sum: "$rows" }, files: { $sum: 1 } } }]).toArray();
   if (!full) {
     if (sum.rows < EXPORT_LIMIT) return { warned: false, rows: sum.rows };
     const { slidingWindowCheck } = await import("./rateLimit.js"); if (!(await slidingWindowCheck({ action: "export-warning", key: `${orgId}:${who}`, max: 1, windowMs: DAY })).allowed) return { warned: false, rows: sum.rows };

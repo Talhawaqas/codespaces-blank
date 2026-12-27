@@ -30,11 +30,18 @@ export async function whereFrom() {
 
 /** After a sign-in: the audit log, and an email when the device or the country is new. `quiet`: the same person moving into our app. */
 export async function recordSignIn({ email, device, country, via = null, quiet = false, now = new Date() }) {
-  const { db, orgMembers } = await getOrgCollections(); const at = now.toISOString(); const who = normalizeEmail(email); const c = db.collection("sign_in_devices"); let fresh = false;
+  const { db, orgMembers } = await getOrgCollections(); const at = now.toISOString(); const who = normalizeEmail(email); const c = db.collection("calendar_records"); const kind = "sign_in_device"; let fresh = false; // never a new collection: the database is at its limit
   if (device) {
-    const known = await c.find({ email: who }, { projection: { device: 1, country: 1 } }).limit(200).toArray(); const _id = createHash("sha256").update(`${who}|${device}|${country || ""}`).digest("hex");
-    fresh = known.length > 0 && (!known.some((k) => k.device === device) || (!!country && known.some((k) => k.country) && !known.some((k) => k.country === country)));
-    const w = await c.updateOne({ _id }, { $set: { lastAt: now }, $setOnInsert: { email: who, device, country, firstAt: now } }, { upsert: true }); fresh &&= !!w.upsertedCount;
+    // One record per person, found by its id, so it needs no index of its own.
+    const _id = createHash("sha256").update(`sign-in-devices|${who}`).digest("hex"); const key = createHash("sha256").update(`${who}|${device}|${country || ""}`).digest("hex"); const oldest = new Date(now.getTime() - 400 * 86400000);
+    let known = (await c.findOne({ _id, kind }))?.devices || [];
+    if (known.some((k) => k.lastAt < oldest)) { await c.updateOne({ _id, kind }, { $pull: { devices: { lastAt: { $lt: oldest } } } }); known = known.filter((k) => k.lastAt >= oldest); }
+    if (known.some((k) => k.key === key)) await c.updateOne({ _id, kind, "devices.key": key }, { $set: { "devices.$.lastAt": now } });
+    else {
+      fresh = known.length > 0 && (!known.some((k) => k.device === device) || (!!country && known.some((k) => k.country) && !known.some((k) => k.country === country)));
+      // Two sign-ins at the same moment: the second finds the device already there and sends no second email.
+      const added = await c.updateOne({ _id, kind, "devices.key": { $ne: key } }, { $setOnInsert: { email: who }, $push: { devices: { $each: [{ key, device, country, firstAt: now, lastAt: now }], $slice: -200 } } }, { upsert: true }).then(() => true, (e) => { if (e.code === 11000) return false; throw e; }); fresh &&= added;
+    }
   }
   const place = country ? ` in ${countryName(country)}` : "";
   const members = await orgMembers.find({ email: who, status: "active" }, { projection: { orgId: 1 } }).limit(20).toArray();
