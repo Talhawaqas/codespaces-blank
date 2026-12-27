@@ -2,7 +2,7 @@
 
 Status: implemented and automated-tested on the test database (test/sales-portal.test.mjs, 6 groups). Not yet live-tested or released; production release needs the live acceptance tests and the founder's explicit approval.
 
-Rates (policy v1, from the signed agreement Schedule A): Enterprise 20% once on annual / 15% of each paid month for up to 10 months; Business 15% once / 10% for up to 10 months. Starter and Professional are not commissionable.
+Rates ( from the signed agreement Schedule A): Enterprise 25% once on annual (raised from 20% on 27 Dec 2026) / 15% of each paid month for up to 10 months; Business 15% once / 10% for up to 10 months. Starter and Professional are not commissionable.
 
 - Base: confirmed License Manager payment amount for the customer linked to a won opportunity (subscription and add-ons as licensed). Setup fees are not part of license payments.
 - Annual (yearly licence): first annual payment only; renewals not commissionable.
