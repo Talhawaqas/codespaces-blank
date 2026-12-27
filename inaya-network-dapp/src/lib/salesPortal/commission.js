@@ -9,7 +9,7 @@
 //   termination: without cause -> monthly continues, annual only if it clears within 60 days of the end date;
 //   resigned -> payments confirmed up to 30 days after the end date; for cause -> payments up to the end date.
 import { getOrgCollections } from "../orgs.js";
-import { col, K, scope, currentPolicy, audit, fail, need, oid, sid, PACKAGES, DAY } from "./core.js";
+import { col, K, scope, currentPolicy, DEFAULT_POLICY, audit, fail, need, oid, sid, PACKAGES, DAY } from "./core.js";
 import { nowIso } from "../commerce/store.js";
 import { affiliateDecision, MIN_PAYOUT } from "./affiliate.js";
 
@@ -41,7 +41,7 @@ export async function syncCommissions() {
   let created = 0, reversed = 0, skipped = 0;
   for (const o of opps) {
     const partner = await c.findOne({ ...scope(), kind: K.partner, _id: o.partnerId }); if (!partner) continue;
-    const lic = await subs.findOne({ orgId: o.customer.orgId }, { projection: { planId: 1, billingCycle: 1, currency: 1 } }); if (!lic) continue;
+    const lic = await subs.findOne({ orgId: o.customer.orgId }, { projection: { planId: 1, billingCycle: 1, currency: 1, addOns: 1 } }); if (!lic) continue;
     const pkg = lic.planId; const billing = lic.billingCycle === "yearly" ? "annual" : "monthly";
     const pays = await payments.find({ kind: "license_payment", orgId: o.customer.orgId, amount: { $gt: 0 }, paymentStatus: { $in: ["confirmed", "reversed"] }, confirmedAt: { $exists: true } }).sort({ confirmedAt: 1 }).toArray();
     for (const pay of pays) {
@@ -59,7 +59,8 @@ export async function syncCommissions() {
         else if (Date.parse(pay.confirmedAt) < Date.parse(o.wonAt || o.customer.linkedAt) - 365 * DAY) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: "Payment predates this sale." };
         else {
           const term = terminationAllows(partner, billing, pay.confirmedAt, policy);
-          const rate = policy.rates[pkg][billing];
+          // Elite is the enterprise plan plus its `elite` part, with its own rate (founder, 27 Dec 2026). Saved policies without one use the default.
+          const rate = (lic.addOns?.elite === true && pkg === "enterprise" ? policy.rates.elite || DEFAULT_POLICY.rates.elite : policy.rates[pkg])[billing];
           if (!term.ok) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate, amount: 0, explanation: `Not commissionable: payment ${term.why}.` };
           else if (billing === "annual") {
             const prior = await c.findOne({ ...scope(), kind: K.ledger, oppId: o._id, type: "earned", billing: "annual" });
