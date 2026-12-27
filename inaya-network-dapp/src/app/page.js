@@ -2868,6 +2868,10 @@ export default function Home() {
   // 6. ON-CHAIN EVM EVENT HISTORY REGISTERS
   // ========================================================
   const [vaultHistory, setVaultHistory] = useState([]);
+  // Every upload this wallet ever registered on chain ({ wallet, uploads }), from /api/airdrop/uploads. The list above only
+  // knows this browser and the newest blocks, so it must not decide the airdrop reward on its own.
+  const [chainUploads, setChainUploads] = useState(null);
+  const airdropUploadCount = chainUploads && chainUploads.wallet === walletAddress ? Math.max(chainUploads.uploads, 0) : (vaultHistory?.length || 0);
 
   // Notification center's client-computed events -- see the state/effect
   // block near isUpdatesDrawerOpen for why this lives here: it needs
@@ -2886,7 +2890,7 @@ export default function Home() {
           occurredAt: new Date(stakingOverview.lockExpiryTimestamp).toISOString(),
         });
       }
-      const uploadReward = Math.min((vaultHistory?.length || 0) * UPLOAD_REWARD_PER_FILE, UPLOAD_REWARD_CAP_PER_USER);
+      const uploadReward = Math.min(airdropUploadCount * UPLOAD_REWARD_PER_FILE, UPLOAD_REWARD_CAP_PER_USER);
       if (uploadReward >= UPLOAD_REWARD_CAP_PER_USER) {
         items.push({
           id: 'airdrop-cap-reached',
@@ -3966,7 +3970,7 @@ export default function Home() {
   // ========================================================
   const handleCorporateCheckout = async () => {
     if (!isConnected || !walletAddress) { 
-      alert("🚨 Wallet Connected Nahi Hai! Pehle wallet connect karein."); 
+      alert("🚨 Your wallet is not connected. Please connect it first."); 
       return; 
     }
 
@@ -4180,15 +4184,15 @@ export default function Home() {
   // UPLOAD SEQUENCE (ISOLATED VIEW CALLS & TYPO-CRUSHED)
   // ========================================================
   const handleUploadSequence = async () => {
-    if (!isConnected) { alert("🚨 Wallet Connected Nahi Hai! Pehle top-right se wallet connect karein."); return; }
+    if (!isConnected) { alert("🚨 Your wallet is not connected. Please connect it first (top right)."); return; }
     
     const networkCorrect = await ensureCorrectNetwork();
     if (!networkCorrect) { alert("🚨 Please switch your wallet to BNB Chain Testnet first!"); return; }
 
-    if (!isSignedUp) { alert("🚨 Node Verified Nahi Hai! Sidebar mein 'COMPLETE SIGN UP (VERIFY NODE)' par click karke message sign karein."); return; }
-    if (!assetId) { alert("🚨 Asset Tracking ID missing hai! Input field mein koi ID enter karein."); return; }
-    if (selectedFiles.length === 0) { alert("🚨 Koi file select nahi ki! Pehle file attach karein."); return; }
-    if (!masterPasskey) { alert("🚨 Master Node Passkey missing hai! Sidebar mein passkey enter karein."); return; }
+    if (!isSignedUp) { alert("🚨 Sign-up is not finished. Click 'COMPLETE SIGN UP (VERIFY NODE)' in the sidebar and sign the message."); return; }
+    if (!assetId) { alert("🚨 Asset Tracking ID is missing. Enter any ID in the field first."); return; }
+    if (selectedFiles.length === 0) { alert("🚨 No file selected. Attach a file first."); return; }
+    if (!masterPasskey) { alert("🚨 Master Node Passkey is missing. Enter your passkey in the sidebar."); return; }
     
     if (hasSizeViolation) {
       alert(`❌ Size limit violation: Your allocation limits allow up to ${b2bTierData.displayLimit} processing capacity under ${selectedB2BTier}.`);
@@ -4259,7 +4263,7 @@ export default function Home() {
         for (let i = 0; i < fileHashes.length; i++) {
           const assetRecord = await readCustody.assets(fileHashes[i]);
           if (assetRecord && assetRecord[0] !== ethers.ZeroAddress) {
-            alert(`🚨 DUPLICATE ASSET ID DETECTED!\n\nYe Tracking ID [${pendingFilenameMappings[i].assetIdText}] pehle se registered hai.`);
+            alert(`🚨 DUPLICATE ASSET ID DETECTED!\n\nThe Tracking ID [${pendingFilenameMappings[i].assetIdText}] is already registered. Please use a different one.`);
             setStatusLog("❌ Transaction cancelled: Duplicate Tracking ID mapping found on-chain.");
             fileHashes.forEach((_, idx) => updateProgress(idx, 'error', 'Duplicate tracking ID'));
             return;
@@ -4486,6 +4490,8 @@ export default function Home() {
 
   const fetchOnChainHistory = async () => {
   if (!walletAddress) return;
+  const countedWallet = walletAddress;
+  fetch(`/api/airdrop/uploads?wallet=${countedWallet}`).then((r) => r.json()).then((d) => { if (d.complete) setChainUploads({ wallet: countedWallet, uploads: d.uploads }); }).catch(() => {});
   setIsLoadingHistory(true);
   try {
     // 1. Get local upload history first (Instant load)
@@ -7266,7 +7272,7 @@ export default function Home() {
 
                 {isConnected ? (
                   (() => {
-                    const uploadCount = vaultHistory.length;
+                    const uploadCount = airdropUploadCount;
                     const rawReward = uploadCount * UPLOAD_REWARD_PER_FILE;
                     const cappedReward = Math.min(rawReward, UPLOAD_REWARD_CAP_PER_USER);
                     const pctOfCap = Math.min((cappedReward / UPLOAD_REWARD_CAP_PER_USER) * 100, 100);
