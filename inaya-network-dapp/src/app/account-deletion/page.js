@@ -17,7 +17,7 @@ const steps = [
 ];
 const deleted = [
   "Your Business Workspace account: e-mail address, sign-in sessions, memberships and personal settings.",
-  "Identity-verification (KYC) status held by Inaya. The verification provider (Didit) keeps its own records under its own policy and we pass the deletion request on to it.",
+  "Identity-verification (KYC) status held by Inaya. The verification provider (Didit, or ID Analyzer for a backup check) keeps its own records under its own policy and we pass the deletion request on to it.",
   "Files and records you stored through Inaya that we are able to remove. Encrypted content is unpinned from our storage; content that was already copied to a public network by design may persist there, encrypted, and cannot be recalled by us.",
   "Notification and device records linked to your account.",
 ];

@@ -19,7 +19,8 @@
 
 import { randomBytes, createHash } from "node:crypto";
 import { connectToDatabase } from "./mongodb.js";
-import { getDiditDecision, DiditSessionNotFoundError } from "./didit.js";
+import { DiditSessionNotFoundError } from "./didit.js";
+import { getIdentityDecision, forgetSettledCheck } from "./identityCheck.js";
 
 export const REWARD_REFERRER_INAYA = 0.4;
 export const REWARD_REFERRED_INAYA = 0.1;
@@ -66,6 +67,17 @@ export function computeIdentityFingerprint({ documentNumber, issuingState }) {
   return createHash("sha256").update(normalized).digest("hex");
 }
 
+/** The same document read by two providers can differ in dashes, spaces and which number comes first. identityKey ignores
+ *  punctuation and is saved next to the fingerprint. The filter also finds people verified before it existed: it tries the
+ *  number as read, without punctuation, and with the dashes of a Pakistani CNIC (12345-1234567-1). */
+export function identityMatch(identity) {
+  const state = identity.issuingState; const numbers = [...new Set([identity.documentNumber, identity.personalNumber].filter(Boolean).map((x) => String(x).trim().toUpperCase()))];
+  const plain = numbers.map((n) => n.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
+  const forms = [...new Set([...numbers, ...plain, ...plain.filter((n) => /^\d{13}$/.test(n)).map((n) => `${n.slice(0, 5)}-${n.slice(5, 12)}-${n.slice(12)}`)])];
+  const keys = plain.map((documentNumber) => computeIdentityFingerprint({ documentNumber, issuingState: state }));
+  return { keys, fingerprints: forms.map((documentNumber) => computeIdentityFingerprint({ documentNumber, issuingState: state })), get filter() { return { $or: [{ identityFingerprint: { $in: this.fingerprints } }, { identityKeys: { $in: this.keys } }] }; } };
+}
+
 /** Pulls the fields we need for fingerprinting out of a Didit session decision.
  *  id_verifications is documented as a plural array (one entry per ID-verification
  *  node in the workflow graph) — we use the first entry, which is the only one for
@@ -75,6 +87,7 @@ export function extractIdentityFromDecision(decision) {
   if (!entry) return null;
   return {
     documentNumber: entry.document_number || entry.personal_number || null,
+    personalNumber: entry.personal_number || null,
     issuingState: entry.issuing_state || null,
     fullName: entry.full_name || [entry.first_name, entry.last_name].filter(Boolean).join(" ") || null,
   };
@@ -136,8 +149,9 @@ const DEAD_DIDIT_SESSION_STATUSES = ["Declined", "Expired", "Kyc Expired", "Aban
 export async function isDiditSessionStillUsable(sessionId) {
   if (!sessionId) return false;
   try {
-    const decision = await getDiditDecision(sessionId);
+    const decision = await getIdentityDecision(sessionId);
     if (typeof decision.status === "string" && DEAD_DIDIT_SESSION_STATUSES.some((s) => s.toLowerCase() === decision.status.toLowerCase())) {
+      await forgetSettledCheck({ diditSessionId: sessionId, status: "rejected" });
       return false;
     }
     return true;

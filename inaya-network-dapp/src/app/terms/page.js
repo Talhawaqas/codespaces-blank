@@ -27,7 +27,7 @@ const sections = [
   },
   {
     title: "5. KYC and referral program",
-    body: "Referral rewards require identity verification (KYC) through our third-party provider, Didit, to activate and to prevent self-referral or duplicate-identity abuse. We reserve the right to withhold or reverse rewards obtained through fraudulent, automated, or Sybil activity.",
+    body: "Referral rewards require identity verification (KYC) through our third-party provider, Didit (or ID Analyzer when Didit is unavailable), to activate and to prevent self-referral or duplicate-identity abuse. We reserve the right to withhold or reverse rewards obtained through fraudulent, automated, or Sybil activity.",
   },
   {
     title: "6. Business OS subscriptions and refunds",
