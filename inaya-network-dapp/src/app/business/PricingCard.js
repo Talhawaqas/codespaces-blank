@@ -169,6 +169,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
             or <span className="font-bold text-white">{formatMoney(cur, firstYear)}</span> for a year, setup included. Pay with the email
             you use for Inaya, or create your company with it afterwards. We activate your package within one working day.
           </p>
+          <p className="text-[#94a3b8] text-[10px] mb-3 text-center">No invoice needed: the Payoneer page mentions one, just enter the amount above.</p>
           <a
             href={buyLink}
             target="_blank"
@@ -191,6 +192,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
             Buy 3 months by card: {formatMoney(cur, 20)}
           </a>
           <p className="text-[#94a3b8] text-[10px]">Pay with the email you use for Inaya. We activate your package within one working day.</p>
+          <p className="text-[#94a3b8] text-[10px]">No invoice needed: the Payoneer page mentions one, just enter the amount above.</p>
         </div>
       )}
       {!buyNow && <button
