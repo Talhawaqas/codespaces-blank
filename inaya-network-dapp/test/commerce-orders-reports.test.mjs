@@ -150,6 +150,9 @@ test("report totals reconcile to the transactions, every breakdown sums to the h
   assert.equal(drill.net, mug.net, "drill-down sums to the bucket"); assert.deepEqual(new Set(drill.transactions.filter((x) => x.kind !== "void").map((x) => x.saleId)), new Set([s1.id, s2.id]));
   const byCashier = rep.by.employee.find((x) => x.key === cashier2.email); assert.equal(byCashier.total, 891);
   assert.equal((await REP.commerceReport({ orgId: ORG, membership: cashier, input: {} })).code, "COMMERCE_ROLE", "cashiers don't see reports");
+  // the owner hides costs: a shop manager still gets the sales, without cost or margin; the owner still sees both
+  const { setCostView } = await import("../src/lib/costVisibility.js"); const manager = { email: "mgr@t.test", role: "member", status: "active", commerceRole: "manager", departmentIds: owner.departmentIds || [] }; const see = async (m) => (await REP.commerceReport({ orgId: ORG, membership: m, input: { from: t0, to } })).totals;
+  assert.ok((await see(manager)).grossMargin); await setCostView({ orgId: ORG, membership: { role: "owner" }, actorEmail: "o@t.test", hide: true }); const less = await see(manager); assert.equal(less.net, T.net); assert.equal(less.grossMargin, null); assert.equal((await see(owner)).grossMargin.amount, T.grossMargin.amount); await setCostView({ orgId: ORG, membership: { role: "owner" }, actorEmail: "o@t.test", hide: false });
 });
 
 test("receipts: a branded PDF that matches the sale; email refuses honestly when no provider is configured", { timeout: 60000 }, async () => {
