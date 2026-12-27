@@ -8,6 +8,7 @@
 // that address's full request history.
 
 import { useState, useEffect, useCallback } from "react";
+import StakingReturn from "./StakingReturn";
 
 function formatDate(iso) {
   if (!iso) return "—";
@@ -121,6 +122,8 @@ export default function FaucetAdminPage() {
         </div>
 
         {loadError && <p className="text-red-400 text-sm mb-4">{loadError}</p>}
+
+        <StakingReturn />
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div className="bg-[#0a0f1e] border border-white/10 rounded-xl p-5">
