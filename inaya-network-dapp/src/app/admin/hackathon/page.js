@@ -178,11 +178,14 @@ export default function HackathonAdminPage() {
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <div>
             <h1 className="text-2xl font-extrabold text-white">Hackathon</h1>
-            <p className="text-[#8a96ab] text-xs mt-0.5">Sept 1 – Nov 1, 2026 · 100,000 INAYA prize pool</p>
+            <p className="text-[#8a96ab] text-xs mt-0.5">Dec 28, 2026 – Mar 31, 2027 · 100,000 INAYA prize pool</p>
           </div>
           <div className="flex items-center gap-2">
             <a href="/admin" className="text-xs px-4 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10">
               ← Dashboard
+            </a>
+            <a href="/api/admin/rewards-export" className="text-xs px-4 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10">
+              Download all rewards (CSV)
             </a>
             <button onClick={loadData} className="text-xs px-4 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10">
               Refresh

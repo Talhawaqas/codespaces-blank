@@ -33,8 +33,8 @@ export function isValidPlace(place) {
 // by construction instead of two places that can drift.
 
 export const HACKATHON_TIMELINE = {
-  start: "September 1, 2026",
-  deadline: "November 1, 2026",
+  start: "December 28, 2026",
+  deadline: "March 31, 2027",
   winnersAnnounced: "Shortly after judging concludes (no fixed date -- triage takes as long as it takes to do properly).",
 };
 
