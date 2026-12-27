@@ -28,7 +28,7 @@ import {
 } from "../../../../../lib/orgs.js";
 import { sendMagicLinkEmail } from "../../../../../lib/email.js";
 import { assessRisk } from "../../../../../lib/fraudRisk.js";
-import { checkRateLimit, getClientIp } from "../../../../../lib/rateLimit.js";
+import { checkRateLimit, getClientIp, OFFICE_SIGN_INS } from "../../../../../lib/rateLimit.js";
 import { ssoRequiredFor } from "../../../../../lib/workforceSso.js";
 import { badInput } from "../../../../../lib/badInput.js";
 
@@ -48,7 +48,7 @@ export async function POST(req) {
     // to any well-formed email, known account or not -- it can't be used to enumerate accounts.
     try {
       await checkRateLimit({ action: "login-request-email", key: email, max: 5, windowMs: 15 * 60 * 1000 });
-      await checkRateLimit({ action: "login-request-ip", key: getClientIp(req), max: 20, windowMs: 15 * 60 * 1000 });
+      await checkRateLimit({ action: "login-request-ip", key: getClientIp(req), max: OFFICE_SIGN_INS, windowMs: 15 * 60 * 1000 });
     } catch {
       return NextResponse.json({ error: "Too many login link requests — please wait a while and try again." }, { status: 429 });
     }

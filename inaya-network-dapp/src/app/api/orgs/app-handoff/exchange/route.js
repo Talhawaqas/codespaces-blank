@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { exchangeHandoff, HandoffError } from "../../../../../lib/appHandoff.js";
 import { SESSION_TTL_MS, SESSION_COOKIE } from "../../../../../lib/orgs.js";
-import { checkRateLimit, getClientIp } from "../../../../../lib/rateLimit.js";
+import { checkRateLimit, getClientIp, OFFICE_SIGN_INS } from "../../../../../lib/rateLimit.js";
 import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache
 
 export async function POST(req) {
   try {
-    try { await checkRateLimit({ action: "app-handoff-exchange", key: getClientIp(req), max: 30, windowMs: 10 * 60 * 1000 }); }
+    try { await checkRateLimit({ action: "app-handoff-exchange", key: getClientIp(req), max: OFFICE_SIGN_INS, windowMs: 10 * 60 * 1000 }); }
     catch { return json({ error: "Too many attempts. Please wait a few minutes." }, 429); }
     let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const { email, sessionToken } = await exchangeHandoff({ code: body.code, verifier: body.verifier });

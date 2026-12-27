@@ -2,7 +2,7 @@
 // Also GET ?email= -> { sso: true|false } so the sign-in screen can offer the button. Neither reveals the company's name.
 import { NextResponse } from "next/server";
 import { startWorkforceSso, ssoOrgForEmail, SsoError } from "../../../../../../lib/workforceSso.js";
-import { checkRateLimit, getClientIp } from "../../../../../../lib/rateLimit.js";
+import { checkRateLimit, getClientIp, OFFICE_SIGN_INS } from "../../../../../../lib/rateLimit.js";
 import { badInput } from "../../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET(req) {
 }
 export async function POST(req) {
   try {
-    try { await checkRateLimit({ action: "workforce-sso-start", key: getClientIp(req), max: 20, windowMs: 10 * 60 * 1000 }); }
+    try { await checkRateLimit({ action: "workforce-sso-start", key: getClientIp(req), max: OFFICE_SIGN_INS, windowMs: 10 * 60 * 1000 }); }
     catch { return json({ error: "Too many attempts. Please wait a few minutes." }, 429); }
     let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     return json(await startWorkforceSso({ email: body.email, returnTo: body.returnTo, origin: req.headers.get("origin") }));
