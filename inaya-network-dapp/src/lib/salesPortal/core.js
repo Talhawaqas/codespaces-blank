@@ -325,7 +325,7 @@ export async function listAnnouncements(p) { const c = await col(); return (awai
 export async function ackAnnouncement(p, id) { const c = await col(); await c.updateOne({ ...scope(), kind: K.announce, _id: oid(id), "acks.partnerId": { $ne: p._id } }, { $push: { acks: { partnerId: p._id, at: nowIso() } } }); return { ok: true }; }
 
 // ---------------------------------------------------------------- commission policy (rates live ONLY here)
-export const DEFAULT_POLICY = { version: 1, effectiveFrom: "2026-11-29", protectionDays: 90, extensionDays: 90, refundWindowDays: 90, monthlyMonths: 10, partialRefund: "proportional", resignTailDays: 30, annualTailDaysWithoutCause: 60, rates: { business: { annual: 0.15, monthly: 0.10 }, enterprise: { annual: 0.25, monthly: 0.15 } }, source: "Independent Sales Representative Agreement v1.0, Schedule A and clauses 3, 4, 12; Enterprise annual raised to 25% by the founder, 27 Dec 2026" };
+export const DEFAULT_POLICY = { version: 1, effectiveFrom: "2026-11-29", protectionDays: 90, extensionDays: 90, refundWindowDays: 90, monthlyMonths: 10, partialRefund: "proportional", resignTailDays: 30, annualTailDaysWithoutCause: 60, rates: { business: { annual: 0.15, monthly: 0.10 }, enterprise: { annual: 0.20, monthly: 0.15 }, elite: { annual: 0.25, monthly: 0.15 } }, source: "Independent Sales Representative Agreement v1.0, Schedule A and clauses 3, 4, 12; Elite annual 25% by the founder, 27 Dec 2026" };
 export async function currentPolicy() { const c = await col(); const p = await c.find({ ...scope(), kind: K.policy }).sort({ version: -1 }).limit(1).next(); return p ? p.policy : DEFAULT_POLICY; }
 /** The Finance & Sales Operations Lead's own commission (Team Member Agreement clause 4), kept in the same versioned policy.
  *  Personal details live only in the database, never in code. null = not configured. */
@@ -344,6 +344,7 @@ export async function savePolicy(ctx, policy) {
   const cur = await currentPolicy(); const next = { ...cur, ...policy, rates: { ...cur.rates, ...(policy.rates || {}) }, version: (cur.version || 1) + 1, effectiveFrom: policy.effectiveFrom || new Date().toISOString().slice(0, 10) };
   if ("opsLead" in (policy || {})) { const o = cleanOpsLead(policy.opsLead); if (o === undefined) fail(400, "Invalid team member commission.", "OPS"); next.opsLead = o; } else next.opsLead = cur.opsLead || null;
   for (const pk of PACKAGES) for (const b of ["annual", "monthly"]) { const r = Number(next.rates[pk]?.[b]); if (!(r >= 0 && r <= 0.5)) fail(400, "Rates must be between 0% and 50%.", "RATE"); }
+  if (next.rates.elite) for (const b of ["annual", "monthly"]) { const r = Number(next.rates.elite[b]); if (!(r >= 0 && r <= 0.5)) fail(400, "Rates must be between 0% and 50%.", "RATE"); }
   const c = await col(); await c.insertOne({ ...scope(), kind: K.policy, version: next.version, policy: next, createdAt: nowIso(), createdBy: ctx.email }); await audit(ctx.email, "SALES_POLICY_VERSION", null, { version: next.version }); return next;
 }
 export { oid, sid, scope, DAY, t, normDomain, FREE_MAIL, partnerById };

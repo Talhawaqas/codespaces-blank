@@ -115,8 +115,14 @@ test("commission: four plan/billing combinations, 10-month cap, once-only annual
   const s = await C.partnerStatement(pa._id); const by = (c) => s.entries.filter((e) => e.customer?.includes(c) && e.type === "earned");
   const em = by(`enterprise monthly`); assert.equal(em.reduce((x, e) => x + e.months, 0), 10, "monthly capped at 10 paid months");
   assert.equal(em.reduce((x, e) => x + e.amount, 0).toFixed(2), (799 * 8 * 0.15 + 799 * 2 * 0.15).toFixed(2));
-  assert.equal(by("enterprise yearly").length, 1); assert.equal(by("enterprise yearly")[0].amount, 1997.5, "25% of 7,990 once");
+  assert.equal(by("enterprise yearly").length, 1); assert.equal(by("enterprise yearly")[0].amount, 1598, "20% of 7,990 once");
   assert.equal(by("business monthly")[0].amount, 9.9); assert.equal(by("business yearly")[0].amount, 148.5, "15% of 990");
+  const el = await customer("enterprise", "elitecycle"); const d0 = await db();
+  await d0.collection("org_subscriptions").updateOne({ orgId: el }, { $set: { billingCycle: "yearly", addOns: { elite: true } } });
+  await wonOpp(pa, "enterprise", "annual", el, "Elite Annual"); await payment(el, 12990); await C.syncCommissions();
+  const elite = (await C.partnerStatement(pa._id)).entries.filter((e) => e.customer?.includes("elitecycle") && e.type === "earned");
+  assert.equal(elite.length, 1); assert.equal(elite[0].amount, 3247.5, "25% of 12,990 once: Elite has its own rate");
+  const s2 = await C.partnerStatement(pa._id); s.entries.length = 0; s.entries.push(...s2.entries);
   const total = s.entries.length; await C.syncCommissions(); assert.equal((await C.partnerStatement(pa._id)).entries.length, total, "idempotent");
   assert.equal((await C.partnerStatement(pb._id)).entries.length, 0, "B sees none of A's commission");
 });
@@ -129,7 +135,7 @@ test("refund reversal within 90 days, partial refund proportional; finance prepa
   const s = await C.partnerStatement(pa._id); const rev = s.entries.filter((e) => e.type === "reversal");
   assert.equal(rev.length, 1); assert.equal(rev[0].amount, -9.9);
   const big = s.entries.find((e) => e.customer.includes("enterprise yearly") && e.type === "earned");
-  const adj = await C.partialRefund(finCtx, big.id, { refundAmount: 2397, reason: "30% refund" }); assert.equal(adj.amount, -599.25, "30% of 1,997.50 reversed");
+  const adj = await C.partialRefund(finCtx, big.id, { refundAmount: 2397, reason: "30% refund" }); assert.equal(adj.amount, -479.4, "30% of 1,598 reversed");
   // Team Member Agreement clause 3 (9 Dec 2026): finance prepares, the OWNER approves; finance can no longer approve.
   await assert.rejects(C.approveEntries(finCtx, [big.id]), /owner/);
   await assert.rejects(C.prepareBatch({ ...mgr, roles: ["manager"] }, { payee: { kind: "partner", partnerId: String(pa._id) }, currency: "USD" }), /finance/);
