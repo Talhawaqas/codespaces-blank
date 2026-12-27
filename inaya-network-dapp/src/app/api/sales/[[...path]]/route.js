@@ -16,7 +16,7 @@ export async function GET(req, { params }) {
     await S.touchLogin(p);
     const policy = await S.currentPolicy();
     const [leads, opps, tasks, activities, support, materials, acks, announcements] = await Promise.all([S.myLeads(p), S.myOpps(p), S.myTasks(p), S.myActivities(p), S.mySupport(p), S.listMaterials({ audience: "am" }), S.myAcks(p), S.listAnnouncements(p)]);
-    return ok({ partner: S.partnerView(p, true), checklist: p.checklist || [], policy: { rates: policy.rates, protectionDays: policy.protectionDays, extensionDays: policy.extensionDays, monthlyMonths: policy.monthlyMonths, refundWindowDays: policy.refundWindowDays, version: policy.version }, stages: S.STAGES, taskTypes: S.TASK_TYPES, activityTypes: S.ACTIVITY_TYPES, leads, opps, tasks, activities, support, materials, acks, announcements });
+    return ok({ partner: S.partnerView(p, true), checklist: p.checklist || [], policy: { rates: S.ratesFor(p, policy), policyRates: policy.rates, agreedRate: p.rateOverride ? { effectiveFrom: p.rateOverride.effectiveFrom } : null, protectionDays: policy.protectionDays, extensionDays: policy.extensionDays, monthlyMonths: policy.monthlyMonths, refundWindowDays: policy.refundWindowDays, version: policy.version }, stages: S.STAGES, taskTypes: S.TASK_TYPES, activityTypes: S.ACTIVITY_TYPES, leads, opps, tasks, activities, support, materials, acks, announcements });
   } catch (e) { return err(e); }
 }
 

@@ -164,3 +164,18 @@ test("termination rules, suspension revokes sessions and access", async () => {
   await assert.rejects(S.setPartnerStatus(mgr, String(pa._id), { action: "offboard", reason: "x" }), /how the engagement ended/);
   await assert.rejects(S.savePolicy({ ...mgr, isOwner: false }, { rates: {} }), /owner/);
 });
+
+test("a partner's own agreed commission rate replaces the policy rate; owner only", async () => {
+  // One partner's own agreed rate replaces the policy rate (Jessica's 25% on Enterprise, founder 27 Dec 2026)
+  const jr = await customer("enterprise", "agreedrate"); const dj = await db();
+  await dj.collection("org_subscriptions").updateOne({ orgId: jr }, { $set: { billingCycle: "yearly" } });
+  await wonOpp(pb, "enterprise", "annual", jr, "Agreed Rate Co");
+  await assert.rejects(() => S.setPartnerRates({ email: fin, roles: ["manager"], isOwner: false }, String(pb._id), { rates: { enterprise: { annual: 0.25 } }, reason: "no" }), /owner/i, "only the owner may agree a rate");
+  await assert.rejects(() => S.setPartnerRates(mgr, String(pb._id), { rates: { enterprise: { annual: 0.25 } } }), /reason/i, "a reason is required");
+  await S.setPartnerRates(mgr, String(pb._id), { rates: { enterprise: { annual: 0.25 } }, reason: "Quoted 25% before the rate changed.", effectiveFrom: "2020-01-01" });
+  await payment(jr, 7990); await C.syncCommissions();
+  const ag = (await C.partnerStatement(pb._id)).entries.filter((e) => e.customer?.includes("agreedrate") && e.type === "earned");
+  assert.equal(ag.length, 1); assert.equal(ag[0].amount, 1997.5, "25% of 7,990: the partner's own agreed rate, not the 20% policy rate");
+  const ownStill = (await C.partnerStatement(pa._id)).entries.filter((e) => e.customer?.includes("enterprise yearly") && e.type === "earned");
+  assert.equal(ownStill[0].amount, 1598, "every other partner stays on 20%");
+});

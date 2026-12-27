@@ -83,10 +83,35 @@ function Partners({ d, act }) {
       <div className="flex items-end"><Btn type="submit">Invite</Btn></div></form>
       <p className="text-xs text-slate-500 mt-2">Partners sign in at inayanetwork.com/sales with this email. They get no access to Business OS.</p></Card>
     <Card title="Partners"><Table empty="No partners yet." cols={["Name", "Email", "Status", "Onboarding", "Agreement", ""]} rows={d.partners.map((x) => [x.name, x.email, <Badge key="s" tone={tone(x.status)}>{label(x.status)}</Badge>, `${x.checklistDone}/${x.checklistTotal}`, x.agreement ? date(x.agreement.signedAt) : "–", <Btn key="o" kind="secondary" onClick={() => setSel(x.id)}>Manage</Btn>])} /></Card>
-    {p && <PartnerDetail key={p.id} p={p} act={act} canReveal={d.me.roles.includes("finance")} />}
+    {p && <PartnerDetail key={p.id} p={p} act={act} canReveal={d.me.roles.includes("finance")} canSetRates={d.me.isOwner} />}
   </>);
 }
-function PartnerDetail({ p, act, canReveal }) {
+/** One partner's own rate, agreed with them, that replaces the standard rate. Owner only. */
+function AgreedRate({ id, current, name, act }) {
+  const [f, setF] = useState({ enterpriseAnnual: "", eliteAnnual: "", businessAnnual: "", effectiveFrom: "", reason: "" });
+  const pct = (v) => (v === undefined || v === null ? "standard" : `${Math.round(v * 1000) / 10}%`);
+  const send = () => {
+    const rates = {};
+    const add = (pk, v) => { if (String(v).trim() !== "") rates[pk] = { annual: Number(v) / 100 }; };
+    add("business", f.businessAnnual); add("enterprise", f.enterpriseAnnual); add("elite", f.eliteAnnual);
+    return act(`/api/partners/partners/${id}/rates`, { rates, reason: f.reason, effectiveFrom: f.effectiveFrom || undefined }, "Agreed rate saved.", `Pay ${name} these rates instead of the standard ones? They will see them in their own portal.`);
+  };
+  return <div className="space-y-2">
+    {current ? <p className="text-sm text-slate-600">Agreed from {date(current.effectiveFrom)}: Business {pct(current.rates.business?.annual)} · Enterprise {pct(current.rates.enterprise?.annual)} · Elite {pct(current.rates.elite?.annual)} on yearly plans. Reason: {current.reason}</p>
+      : <p className="text-xs text-slate-500">This partner is on the standard commission plan.</p>}
+    <div className="grid grid-cols-3 gap-2">
+      <Field label="Business % (yearly)"><Input inputMode="decimal" placeholder="blank = standard" value={f.businessAnnual} onChange={(e) => setF({ ...f, businessAnnual: e.target.value })} /></Field>
+      <Field label="Enterprise % (yearly)"><Input inputMode="decimal" placeholder="e.g. 25" value={f.enterpriseAnnual} onChange={(e) => setF({ ...f, enterpriseAnnual: e.target.value })} /></Field>
+      <Field label="Elite % (yearly)"><Input inputMode="decimal" placeholder="blank = standard" value={f.eliteAnnual} onChange={(e) => setF({ ...f, eliteAnnual: e.target.value })} /></Field>
+    </div>
+    <Input type="date" value={f.effectiveFrom} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value })} />
+    <Input placeholder="Why this rate was agreed (kept on the record)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+    <p className="text-xs text-slate-500">Only the owner can set this. Leave a box empty to keep the standard rate for that package. It applies to payments received on or after the date.</p>
+    <div className="flex gap-2"><Btn kind="secondary" onClick={send}>Save agreed rate</Btn>
+      {current && <Btn kind="danger" onClick={() => act(`/api/partners/partners/${id}/rates`, { clear: true }, "Back on the standard plan.", `Put ${name} back on the standard commission plan?`)}>Remove</Btn>}</div>
+  </div>;
+}
+function PartnerDetail({ p, act, canReveal, canSetRates }) {
   const [full, setFull] = useState(null); const [ag, setAg] = useState({ signedAt: "", reference: "", documentUrl: "" }); const [off, setOff] = useState({ terminationType: "resigned", endDate: "", reason: "" }); const [why, setWhy] = useState("");
   useEffect(() => { api("/api/partners").then((r) => setFull(r.partners.find((x) => x.id === p.id))); }, [p.id, p.status, p.checklistDone]);
   const reload = async (...a) => { const r = await act(...a); const fresh = await api("/api/partners"); setFull(fresh.partners.find((x) => x.id === p.id)); return r; };
@@ -99,6 +124,8 @@ function PartnerDetail({ p, act, canReveal }) {
         <p className="text-xs font-semibold text-slate-500 mt-4 mb-2">RECORD SIGNED AGREEMENT</p>
         <div className="grid grid-cols-2 gap-2"><Input type="date" value={ag.signedAt} onChange={(e) => setAg({ ...ag, signedAt: e.target.value })} /><Input placeholder="Reference (e.g. e-signature id)" value={ag.reference} onChange={(e) => setAg({ ...ag, reference: e.target.value })} /><Input className="col-span-2" placeholder="Secure link to the signed copy (https://…)" value={ag.documentUrl} onChange={(e) => setAg({ ...ag, documentUrl: e.target.value })} /></div>
         <Btn className="mt-2" kind="secondary" onClick={() => reload(`/api/partners/partners/${p.id}/agreement`, ag, "Agreement recorded.")}>Record agreement</Btn>
+        {canSetRates && <><p className="text-xs font-semibold text-slate-500 mt-4 mb-2">AGREED COMMISSION RATE (OWNER ONLY)</p>
+          <AgreedRate id={p.id} current={full?.rateOverride} name={p.name} act={reload} /></>}
         <p className="text-xs font-semibold text-slate-500 mt-4 mb-2">PAYOUT DETAILS</p>
         <PayoutDetails id={p.id} payout={full?.payout} act={reload} canReveal={canReveal} />
       </div>

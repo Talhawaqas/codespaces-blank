@@ -56,6 +56,7 @@ export async function POST(req, { params }) {
     if (a === "partners" && sub === "payout") return ok({ payout: await PO.setPayoutDetails(ctx, id, b) });
     if (a === "partners" && sub === "payout-reveal") return ok(await PO.revealPayoutAccount(ctx, id));
     if (a === "partners" && sub === "checklist") return ok({ checklist: await S.setChecklistItem(ctx, id, b.key, b.done !== false, b.note) });
+    if (a === "partners" && sub === "rates") return ok({ rateOverride: await S.setPartnerRates(ctx, id, b) });
     if (a === "partners" && sub === "agreement") return ok({ agreement: await S.recordAgreement(ctx, id, b) });
     if (a === "leads" && sub === "review") return ok({ lead: await S.reviewLead(ctx, id, b) });
     if (a === "opps" && sub === "link") return ok({ opp: await S.linkCustomer(ctx, id, b) });
