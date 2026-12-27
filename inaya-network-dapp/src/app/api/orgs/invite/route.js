@@ -28,6 +28,7 @@ import {
 } from "../../../../lib/orgs.js";
 import { sendMagicLinkEmail } from "../../../../lib/email.js";
 import { getOrgPlan, getOrgUsage } from "../../../../lib/orgPlans.js";
+import { isOutside, OUTSIDE_FIELDS } from "../../../../lib/outsideAccess.js";
 import { badInput } from "../../../../lib/badInput.js";
 
 export async function POST(req) {
@@ -75,7 +76,7 @@ export async function POST(req) {
     const departmentObjectIds = departmentIds.map((id) => new ObjectId(id));
     await orgMembers.updateOne(
       { orgId: orgObjectId, email },
-      { $set: { orgId: orgObjectId, email, role, departmentIds: departmentObjectIds, status: "invited", invitedAt: now }, $unset: { identityFrozenAt: "", identityFrozenReason: "", identityFrozenBy: "", identityPreviousStatus: "" } },
+      { $set: { orgId: orgObjectId, email, role, departmentIds: departmentObjectIds, status: "invited", invitedAt: now }, $unset: { identityFrozenAt: "", identityFrozenReason: "", identityFrozenBy: "", identityPreviousStatus: "", ...(isOutside(existing) ? OUTSIDE_FIELDS : {}) } },
       { upsert: true }
     );
 

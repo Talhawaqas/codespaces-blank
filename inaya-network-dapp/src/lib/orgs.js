@@ -1129,7 +1129,9 @@ export async function getSession(rawToken) {
  *  role — role is only ever read from the stored org_members doc. */
 export async function getMembership(orgId, email) {
   const { orgMembers } = await getOrgCollections();
-  return orgMembers.findOne({ orgId: toObjectId(orgId), email: normalizeEmail(email), status: "active" });
+  const m = await orgMembers.findOne({ orgId: toObjectId(orgId), email: normalizeEmail(email), status: "active" });
+  // Access with an end date (lib/outsideAccess.js) stops at that moment; the worker closes the membership minutes later.
+  return m?.accessEndsAt && !(new Date(m.accessEndsAt).getTime() > Date.now()) ? null : m;
 }
 
 export function toObjectId(id) {
@@ -1160,6 +1162,8 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
     const { accessScopeGate } = await import("./accessScope.js");
     const denied = accessScopeGate(req, membership);
     if (denied) return denied;
+    // An outside accountant looks at the books of the whole company, so every department counts as theirs inside that scope.
+    if (membership.accessScope.startsWith?.("outside_")) { const { departments } = await getOrgCollections(); membership.departmentIds = (await departments.find({ orgId: toObjectId(orgId) }, { projection: { _id: 1 } }).limit(500).toArray()).map((d) => d._id); }
   }
   if (requireManage && !canManageOrg(membership)) {
     return { error: "Only the owner or an admin can do that.", status: 403 };
@@ -1170,6 +1174,8 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
     const verdict = await deviceGate({ orgId, session });
     if (verdict) return { error: verdict.error, status: verdict.status, code: verdict.code };
   }
+  // The company can only be opened from certain countries or offices (lib/signInPlaces.js).
+  { const { placeGate } = await import("./signInPlaces.js"); const stop = await placeGate({ req, orgId, membership }); if (stop) return stop; }
   // The company requires an authenticator app (lib/companyMfa.js). Inaya Code's own address is only reached from here, already checked.
   if (!codeHost) { const { companyMfaGate } = await import("./companyMfa.js"); const stop = await companyMfaGate({ orgId, session }); if (stop) return stop; }
   // Company license (License Manager SOW section 9): a suspended / cancelled / expired company keeps only Billing,

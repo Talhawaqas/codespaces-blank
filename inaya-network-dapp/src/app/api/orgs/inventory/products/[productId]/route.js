@@ -12,6 +12,7 @@ import { findOpenReorderRequest } from "../../../../../../lib/inventory-reorder.
 import { validateUnitFields, DEFAULT_UNIT } from "../../../../../../lib/inventory-units.js";
 import { validateCatalogueFields, catalogueView, PRICE_FIELDS } from "../../../../../../lib/commerce/catalogue.js";
 import { openingLotsForExistingStock } from "../../../../../../lib/inventory-lots.js";
+import { forViewer, costsHidden, dropCostInput } from "../../../../../../lib/costVisibility.js";
 import { badInput } from "../../../../../../lib/badInput.js";
 
 const STATUSES = ["ACTIVE", "DISCONTINUED"];
@@ -55,7 +56,7 @@ export async function GET(req, { params }) {
       const open = await findOpenReorderRequest(orgId, result.product._id);
       serialized.openReorderRequestId = open ? open._id.toString() : null;
     }
-    return NextResponse.json(serialized);
+    return NextResponse.json(await forViewer(orgId, result.auth.membership, serialized));
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products/[productId] GET failed:", err);
@@ -115,7 +116,7 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: `Barcode "${units.fields.barcode}" is already used by another product.` }, { status: 409 });
     }
     Object.assign(updateFields, units.fields);
-    const cat = validateCatalogueFields(body);
+    const cat = validateCatalogueFields((await costsHidden(orgId, auth.membership)) ? dropCostInput(body) : body);
     if (cat.error) return NextResponse.json({ error: cat.error }, { status: 400 });
     Object.assign(updateFields, cat.fields);
     // Price, cost and tax changes are audited with old and new values and emitted as price.changed (Master SOW 6.4).
@@ -138,7 +139,7 @@ export async function PATCH(req, { params }) {
     }
     const updated = await products.findOne({ _id: product._id });
     const total = await totalStockForProduct(orgId, product._id);
-    return NextResponse.json(serializeProduct(updated, total));
+    return NextResponse.json(await forViewer(orgId, auth.membership, serializeProduct(updated, total)));
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
     console.error("orgs/inventory/products/[productId] PATCH failed:", err);

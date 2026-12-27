@@ -69,5 +69,6 @@ export async function GET(request) {
   });
   // Inaya's own finance & sales operations: deadline reminders on the 5th, 10th and 15th (lib/opsPortal/core.js).
   const opsReminders = await runJob(async () => (await import("../../../../lib/opsPortal/core.js")).runReminders());
-  return NextResponse.json({ success: taskReminders.ok && autoReorder.ok && fxRates.ok && ledger.ok && commerceStock.ok && growth.ok && opsReminders.ok, taskReminders, autoReorder, fxRates, ledger, commerceStock, growth, opsReminders });
+  const securityReviews = await runJob(async () => (await import("../../../../lib/securityReview.js")).runWeeklyReviews());
+  return NextResponse.json({ securityReviews, success: securityReviews.ok && taskReminders.ok && autoReorder.ok && fxRates.ok && ledger.ok && commerceStock.ok && growth.ok && opsReminders.ok, taskReminders, autoReorder, fxRates, ledger, commerceStock, growth, opsReminders });
 }

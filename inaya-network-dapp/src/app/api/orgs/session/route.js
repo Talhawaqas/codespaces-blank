@@ -12,6 +12,7 @@ import { entitledFromOrg } from "../../../../lib/ops/core.js";
 import { entitledFromOrg as connectEntitledFromOrg } from "../../../../lib/connect/core.js";
 import { resolveFeature } from "../../../../lib/featureFlags.js";
 import { mfaDuty } from "../../../../lib/companyMfa.js";
+import { allowedFrom, placeOf } from "../../../../lib/signInPlaces.js";
 import { tooOld } from "../../../../lib/signIns.js";
 import { getOrgCollections, getSession, getRawSessionToken } from "../../../../lib/orgs.js";
 
@@ -23,12 +24,13 @@ export async function GET(req) {
   }
 
   const { orgMembers, orgs } = await getOrgCollections();
-  const memberships = await orgMembers.find({ email: session.email, status: "active" }).toArray();
+  const memberships = (await orgMembers.find({ email: session.email, status: "active" }).toArray()).filter((m) => !m.accessEndsAt || new Date(m.accessEndsAt).getTime() > Date.now());
   const orgDocs = await orgs.find({ _id: { $in: memberships.map((m) => m.orgId) } }).toArray();
   // A company may ask its people to sign in again sooner than after 30 days (lib/signIns.js).
   if (await tooOld(session, Math.min(30, ...orgDocs.map((o) => o.sessionDays || 30)))) return NextResponse.json({ authenticated: false }, { status: 401 });
   const orgById = new Map(orgDocs.map((o) => [o._id.toString(), o]));
 
+  const here = placeOf(req);
   const duties = new Map(await Promise.all(orgDocs.filter((o) => o.mfaPolicy?.required).map(async (o) => [String(o._id), await mfaDuty({ org: o, session })])));
 
   return NextResponse.json({
@@ -60,6 +62,8 @@ export async function GET(req) {
         opsRole: m.opsRole || null,
         // Restricted members work in their own portal (e.g. /ops); the Business OS client sends them there.
         accessScope: m.accessScope || null,
+        accessEndsAt: m.accessEndsAt || null,
+        placeBlocked: m.role !== "owner" && !allowedFrom(org?.signInPlaces, here),
         // A presenter's own demo copy: the workspace shows a "Reset demo" bar.
         demoPresenter: !!(org?.isDemo && (m.demoPresenter || org?.demoPresenter === m.email)),
       };

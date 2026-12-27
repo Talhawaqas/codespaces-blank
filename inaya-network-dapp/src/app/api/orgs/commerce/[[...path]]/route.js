@@ -44,6 +44,7 @@ import * as RC from "../../../../../lib/commerce/receipts.js";
 import * as SCAN from "../../../../../lib/commerce/scanPair.js";
 import * as OFF from "../../../../../lib/commerce/offline.js";
 import { branchGuard } from "../../../../../lib/workforce/branchGuard.js";
+import { forViewer } from "../../../../../lib/costVisibility.js";
 import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
@@ -59,10 +60,13 @@ async function ctx(req, orgId) {
   return { auth, membership: auth.membership, actorEmail: auth.session.email };
 }
 
+/** Replies without costs and margins for roles the owner hid them from. The till's offline pack is left as it is. */
+function viewer(path) { let who = null; const seen = (d) => (who && !path.startsWith("offline") ? forViewer(who.orgId, who.membership, d) : d); return { is: (w) => { who = w; }, json: async (d, s = 200) => json(await seen(d), s), out: async (r) => out(r?.error ? r : await seen(r)) }; }
+
 export async function GET(req, { params }) {
-  params = await params; const path = (params.path || []).join("/");
+  params = await params; const path = (params.path || []).join("/"); const { is, json, out } = viewer(path);
   try {
-    const orgId = new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
+    const orgId = new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error; is({ orgId, membership: c.membership });
     const gate = await S.commerceAccess({ orgId, membership: c.membership, need: "sell" }); if (gate) return out(gate);
     { const q0 = new URL(req.url).searchParams; const s0 = params.path || []; // branch scoping (SOW 10.1): only the member's branches
       const bg = await branchGuard({ orgId, membership: c.membership, warehouseIds: [q0.get("warehouseId")], registerId: q0.get("registerId"), shiftId: q0.get("shiftId") || (s0[0] === "shifts" ? s0[1] : null),
@@ -101,11 +105,11 @@ export async function GET(req, { params }) {
 }
 
 async function write(req, params, method) {
-  params = await params; const path = (params.path || []).join("/");
+  params = await params; const path = (params.path || []).join("/"); const { is, json, out } = viewer(path);
   try {
     let body = {}; try { body = (await req.json()) ?? {}; } catch { body = {}; }
     const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
-    const base = { orgId, membership: c.membership, actorEmail: c.actorEmail };
+    const base = { orgId, membership: c.membership, actorEmail: c.actorEmail }; is(base);
     { const s0 = params.path || []; // branch scoping (SOW 10.1): every branch the write touches must be one of the member's
       const bg = await branchGuard({ orgId, membership: c.membership, warehouseIds: [body.warehouseId, body.exchange?.warehouseId], registerId: body.registerId || (s0[0] === "registers" ? body.id : null), shiftId: s0[0] === "shifts" ? s0[1] : null,
         saleId: (s0[0] === "sales" && s0[1]) || body.saleId || null, saleNumber: body.saleNumber || null }); if (bg) return out(bg); }

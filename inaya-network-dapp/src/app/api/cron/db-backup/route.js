@@ -17,6 +17,8 @@ export async function GET(request) {
   try {
     const result = await runDbBackup();
     console.log(`[db-backup] ${result.collections} collections, ${result.documents} documents, ${result.bytes} bytes, pruned ${result.pruned}`);
+    // The backup was made, but it could not be read back and rebuilt completely (or there was no second copy to read): somebody must look.
+    if (!result.restoreCheck?.ok) await sendEmail({ to: "contact@inayanetwork.com", subject: "Inaya backup: the restore test did not pass", text: `The daily backup of ${result.takenAt} was saved, but ${result.restoreCheck ? "reading it back did not give every record" : "there was no second copy to test"}.\n\nCheck the Vercel logs for "[db-backup]".` }).catch(() => {});
     return NextResponse.json({ success: true, ...result, url: undefined });
   } catch (err) {
     console.error("cron/db-backup failed:", err);

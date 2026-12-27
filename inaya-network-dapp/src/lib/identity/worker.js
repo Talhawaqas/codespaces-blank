@@ -99,6 +99,7 @@ export async function runIdentityWorker({ orgId = null, now = Date.now() } = {})
   await ensureIdentityIndexes();
   const out = { at: nowIso() };
   await step("temporaryExpiry", out, () => expireTemporary({ now, orgIds: orgId ? [orgId] : null }));
+  await step("outsideAccess", out, async () => (await import("../outsideAccess.js")).closeEndedAccess({ now, orgIds: orgId ? [orgId] : null }));
   await step("revocations", out, () => retryUnfinishedRevocations({ now, orgId }));
   await step("events", out, () => retryParkedEvents({ now, orgId }));
   await step("jobs", out, () => processJobs({ orgId, now }));

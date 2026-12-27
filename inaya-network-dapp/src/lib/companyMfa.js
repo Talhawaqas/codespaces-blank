@@ -27,9 +27,11 @@ const enrolled = new Map(); // email -> until: only a "yes" is remembered, so se
 export const clearCompanyMfaCache = () => { policies.clear(); enrolled.clear(); };
 async function rulesFor(orgId) {
   const key = String(orgId); const hit = policies.get(key); if (hit && hit.until > Date.now()) return hit;
-  const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { mfaPolicy: 1, sessionDays: 1 } });
-  const rules = { policy: policyOf(org), sessionDays: org?.sessionDays || null, until: Date.now() + TTL }; if (policies.size > 5000) policies.clear(); policies.set(key, rules); return rules;
+  const { orgs } = await getOrgCollections(); const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { mfaPolicy: 1, sessionDays: 1, signInPlaces: 1, costView: 1 } });
+  const rules = { policy: policyOf(org), sessionDays: org?.sessionDays || null, places: org?.signInPlaces || null, costView: org?.costView || null, until: Date.now() + TTL }; if (policies.size > 5000) policies.clear(); policies.set(key, rules); return rules;
 }
+/** The company's rules that every request needs (also lib/signInPlaces.js and lib/costVisibility.js). */
+export const companyRules = rulesFor;
 async function hasSecondStep(email) {
   if ((enrolled.get(email) || 0) > Date.now()) return true;
   const { db } = await getOrgCollections(); const ok = done(await db.collection("member_mfa").findOne({ _id: email }, { projection: { totp: 1, sms: 1 } }));

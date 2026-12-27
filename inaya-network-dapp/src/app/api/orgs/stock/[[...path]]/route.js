@@ -40,6 +40,7 @@ import * as RP from "../../../../../lib/stock-control/replenish.js";
 import * as Q from "../../../../../lib/stock-control/quality.js";
 import { promise } from "../../../../../lib/stock-control/atp.js";
 import { worksWithStock, seesStockValue, branchRows, stockProductGate, NO_STOCK, NO_VALUE } from "../../../../../lib/stock-control/access.js";
+import { forViewer, costsHidden, dropCostInput, NO_COSTS } from "../../../../../lib/costVisibility.js";
 import { badInput } from "../../../../../lib/badInput.js";
 import { bigJson } from "../../../../../lib/bigJson.js";
 
@@ -48,6 +49,7 @@ export const maxDuration = 60;
 const json = (d, s = 200) => NextResponse.json(d, { status: s, headers: { "Cache-Control": "no-store" } });
 const plain = (r) => (r?.error ? json({ error: r.error, ...(r.code ? { code: r.code } : {}) }, r.status || 400) : json(r));
 const out = plain;
+const noSupplierPrice = (r) => (Array.isArray(r) ? r.map(noSupplierPrice) : r && typeof r === "object" ? Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === "price" ? null : noSupplierPrice(v)])) : r);
 
 async function ctx(req, orgId) {
   if (!orgId) return { error: json({ error: "orgId is required." }, 400) };
@@ -58,11 +60,13 @@ async function ctx(req, orgId) {
 }
 
 export async function GET(req, { params }) {
-  const out = async (r) => (r?.error ? plain(r) : bigJson(req, r, { headers: { "Cache-Control": "no-store" } })); // stock lists can be large
+  let who = null; const seen = (r) => (who ? forViewer(who.orgId, who.membership, r) : r); // without costs, when the owner hid them from this role
+  const out = async (r) => (r?.error ? plain(r) : bigJson(req, await seen(r), { headers: { "Cache-Control": "no-store" } })); // stock lists can be large
+  const json = async (d, s = 200) => NextResponse.json(await seen(d), { status: s, headers: { "Cache-Control": "no-store" } });
   params = await params; const seg = params.path || []; const path = seg.join("/");
   try {
     const qs = new URL(req.url).searchParams; const orgId = qs.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
-    const base = { orgId, membership: c.membership };
+    const base = { orgId, membership: c.membership }; who = base;
     if (path !== "quality/me" && !worksWithStock(c.membership)) return out(NO_STOCK);
     if (path === "availability") return out(await availability({ orgId, membership: c.membership, warehouseId: qs.get("warehouseId"), productIds: qs.get("productId") ? [qs.get("productId")] : null }));
     if (seg[0] === "quality") {
@@ -82,9 +86,9 @@ export async function GET(req, { params }) {
     if (seg[0] === "counts" && seg[1] && seg[2] === "export") { const r = await CT.exportCountCsv({ ...base, countId: seg[1] }); if (r.error) return out(r); noteExport({ orgId: base.orgId, actorEmail: c.actorEmail, what: r.filename, rows: csvRows(r.csv) }); return new NextResponse(r.csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${r.filename}"`, "Cache-Control": "no-store" } }); }
     if (seg[0] === "counts" && seg[1] && !seg[2]) return out(await CT.getCount({ ...base, countId: seg[1] }));
     if (path === "settings") return json({ settings: await PU.getStockSettings(orgId) });
-    if (path === "supplier-items") return json(await PU.listSupplierItems({ orgId, supplierId: qs.get("supplierId"), productId: qs.get("productId") }));
+    if (path === "supplier-items") { const r = await PU.listSupplierItems({ orgId, supplierId: qs.get("supplierId"), productId: qs.get("productId") }); return json((await costsHidden(orgId, c.membership)) ? noSupplierPrice(r) : r); }
     if (path === "supplier-returns") return json(await PU.listSupplierReturns({ orgId, supplierId: qs.get("supplierId") }));
-    if (path === "replenishment") { const r = await RP.recommendations({ orgId, windowDays: qs.get("windowDays"), warehouseId: qs.get("warehouseId"), record: true }); return json({ ...r, rows: branchRows(c.membership, r.rows || []) }); }
+    if (path === "replenishment") { const r = await RP.recommendations({ orgId, windowDays: qs.get("windowDays"), warehouseId: qs.get("warehouseId"), record: true }); const rows = branchRows(c.membership, r.rows || []); return json({ ...r, rows: (await costsHidden(orgId, c.membership)) ? rows.map(noSupplierPrice) : rows }); }
     if (path === "replenishment/accuracy") return json(await RP.forecastAccuracy({ orgId }));
     if (path === "valuation") { if (!seesStockValue(c.membership)) return out(NO_VALUE); return json(await RP.valuation({ orgId })); }
     return json({ error: "Not found." }, 404);
@@ -98,6 +102,7 @@ async function write(req, params, method) {
     const orgId = body.orgId || new URL(req.url).searchParams.get("orgId"); const c = await ctx(req, orgId); if (c.error) return c.error;
     const base = { orgId, membership: c.membership, actorEmail: c.actorEmail };
     if (!worksWithStock(c.membership)) return out(NO_STOCK);
+    if (await costsHidden(orgId, c.membership)) { if (path === "supplier-items" || seg[2] === "landed-charges") return out(NO_COSTS); body = dropCostInput(body); }
     if (method === "POST" && path === "transfers") return out(await TR.createTransfer({ ...base, input: body }));
     if (method === "POST" && seg[0] === "transfers" && seg[1] && seg[2]) return out(await TR.transitionTransfer({ ...base, transferId: seg[1], action: seg[2], input: body }));
     if (method === "POST" && path === "counts") return out(await CT.createCount({ ...base, input: body }));

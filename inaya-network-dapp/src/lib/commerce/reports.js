@@ -115,7 +115,7 @@ export async function commerceReport({ orgId, membership, input = {} }) {
   const { salesOrders } = await getOrgCollections();
   const ords = await salesOrders.find({ orgId: oid(orgId), channel: { $ne: "POS" }, createdAt: { $gte: p.from, $lt: p.to }, deletedAt: null }, { projection: { status: 1, total: 1, subtotal: 1, payments: 1 } }).toArray();
   const ordersByStatus = {}; for (const ord of ords) { const b = (ordersByStatus[ord.status] ||= { count: 0, value: 0 }); b.count++; b.value = Math.round((b.value + (ord.total ?? ord.subtotal)) * 100) / 100; }
-  return {
+  const report = {
     period: { from: p.from, to: p.to, timezone: p.tz }, currency: settings.currency,
     totals: { sales: T.sales, refunds: T.refunds, gross: m(T.grossMinor), discounts: m(T.discountMinor), returns: m(T.returnsMinor), net: m(netMinor), tax: m(T.salesTaxMinor - T.returnsTaxMinor), totalCollected: m(T.salesTotalMinor - T.refundTotalMinor + (T.giftCardsSoldMinor || 0)), salesTotal: m(T.salesTotalMinor - T.refundTotalMinor), giftCardsSold: { count: T.giftCardsSold || 0, value: m(T.giftCardsSoldMinor || 0) },
       atv: T.sales ? m(Math.round(T.salesTotalMinor / T.sales)) : 0, upt: T.sales ? Math.round((T.units / T.sales) * 100) / 100 : 0, units: T.units,
@@ -127,6 +127,7 @@ export async function commerceReport({ orgId, membership, input = {} }) {
     cashOverShortTotal: m(shifts.reduce((n, s) => n + (s.varianceMinor || 0), 0)),
     orders: { count: ords.length, byStatus: ordersByStatus },
   };
+  const { forViewer } = await import("../costVisibility.js"); return forViewer(orgId, membership, report); // no margins for roles the owner hid costs from
 }
 
 /** Drill-down: the transactions behind any figure (same period/filters plus one dimension value and/or a kind). */
