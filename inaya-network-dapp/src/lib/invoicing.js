@@ -56,6 +56,12 @@ export async function savePaymentChannels(input = {}) {
   return getPaymentChannels();
 }
 
+/** The three "Buy now" links for the package cards (USD, EUR, GBP); "" where none is saved. */
+export async function publicBuyLinks() {
+  const { payoneer } = await getPaymentChannels();
+  return { USD: payoneer.link || "", EUR: payoneer.linkEur || "", GBP: payoneer.linkGbp || "" };
+}
+
 /** A Payoneer payment link (https on payoneer.com only, since it is printed on invoices); "" when empty, null when invalid. */
 export function cleanPayLink(v) {
   const s = String(v ?? "").trim();
