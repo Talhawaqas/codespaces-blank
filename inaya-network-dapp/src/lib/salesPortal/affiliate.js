@@ -10,7 +10,7 @@
 // business the affiliate registered by hand that later signs up with a matching email/domain. Every claim is checked on
 // the server; anything doubtful (self-referral, an existing customer, another partner's protected lead, Inaya's own
 // pipeline, two different codes) goes to the review queue and is never credited automatically.
-// Commission: the ledger (commission.js) pays affiliates once, on the first annual Business/Enterprise payment actually
+// Commission: the ledger (commission.js) pays affiliates once, on the first annual Business, Enterprise or Elite payment actually
 // collected, after a 30-day hold. Monthly payments and renewals earn nothing.
 import { getOrgCollections, normalizeEmail, isValidEmail } from "../orgs.js";
 import { nowIso } from "../commerce/store.js";
@@ -21,6 +21,7 @@ export { AFFILIATE_TERMS_VERSION };
 export const REF_COOKIE = "inaya_ref";
 export const REF_DAYS = 90;
 export const HOLD_DAYS = 30;
+// Elite is stored as the enterprise plan plus its `elite` part, so it earns the enterprise rate (founder decision 27 Dec 2026).
 export const AFFILIATE_RATES = { business: 0.15, enterprise: 0.2 };
 export const MIN_PAYOUT = { USD: 50 };
 /** Off-switch (rollback): when off, applications, new referrals and link clicks stop; existing records and money stay. */
@@ -258,7 +259,7 @@ export async function reviewQueue(ctx) {
 export function affiliateDecision({ pkg, billing, pay, annualDone, referredAt }) {
   const no = (why, rate = 0) => ({ type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate, amount: 0, explanation: why });
   const rate = AFFILIATE_RATES[pkg];
-  if (!rate) return no(`The ${pkg || "current"} package is not eligible in the affiliate program (Business and Enterprise only).`);
+  if (!rate) return no(`The ${pkg || "current"} package is not eligible in the affiliate program (Business, Enterprise and Elite only).`);
   if (referredAt && Date.parse(pay.confirmedAt) < Date.parse(referredAt)) return no("Payment was made before the referral.", rate);
   if (billing !== "annual") return no("Monthly subscriptions are not eligible in the affiliate program.", rate);
   if (annualDone) return no("Affiliate commission is paid once; renewals are not eligible.", rate);
