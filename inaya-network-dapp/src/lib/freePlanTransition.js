@@ -14,7 +14,7 @@ import { getOrgCollections } from "./orgs.js";
 import { connectToDatabase } from "./mongodb.js";
 import { effectiveState } from "./licensing/state.js";
 
-export const FREE_ACCESS_ENDS = "2026-12-31"; // last free day (SOW); paid packages from 2027-01-01
+export const FREE_ACCESS_ENDS = "2026-12-28"; // last free day: brought forward by the founder on 28 Dec 2026 (was 31 Dec)
 export const ACTIVITY_WINDOW_DAYS = { recent: 30, any: 90 };
 export const ACTIVE_MIN_ACTIONS_30D = 10;
 export const HIGH_TOUCH = { members: 5, actions90d: 500, plans: ["business", "enterprise"] };
@@ -46,6 +46,8 @@ export function classifyCompany({ org, sub = null, pendingRequests = 0 }, now = 
   if (INTERNAL_DOMAINS.includes(dom) || TEST_DOMAIN_RE.test(dom)) return { category: "internal", reasons: ["internal_or_test_domain"] };
   // Inaya's own company runs /ops, /sales and the support desk; restricting it would lock Inaya's staff out (16 Dec 2026).
   if (org?._id && inayaOwnCompanyIds().includes(String(org._id))) return { category: "internal", reasons: ["inaya_own_company"] };
+  // Sales demo copies (src/lib/demoCompany.js) are Inaya's own presentation workspaces, never a customer (28 Dec 2026).
+  if (org?.demoPresenter) return { category: "internal", reasons: ["demo_company"] };
   // An exemption is permanent, or an extension that ends on `until` (founder, 16 Dec 2026: extensions case by case,
   // no fixed limit). Once it ends the company is classified as if it had never been exempt.
   const ex = org?.transitionExempt;

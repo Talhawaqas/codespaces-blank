@@ -64,6 +64,8 @@ test("the real cron routes run through the wrapper: they refuse without the secr
   const share = await import("../src/app/api/cron/share-expiry/route.js"); const notes = await import("../src/app/api/cron/notes-purge/route.js"); const ha = await import("../src/app/api/cron/ha-gateway/route.js"); const hooks = await import("../src/app/api/cron/org-webhooks/route.js");
   for (const m of [share, notes, ha, hooks]) assert.equal((await m.GET(new NextRequest("http://localhost:3000/x"))).status, 401);
   const a = await notes.GET(new NextRequest("http://localhost:3000/x", { headers: hdr })); assert.equal(a.status, 200); const aj = await a.json(); assert.ok(["succeeded", "skipped"].includes(aj.job)); const b = await (await notes.GET(new NextRequest("http://localhost:3000/x", { headers: hdr }))).json(); assert.equal(b.job, "skipped", "the minimum interval makes the second call a no-op");
-  for (const m of [share, ha, hooks]) { const r = await m.GET(new NextRequest("http://localhost:3000/x", { headers: hdr })); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.success, true); }
-  const names = new Set((await listRuns({ limit: 200 })).map((r) => r.name)); for (const n of ["notes-purge", "share-expiry", "org-webhooks", "ha-gateway"]) assert.ok(names.has(n), `${n} was recorded`);
+  const out = {}; for (const [n, m] of [["share-expiry", share], ["ha-gateway", ha], ["org-webhooks", hooks]]) { const r = await m.GET(new NextRequest("http://localhost:3000/x", { headers: hdr })); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.success, true); out[n] = j; }
+  // org-webhooks runs every minute; since 28 Dec 2026 a run with nothing to deliver is not stored (dropEmpty), one that did work is.
+  const empty = ["delivered", "failed", "dead"].every((k) => out["org-webhooks"][k] === 0);
+  const names = new Set((await listRuns({ limit: 200 })).map((r) => r.name)); for (const n of ["notes-purge", "share-expiry", "ha-gateway", ...(empty ? [] : ["org-webhooks"])]) assert.ok(names.has(n), `${n} was recorded`);
 });

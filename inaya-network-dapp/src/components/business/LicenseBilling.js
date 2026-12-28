@@ -198,7 +198,7 @@ export function RestrictedWorkspace({ orgId, status, orgName, onHelp, billing = 
         <div className={card} role="alert">
           <p className="text-[var(--inaya-text-primary)] text-xl font-extrabold">{orgName ? `${orgName}: ` : ""}free access has ended</p>
           {status.isManager ? (
-            <p className="text-[14px] text-[var(--inaya-text-muted)] mt-2">Free access to Business OS ended on 31 December 2026. Choose a package and pay for it below to continue. Until then you can use Billing, contact support and download all your company data. Nothing has been deleted: everything comes back as soon as your package is active.</p>
+            <p className="text-[14px] text-[var(--inaya-text-muted)] mt-2">Free access to Business OS ended on 28 December 2026. Choose a package and pay for it below to continue. Until then you can use Billing, contact support and download all your company data. Nothing has been deleted: everything comes back as soon as your package is active.</p>
           ) : (
             <p className="text-[14px] text-[var(--inaya-text-muted)] mt-2">Your company's Business OS access is paused until a package is paid for. Please contact your company's owner or admin. Nothing has been deleted.</p>
           )}

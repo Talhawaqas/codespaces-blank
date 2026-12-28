@@ -7,6 +7,8 @@ import { randomBytes } from 'node:crypto';
 import { getProvider, listAvailableProviders, workspaceProviderOrder } from '@/lib/pinningProviders/index.js';
 import { realStorageAllowed } from '@/lib/pinningProviders/testGuard.js';
 import { badInput } from "../../../lib/badInput.js";
+import { findBlock, BLOCKED_MESSAGE, TESTNET_STORAGE_BYTES, TESTNET_TIER } from "../../../lib/walletAbuse.js";
+import { getClientIp } from "../../../lib/rateLimit.js";
 
 // Backup & Recovery Mechanism (docs/backup-redundancy-architecture.md) — best-effort fan-out to a
 // second pinning provider after THIS route's own primary Pinata pin succeeds, bounded by a soft
@@ -122,7 +124,7 @@ async function replicateShardBestEffort({ fileHash, shardId, content, primaryPro
 export async function POST(request) {
   try {
     const body = ((await request.json()) ?? {});
-    const { encryptedShard, filename, elementTag, walletAddress, selectedTier, fileHash, shardId } = body;
+    const { encryptedShard, filename, elementTag, walletAddress, fileHash, shardId } = body;
 
     // Two legitimate, unrelated callers share this one route: the wallet-connected PAYG/B2B
     // upload flow (page.js, sends walletAddress, metered below by the subscription check) and
@@ -148,43 +150,38 @@ export async function POST(request) {
     // 🔒 MONGO-BACKED B2B SUBSCRIPTION CHECK SYSTEM -- only applies to the wallet-identified
     // path; a session-authenticated Business Workspace caller has no wallet to key this on.
     if (hasWalletAddress) {
+      // Bot protection (28 Dec 2026): a blocked wallet or IP stores nothing.
+      if (await findBlock({ wallet: walletAddress, ip: getClientIp(request) })) {
+        return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
+      }
       const { db } = await connectToDatabase();
       const subscriptionsCollection = db.collection("user_subscriptions");
       const cleanWallet = walletAddress.toLowerCase();
 
-      // Find or initialize account document parameters
-      let userSubscription = await subscriptionsCollection.findOne({ walletAddress: cleanWallet });
-
-      if (!userSubscription) {
-        let maxApiLimit = 15000000; // Scale Matrix Base (15M)
-        if (selectedTier === 'Established Swarm') maxApiLimit = 150000000; // 150M
-        if (selectedTier === 'Institutional Node') maxApiLimit = 9999999999; // Unlimited Allocations
-
-        userSubscription = {
-          walletAddress: cleanWallet,
-          tier: selectedTier || 'Scale Matrix',
-          apiRequestsCount: 0,
-          maxApiLimit: maxApiLimit,
-          lastReset: new Date()
-        };
-        await subscriptionsCollection.insertOne(userSubscription);
-      }
-
-      // Enforce business SLA threshold validation loops
-      if (userSubscription.apiRequestsCount >= userSubscription.maxApiLimit) {
-        return NextResponse.json({
-          error: `🚨 SLA Threshold Violation: Monthly API limit of ${userSubscription.maxApiLimit.toLocaleString()} requests hit for ${userSubscription.tier}.`
-        }, { status: 429 });
-      }
-
-      // Atomic allocation counter scaling
+      // Testnet storage is 100 MB per wallet (founder decision, 28 Dec 2026). The tier is no longer taken from the
+      // request: any wallet used to be able to name itself "250 TB / Year". One atomic update counts the request and
+      // the stored bytes, and refuses once either limit would be passed.
+      const size = encryptedShard.length;
       await subscriptionsCollection.updateOne(
         { walletAddress: cleanWallet },
+        { $setOnInsert: { walletAddress: cleanWallet, apiRequestsCount: 0, maxApiLimit: 15000000, bytesUsed: 0, lastReset: new Date() } },
+        { upsert: true }
+      ).catch((err) => { if (err?.code !== 11000) throw err; });
+      const admitted = await subscriptionsCollection.findOneAndUpdate(
         {
-          $inc: { apiRequestsCount: 1 },
-          $set: { tier: selectedTier || userSubscription.tier }
-        }
+          walletAddress: cleanWallet,
+          $expr: {
+            $and: [
+              { $lt: [{ $ifNull: ["$apiRequestsCount", 0] }, { $ifNull: ["$maxApiLimit", 15000000] }] },
+              { $lte: [{ $add: [{ $ifNull: ["$bytesUsed", 0] }, size] }, TESTNET_STORAGE_BYTES] },
+            ],
+          },
+        },
+        { $inc: { apiRequestsCount: 1, bytesUsed: size }, $set: { tier: TESTNET_TIER, storageLimitBytes: TESTNET_STORAGE_BYTES } }
       );
+      if (!admitted) {
+        return NextResponse.json({ error: "This wallet has used its 100 MB of testnet storage (or its request limit)." }, { status: 429 });
+      }
     }
 
     const pinContent = { shard: encryptedShard, element: elementTag };

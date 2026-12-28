@@ -14,6 +14,7 @@ import {
   FAUCET_MAX_UNIQUE_WALLETS,
 } from '../../../lib/faucet.js';
 import { badInput } from "../../../lib/badInput.js";
+import { findBlock, verifyTurnstile, BLOCKED_MESSAGE } from "../../../lib/walletAbuse.js";
 
 const RPC_URL = process.env.BNB_TESTNET_RPC || "https://data-seed-prebsc-1-s1.binance.org:8545/";
 const FAUCET_PRIVATE_KEY = process.env.FAUCET_PRIVATE_KEY;
@@ -45,7 +46,7 @@ export async function POST(request) {
       );
     }
 
-    const { walletAddress } = ((await request.json()) ?? {});
+    const { walletAddress, turnstileToken } = ((await request.json()) ?? {});
     if (!walletAddress || !ethers.isAddress(walletAddress)) {
       return NextResponse.json({ success: false, error: "Invalid wallet address." }, { status: 400 });
     }
@@ -54,8 +55,14 @@ export async function POST(request) {
     const denied = requireWalletPass(request, walletAddress);
     if (denied) return NextResponse.json({ success: false, error: denied.error, code: denied.code }, { status: denied.status });
 
-    // SQA-009: bound how many wallets one address can farm per day (the per-wallet lifetime cap alone does not stop many fresh wallets)
-    try { await checkRateLimit({ action: 'faucet', key: getClientIp(request), max: 20, windowMs: 24 * 60 * 60 * 1000 }); }
+    // Bot protection (28 Dec 2026): blocked wallets and IPs get nothing, and every claim needs the Cloudflare Turnstile human check.
+    const ip = getClientIp(request);
+    if (await findBlock({ wallet: walletAddress, ip })) return NextResponse.json({ success: false, error: BLOCKED_MESSAGE }, { status: 403 });
+    const human = await verifyTurnstile(turnstileToken, ip);
+    if (!human.ok) return NextResponse.json({ success: false, error: human.error, code: "HUMAN_CHECK" }, { status: 400 });
+
+    // SQA-009: bound how many wallets one address can farm per day. Lowered from 20 to 3 on 28 Dec 2026 (bot wallets farmed the faucet).
+    try { await checkRateLimit({ action: 'faucet', key: ip, max: 3, windowMs: 24 * 60 * 60 * 1000 }); }
     catch (err) { return NextResponse.json({ success: false, error: err.message }, { status: 429 }); }
 
     const provider = new ethers.JsonRpcProvider(RPC_URL);
