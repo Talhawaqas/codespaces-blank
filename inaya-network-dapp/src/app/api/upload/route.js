@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { getProvider, listAvailableProviders, workspaceProviderOrder } from '@/lib/pinningProviders/index.js';
 import { realStorageAllowed } from '@/lib/pinningProviders/testGuard.js';
 import { badInput } from "../../../lib/badInput.js";
-import { findBlock, BLOCKED_MESSAGE, TESTNET_STORAGE_BYTES, TESTNET_TIER } from "../../../lib/walletAbuse.js";
+import { findBlock, admitWallet, BLOCKED_MESSAGE, BUSY_MESSAGE, TESTNET_STORAGE_BYTES, TESTNET_TIER } from "../../../lib/walletAbuse.js";
 import { getClientIp } from "../../../lib/rateLimit.js";
 
 // Backup & Recovery Mechanism (docs/backup-redundancy-architecture.md) — best-effort fan-out to a
@@ -154,6 +154,9 @@ export async function POST(request) {
       if (await findBlock({ wallet: walletAddress, ip: getClientIp(request) })) {
         return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
       }
+      // Stronger bot block (29 Dec 2026): only a few never-seen wallets may start uploading each hour, site-wide.
+      // No human check here: the phone app uploads through this route and cannot show one.
+      if (!(await admitWallet(walletAddress)).ok) return NextResponse.json({ error: BUSY_MESSAGE, code: "BUSY" }, { status: 429 });
       const { db } = await connectToDatabase();
       const subscriptionsCollection = db.collection("user_subscriptions");
       const cleanWallet = walletAddress.toLowerCase();

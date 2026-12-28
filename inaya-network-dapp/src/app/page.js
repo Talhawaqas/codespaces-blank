@@ -5088,6 +5088,29 @@ export default function Home() {
     }
   };
 
+  // Stronger bot block (29 Dec 2026): developers using custody-sdk verify their wallet here once a day before saving file
+  // details. Uses the same human-check answer as the faucet (each answer works once, so a fresh check is shown after).
+  const handleHumanPassRequest = async () => {
+    if (!isConnected || !walletAddress) { alert("Connect your wallet first."); return; }
+    if (turnstileEnabled() && !faucetHumanToken) { setFaucetLog("Please complete the human check above the button first."); return; }
+    setIsFauceting(true);
+    try {
+      const res = await walletFetch('/api/dapp/human-pass', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ walletAddress, turnstileToken: faucetHumanToken })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "Verification failed.");
+      setFaucetLog("✅ This wallet is verified for developer tools for the next 24 hours.");
+    } catch (err) {
+      setFaucetLog(`❌ Verification failed: ${err.message}`);
+    } finally {
+      setFaucetHumanReset((n) => n + 1);
+      setIsFauceting(false);
+    }
+  };
+
   // ========================================================
   // 🤖 AI DOCS ASSISTANT — /api/ai/chat (Gemini-backed) SEND HANDLER
   // ========================================================
@@ -6338,6 +6361,16 @@ export default function Home() {
                 >
                   {isFauceting ? "DISPENSING..." : isConnected ? "REQUEST TEST TOKENS" : "CONNECT WALLET FIRST"}
                 </button>
+
+                {isConnected && (
+                  <button
+                    onClick={handleHumanPassRequest}
+                    disabled={isFauceting || (turnstileEnabled() && !faucetHumanToken)}
+                    className="w-full py-2 bg-white/5 border border-white/10 text-white font-bold text-[11px] rounded-xl hover:bg-white/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    VERIFY WALLET FOR DEVELOPER TOOLS (24 HOURS)
+                  </button>
+                )}
 
                 <p className="text-[12px] text-[#8a96ab] font-mono">
                   $INAYA: 500 per wallet, lifetime — once used, that's it for this wallet. Limited to the first 1,000 wallets on the testnet. mUSDT tops up whenever your balance runs low, same as before.

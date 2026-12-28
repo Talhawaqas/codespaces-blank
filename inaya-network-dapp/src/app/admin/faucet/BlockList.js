@@ -38,15 +38,29 @@ export default function BlockList() {
     } catch (e) { setMsg(e.message); } finally { setBusy(false); }
   }
 
+  // Clean bot files: count first, then delete only after the owner confirms the exact number.
+  async function cleanFiles() {
+    setBusy(true); setMsg("");
+    try {
+      const post = (body) => fetch("/api/admin/faucet/blocks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error || "Clean-up failed."); return d; });
+      const p = await post({ action: "clean-preview" });
+      if (!p.files) { setMsg(`No file records from the ${p.wallets} blocked wallets.`); return; }
+      if (!window.confirm(`Delete ${p.files} file records saved by ${p.wallets} blocked wallets? This cannot be undone.`)) return;
+      const d = await post({ action: "clean-files", confirm: true });
+      setMsg(`Deleted ${d.deleted} file records from ${d.wallets} blocked wallets.`);
+    } catch (e) { setMsg(e.message); } finally { setBusy(false); }
+  }
+
   return (
     <div className="bg-[#0a0f1e] border border-white/10 rounded-xl p-5 mb-6">
       <h2 className="text-white font-bold text-sm">Blocked wallets and IPs ({blocks.length})</h2>
-      <p className="text-[#8a96ab] text-xs mt-1 mb-3">A blocked wallet or IP cannot use the faucet, upload or save files. Wallets saving more than 20 files in 30 minutes are blocked automatically, with their IP for 24 hours.</p>
+      <p className="text-[#8a96ab] text-xs mt-1 mb-3">A blocked wallet or IP cannot use the faucet, upload or save files. Wallets saving more than 20 files in 30 minutes (10 for wallets new in the last day), or tiny “sample-N.txt” files, are blocked automatically, with their IP for 24 hours.</p>
       <div className="flex gap-2 mb-3 flex-wrap">
         <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Wallet (0x...) or IP address"
           className="flex-1 min-w-[220px] bg-[#060913] border border-white/10 rounded-lg px-3 py-2 text-sm text-white outline-none font-mono" />
         <button disabled={busy} onClick={() => change("block", target)} className="text-xs px-4 py-2 bg-red-500/15 border border-red-500/30 text-red-300 rounded-lg disabled:opacity-50">Block</button>
         <button disabled={busy} onClick={() => change("unblock", target)} className="text-xs px-4 py-2 bg-white/5 border border-white/10 rounded-lg disabled:opacity-50">Unblock</button>
+        <button disabled={busy} onClick={cleanFiles} className="text-xs px-4 py-2 bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-lg disabled:opacity-50">Clean bot files</button>
       </div>
       {msg && <p className="text-xs text-[#00f2fe] mb-3" role="status">{msg}</p>}
       <div className="overflow-x-auto max-h-80">

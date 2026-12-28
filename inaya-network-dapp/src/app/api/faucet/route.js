@@ -14,7 +14,7 @@ import {
   FAUCET_MAX_UNIQUE_WALLETS,
 } from '../../../lib/faucet.js';
 import { badInput } from "../../../lib/badInput.js";
-import { findBlock, verifyTurnstile, BLOCKED_MESSAGE } from "../../../lib/walletAbuse.js";
+import { findBlock, verifyTurnstile, grantHumanPass, BLOCKED_MESSAGE } from "../../../lib/walletAbuse.js";
 
 const RPC_URL = process.env.BNB_TESTNET_RPC || "https://data-seed-prebsc-1-s1.binance.org:8545/";
 const FAUCET_PRIVATE_KEY = process.env.FAUCET_PRIVATE_KEY;
@@ -60,6 +60,8 @@ export async function POST(request) {
     if (await findBlock({ wallet: walletAddress, ip })) return NextResponse.json({ success: false, error: BLOCKED_MESSAGE }, { status: 403 });
     const human = await verifyTurnstile(turnstileToken, ip);
     if (!human.ok) return NextResponse.json({ success: false, error: human.error, code: "HUMAN_CHECK" }, { status: 400 });
+    // A passed human check also counts as this wallet's daily check for saving file details (29 Dec 2026).
+    await grantHumanPass(walletAddress);
 
     // SQA-009: bound how many wallets one address can farm per day. Lowered from 20 to 3 on 28 Dec 2026 (bot wallets farmed the faucet).
     try { await checkRateLimit({ action: 'faucet', key: ip, max: 3, windowMs: 24 * 60 * 60 * 1000 }); }
