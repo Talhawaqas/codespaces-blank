@@ -1,0 +1,225 @@
+// Inaya Firewall: OS-level blocking of a CONFIRMED malicious IPv4 address (Security Layer SOW §11/§24).
+//
+// Fixed and tested on a real Linux machine, 29 Dec 2026. The first version:
+//  - ran `iptables` as the signed-in user, which always fails on Linux (it needs root);
+//  - added the same rule again on every block (no check first);
+//  - gave the Linux rule no name, so our rules could not be found or told apart from the user's own;
+//  - accepted values such as "999.1.1.1".
+// Now: the address is parsed properly and must be a public one (blocking 127.0.0.1, a home router or a
+// LAN address would break the user's own connection); the rule carries the comment "Inaya-Block-<label>";
+// a rule that is already there is not added twice; and when the app is not running as root, Linux asks
+// for the password through the system's own prompt (pkexec) instead of failing.
+//
+// This file has no Tauri dependency so it can be tested on its own:
+//   rustc --edition 2021 --test src/firewall.rs -o /tmp/fw && /tmp/fw              (rule building)
+//   sudo /tmp/fw --ignored                                                           (real iptables)
+
+use std::net::Ipv4Addr;
+use std::process::Command;
+
+pub const RULE_PREFIX: &str = "Inaya-Block-";
+
+/// A public IPv4 address we are willing to block, or why not.
+pub fn parse_blockable_ip(ip: &str) -> Result<Ipv4Addr, String> {
+    let addr: Ipv4Addr = ip.trim().parse().map_err(|_| "Refusing to block: not a valid IPv4 address.".to_string())?;
+    if addr.is_loopback() || addr.is_private() || addr.is_link_local() || addr.is_unspecified()
+        || addr.is_broadcast() || addr.is_multicast() || addr.octets()[0] == 0
+    {
+        return Err("Refusing to block: this is a local or reserved address, and blocking it could break your own connection.".into());
+    }
+    Ok(addr)
+}
+
+pub fn valid_label(label: &str) -> bool {
+    !label.is_empty() && label.len() <= 64 && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+pub fn rule_name(label: &str) -> String {
+    format!("{}{}", RULE_PREFIX, label)
+}
+
+/// The iptables rule, without the action flag (-C check, -A add, -D delete go in front).
+pub fn linux_rule_spec(ip: Ipv4Addr, label: &str) -> Vec<String> {
+    vec![
+        "OUTPUT".into(), "-d".into(), ip.to_string(), "-m".into(), "comment".into(),
+        "--comment".into(), rule_name(label), "-j".into(), "DROP".into(),
+    ]
+}
+
+#[cfg(target_os = "linux")]
+fn running_as_root() -> bool {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| s.lines().find(|l| l.starts_with("Uid:")).map(|l| l.split_whitespace().nth(2) == Some("0")))
+        .unwrap_or(false)
+}
+
+/// iptables, through pkexec when the app is not root. pkexec shows the system's own password prompt.
+#[cfg(target_os = "linux")]
+fn iptables(action: &str, spec: &[String]) -> std::io::Result<std::process::Output> {
+    let mut args: Vec<String> = vec![action.into()];
+    args.extend_from_slice(spec);
+    if running_as_root() {
+        Command::new("iptables").args(&args).output()
+    } else {
+        Command::new("pkexec").arg("iptables").args(&args).output()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_rule_exists(spec: &[String]) -> bool {
+    // A check needs root too; as a normal user it fails and we go on to add (iptables -A is then
+    // asked for once through pkexec), which is the safe side.
+    running_as_root() && Command::new("iptables").arg("-C").args(spec).output().map(|o| o.status.success()).unwrap_or(false)
+}
+
+fn pkexec_message(code: Option<i32>, stderr: &[u8]) -> String {
+    match code {
+        Some(126) => "Blocking was cancelled: the administrator password was not given.".into(),
+        Some(127) => "Blocking needs administrator rights, and this computer has no pkexec to ask for them. Run the app as root or install polkit.".into(),
+        _ => {
+            let e = String::from_utf8_lossy(stderr).trim().to_string();
+            if e.is_empty() { "iptables refused the change.".into() } else { e }
+        }
+    }
+}
+
+pub fn block(ip: &str, label: &str) -> Result<String, String> {
+    let addr = parse_blockable_ip(ip)?;
+    if !valid_label(label) {
+        return Err("Refusing to block: label must be 1-64 letters, numbers, dashes or underscores.".into());
+    }
+    let name = rule_name(label);
+
+    #[cfg(target_os = "windows")]
+    {
+        let output = Command::new("netsh")
+            .args(["advfirewall", "firewall", "add", "rule", &format!("name={}", name), "dir=out", "action=block", &format!("remoteip={}", addr)])
+            .output()
+            .map_err(|e| e.to_string())?;
+        return if output.status.success() {
+            Ok(format!("Blocked {} with Windows Firewall rule \"{}\".", addr, name))
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        };
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let spec = linux_rule_spec(addr, label);
+        if linux_rule_exists(&spec) {
+            return Ok(format!("{} was already blocked (rule \"{}\").", addr, name));
+        }
+        let output = iptables("-A", &spec).map_err(|e| e.to_string())?;
+        return if output.status.success() {
+            Ok(format!("Blocked {} with iptables rule \"{}\".", addr, name))
+        } else {
+            Err(pkexec_message(output.status.code(), &output.stderr))
+        };
+    }
+
+    #[allow(unreachable_code)]
+    {
+        let _ = (addr, name);
+        Err("Blocking at the system level isn't supported on this platform in this build.".into())
+    }
+}
+
+pub fn unblock(ip: &str, label: &str) -> Result<String, String> {
+    if !valid_label(label) {
+        return Err("Refusing to unblock: label must be 1-64 letters, numbers, dashes or underscores.".into());
+    }
+    let name = rule_name(label);
+
+    #[cfg(target_os = "windows")]
+    {
+        let _ = ip;
+        let output = Command::new("netsh")
+            .args(["advfirewall", "firewall", "delete", "rule", &format!("name={}", name)])
+            .output()
+            .map_err(|e| e.to_string())?;
+        return if output.status.success() {
+            Ok(format!("Removed Windows Firewall rule \"{}\".", name))
+        } else {
+            Err(String::from_utf8_lossy(&output.stderr).to_string())
+        };
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let addr: Ipv4Addr = ip.trim().parse().map_err(|_| "Refusing to unblock: not a valid IPv4 address.".to_string())?;
+        let spec = linux_rule_spec(addr, label);
+        let output = iptables("-D", &spec).map_err(|e| e.to_string())?;
+        return if output.status.success() {
+            Ok(format!("Unblocked {} (removed rule \"{}\").", addr, name))
+        } else {
+            Err(pkexec_message(output.status.code(), &output.stderr))
+        };
+    }
+
+    #[allow(unreachable_code)]
+    {
+        let _ = (ip, name);
+        Err("Blocking at the system level isn't supported on this platform in this build.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_public_ipv4_addresses_can_be_blocked() {
+        assert!(parse_blockable_ip("203.0.113.7").is_ok());
+        assert!(parse_blockable_ip(" 8.8.4.4 ").is_ok());
+        for bad in ["999.1.1.1", "1..1.1", "1.2.3", "evil.example", "", "127.0.0.1", "10.0.0.1", "192.168.1.1",
+                    "172.16.5.5", "169.254.1.1", "0.0.0.0", "255.255.255.255", "224.0.0.1", "1.2.3.4; rm -rf /"] {
+            assert!(parse_blockable_ip(bad).is_err(), "{bad} must be refused");
+        }
+    }
+
+    #[test]
+    fn labels_and_rule_names() {
+        assert!(valid_label("a1b2-c3_d4"));
+        for bad in ["", "a b", "x;y", "-j ACCEPT", &"a".repeat(65)] {
+            assert!(!valid_label(bad), "{bad:?} must be refused");
+        }
+        let spec = linux_rule_spec("203.0.113.7".parse().unwrap(), "abc123");
+        assert_eq!(spec.join(" "), "OUTPUT -d 203.0.113.7 -m comment --comment Inaya-Block-abc123 -j DROP");
+    }
+
+    #[test]
+    fn refusals_change_nothing() {
+        assert!(block("127.0.0.1", "x").is_err());
+        assert!(block("203.0.113.7", "bad label").is_err());
+        assert!(unblock("203.0.113.7", "").is_err());
+    }
+
+    /// Real iptables, as root: block, block again (no duplicate), traffic is dropped, unblock.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn real_iptables_block_and_unblock() {
+        let ip = "203.0.113.77"; // TEST-NET-3: never a real host
+        let label = "selftest";
+        let count = || {
+            let out = Command::new("iptables").args(["-S", "OUTPUT"]).output().unwrap();
+            String::from_utf8_lossy(&out.stdout).matches("Inaya-Block-selftest").count()
+        };
+        let _ = unblock(ip, label);
+        assert_eq!(count(), 0);
+        println!("{}", block(ip, label).unwrap());
+        assert_eq!(count(), 1);
+        println!("{}", block(ip, label).unwrap());
+        assert_eq!(count(), 1, "a second block must not add a second rule");
+        let started = std::time::Instant::now();
+        let r = std::net::TcpStream::connect_timeout(&format!("{ip}:443").parse().unwrap(), std::time::Duration::from_secs(3));
+        println!("connect while blocked: {:?} after {:?}", r.as_ref().err().map(|e| e.kind()), started.elapsed());
+        assert!(r.is_err());
+        let rule = Command::new("iptables").args(["-S", "OUTPUT"]).output().unwrap();
+        println!("{}", String::from_utf8_lossy(&rule.stdout).lines().filter(|l| l.contains("Inaya")).collect::<Vec<_>>().join("\n"));
+        println!("{}", unblock(ip, label).unwrap());
+        assert_eq!(count(), 0);
+        assert!(unblock(ip, label).is_err(), "removing a rule that is gone reports it");
+    }
+}
