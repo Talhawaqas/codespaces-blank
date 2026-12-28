@@ -33,7 +33,7 @@ function validateSteps(steps) {
     if (!subject) return { error: `Email ${i + 1} needs a subject.` };
     const v = validateBlocks(s.blocks);
     if (v.error) return { error: `Email ${i + 1}: ${v.error}` };
-    out.push({ id: s.id && /^[a-z0-9-]{1,20}$/i.test(s.id) ? s.id : new ObjectId().toHexString().slice(-8), delayHours, subject, preheader: clean(s.preheader, 200), blocks: v.blocks });
+    out.push({ id: s.id && /^[a-z0-9-]{1,20}$/i.test(s.id) ? s.id : new ObjectId().toHexString().slice(-8), delayHours, subject, preheader: clean(s.preheader, 200), blocks: v.blocks, aiPersonalise: s.aiPersonalise === true });
   }
   return { steps: out };
 }
@@ -45,7 +45,7 @@ export async function listSequences({ orgId, membership }) {
   return { sequences: (await marketing.find({ orgId: toObjectId(orgId), kind: "sequence", archived: { $ne: true } }).sort({ updatedAt: -1 }).limit(100).toArray()).map(sequenceView) };
 }
 
-export async function saveSequence({ orgId, membership, actorEmail, sequenceId, name, steps, exitOnBooking, archived }) {
+export async function saveSequence({ orgId, membership, actorEmail, sequenceId, name, steps, exitOnBooking, archived, smartTiming }) {
   if (!canEditCampaigns(membership)) return fail("You need the marketing editor or manager role to edit sequences.", 403);
   await ensureEngagementIndexes();
   const { marketing } = await engagementCollections();
@@ -55,7 +55,7 @@ export async function saveSequence({ orgId, membership, actorEmail, sequenceId, 
   }
   const n = clean(name, 100); if (!n) return fail("Name the sequence.");
   const v = validateSteps(steps); if (v.error) return fail(v.error);
-  const doc = { name: n, steps: v.steps, exitOnBooking: exitOnBooking !== false, updatedAt: nowIso(), updatedBy: actorEmail };
+  const doc = { name: n, steps: v.steps, exitOnBooking: exitOnBooking !== false, smartTiming: smartTiming === true, updatedAt: nowIso(), updatedBy: actorEmail };
   if (sequenceId) {
     const existing = oid(sequenceId) && await marketing.findOne({ _id: oid(sequenceId), orgId: toObjectId(orgId), kind: "sequence" });
     if (!existing) return fail("Sequence not found.", 404);
@@ -179,7 +179,14 @@ export async function processDueEnrollments({ now = new Date(), limit = 200, fet
     if (!settingsCache.has(orgKey)) settingsCache.set(orgKey, await getMarketingSettings(orgKey));
     const send = { _id: new ObjectId(), orgId: e.orgId, kind: "send", sequenceId: seq._id, enrollmentId: e._id, step: e.step, email: e.email, name: e.name, company: e.company, contactId: e.contactId, status: "queued", attempts: 1, openedAt: null, clickedAt: null, opens: 0, clicks: 0, createdAt: nowIso() };
     await marketing.insertOne(send);
-    const r = await sendOne({ send, content: step, settings: settingsCache.get(orgKey), fetchImpl });
+    // AI opening line (29 Dec 2026): one sentence for this person from their name, company and recent CRM history; any AI
+    // problem and the approved email goes out exactly as written. The approved body below it is never changed.
+    let content = step;
+    if (step.aiPersonalise) {
+      const line = await personalOpening({ e, step });
+      if (line) { content = { ...step, blocks: [{ type: "text", text: line }, ...step.blocks] }; await marketing.updateOne({ _id: send._id }, { $set: { aiOpening: line } }); }
+    }
+    const r = await sendOne({ send, content, settings: settingsCache.get(orgKey), fetchImpl });
     if (r.error) {
       await marketing.updateOne({ _id: send._id }, { $set: { status: "failed", lastError: r.error } });
       stats.failed++;
@@ -189,11 +196,34 @@ export async function processDueEnrollments({ now = new Date(), limit = 200, fet
     await marketing.updateOne({ _id: send._id }, { $set: { status: "sent", providerId: r.providerId, sentAt: nowIso() } });
     await marketing.updateOne({ _id: seq._id }, { $inc: { "stats.sent": 1 } });
     const nextStep = seq.steps[e.step + 1];
+    let nextAt = nextStep ? new Date(now.getTime() + nextStep.delayHours * 3600000) : null;
+    if (nextStep && seq.smartTiming) nextAt = await smartNextAt({ marketing, e, nextAt });
     await marketing.updateOne({ _id: e._id }, nextStep
-      ? { $set: { step: e.step + 1, nextAt: new Date(now.getTime() + nextStep.delayHours * 3600000), lastSentAt: nowIso() } }
+      ? { $set: { step: e.step + 1, nextAt, lastSentAt: nowIso() } }
       : { $set: { step: e.step + 1, status: "COMPLETED", completedAt: nowIso(), lastSentAt: nowIso() } });
     stats.sent++;
     if (!nextStep) stats.completed++;
   }
   return stats;
+}
+
+/** Smart timing: the next email waits for the hour this person usually opens email (from 3+ past opens). */
+async function smartNextAt({ marketing, e, nextAt }) {
+  try {
+    const { bestSendHour, alignToHour } = await import("../crm/crmPlus.js");
+    const opened = await marketing.find({ orgId: e.orgId, kind: "send", email: e.email, openedAt: { $ne: null } }, { projection: { openedAt: 1 } }).sort({ openedAt: -1 }).limit(30).toArray();
+    return alignToHour(nextAt, bestSendHour(opened.map((x) => x.openedAt)));
+  } catch { return nextAt; }
+}
+
+async function personalOpening({ e, step }) {
+  try {
+    const [{ personalisedOpening }, { callModel, DEFAULT_MODEL }, { getOrgCollections }] = await Promise.all([import("../crm/crmPlus.js"), import("../workflows/ai.js"), import("../orgs.js")]);
+    let history = [];
+    if (e.contactId) {
+      const { crmActivities } = await getOrgCollections();
+      history = (await crmActivities.find({ orgId: e.orgId, contactId: e.contactId }, { projection: { type: 1, subject: 1, at: 1 } }).sort({ at: -1 }).limit(5).toArray()).map((a) => `${String(a.at).slice(0, 10)} ${a.type}: ${a.subject || ""}`.trim());
+    }
+    return await personalisedOpening({ step, person: { name: e.name, company: e.company, history }, callModel, model: DEFAULT_MODEL });
+  } catch { return null; }
 }

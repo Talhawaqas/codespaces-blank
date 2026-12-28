@@ -12,7 +12,8 @@
 //   value     open pipeline >= 1k 5 / >= 10k 10 / >= 50k 15      (max 15)
 //   won       has a WON deal 15                                  (max 15)
 //   activity  3+ in 14 days 15 / 1+ in 14 days 10 / any in 60 days 5 (max 15)
-// Email is outbound only (no inbox sync); invites are RFC 5545 .ics files.
+// Email: outbound with a signed open pixel; authenticated replies that reach the support inbox are logged on the
+// contact as EMAIL_IN (src/lib/crm/crmPlus.js). Invites are RFC 5545 .ics files.
 
 import { randomUUID } from "node:crypto";
 import { getOrgCollections, toObjectId } from "./orgs.js";
@@ -98,11 +99,17 @@ export async function sendContactEmail({ orgId, contact, subject, body, actorEma
   const cleanSubject = String(subject || "").trim();
   const cleanBody = String(body || "").trim();
   if (!cleanSubject || !cleanBody) return { error: "Subject and message are required.", status: 400 };
-  const result = await sender({ to: contact.email, subject: cleanSubject, text: cleanBody, html: cleanBody.split("\n").map((l) => `<p>${escapeHtml(l)}</p>`).join(""), replyTo: actorEmail });
+  // Open tracking (29 Dec 2026): the activity id is chosen first so the email can carry its signed open pixel.
+  const { ObjectId } = await import("mongodb");
+  const activityId = new ObjectId();
+  const { openPixelUrl } = await import("./crm/crmPlus.js");
+  const pixel = openPixelUrl(process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "", String(activityId));
+  const html = cleanBody.split("\n").map((l) => `<p>${escapeHtml(l)}</p>`).join("") + (pixel ? `<img src="${pixel}" width="1" height="1" alt="" style="display:none">` : "");
+  const result = await sender({ to: contact.email, subject: cleanSubject, text: cleanBody, html, replyTo: actorEmail });
   const delivered = result?.sent !== false;
   const logged = await logActivity({
     orgId, contact, type: "EMAIL", subject: cleanSubject, body: cleanBody, actorEmail,
-    extra: { delivery: delivered ? "SENT" : "NOT_SENT", deliveryReason: delivered ? null : result?.reason || null },
+    extra: { _id: activityId, delivery: delivered ? "SENT" : "NOT_SENT", deliveryReason: delivered ? null : result?.reason || null, tracked: !!pixel, opens: 0, openedAt: null },
   });
   return { ...logged, sent: delivered, reason: delivered ? null : result?.reason || null };
 }

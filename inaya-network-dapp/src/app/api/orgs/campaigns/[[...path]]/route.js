@@ -72,8 +72,8 @@ async function handle(req, ctx) {
     }
     if (a === "sequences") {
       if (!b && method === "GET") return out(await Q.listSequences(base));
-      if (!b && method === "POST") return out(await Q.saveSequence({ ...base, name: body.name, steps: body.steps, exitOnBooking: body.exitOnBooking }), 201);
-      if (b && !c && method === "PATCH") return out(await Q.saveSequence({ ...base, sequenceId: b, name: body.name, steps: body.steps, exitOnBooking: body.exitOnBooking, archived: body.archived }));
+      if (!b && method === "POST") return out(await Q.saveSequence({ ...base, name: body.name, steps: body.steps, exitOnBooking: body.exitOnBooking, smartTiming: body.smartTiming }), 201);
+      if (b && !c && method === "PATCH") return out(await Q.saveSequence({ ...base, sequenceId: b, name: body.name, steps: body.steps, exitOnBooking: body.exitOnBooking, smartTiming: body.smartTiming, archived: body.archived }));
       if (b && c === "submit" && method === "POST") return out(await Q.submitSequence({ ...base, sequenceId: b }));
       if (b && c === "approve" && method === "POST") return out(await Q.decideSequence({ ...base, sequenceId: b, approve: true, note: body.note }));
       if (b && c === "reject" && method === "POST") return out(await Q.decideSequence({ ...base, sequenceId: b, approve: false, note: body.note }));

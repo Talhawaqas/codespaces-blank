@@ -67,7 +67,14 @@ function completedCrossed(sla) {
 }
 
 /** One scheduler pass. Safe to run from any number of workers at once. */
+async function escalateComplaints(now) {
+  const { escalateOverdueComplaints } = await import("../crm/crmPlus.js");
+  const { createNotification } = await import("../notifications.js");
+  return escalateOverdueComplaints({ now, notify: ({ orgId, title, body, dedupeKey }) => createNotification({ scope: "org", orgId, targetEmail: null, category: "support", severity: "warning", type: "complaint_overdue", title, body, sourceModule: "support", dedupeKey }) });
+}
+
 export async function processSlaTick({ now = Date.now(), limit = 300, orgIds = null } = {}) {
+  if (!orgIds) await escalateComplaints(now).catch((err) => console.error("complaint escalation failed:", err?.message));
   const { supportTickets } = await getSupportCollections();
   const nowStr = new Date(now).toISOString();
   const settingsCache = new Map();

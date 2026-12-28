@@ -78,7 +78,7 @@ export async function slaViewOf(ticket, settings, now = Date.now()) { return tic
 export function computePriority({ channel, type, tier, requested, actorIsStaff }) {
   if (actorIsStaff && PRIORITIES.includes(requested)) return { priority: requested, source: "AGENT" };
   let p = "NORMAL";
-  if (["Security", "Incident"].includes(type)) p = "HIGH";
+  if (["Security", "Incident", "Complaint"].includes(type)) p = "HIGH";
   if (tier === "ENTERPRISE" && PRIORITY_RANK[p] < PRIORITY_RANK.HIGH) p = PRIORITIES[PRIORITY_RANK[p] + 1];
   return { priority: p, source: "POLICY" };
 }
@@ -151,7 +151,7 @@ export async function createTicket({ orgId, settings, actor, requester, subject,
     orgId: oid, seq, number, subject: subj, description: desc, channel, type: t, category: cat, priority: pr.priority, prioritySource: pr.source, requestedPriority: PRIORITIES.includes(priority) ? priority : null,
     priorityRank: PRIORITY_RANK[pr.priority], status, queueId: queue?._id || null, teamId: queue?.teamId || null, assigneeEmail: assignee, routing: { reason: routeReason, assign: assignReason },
     requester: { email: reqEmail, name: requester?.name || contact?.name || null, portalUserId: requester?.portalUserId ? toObjectId(requester.portalUserId) : null, contactId: contact?._id || null, unverified: !!unverified },
-    collaborators: [], followers: [], tags: (Array.isArray(tags) ? tags : []).slice(0, 20).map((x) => String(x).slice(0, 30)), customFields: customFields && typeof customFields === "object" ? customFields : {}, ...(channel === "PHONE" ? { phoneCall: cleanPhoneCall(phoneCall) } : {}),
+    collaborators: [], followers: [], tags: (Array.isArray(tags) ? tags : []).slice(0, 20).map((x) => String(x).slice(0, 30)), customFields: customFields && typeof customFields === "object" ? customFields : {}, ...(channel === "PHONE" ? { phoneCall: cleanPhoneCall(phoneCall) } : {}), ...(t === "Complaint" ? { complaint: { severity: "MEDIUM", category: cat, openedAt: new Date().toISOString(), dueAt: new Date(Date.now() + 72 * 3600000).toISOString(), markedBy: "ticket type", rootCause: null, resolution: null, escalatedAt: null } } : {}),
     linkedInvoiceIds, sla, slaCalOverride: queue?.businessHours || policy?.businessHours || null, slaState: sla ? evaluateSla(sla, { cal: makeCalendar(settings, queue?.businessHours || policy?.businessHours || null), settings, now }).state : null,
     aiTriage: { state: settings.ai.triageEnabled && triage ? "PENDING" : "SKIPPED", attempts: 0 }, chatHandoff: chatHandoff || null,
     createdAt: nowIso(), updatedAt: nowIso(), firstResponseAt: null, solvedAt: null, closedAt: null, lastPublicActivityAt: nowIso(), lastCustomerMessageAt: actor?.type === "agent" ? null : nowIso(), reopenCount: 0,
