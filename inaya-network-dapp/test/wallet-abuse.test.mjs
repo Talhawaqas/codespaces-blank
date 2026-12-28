@@ -200,3 +200,27 @@ test("clean-up: preview counts only blocked wallets' files, then deletes exactly
     assert.equal(await files.countDocuments({ owner: good }), 1);
   } finally { await files.deleteMany({ owner: { $in: [bad, good] } }); }
 });
+
+// Inaya Firewall (29 Dec 2026): an IP confirmed as a threat by the Security Layer is refused like a blocked IP.
+test("findBlock: a confirmed Security Layer threat IP is refused; unconfirmed or cleared ones are not", async () => {
+  const { findBlock, confirmedThreatIps } = await import("../src/lib/walletAbuse.js");
+  const { connectToDatabase } = await import("../src/lib/mongodb.js");
+  const threats = (await connectToDatabase()).db.collection("security_threats");
+  const [bad, maybe] = ["203.0.113.201", "203.0.113.202"];
+  await threats.insertMany([
+    { _id: "test-threat-ip-1", indicator: bad, status: 1, category: "botnet_c2" },
+    { _id: "test-threat-ip-2", indicator: maybe, status: 0, category: "botnet_c2" },
+  ]);
+  try {
+    await confirmedThreatIps({ fresh: true });
+    const b = await findBlock({ ip: bad });
+    assert.ok(b && /Security Layer/.test(b.reason));
+    assert.equal(await findBlock({ ip: maybe }), null, "unverified is not blocked");
+    await threats.updateOne({ _id: "test-threat-ip-1" }, { $set: { status: 3 } });
+    await confirmedThreatIps({ fresh: true });
+    assert.equal(await findBlock({ ip: bad }), null, "cleared is not blocked");
+  } finally {
+    await threats.deleteMany({ _id: { $in: ["test-threat-ip-1", "test-threat-ip-2"] } });
+    await confirmedThreatIps({ fresh: true });
+  }
+});

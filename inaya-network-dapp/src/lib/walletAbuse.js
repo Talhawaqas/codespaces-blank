@@ -38,7 +38,28 @@ export async function findBlock({ wallet, ip } = {}) {
   if (ip && ip !== "unknown") or.push({ ip, $or: [{ until: null }, { until: { $gt: new Date() } }] });
   if (!or.length) return null;
   await ensureIndexes();
-  return (await records()).findOne({ kind: KIND, active: true, $or: or }, { projection: { _id: 1, reason: 1, wallet: 1, ip: 1 } });
+  const block = await (await records()).findOne({ kind: KIND, active: true, $or: or }, { projection: { _id: 1, reason: 1, wallet: 1, ip: 1 } });
+  if (block) return block;
+  // Inaya Firewall (29 Dec 2026): an IP the Security Layer has CONFIRMED as malicious is refused here too.
+  if (ip && ip !== "unknown" && (await confirmedThreatIps()).has(ip)) {
+    return { _id: `threat:${ip}`, reason: "Confirmed threat on the Inaya Security Layer", wallet: null, ip };
+  }
+  return null;
+}
+
+// Confirmed threat IPs, read at most once every 5 minutes per server instance. status 1 = CONFIRMED (security.js).
+export const THREAT_IP_CACHE_MS = 5 * 60_000;
+let threatIpCache = { at: 0, ips: new Set() };
+export async function confirmedThreatIps({ now = Date.now(), fresh = false } = {}) {
+  if (!fresh && now - threatIpCache.at < THREAT_IP_CACHE_MS) return threatIpCache.ips;
+  try {
+    const docs = await (await connectToDatabase()).db.collection("security_threats")
+      .find({ status: 1, indicator: { $regex: /^\d{1,3}(\.\d{1,3}){3}$/ } }, { projection: { indicator: 1 } }).limit(50_000).toArray();
+    threatIpCache = { at: now, ips: new Set(docs.map((d) => d.indicator)) };
+  } catch (err) {
+    console.error("confirmedThreatIps:", err.message); // keep the last good list; never block everyone on a read error
+  }
+  return threatIpCache.ips;
 }
 
 /** Blocks a wallet and/or an IP. `until` only applies to an IP. Idempotent per target. */

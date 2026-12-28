@@ -29,6 +29,8 @@ import {
   ensureSecurityIndexes,
   computeThreatId,
   SECURITY_STATUS,
+  adminOverrideThreatStatus,
+  reputationScore,
 } from "../src/lib/security.js";
 import mongoClientPromise from "../src/lib/mongodb.js";
 
@@ -187,6 +189,41 @@ test("computeThreatConfidence: a 4th independent reporter adds a confidence bonu
 // ---------------------------------------------------------------
 // Cleanup — remove everything this test run created
 // ---------------------------------------------------------------
+
+test("reputationScore: trust grows step by step from 50%, false positives cost 3x", () => {
+  assert.equal(reputationScore(0, 0), 5000);
+  assert.equal(reputationScore(1, 0), 6667);
+  assert.equal(reputationScore(2, 0), 7500);
+  assert.equal(reputationScore(4, 0), 8333);
+  assert.equal(reputationScore(1, 1), 3333);
+});
+
+test("adminOverrideThreatStatus: confirming credits the reporting nodes once; clearing counts against them", async () => {
+  const nodeE = ethers.Wallet.createRandom(), nodeF = ethers.Wallet.createRandom();
+  const indicator = `test-admin-seed-${Date.now()}.invalid`;
+  await recordSecurityReport(await signReport(nodeE, { indicator }));
+  const r = await recordSecurityReport(await signReport(nodeF, { indicator }));
+  const { reputationCache, reports, threats } = await getSecurityCollections();
+  const rep = async (w) => (await reputationCache.findOne({ _id: w.address.toLowerCase() }))?.scoreBps ?? null;
+  assert.equal(await rep(nodeE), null, "no trust change before a verdict");
+
+  const out = await adminOverrideThreatStatus(r.threatId, SECURITY_STATUS.CONFIRMED, 9000);
+  assert.equal(out.reportersCredited, 2);
+  assert.equal(await rep(nodeE), 6667);
+  assert.equal(await rep(nodeF), 6667);
+  await adminOverrideThreatStatus(r.threatId, SECURITY_STATUS.CONFIRMED, 9000);
+  assert.equal(await rep(nodeE), 6667, "pressing confirm twice counts once");
+
+  await adminOverrideThreatStatus(r.threatId, SECURITY_STATUS.CLEARED, 0);
+  assert.equal(await rep(nodeE), 3333, "a confirmed threat later cleared is a false positive: (1+1)/(1+3+2)");
+  await adminOverrideThreatStatus(r.threatId, SECURITY_STATUS.CLEARED, 0);
+  assert.equal(await rep(nodeE), 3333, "clearing twice counts once");
+
+  const ids = [nodeE, nodeF].map((w) => w.address.toLowerCase());
+  await reports.deleteMany({ nodeAddress: { $in: ids } });
+  await reputationCache.deleteMany({ _id: { $in: ids } });
+  await threats.deleteMany({ _id: r.threatId });
+});
 
 test("cleanup: remove test reports, threats, and reputation docs", async () => {
   const { reports, threats, reputationCache } = await getSecurityCollections();
