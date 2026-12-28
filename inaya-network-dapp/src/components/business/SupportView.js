@@ -15,6 +15,7 @@ import { PortalPanel } from "./support/setup";
 import { q, post } from "./support/helpers";
 import { uploadFile } from "../support/chunkedUpload";
 import { useErpSection } from "./erp/ErpNavContext";
+import { MarkComplaintButton } from "./crm/CrmPlus";
 
 const TABS = [["tickets", "Tickets"], ["portal", "Portal & sharing"], ["knowledge", "Knowledge base"], ["ideas", "Ideas"], ["analytics", "Analytics"], ["inbound", "Email intake"], ["incidents", "Incidents"], ["settings", "Settings"]];
 const VIEWS = [["all_open", "All open"], ["unassigned", "Unassigned"], ["assigned_to_me", "Assigned to me"], ["my_team", "My team"], ["new", "New"], ["waiting_customer", "Waiting for customer"], ["escalated", "Escalated"], ["sla_at_risk", "SLA at risk"], ["sla_breached", "SLA breached"], ["high_priority", "High priority"], ["recently_solved", "Recently solved"], ["all", "Everything"]];
@@ -253,6 +254,7 @@ function TicketWorkspace({ orgId, ticketId, has, me, onClose, onOpen }) {
                 : <Note tone="warn">{t.aiTriage.state === "PENDING" ? "AI triage has not completed yet; it will be retried automatically." : "AI triage was unavailable for this ticket. It was routed by your rules."}</Note>}
             </Card>
           )}
+          <Card title="Complaint">{t.complaint ? <p className="text-xs">{String(t.complaint.severity || "").toLowerCase()} · {t.complaint.closedAt ? `closed ${new Date(t.complaint.closedAt).toLocaleDateString()}` : `due ${new Date(t.complaint.dueAt).toLocaleString()}`}{t.complaint.escalatedAt ? " · managers alerted" : ""}. Track it under CRM → Complaints.</p> : <MarkComplaintButton orgId={orgId} ticketId={ticketId} onDone={data.reload} />}</Card>
           {d.customer?.history?.length > 1 && <Card title="Customer history"><ul className="space-y-1 text-xs">{d.customer.history.filter((h) => h.id !== t.id).map((h) => <li key={h.id}><button type="button" className="underline" onClick={() => onOpen(h.id)}>{h.number}</button> {h.subject} <Pill value={h.status} /></li>)}</ul></Card>}
           {d.duplicates?.length > 0 && <Card title="Possible duplicates"><ul className="space-y-1 text-xs">{d.duplicates.map((x) => <li key={x.id}><button type="button" className="underline" onClick={() => onOpen(x.id)}>{x.number}</button> {x.subject} <span className="text-[var(--inaya-text-muted)]">({Math.round(x.score * 100)}% similar)</span>{has("merge_tickets") && <> <Btn small onClick={() => run("merge", { targetId: x.id }, `Merge ${t.number} into ${x.number}? Nothing is deleted; ${t.number} is closed and points to ${x.number}.`)}>Merge into it</Btn></>}</li>)}</ul></Card>}
           {d.related?.length > 0 && <Card title="Related tickets"><ul className="space-y-1 text-xs">{d.related.map((r) => r.ticket && <li key={r.relationId}>{r.type}: <button type="button" className="underline" onClick={() => onOpen(r.ticket.id)}>{r.ticket.number}</button> {r.ticket.subject}</li>)}</ul></Card>}

@@ -490,7 +490,7 @@ export async function getTicketForAgent({ orgId, settings, membership, email, ti
   ]);
   const sv = t.sla ? evaluateSla(t.sla, { cal: calOf(t, settings), settings }) : null;
   return {
-    ticket: { ...agentSummary(t, settings, Date.now(), normEmail(email)), description: t.description, collaborators: t.collaborators || [], followers: t.followers || [], customFields: t.customFields || {}, routing: t.routing, aiTriage: t.aiTriage || null, chatHandoff: t.chatHandoff || null, sla: sv ? { ...sv, policy: t.sla.policyName, reopened: t.sla.reopened || 0 } : null, mergedInto: t.mergedInto ? String(t.mergedInto) : null, requestedPriority: t.requestedPriority, prioritySource: t.prioritySource, version: t.version },
+    ticket: { ...agentSummary(t, settings, Date.now(), normEmail(email)), description: t.description, complaint: t.complaint || null, collaborators: t.collaborators || [], followers: t.followers || [], customFields: t.customFields || {}, routing: t.routing, aiTriage: t.aiTriage || null, chatHandoff: t.chatHandoff || null, sla: sv ? { ...sv, policy: t.sla.policyName, reopened: t.sla.reopened || 0 } : null, mergedInto: t.mergedInto ? String(t.mergedInto) : null, requestedPriority: t.requestedPriority, prioritySource: t.prioritySource, version: t.version },
     messages: msgs.map(messageView), attachments: atts.map(attachmentView), events: events.map((e) => ({ type: e.type, at: e.createdAt, actor: e.actor, data: e.data })), related, customer: ctx, linkedInvoices: linked, duplicates,
     permissions: [...perms],
   };
