@@ -304,13 +304,19 @@ async function setThreatStatusOnChain({ threatId, status, confidenceBps, contrib
  *  asymmetric: being wrong once should cost more than being right once earns — SOW §19's
  *  "reputation decay" / anti-abuse intent). The on-chain checkpoint happens separately and
  *  periodically, not per-call — see checkpointDirtyReputations(). */
+export function reputationScore(confirmed, falsePositive) {
+  return Math.round(((confirmed + 1) / (confirmed + falsePositive * 3 + 2)) * 10000);
+}
+
 async function bumpNodeReputation(node, { confirmedDelta = 0, falsePositiveDelta = 0 }) {
   const { reputationCache } = await getSecurityCollections();
   const existing = await reputationCache.findOne({ _id: node });
   const totalConfirmed = (existing?.totalConfirmed || 0) + confirmedDelta;
   const totalFalsePositive = (existing?.totalFalsePositive || 0) + falsePositiveDelta;
   const weightedTotal = totalConfirmed + totalFalsePositive * 3;
-  const scoreBps = weightedTotal === 0 ? DEFAULT_REPUTATION_BPS : Math.round((totalConfirmed / weightedTotal) * 10000);
+  // Trust grows step by step from the neutral 50% (29 Dec 2026): one confirmed report gives 67%, two 75%, four 83%,
+  // so a node needs a record before its word counts. Before this, one confirm gave 100%. False positives still cost 3x.
+  const scoreBps = reputationScore(totalConfirmed, totalFalsePositive);
 
   await reputationCache.updateOne(
     { _id: node },
@@ -632,12 +638,29 @@ export async function adminListNodeReputations() {
 /** Manual quarantine/dismiss override (SOW §19's "administrative/governance controls" anti-abuse
  *  requirement) — still routes through the relayer-gated on-chain setThreatStatus, so an admin
  *  override is exactly as auditable as an automatic confirmation, not a silent side-channel. */
+async function reportersOf(threatId) {
+  const { reports } = await getSecurityCollections();
+  return [...new Set((await reports.find({ threatId }, { projection: { nodeAddress: 1 } }).toArray()).map((r) => r.nodeAddress))];
+}
+
 export async function adminOverrideThreatStatus(threatId, status, confidenceBps = 0) {
   const { threats } = await getSecurityCollections();
   const threat = await threats.findOne({ _id: threatId });
   if (!threat) throw new Error("Unknown threat.");
 
   await threats.updateOne({ _id: threatId }, { $set: { status, confidenceBps, lastUpdated: new Date() } });
+
+  // Reporter trust follows the admin's verdict too (29 Dec 2026). Without this, new nodes could never earn trust:
+  // they start at 50%, the extra-reporter bonus stops at +15%, the bar is 75%, and only confirmed reports raise it.
+  // Confirming credits every node that reported this threat; clearing or disputing a confirmed one counts against them.
+  // Only on a change of verdict, so pressing the same button twice never counts twice.
+  const reporters = await reportersOf(threatId);
+  const wasConfirmed = threat.status === SECURITY_STATUS.CONFIRMED;
+  if (status === SECURITY_STATUS.CONFIRMED && !wasConfirmed) {
+    await Promise.all(reporters.map((node) => bumpNodeReputation(node, { confirmedDelta: 1 })));
+  } else if (wasConfirmed && (status === SECURITY_STATUS.CLEARED || status === SECURITY_STATUS.DISPUTED)) {
+    await Promise.all(reporters.map((node) => bumpNodeReputation(node, { falsePositiveDelta: 1 })));
+  }
 
   // A threat an admin is confirming may never have crossed the algorithmic threshold, which
   // means it was never registered on-chain either -- InayaThreatReporter.setThreatStatus()
@@ -654,5 +677,5 @@ export async function adminOverrideThreatStatus(threatId, status, confidenceBps 
     await threats.updateOne({ _id: threatId }, { $set: { onChainConfirmedAt: new Date(), onChainTxHash: onChain.txHash } });
   }
 
-  return { threatId, status, confidenceBps, onChain };
+  return { threatId, status, confidenceBps, onChain, reportersCredited: reporters.length };
 }
