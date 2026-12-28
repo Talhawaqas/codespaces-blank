@@ -75,10 +75,72 @@ fn linux_rule_exists(spec: &[String]) -> bool {
     running_as_root() && Command::new("iptables").arg("-C").args(spec).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
+/// netsh arguments for the block rule. Every part is fixed text or already validated (IPv4 address, label).
+pub fn windows_add_args(addr: Ipv4Addr, name: &str) -> Vec<String> {
+    vec!["advfirewall".into(), "firewall".into(), "add".into(), "rule".into(), format!("name={}", name),
+         "dir=out".into(), "action=block".into(), format!("remoteip={}", addr)]
+}
+
+pub fn windows_delete_args(name: &str) -> Vec<String> {
+    vec!["advfirewall".into(), "firewall".into(), "delete".into(), "rule".into(), format!("name={}", name)]
+}
+
+/// Windows' "the user chose No on the permission prompt" code (ERROR_CANCELLED).
+pub const WINDOWS_CANCELLED: i32 = 1223;
+
+/// The PowerShell line that runs netsh with Administrator rights. Windows shows its own permission prompt
+/// (User Account Control) unless the user is already allowed; choosing No ends with code 1223.
+pub fn windows_elevate_script(args: &[String]) -> String {
+    let list = args.iter().map(|a| format!("'{}'", a.replace('\'', "''"))).collect::<Vec<_>>().join(",");
+    format!(
+        "try {{ $p = Start-Process -FilePath 'netsh.exe' -ArgumentList @({}) -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode }} catch {{ exit {} }}",
+        list, WINDOWS_CANCELLED
+    )
+}
+
+#[cfg(target_os = "windows")]
+fn hidden(cmd: &mut Command) -> &mut Command {
+    use std::os::windows::process::CommandExt;
+    cmd.creation_flags(0x0800_0000) // CREATE_NO_WINDOW: no black console window flashing up
+}
+
+/// True when this app already runs with Administrator rights (`net session` only works for an administrator).
+#[cfg(target_os = "windows")]
+fn windows_is_admin() -> bool {
+    hidden(&mut Command::new("net")).arg("session").output().map(|o| o.status.success()).unwrap_or(false)
+}
+
+/// Runs netsh: directly when the app already has Administrator rights, otherwise through Windows' permission
+/// prompt. Err(code) is netsh's exit code, or 1223 when the user chose No.
+#[cfg(target_os = "windows")]
+pub fn windows_netsh(args: &[String], force_prompt: bool) -> Result<(), i32> {
+    let output = if !force_prompt && windows_is_admin() {
+        hidden(&mut Command::new("netsh")).args(args).output()
+    } else {
+        hidden(&mut Command::new("powershell.exe"))
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &windows_elevate_script(args)])
+            .output()
+    };
+    match output {
+        Ok(o) if o.status.success() => Ok(()),
+        Ok(o) => Err(o.status.code().unwrap_or(-1)),
+        Err(_) => Err(-1),
+    }
+}
+
+/// The message shown when Windows did not make the change.
+pub fn windows_error(code: i32, what: &str) -> String {
+    if code == WINDOWS_CANCELLED {
+        format!("Nothing was {}: you chose No when Windows asked for permission.", what)
+    } else {
+        format!("Windows Firewall did not accept the change (code {}). Nothing was {}.", code, what)
+    }
+}
+
 /// True when a Windows Firewall rule with this name exists. netsh's exit code does not depend on the Windows language.
 #[cfg(target_os = "windows")]
 fn windows_rule_exists(name: &str) -> bool {
-    Command::new("netsh")
+    hidden(&mut Command::new("netsh"))
         .args(["advfirewall", "firewall", "show", "rule", &format!("name={}", name)])
         .output()
         .map(|o| o.status.success())
@@ -106,18 +168,14 @@ pub fn block(ip: &str, label: &str) -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
         // 30 Dec 2026: netsh adds a second rule with the same name if asked twice, so look first (like Linux).
+        // Reading rules needs no permission; adding one does, so a normal user sees Windows' own permission prompt.
         if windows_rule_exists(&name) {
             return Ok(format!("{} was already blocked (rule \"{}\").", addr, name));
         }
-        let output = Command::new("netsh")
-            .args(["advfirewall", "firewall", "add", "rule", &format!("name={}", name), "dir=out", "action=block", &format!("remoteip={}", addr)])
-            .output()
-            .map_err(|e| e.to_string())?;
-        return if output.status.success() {
-            Ok(format!("Blocked {} with Windows Firewall rule \"{}\".", addr, name))
-        } else {
-            Err(String::from_utf8_lossy(&output.stderr).to_string())
-        };
+        let args = windows_add_args(addr, &name);
+        return windows_netsh(&args, false)
+            .map(|_| format!("Blocked {} with Windows Firewall rule \"{}\".", addr, name))
+            .map_err(|e| windows_error(e, "blocked"));
     }
 
     #[cfg(target_os = "linux")]
@@ -150,15 +208,12 @@ pub fn unblock(ip: &str, label: &str) -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
         let _ = ip;
-        let output = Command::new("netsh")
-            .args(["advfirewall", "firewall", "delete", "rule", &format!("name={}", name)])
-            .output()
-            .map_err(|e| e.to_string())?;
-        return if output.status.success() {
-            Ok(format!("Removed Windows Firewall rule \"{}\".", name))
-        } else {
-            Err(String::from_utf8_lossy(&output.stderr).to_string())
-        };
+        if !windows_rule_exists(&name) {
+            return Err(format!("There is no Windows Firewall rule \"{}\" to remove.", name));
+        }
+        return windows_netsh(&windows_delete_args(&name), false)
+            .map(|_| format!("Removed Windows Firewall rule \"{}\".", name))
+            .map_err(|e| windows_error(e, "changed"));
     }
 
     #[cfg(target_os = "linux")]
@@ -209,6 +264,17 @@ mod tests {
         assert!(block("127.0.0.1", "x").is_err());
         assert!(block("203.0.113.7", "bad label").is_err());
         assert!(unblock("203.0.113.7", "").is_err());
+    }
+
+    #[test]
+    fn windows_prompt_script_and_messages() {
+        let args = windows_add_args("203.0.113.7".parse().unwrap(), &rule_name("abc"));
+        assert_eq!(args.join(" "), "advfirewall firewall add rule name=Inaya-Block-abc dir=out action=block remoteip=203.0.113.7");
+        let script = windows_elevate_script(&args);
+        assert!(script.contains("-Verb RunAs") && script.contains("'name=Inaya-Block-abc'") && script.contains("exit 1223"));
+        assert!(windows_elevate_script(&["a'b".to_string()]).contains("'a''b'"), "quotes are escaped");
+        assert_eq!(windows_error(1223, "blocked"), "Nothing was blocked: you chose No when Windows asked for permission.");
+        assert_eq!(windows_error(1, "changed"), "Windows Firewall did not accept the change (code 1). Nothing was changed.");
     }
 
     /// Real iptables, as root: block, block again (no duplicate), traffic is dropped, unblock.
@@ -269,5 +335,15 @@ mod tests {
         assert_eq!(count(), 0);
         assert!(reach(), "the address must be reachable again after unblocking");
         assert!(unblock(ip, label).is_err(), "removing a rule that is gone reports it");
+
+        // The permission-prompt path (what a normal user gets), forced: on GitHub's machine Windows allows it
+        // without showing the prompt, so this checks the PowerShell route and its exit codes, not the dialog.
+        windows_netsh(&windows_add_args(ip.parse().unwrap(), &name), true).expect("block through the prompt path");
+        assert_eq!(count(), 1);
+        assert!(!reach(), "blocked through the prompt path");
+        windows_netsh(&windows_delete_args(&name), true).expect("unblock through the prompt path");
+        assert_eq!(count(), 0);
+        assert!(reach(), "reachable again");
+        assert_ne!(windows_netsh(&windows_delete_args(&name), true), Ok(()), "a failed netsh reports its code");
     }
 }
