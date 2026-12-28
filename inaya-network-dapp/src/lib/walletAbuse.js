@@ -11,6 +11,7 @@
 
 import { connectToDatabase } from "./mongodb.js";
 import { slidingWindowCheck } from "./rateLimit.js";
+import { isDropListed } from "./dropList.js";
 
 export const KIND = "wallet_block";
 /** Testnet storage per wallet (founder decision, 28 Dec 2026). */
@@ -43,6 +44,10 @@ export async function findBlock({ wallet, ip } = {}) {
   // Inaya Firewall (29 Dec 2026): an IP the Security Layer has CONFIRMED as malicious is refused here too.
   if (ip && ip !== "unknown" && (await confirmedThreatIps()).has(ip)) {
     return { _id: `threat:${ip}`, reason: "Confirmed threat on the Inaya Security Layer", wallet: null, ip };
+  }
+  // Inaya Firewall (30 Dec 2026): an IP inside a network on the public DROP list of criminal networks (dropList.js).
+  if (ip && ip !== "unknown" && (await isDropListed(ip))) {
+    return { _id: `drop:${ip}`, reason: "Known criminal network (DROP list)", wallet: null, ip };
   }
   return null;
 }
