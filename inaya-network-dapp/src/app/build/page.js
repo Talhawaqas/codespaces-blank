@@ -173,6 +173,10 @@ export default function BuildOnInayaPage() {
           <pre className="mt-4 bg-black/30 border border-white/5 rounded-2xl p-5 font-mono text-[12.5px] text-[#c3ccdb] overflow-x-auto leading-relaxed">
             <code>{QUICKSTART}</code>
           </pre>
+          {/* Founder-approved wording, 29 Dec 2026 (Fix B + stronger bot block). */}
+          <div className="mt-4 bg-white/[0.03] border border-[#00f2fe]/20 rounded-2xl p-4 text-[13px] text-[#94a3b8] leading-relaxed">
+            <span className="text-white font-bold">Saving file details.</span> Registering a file on chain and saving its details are two steps. After an upload, call <code className="font-mono text-[#00f2fe]">registerFileMetadata</code> to save the file&apos;s name and folder; until then the file appears in <code className="font-mono text-[#00f2fe]">list-files</code> under <code className="font-mono text-[#00f2fe]">unsaved</code> (marked <code className="font-mono text-[#00f2fe]">detailsSaved: false</code>), not under <code className="font-mono text-[#00f2fe]">files</code>. Before saving details, verify your wallet once a day on inayanetwork.com: connect the wallet and complete the human check next to the faucet.
+          </div>
         </section>
 
         {/* Six layers */}
