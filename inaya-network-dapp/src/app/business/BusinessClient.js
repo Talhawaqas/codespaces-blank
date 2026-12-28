@@ -104,6 +104,7 @@ import ThemeSwitcher from "../../components/ThemeSwitcher";
 import { useTheme } from "../../components/ThemeProvider";
 import { uploadDocumentFile, abandonChunkedUpload, decryptToFile, saveDocument } from "../../components/viewer/documentFiles";
 import { fetchShardFromIPFS } from "../../lib/ipfsGateways";
+import VersionsPanel from "../../components/business/documents/VersionsPanel";
 import ConfirmButton from "../../components/business/ConfirmButton";
 import { OrgProvider } from "../../contexts/OrgContext";
 import NotificationsBell from "../../components/NotificationsBell";
@@ -2867,6 +2868,7 @@ function DocumentCard({ doc, orgId, canManage, onChanged }) {
   const [downloading, setDownloading] = useState(false);
   const [showPermissions, setShowPermissions] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showVersions, setShowVersions] = useState(false);
   const [showGov, setShowGov] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [previewPasskey, setPreviewPasskey] = useState("");
@@ -2949,7 +2951,7 @@ function DocumentCard({ doc, orgId, canManage, onChanged }) {
     <div className="bg-black/20 border border-[var(--inaya-overlay-5)] rounded-lg p-2.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-xs text-[var(--inaya-text-primary)] truncate">{doc.filename}</div>
+          <div className="text-xs text-[var(--inaya-text-primary)] truncate">{doc.filename}{doc.version > 1 ? <span className="text-[10px] text-[var(--inaya-text-muted)]"> · v{doc.version}</span> : null}</div>
           <div className="text-[12px] text-[var(--inaya-text-muted)] font-mono mt-0.5">{(doc.sizeBytes / 1024).toFixed(1)} KB · {doc.uploadedByEmail}</div>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
@@ -2997,6 +2999,9 @@ function DocumentCard({ doc, orgId, canManage, onChanged }) {
             </button>
           </>
         )}
+        <button onClick={() => setShowVersions((v) => !v)} className="text-[11px] font-bold uppercase px-2 py-1 rounded-md bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] text-[var(--inaya-text-primary)]">
+          Versions{doc.versionCount > 1 ? ` (${doc.versionCount})` : ""}
+        </button>
         <button onClick={toggleActivity} className="text-[11px] font-bold uppercase px-2 py-1 rounded-md text-[var(--inaya-text-muted)] hover:text-slate-300 ml-auto">
           {showActivity ? "Hide history" : "History"}
         </button>
@@ -3021,6 +3026,7 @@ function DocumentCard({ doc, orgId, canManage, onChanged }) {
 
       {showPermissions && <PermissionsPanel documentId={doc.id} orgId={orgId} ownerEmail={doc.uploadedByEmail} />}
       {showShare && <SharePanel documentId={doc.id} orgId={orgId} />}
+      {showVersions && <VersionsPanel orgId={orgId} doc={doc} onChanged={onChanged} />}
       {showGov && govOn && <DocGovernancePanel orgId={orgId} documentId={doc.id} flags={govFlags} />}
       {showPreview && govFlags.FEATURE_DRM_VIEWER && (
         <div className="mt-3 border-t border-[var(--inaya-overlay-10)] pt-3">

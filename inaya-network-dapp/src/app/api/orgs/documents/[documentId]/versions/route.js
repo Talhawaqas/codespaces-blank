@@ -156,3 +156,27 @@ export async function POST(req, { params }) {
     return NextResponse.json({ error: "Could not register the new document version." }, { status: 500 });
   }
 }
+
+// GET /api/orgs/documents/:documentId/versions?orgId=  -- every version of this document, newest first, with the current one marked.
+export async function GET(req, { params }) {
+  params = await params;
+  try {
+    const { documentId } = params;
+    const orgId = new URL(req.url).searchParams.get("orgId");
+    if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
+    await ensureOrgIndexes();
+    const auth = await requireMembership(req, orgId);
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const { orgDocuments } = await getOrgCollections();
+    const doc = await orgDocuments.findOne({ _id: toObjectId(documentId), orgId: toObjectId(orgId), deletedAt: null });
+    if (!doc || !canAccessDepartment(auth.membership, doc.departmentId)) return NextResponse.json({ error: "Document not found." }, { status: 404 });
+    const level = await getDocumentAccessLevel({ orgId, doc, membership: auth.membership, email: auth.session.email });
+    if (!meetsLevel(level, "VIEW")) return NextResponse.json({ error: "Document not found." }, { status: 404 });
+    const { listVersions } = await import("../../../../../../lib/documentVersions.js");
+    return NextResponse.json({ ...(await listVersions({ orgId, doc })), canEdit: meetsLevel(level, "EDIT") }, { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    const bad = badInput(err); if (bad) return bad;
+    console.error("document versions GET failed:", err?.message);
+    return NextResponse.json({ error: "Could not load the versions." }, { status: 500 });
+  }
+}
