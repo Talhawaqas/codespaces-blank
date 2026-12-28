@@ -22,6 +22,7 @@ mod pos_print;
 mod directsync;
 use directsync::{DirectSyncCredential, DirectSyncState, FolderConfig, QueueEntry, SyncEngine};
 mod cleaner;
+mod firewall;
 use cleaner::{CleanupResult, ScanReport};
 
 const APP_URL: &str = "https://www.inayanetwork.com/business";
@@ -424,85 +425,13 @@ fn notify_security_event(app: tauri::AppHandle, title: String, body: String) -> 
 #[tauri::command]
 fn block_ip(window: tauri::WebviewWindow, ip: String, label: String) -> Result<String, String> {
     verify_trusted_origin(&window)?;
-    if !ip.chars().all(|c| c.is_ascii_digit() || c == '.') {
-        return Err("Refusing to block a non-IPv4-literal value.".into());
-    }
-    // label comes from the security feed's threat._id (JS slices it to 16 chars before sending,
-    // but this is the actual trust boundary, not that slice) -- not exploitable as command
-    // injection since Command::args never goes through a shell, but an unvalidated value could
-    // still produce a garbled/collided rule name. Same alphanumeric+dash+underscore allowlist
-    // unblock_ip below relies on implicitly by needing an exact rule-name match to find what to remove.
-    if label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err("Refusing to block: label must be non-empty alphanumeric/dash/underscore only.".into());
-    }
-    let rule_name = format!("Inaya-Block-{}", label);
-
-    #[cfg(target_os = "windows")]
-    {
-        let output = std::process::Command::new("netsh")
-            .args(["advfirewall", "firewall", "add", "rule", &format!("name={}", rule_name), "dir=out", "action=block", &format!("remoteip={}", ip)])
-            .output()
-            .map_err(|e| e.to_string())?;
-        return if output.status.success() {
-            Ok(format!("Blocked {} via Windows Firewall rule \"{}\".", ip, rule_name))
-        } else {
-            Err(String::from_utf8_lossy(&output.stderr).to_string())
-        };
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        let output = std::process::Command::new("iptables")
-            .args(["-A", "OUTPUT", "-d", &ip, "-j", "DROP"])
-            .output()
-            .map_err(|e| e.to_string())?;
-        return if output.status.success() {
-            Ok(format!("Blocked {} via iptables.", ip))
-        } else {
-            Err("Requires elevated privileges (run as root) to modify iptables rules.".into())
-        };
-    }
-
-    #[allow(unreachable_code)]
-    Err("OS-level blocking isn't supported on this platform in this build.".into())
+    firewall::block(&ip, &label) // validation, no duplicates, named rule, pkexec on Linux: see firewall.rs
 }
 
 #[tauri::command]
 fn unblock_ip(window: tauri::WebviewWindow, ip: String, label: String) -> Result<String, String> {
     verify_trusted_origin(&window)?;
-    if label.is_empty() || !label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err("Refusing to unblock: label must be non-empty alphanumeric/dash/underscore only.".into());
-    }
-    let rule_name = format!("Inaya-Block-{}", label);
-
-    #[cfg(target_os = "windows")]
-    {
-        let output = std::process::Command::new("netsh")
-            .args(["advfirewall", "firewall", "delete", "rule", &format!("name={}", rule_name)])
-            .output()
-            .map_err(|e| e.to_string())?;
-        return if output.status.success() {
-            Ok(format!("Removed the Windows Firewall rule \"{}\".", rule_name))
-        } else {
-            Err(String::from_utf8_lossy(&output.stderr).to_string())
-        };
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        let output = std::process::Command::new("iptables")
-            .args(["-D", "OUTPUT", "-d", &ip, "-j", "DROP"])
-            .output()
-            .map_err(|e| e.to_string())?;
-        return if output.status.success() {
-            Ok(format!("Unblocked {} via iptables.", ip))
-        } else {
-            Err("Requires elevated privileges (run as root) to modify iptables rules.".into())
-        };
-    }
-
-    #[allow(unreachable_code)]
-    Err("OS-level blocking isn't supported on this platform in this build.".into())
+    firewall::unblock(&ip, &label)
 }
 
 // Enterprise OS SOW, Phase 9 — multi-window support. Lets a module (e.g.
