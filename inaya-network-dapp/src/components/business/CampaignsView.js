@@ -333,16 +333,18 @@ function Sequences({ orgId, options }) {
   const [msg, setMsg] = useState("");
   const [enroll, setEnroll] = useState({});
   const act = async (sid, path, body = {}, ok) => { setMsg(""); try { await api(`/api/orgs/campaigns/sequences/${sid}/${path}`, { method: "POST", body: JSON.stringify({ orgId, ...body }) }); setMsg(ok); reload(); } catch (e) { setMsg(e.message); } };
-  const save = async () => { setMsg(""); try { const body = { orgId, name: edit.name, steps: edit.steps.map((s) => ({ ...s, delayHours: Number(s.delayHours) })), exitOnBooking: edit.exitOnBooking }; if (edit.id) await api(`/api/orgs/campaigns/sequences/${edit.id}`, { method: "PATCH", body: JSON.stringify(body) }); else await api(`/api/orgs/campaigns/sequences`, { method: "POST", body: JSON.stringify(body) }); setEdit(null); reload(); } catch (e) { setMsg(e.message); } };
+  const save = async () => { setMsg(""); try { const body = { orgId, name: edit.name, steps: edit.steps.map((s) => ({ ...s, delayHours: Number(s.delayHours) })), exitOnBooking: edit.exitOnBooking, smartTiming: !!edit.smartTiming }; if (edit.id) await api(`/api/orgs/campaigns/sequences/${edit.id}`, { method: "PATCH", body: JSON.stringify(body) }); else await api(`/api/orgs/campaigns/sequences`, { method: "POST", body: JSON.stringify(body) }); setEdit(null); reload(); } catch (e) { setMsg(e.message); } };
   if (edit) return (
     <div className={`${panel} space-y-3`}>
       <input className={`${input} w-full`} placeholder="Sequence name, e.g. After consultation" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
       <label className="flex items-center gap-2 text-sm text-[var(--inaya-text-primary)]"><input type="checkbox" checked={edit.exitOnBooking} onChange={(e) => setEdit({ ...edit, exitOnBooking: e.target.checked })} /> Stop when the person books an appointment</label>
+      <label className="flex items-center gap-2 text-sm text-[var(--inaya-text-primary)]"><input type="checkbox" checked={!!edit.smartTiming} onChange={(e) => setEdit({ ...edit, smartTiming: e.target.checked })} /> Send each email at the hour the person usually opens email (after 3 opens)</label>
       {edit.steps.map((s, i) => (
         <div key={i} className="border border-white/10 rounded-lg p-3 space-y-2">
           <div className="flex items-center gap-2 text-sm text-[var(--inaya-text-primary)]">Email {i + 1}, send <input type="number" className={`${input} w-20`} value={s.delayHours} onChange={(e) => setEdit({ ...edit, steps: edit.steps.map((x, j) => (j === i ? { ...x, delayHours: e.target.value } : x)) })} /> hours {i === 0 ? "after they're added" : "after the previous email"}<button className={`${ghost} ml-auto`} onClick={() => setEdit({ ...edit, steps: edit.steps.filter((_, j) => j !== i) })}>Remove</button></div>
           <input className={`${input} w-full`} placeholder="Subject" value={s.subject} onChange={(e) => setEdit({ ...edit, steps: edit.steps.map((x, j) => (j === i ? { ...x, subject: e.target.value } : x)) })} />
           <BlockEditor blocks={s.blocks} setBlocks={(b) => setEdit({ ...edit, steps: edit.steps.map((x, j) => (j === i ? { ...x, blocks: b } : x)) })} />
+          <label className="flex items-center gap-2 text-xs text-[var(--inaya-text-primary)]"><input type="checkbox" checked={!!s.aiPersonalise} onChange={(e) => setEdit({ ...edit, steps: edit.steps.map((x, j) => (j === i ? { ...x, aiPersonalise: e.target.checked } : x)) })} /> Add a personal opening line written by AI for each person (your approved text below it is never changed)</label>
         </div>
       ))}
       <button className={ghost} onClick={() => setEdit({ ...edit, steps: [...edit.steps, { delayHours: 72, subject: "", blocks: [{ type: "text", text: "Hi {{first_name|there}},\n\n" }] }] })}>+ Email</button>
