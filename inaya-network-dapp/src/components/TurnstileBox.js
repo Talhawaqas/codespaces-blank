@@ -3,7 +3,7 @@
 // Cloudflare Turnstile human check (faucet, 28 Dec 2026). Renders nothing when NEXT_PUBLIC_TURNSTILE_SITE_KEY is not set
 // (local runs), and the server skips the check then too. onToken receives the answer, or "" when it expires or fails.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
@@ -29,13 +29,15 @@ export const turnstileEnabled = () => Boolean(SITE_KEY);
 export default function TurnstileBox({ onToken, resetKey = 0, onError }) {
   const box = useRef(null);
   const id = useRef(null);
+  // Cloudflare's explicit-render examples pass the container as a CSS selector, so the box gets its own id.
+  const domId = "turnstile-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   useEffect(() => {
     if (!SITE_KEY) return undefined;
     let alive = true;
     onToken("");
     loadScript().then((ts) => {
       if (!alive || !box.current) return;
-      id.current = ts.render(box.current, {
+      id.current = ts.render(`#${domId}`, {
         sitekey: SITE_KEY,
         callback: (t) => onToken(t),
         "expired-callback": () => onToken(""),
@@ -46,5 +48,5 @@ export default function TurnstileBox({ onToken, resetKey = 0, onError }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
   if (!SITE_KEY) return null;
-  return <div ref={box} className="min-h-[65px]" aria-label="Human check" />;
+  return <div id={domId} ref={box} className="min-h-[65px]" aria-label="Human check" />;
 }
