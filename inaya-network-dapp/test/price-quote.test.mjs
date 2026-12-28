@@ -42,6 +42,8 @@ test("A paid add-on becomes Included on a larger package, and is never charged t
   assert.equal(biz.firstPeriod, 199);
   const back = usd({ packageId: "professional", addOns: { payroll: true } }); assert.equal(back.firstPeriod, 39 + 35);
   assert.ok(usd({ packageId: "professional", addOns: { powerBi: true } }).unavailable.some((n) => /Power BI/.test(n)));
+  const ent = usd({ packageId: "enterprise", addOns: { powerBi: true, storageTB: 2 } });
+  assert.ok(ent.nowIncluded.some((n) => /Power BI/.test(n))); assert.ok(!ent.nowIncluded.some((n) => /storage/i.test(n))); assert.ok(ent.unavailable.some((n) => /storage/i.test(n)));
 });
 
 test("Commerce is a priced line; Enterprise includes it", () => {
