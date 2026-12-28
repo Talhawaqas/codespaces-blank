@@ -46,7 +46,7 @@ export default function PriceCalculator({ plan, includedUsers, onClose, onReques
   const set = (patch) => { setHandoff(null); setSel((s) => ({ ...s, ...patch })); };
   const base = BASE[sel.packageId] || sel.packageId;
   const offered = catalogue.filter((a) => (!a.only || a.only === sel.packageId) && a.plans.includes(base));
-  const included = catalogue.filter((a) => !a.only && !a.plans.includes(base) && RANK.indexOf(base) > RANK.indexOf(a.plans[a.plans.length - 1]));
+  const included = catalogue.filter((a) => !a.only && !a.perUnit && !a.plans.includes(base) && RANK.indexOf(base) > RANK.indexOf(a.plans[a.plans.length - 1]));
   const pick = (id, v) => { const next = { ...sel.addOns, [id]: v }; if (v) for (const k of SWAP[id] || []) delete next[k]; if (!v) { delete next[id]; delete next[`${id}Devs`]; } set({ addOns: next }); };
   const q = res?.quote; const isPkr = currency === "PKR";
   const canOffer = sel.packageId === "starter" && !isPkr;

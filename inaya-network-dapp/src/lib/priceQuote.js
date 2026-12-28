@@ -136,7 +136,8 @@ export function quote(input) {
     if (ADD_ONS[k].only && ADD_ONS[k].only !== packageId) { out.unavailable.push(ADD_ONS[k].name); continue; }
     if (addOnForPlan(k, basePlan)) { kept[k] = v; continue; }
     const top = ADD_ONS[k].plans[ADD_ONS[k].plans.length - 1];
-    (PLAN_RANK.indexOf(basePlan) > PLAN_RANK.indexOf(top) ? out.nowIncluded : out.unavailable).push(ADD_ONS[k].name);
+    // A per-unit extra (more storage, more developers) is never "included": it is just not sold on this package.
+    (!ADD_ONS[k].perUnit && PLAN_RANK.indexOf(basePlan) > PLAN_RANK.indexOf(top) ? out.nowIncluded : out.unavailable).push(ADD_ONS[k].name);
   }
   const checked = cleanAddOns(splitPackage(packageId, kept).addOns, basePlan);
   if (checked.error) return done("invalid", checked.error);
