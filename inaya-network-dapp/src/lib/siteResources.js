@@ -37,6 +37,7 @@ export const DOCUMENT_GROUPS = [
     intro: "The company, the market and the business model.",
     items: [
       { title: "Executive Summary", desc: "One-page investor overview of the mission, problem, solution, market opportunity, and traction to date.", href: "/documents/inaya-executive-summary.pdf", icon: "📋" },
+      { title: "One platform instead of six subscriptions", desc: "A 10-person team paying for Salesforce Starter, Asana Starter and Slack Pro spends $432.40 a month, and still has no accounting, payroll or stock.", href: "/documents/inaya-one-platform-vs-six-subscriptions.pdf", icon: "💡" },
       { title: "Inaya Network — Company Profile", desc: "Official corporate profile covering the executive summary, core architecture, leadership team, and strategic roadmap.", href: "/documents/inaya-company-profile.pdf", icon: "🏢" },
       { title: "Strategic Business Model & Financial Architecture", desc: "Pay-as-you-go pricing, Corporate Reserve plans, TVL engine, and the verified token allocation matrix.", href: "/documents/inaya-business-model.pdf", icon: "📊" },
       { title: "Go-To-Market Strategy", desc: "Institutional GTM strategy covering market opportunity, customer segmentation, product-led growth, developer acquisition, and the 24-month execution roadmap.", href: "/documents/inaya-gtm-strategy.pdf", icon: "🚀" },

@@ -175,6 +175,16 @@ export default function WhyInayaClient({ prices }) {
           </div>
         </Section>
 
+        {/* One platform vs scattered tools (approved wording, 29 Dec 2026) */}
+        <Section id="one-platform" eyebrow="Price" title="One platform instead of six subscriptions.">
+          <div className="rounded-2xl p-5 border border-white/[0.08] bg-white/[0.02] space-y-3">
+            <p className="text-[15px] text-[#e2e8f0]">A 10-person team paying for Salesforce Starter, Asana Starter and Slack Pro spends $432.40 a month, and still has no accounting, payroll or stock.</p>
+            <p className="text-[15px] font-bold" style={{ color: GOLD }}>Inaya Business OS covers CRM, projects, team chat, accounting, payroll, stock, documents and support for $199 a month for 10 users.</p>
+            <p className="text-[12px] text-[#94a3b8] italic">Competitor prices from their official pricing pages, 29 December 2026, billed yearly, before tax.</p>
+            <a href="/documents/inaya-one-platform-vs-six-subscriptions.pdf" className="inline-block text-[13px] font-bold underline" style={{ color: GOLD }}>Download as PDF</a>
+          </div>
+        </Section>
+
         {/* F. Business value */}
         <Section id="value" eyebrow="Business value" title="Where the value can come from" intro="Most of the value comes from doing things once: fewer separate subscriptions, less typing the same sale into two systems, and less reconciling between them. How much that is worth depends entirely on your business, so we don't promise a number.">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
