@@ -13,6 +13,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import AdminExport from "./AdminExport";
 
 const IDLE_LIMIT_MS = 30 * 60 * 1000;
 const REFRESH_EVERY_MS = 4 * 60 * 1000;
@@ -158,7 +159,7 @@ export default function AdminLayout({ children }) {
         </div>
         <button onClick={logout} className="text-xs px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-[#cbd5e1] hover:bg-white/10">Log out</button>
       </div>
-      {children}
+      <AdminExport key={pathname} title={current}>{children}</AdminExport>
     </div>
   );
 }
