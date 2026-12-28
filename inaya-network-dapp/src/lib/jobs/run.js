@@ -23,7 +23,7 @@ const scopeOf = (orgId) => (orgId ? toObjectId(orgId) : null);
  * withJobRun({ name, orgId, fn, ...options }) -> { status: "succeeded" | "failed" | "skipped", reason?, result?, attempts, runId }
  * fn receives { heartbeat() } and should call it during long work so the lease stays alive.
  */
-export async function withJobRun({ name, orgId = null, fn, staleSeconds = DEFAULTS.staleSeconds, retries = DEFAULTS.retries, backoffMs = DEFAULTS.backoffMs, minIntervalSeconds = DEFAULTS.minIntervalSeconds, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = nowMs }) {
+export async function withJobRun({ name, orgId = null, fn, dropEmpty = false, staleSeconds = DEFAULTS.staleSeconds, retries = DEFAULTS.retries, backoffMs = DEFAULTS.backoffMs, minIntervalSeconds = DEFAULTS.minIntervalSeconds, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = nowMs }) {
   const c = await runs(); const scope = scopeOf(orgId); const t0 = now();
   // stale takeover: a "running" run whose heartbeat stopped is not running
   await c.updateMany({ name, orgId: scope, status: "running", heartbeatAt: { $lt: iso(t0 - staleSeconds * 1000) } }, { $set: { status: "stale", finishedAt: iso(t0), error: "No heartbeat; replaced by a newer run." } });
@@ -35,11 +35,22 @@ export async function withJobRun({ name, orgId = null, fn, staleSeconds = DEFAUL
   let attempt = 0, lastError = null;
   for (;;) {
     attempt++; await c.updateOne({ _id: run._id }, { $set: { attempts: attempt } });
-    try { const result = await fn({ heartbeat, attempt }); await c.updateOne({ _id: run._id }, { $set: { status: "succeeded", finishedAt: iso(now()), result: safeResult(result), error: null }, $unset: { leaseKey: "" } }); return { status: "succeeded", result, attempts: attempt, runId: String(run._id) }; }
+    try { const result = await fn({ heartbeat, attempt }); if (dropEmpty && attempt === 1 && isEmptyResult(result)) { await c.deleteOne({ _id: run._id }); return { status: "succeeded", result, attempts: attempt, runId: null, dropped: true }; } await c.updateOne({ _id: run._id }, { $set: { status: "succeeded", finishedAt: iso(now()), result: safeResult(result), error: null }, $unset: { leaseKey: "" } }); return { status: "succeeded", result, attempts: attempt, runId: String(run._id) }; }
     catch (e) { lastError = redact(e); if (attempt > retries) break; await c.updateOne({ _id: run._id }, { $set: { error: `attempt ${attempt} failed: ${lastError}` } }); await sleep(backoffMs[Math.min(attempt - 1, backoffMs.length - 1)] ?? 1000); }
   }
   await c.updateOne({ _id: run._id }, { $set: { status: "failed", finishedAt: iso(now()), error: lastError }, $unset: { leaseKey: "" } });
   return { status: "failed", error: lastError, attempts: attempt, runId: String(run._id) };
+}
+/** True when a job reports only zero counts ({ delivered: 0, failed: 0, dead: 0 }): a run that found nothing to do. */
+export const isEmptyResult = (r) => !!r && typeof r === "object" && !Array.isArray(r) && Object.keys(r).length > 0 && Object.values(r).every((v) => v === 0);
+
+/** Deletes up to `batch` old successful runs of `name` that did nothing (28 Dec 2026: 120,396 such "org-webhooks" runs had
+ *  piled up since 5 Oct, 59% of the live database). Never touches failed runs or runs that did work. Returns how many went. */
+export async function pruneEmptyRuns({ name, olderThanMs = 60 * 60 * 1000, batch = 5000, now = nowMs } = {}) {
+  const c = await runs();
+  const ids = (await c.find({ name, status: "succeeded", startedAt: { $lt: iso(now() - olderThanMs) }, "result.delivered": 0, "result.failed": 0, "result.dead": 0 }).project({ _id: 1 }).limit(batch).toArray()).map((d) => d._id);
+  if (!ids.length) return 0;
+  return (await c.deleteMany({ _id: { $in: ids } })).deletedCount;
 }
 const safeResult = (r) => { try { const s = JSON.stringify(r ?? null); return s.length > 2000 ? { truncated: true } : JSON.parse(s); } catch { return null; } };
 

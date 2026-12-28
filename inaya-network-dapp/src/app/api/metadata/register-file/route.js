@@ -17,6 +17,8 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth, verifyOnChainFileOwner } from "../../../../lib/metadata-auth";
 import { badInput } from "../../../../lib/badInput.js";
+import { findBlock, noteFileSave, BLOCKED_MESSAGE } from "../../../../lib/walletAbuse.js";
+import { getClientIp } from "../../../../lib/rateLimit.js";
 
 export async function POST(req) {
   try {
@@ -27,6 +29,12 @@ export async function POST(req) {
 
     verifyMetadataAuth({ action: "registerFileMetadata", resourceId: fileHash, extra: { filename, folderId, fileSizeBytes }, address, message, signature, timestamp });
     await verifyOnChainFileOwner(fileHash, address);
+
+    // Bot protection (28 Dec 2026): blocked wallets and IPs save nothing, and a wallet saving files faster than a person
+    // does is blocked automatically (with its IP for a day). Checked after the signature, so nobody can block someone else's wallet.
+    const ip = getClientIp(req);
+    if (await findBlock({ wallet: address, ip })) return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
+    if (await noteFileSave({ wallet: address, ip })) return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
 
     const { db } = await connectToDatabase();
     const now = new Date().toISOString();

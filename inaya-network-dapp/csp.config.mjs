@@ -29,6 +29,7 @@ const SCRIPT_HOSTS = [
   "https://www.google.com", // reCAPTCHA (Firebase phone check)
   "https://www.gstatic.com", // reCAPTCHA / Firebase assets
   "https://va.vercel-scripts.com", // Vercel Analytics / Speed Insights outside the /_vercel proxy
+  "https://challenges.cloudflare.com", // Cloudflare Turnstile human check on the faucet (28 Dec 2026)
 ];
 
 /** @param {{ frameAncestors?: string[], extraScriptHosts?: string[] }} [opts] */

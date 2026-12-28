@@ -50,7 +50,7 @@ export default function FreePlanTransitionPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-white text-2xl font-bold">Free-plan transition</h1>
-        <p className="text-[#94a3b8] text-[13px]">Free access ends {rep?.freeAccessEnds || "31 Dec 2026"}. Live from the database every time you load this page{rep ? ` (generated ${rep.generatedAt.replace("T", " ").slice(0, 16)} UTC)` : ""}. Read-only except exemptions and the campaign controls below.</p>
+        <p className="text-[#94a3b8] text-[13px]">Free access ends {rep?.freeAccessEnds || "28 Dec 2026"}. Live from the database every time you load this page{rep ? ` (generated ${rep.generatedAt.replace("T", " ").slice(0, 16)} UTC)` : ""}. Read-only except exemptions and the campaign controls below.</p>
       </div>
       {err && <p className="text-red-300 text-[13px]" role="alert">{err}</p>}
       {t && (

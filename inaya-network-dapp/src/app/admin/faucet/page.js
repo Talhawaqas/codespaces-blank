@@ -9,6 +9,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import StakingReturn from "./StakingReturn";
+import BlockList from "./BlockList";
 
 function formatDate(iso) {
   if (!iso) return "—";
@@ -122,6 +123,8 @@ export default function FaucetAdminPage() {
         </div>
 
         {loadError && <p className="text-red-400 text-sm mb-4">{loadError}</p>}
+
+        <BlockList />
 
         <StakingReturn />
 

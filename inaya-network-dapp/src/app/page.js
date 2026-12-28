@@ -30,6 +30,7 @@ import { CHAIN_IDS, ensureChain, getChain } from '../lib/chains';
 import { STORAGE_USDT_PER_TB_MONTH, ACCOUNT_FEE_USDT_PER_YEAR, EGRESS_INAYA_PER_HALF_TB, CORPORATE_RESERVE_TIERS, NODE_SHARE_PERCENT, COMPETITOR_PRICES, competitorAnnualCost, formatUsdt } from '../lib/dappPricing';
 import { track } from '@vercel/analytics';
 import { registerWalletSigner, walletFetch } from '../lib/walletPassClient';
+import TurnstileBox, { turnstileEnabled } from '../components/TurnstileBox';
 
 // Styling for assistant chat replies rendered via react-markdown — kept
 // outside the component since it never changes between renders.
@@ -2912,6 +2913,8 @@ export default function Home() {
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [faucetLog, setFaucetLog] = useState('');
   const [isFauceting, setIsFauceting] = useState(false);
+  const [faucetHumanToken, setFaucetHumanToken] = useState('');
+  const [faucetHumanReset, setFaucetHumanReset] = useState(0);
   
   // ========================================================
   // 7. BROADCAST TELEMETRY & CONSOLE LOGGERS
@@ -5061,13 +5064,14 @@ export default function Home() {
 
   const handleFaucetRequest = async () => {
     if (!isConnected || !walletAddress) { alert("Connect your wallet first to request test tokens."); return; }
+    if (turnstileEnabled() && !faucetHumanToken) { setFaucetLog("Please complete the human check above the button first."); return; }
     setIsFauceting(true);
     setFaucetLog("📡 Requesting test tokens from the Inaya faucet...");
     try {
       const res = await walletFetch('/api/faucet', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ walletAddress })
+        body: JSON.stringify({ walletAddress, turnstileToken: faucetHumanToken })
       });
       const data = await res.json();
       if (!res.ok || !data.success) { throw new Error(data.error || "Faucet request failed."); }
@@ -5079,6 +5083,7 @@ export default function Home() {
       console.error(err);
       setFaucetLog(`❌ Faucet request failed: ${err.message}`);
     } finally {
+      setFaucetHumanReset((n) => n + 1); // a human-check answer works once; show a fresh check
       setIsFauceting(false);
     }
   };
@@ -6320,9 +6325,15 @@ export default function Home() {
                   </div>
                 )}
 
+                {isConnected && (
+                  <div className="flex justify-center">
+                    <TurnstileBox onToken={setFaucetHumanToken} resetKey={faucetHumanReset} onError={setFaucetLog} />
+                  </div>
+                )}
+
                 <button
                   onClick={handleFaucetRequest}
-                  disabled={isFauceting || !isConnected}
+                  disabled={isFauceting || !isConnected || (turnstileEnabled() && !faucetHumanToken)}
                   className="w-full py-3 bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-[#060913] font-bold text-xs rounded-xl shadow-lg hover:brightness-110 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {isFauceting ? "DISPENSING..." : isConnected ? "REQUEST TEST TOKENS" : "CONNECT WALLET FIRST"}

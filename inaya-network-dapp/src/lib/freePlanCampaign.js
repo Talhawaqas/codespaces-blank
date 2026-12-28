@@ -23,17 +23,17 @@ export const STAGES = {
   s1: { label: "Main reminder and package guidance", suggested: "17 Dec" },
   s2: { label: "How to choose, pay and activate", suggested: "22 Dec" },
   s3: { label: "Final advance reminder", suggested: "28 Dec" },
-  s4: { label: "Deadline notice", suggested: "31 Dec, morning (PKT)" },
+  s4: { label: "Deadline notice", suggested: "28 Dec (PKT)" },
 };
 export const APPROVAL_TTL_MS = 24 * 3600 * 1000;
 export const MAX_BATCH = 25;
 export const SEND_GAP_MS = 600; // Resend default limit is 2 requests per second
 
 /**
- * What happens after 31 Dec. Founder decision, 13 Dec 2026: "Restrict from 1 Jan" (enforced in licensing/gate.js).
+ * What happens after 31 Dec. Founder decision, 13 Dec 2026: "Restrict from 1 Jan"; brought forward to 29 Dec 2026 by the founder on 28 Dec (enforced in licensing/gate.js).
  * Set to null to block every send again.
  */
-export const AFTER_FREE_ACCESS = "From 1 January 2027, until a package is paid for, your workspace will be limited to Billing, Help & Support and downloading your company data. Nothing is deleted: everything comes back as soon as your package is active.";
+export const AFTER_FREE_ACCESS = "From 29 December 2026, until a package is paid for, your workspace will be limited to Billing, Help & Support and downloading your company data. Nothing is deleted: everything comes back as soon as your package is active.";
 
 const SUPPORT = "contact@inayanetwork.com";
 const origin = () => (process.env.NEXT_PUBLIC_APP_URL || "https://www.inayanetwork.com").replace(/\/$/, "");
@@ -67,12 +67,12 @@ export function renderNotice({ stage, segment, companyName, billingRegion, polic
   const prices = packagePrices(billingRegion);
   const cur = prices[0].currency;
   const billing = `${origin()}/business?view=billing`;
-  const after = policy || "[FOUNDER TO CONFIRM: what happens after 31 December]";
+  const after = policy || "[FOUNDER TO CONFIRM: what happens after 28 December]";
   const name = String(companyName || "").trim() || "your company";
   const subj = {
-    s1: "Inaya Business OS: free access ends on 31 December",
+    s1: "Inaya Business OS: free access ends on 28 December",
     s2: "How to choose and activate your Inaya package",
-    s3: "Reminder: free access to Inaya ends on 31 December",
+    s3: "Reminder: free access to Inaya ends on 28 December",
     s4: "Free access to Inaya ends today",
   }[stage];
   const priceLines = prices.map((p) => `- ${p.name}: ${p.monthly} per month. ${p.tagline}`);
@@ -85,10 +85,10 @@ export function renderNotice({ stage, segment, companyName, billingRegion, polic
   const help = `If you would like help choosing, or a short walkthrough, reply to this email or write to ${SUPPORT}.`;
   const exportLine = "If you decide not to continue, you can download all your company data at any time: Billing, then Download company data.";
   const body = {
-    s1: [INTRO[segment] || INTRO.occasional, "", `Free access to Inaya Business OS ends on 31 December 2026. From 1 January 2027, ${name} needs a paid package to keep working as today.`, "", `${after}`, "", "Packages:", ...priceLines, "", "To choose a package:", ...steps, "", help, "", exportLine],
-    s2: [`This is a short guide to moving ${name} to a paid package before free access ends on 31 December 2026.`, "", ...steps, "", "Packages:", ...priceLines, "", "Paid but not active yet? Payments are confirmed by our team, usually within one working day. If it takes longer, reply with your payment reference.", "", help, "", exportLine],
-    s3: [`Free access to Inaya Business OS ends on 31 December 2026, in a few days.`, "", `${after}`, "", `Choose a package for ${name} on the Billing page: ${billing}`, "", help, "", exportLine],
-    s4: [`Free access to Inaya Business OS ends today, 31 December 2026.`, "", `${after}`, "", `Choose a package for ${name}: ${billing}`, "", help, "", exportLine],
+    s1: [INTRO[segment] || INTRO.occasional, "", `Free access to Inaya Business OS ends on 28 December 2026. From 29 December 2026, ${name} needs a paid package to keep working as today.`, "", `${after}`, "", "Packages:", ...priceLines, "", "To choose a package:", ...steps, "", help, "", exportLine],
+    s2: [`This is a short guide to moving ${name} to a paid package before free access ends on 28 December 2026.`, "", ...steps, "", "Packages:", ...priceLines, "", "Paid but not active yet? Payments are confirmed by our team, usually within one working day. If it takes longer, reply with your payment reference.", "", help, "", exportLine],
+    s3: [`Free access to Inaya Business OS ends on 28 December 2026.`, "", `${after}`, "", `Choose a package for ${name} on the Billing page: ${billing}`, "", help, "", exportLine],
+    s4: [`Free access to Inaya Business OS ends today, 28 December 2026.`, "", `${after}`, "", `Choose a package for ${name}: ${billing}`, "", help, "", exportLine],
   }[stage];
   const text = [`Hello,`, "", ...body, "", "Inaya Network"].join("\n");
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

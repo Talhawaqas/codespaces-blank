@@ -20,8 +20,8 @@ async function mkOrg(extra = {}, email = null) {
   return String(_id);
 }
 const req = (path, method = "GET") => ({ url: `https://www.inayanetwork.com${path}`, method });
-const BEFORE = new Date("2026-12-31T18:59:00Z"); // 23:59 on 31 Dec, PKT
-const AFTER = new Date("2026-12-31T19:00:00Z"); // 00:00 on 1 Jan 2027, PKT
+const BEFORE = new Date("2026-12-28T18:59:00Z"); // 23:59 on 28 Dec, PKT
+const AFTER = new Date("2026-12-28T19:00:00Z"); // 00:00 on 29 Dec 2026, PKT (brought forward 28 Dec)
 
 after(async () => {
   const d = await db();
@@ -29,11 +29,11 @@ after(async () => {
   for (const c of ["billing_requests", "org_subscriptions"]) await d.collection(c).deleteMany({ orgId: { $in: orgIds } });
 });
 
-test("the moment is 00:00 on 1 January 2027 in Pakistan", () => {
-  assert.equal(G.FREE_ACCESS_RESTRICT_FROM.toISOString(), "2026-12-31T19:00:00.000Z");
+test("the moment is 00:00 on 29 December 2026 in Pakistan", () => {
+  assert.equal(G.FREE_ACCESS_RESTRICT_FROM.toISOString(), "2026-12-28T19:00:00.000Z");
 });
 
-test("unpaid company: normal until 31 Dec ends, then only Billing, status, export and session are open", async () => {
+test("unpaid company: normal until 28 Dec ends, then only Billing, status, export and session are open", async () => {
   const orgId = await mkOrg();
   assert.equal(await G.licenseGate(req(`/api/orgs/inventory?orgId=${orgId}`), orgId, { isManager: true, now: BEFORE }), null);
   assert.equal(await G.companyMayOperate(orgId, BEFORE), true);

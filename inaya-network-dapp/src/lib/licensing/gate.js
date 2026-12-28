@@ -39,13 +39,14 @@ async function loadLicense(orgId) {
   return value;
 }
 
-// End of free access (founder decision, 13 Dec 2026: "Restrict from 1 Jan"). From 00:00 on 1 January 2027, Pakistan
+// End of free access (founder decision, 13 Dec 2026: "Restrict from 1 Jan"; moved to 29 Dec on 28 Dec). From 00:00 on 29 December 2026, Pakistan
 // time, a company that has not paid for a package is restricted exactly like a suspended license: Billing, Help &
 // Support and the company data export stay open; nothing is deleted, and access returns once a package is paid for.
 // Who counts as unpaid is classifyCompany (src/lib/freePlanTransition.js): "eligible" or "review". Not restricted:
 // paid, exempt (admin exemption), internal/test, lapsed (the license rules already apply), a company whose payment
 // request is waiting for Inaya to activate it, and a card trial (a card is on file). Before that moment nothing changes.
-export const FREE_ACCESS_RESTRICT_FROM = new Date(Date.UTC(2027, 0, 1) - BILLING_TZ_OFFSET_MINUTES * 60 * 1000);
+// Brought forward by the founder on 28 Dec 2026: from 00:00 on 29 December 2026, Pakistan time.
+export const FREE_ACCESS_RESTRICT_FROM = new Date(Date.UTC(2026, 11, 29) - BILLING_TZ_OFFSET_MINUTES * 60 * 1000);
 export const FREE_ACCESS_ENDED_STATE = "free_access_ended";
 
 /** Drops the cached free-access decision (a payment, activation or exemption applies at once on this server). */
@@ -61,7 +62,7 @@ export async function freeAccessEnded(orgId, now = new Date()) {
   const { classifyCompany } = await import("../freePlanTransition.js");
   let oid; try { oid = new ObjectId(key); } catch { return false; }
   const { db } = await connectToDatabase();
-  const org = await db.collection("orgs").findOne({ _id: oid }, { projection: { ownerEmail: 1, plan: 1, requiresPlanSelection: 1, noPlanConfirmedAt: 1, transitionExempt: 1 } });
+  const org = await db.collection("orgs").findOne({ _id: oid }, { projection: { ownerEmail: 1, plan: 1, requiresPlanSelection: 1, noPlanConfirmedAt: 1, transitionExempt: 1, demoPresenter: 1 } });
   let restricted = false;
   if (org) {
     const [sub, pendingRequests] = await Promise.all([
@@ -104,7 +105,7 @@ export const RESTRICTED_CODE = "LICENSE_RESTRICTED";
 function restrictedMessage(state, isManager) {
   if (state === FREE_ACCESS_ENDED_STATE) {
     return isManager
-      ? "Free access to Business OS ended on 31 December 2026. Choose and pay for a package in Billing to continue. Billing, Help & Support and your company data export are still available, and nothing has been deleted."
+      ? "Free access to Business OS ended on 28 December 2026. Choose and pay for a package in Billing to continue. Billing, Help & Support and your company data export are still available, and nothing has been deleted."
       : "Your company's Business OS access is paused until a package is paid for. Please contact your company's owner or admin.";
   }
   const what = state === "cancelled" ? "cancelled" : state === "expired" ? "expired" : "suspended";
