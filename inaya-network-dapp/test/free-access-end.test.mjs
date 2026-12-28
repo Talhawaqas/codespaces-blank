@@ -10,6 +10,8 @@ import { randomUUID } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { connectToDatabase } from "../src/lib/mongodb.js";
 
+// The test runner keeps the restriction off for other tests (test/_next-loader.mjs); this file tests it, so it is on here.
+process.env.FREE_ACCESS_RESTRICTION = "on";
 const G = await import("../src/lib/licensing/gate.js");
 const RUN = randomUUID().slice(0, 8);
 const orgIds = [];
@@ -78,5 +80,5 @@ test("switch: FREE_ACCESS_RESTRICTION=off turns it off", async () => {
   const orgId = await mkOrg();
   process.env.FREE_ACCESS_RESTRICTION = "off";
   try { assert.equal(await G.licenseGate(req("/api/orgs/inventory"), orgId, { now: AFTER }), null); }
-  finally { delete process.env.FREE_ACCESS_RESTRICTION; }
+  finally { process.env.FREE_ACCESS_RESTRICTION = "on"; }
 });
