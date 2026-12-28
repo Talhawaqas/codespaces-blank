@@ -216,7 +216,10 @@ export async function GET(req) {
     // every document inside it is visible (a PRIVATE one still needs an
     // explicit grant or ownership). One bulk resolution, not one query per doc.
     const accessByDoc = await getBulkDocumentAccess({ orgId, email: auth.session.email, membership: auth.membership, docs: list });
-    const visible = list.filter((d) => accessByDoc.get(d._id.toString()));
+    // Version history (29 Dec 2026): only the current version of each document is listed; the rest are under "Versions".
+    const { currentOnly } = await import("../../../../lib/documentVersions.js");
+    const counts = new Map();
+    const visible = currentOnly(list).filter(({ doc: d }) => accessByDoc.get(d._id.toString())).map(({ doc: d, versionCount }) => { counts.set(d._id.toString(), versionCount); return d; });
     // File management UX: personal prefs (favorite/pin/tags/recent), lock and hold state ride along with the list.
     const { prefsForDocs } = await import("../../../../lib/filePrefs.js"); const { activeLock } = await import("../../../../lib/filelocks.js");
     const prefs = await prefsForDocs({ orgId, email: auth.session.email, documentIds: visible.map((d) => d._id.toString()) }).catch(() => new Map());
@@ -232,6 +235,7 @@ export async function GET(req) {
         accessLevel: d.accessLevel || "DEPARTMENT",
         yourAccessLevel: accessByDoc.get(d._id.toString()),
         createdAt: d.createdAt,
+        version: d.version || 1, versionCount: counts.get(d._id.toString()) || 1, restoredAt: d.restoredAt || null,
         classification: d.classification || null,
         legalHold: !!d.legalHold,
         locked: !!activeLock(d), lockedBy: activeLock(d)?.byEmail || null,
