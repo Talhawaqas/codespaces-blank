@@ -15,6 +15,7 @@ import { sendEmail } from "./email.js";
 import { logOrgActivity } from "./org-activity-log.js";
 import { cleanAddOns, addOnsPrice, describeAddOns, addOnForPlan } from "./addOns.js";
 import { tooFew } from "./code/private/levels.js";
+import { commerceCharge } from "./priceQuote.js";
 
 const sameAddOns = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
 
@@ -110,7 +111,7 @@ async function codeSeats(org, addOns) {
   const { orgMembers } = await getOrgCollections(); return tooFew(addOns, await orgMembers.countDocuments({ _id: { $in: ids.map(toObjectId) }, orgId: org._id, status: "active" }));
 }
 
-export async function requestUsdPlan({ orgId, planId, interval = "month", extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer", currency = "USD" }) {
+export async function requestUsdPlan({ orgId, planId, interval = "month", extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer", currency = "USD", commerce = null }) {
   ({ planId, addOns: addOnsInput } = splitPackage(planId, addOnsInput));
   if (!["USD", "EUR", "GBP"].includes(currency)) return { error: "Unsupported currency.", status: 400 };
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
@@ -142,7 +143,9 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   const pkg = PACKAGES[packageIdOf(planId, ao.addOns)]; const elite = pkg.id === "elite";
   // Elite is priced as Enterprise plus the Elite part; its setup fee depends on the number of users.
   if (elite) price.setupFee = eliteSetupFee(currency, pkg.maxUsers + extra, intl ? intl.plans.elite.setupFee : pkg.setupFeeUsd);
-  const amountUsd = (interval === "year" ? price.yearly + extra * price.extraUser * 10 : price.monthly + extra * price.extraUser) + addOnsPrice(ao.addOns, { currency, interval });
+  // Inaya Commerce is a priced line (founder, 28 Dec 2026): src/lib/priceQuote.js commerceCharge, the calculator's own rule.
+  const cm = commerceCharge(pkg.id, currency, interval, commerce);
+  const amountUsd = (interval === "year" ? price.yearly + extra * price.extraUser * 10 : price.monthly + extra * price.extraUser) + addOnsPrice(ao.addOns, { currency, interval }) + cm.amount;
   // One-time USD setup fee with a company's first package only, never on upgrades or renewals (founder decision 1 Dec 2026:
   // Starter $99, Professional $299, Business $599, Enterprise $1,499). Companies our outreach emailed before 1 Dec 2026 keep
   // the lowest setup fee quoted then ($29 Starter, $49 other packages, the Asia pilot terms); companies promised free setup pay nothing.
@@ -157,6 +160,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
   const now = new Date().toISOString();
   const doc = {
     orgId: toObjectId(orgId), orgName: org.name || null, planId, interval, pilot: false, extraUsers: extra, addOns: ao.addOns,
+    commerce: cm.amount ? { ...cm.selection, amount: cm.amount, summary: cm.summary } : null,
     // `amount` / `setupFee` are in `currency`; amountUsd / setupFeeUsd stay for USD requests (existing readers).
     currency, amount: Math.round(amountUsd * 100) / 100, setupFee: setupFeeUsd,
     ...(currency === "USD" ? { amountUsd: Math.round(amountUsd * 100) / 100, setupFeeUsd } : { amountUsd: null, setupFeeUsd: 0 }), setupFeeReason, paymentMethod: method, contact,
@@ -173,7 +177,7 @@ export async function requestUsdPlan({ orgId, planId, interval = "month", extraU
 
   const users = extra ? `${pkg.maxUsers} users + ${extra} extra` : `up to ${pkg.maxUsers} users`;
   const extras = describeAddOns(ao.addOns);
-  const what = `${packageName(planId, ao.addOns)} (${users})${extras ? ` with add-ons: ${extras}` : ""}, ${formatMoney(currency, doc.amount)} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of ${formatMoney(currency, setupFeeUsd)}` : ""}`;
+  const what = `${packageName(planId, ao.addOns)} (${users})${extras ? ` with add-ons: ${extras}` : ""}${cm.amount ? `, with ${cm.summary}` : ""}, ${formatMoney(currency, doc.amount)} per ${interval}${setupFeeUsd ? `, plus a one-time setup fee of ${formatMoney(currency, setupFeeUsd)}` : ""}`;
   if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan: { ...plan, name: packageName(planId, ao.addOns) }, what, actorEmail, contact, paymentMethod: method, currency });
   return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, currency, amount: doc.amount, setupFee: setupFeeUsd, ...(currency === "USD" ? { amountUsd: doc.amount, setupFeeUsd } : {}), paymentMethod: method, status: "pending" } };
 }
@@ -207,7 +211,7 @@ async function setupPromisedTo(emails) {
 }
 
 /** Records a PKR package request for a company. One pending request per company; a new one replaces it. */
-export async function requestPkPlan({ orgId, planId, interval = "month", pilot = false, extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer" }) {
+export async function requestPkPlan({ orgId, planId, interval = "month", pilot = false, extraUsers = 0, addOns: addOnsInput = {}, actorEmail, membership, contact = null, paymentMethod = "bank_transfer", commerce = null }) {
   if (planId === "elite") return { error: "Elite is not offered in Pakistan. Choose Enterprise: it includes 25 users and you can add up to 100 more.", status: 400 };
   ({ planId, addOns: addOnsInput } = splitPackage(planId, addOnsInput));
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can choose the company's package.", status: 403 };
@@ -254,10 +258,11 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   // Add-ons are charged at the standard PKR price, never pilot-discounted (src/lib/addOns.js).
   // The ERP part of Business ERP is part of a package, so the pilot discount counts for it.
   const erpOff = isPilot && ao.addOns.erp ? PK_PACKAGES.business_erp.monthly - PK_PACKAGES.business.monthly - (pkPilotPrice(PK_PACKAGES.business_erp.monthly) - pkPilotPrice(PK_PACKAGES.business.monthly)) : 0;
-  const amount = pkAmountFor(planId, interval, isPilot, extra) + addOnsPrice(ao.addOns, { currency: "PKR", interval }) - erpOff;
+  const cm = commerceCharge(packageIdOf(planId, ao.addOns), "PKR", interval, commerce);
+  const amount = pkAmountFor(planId, interval, isPilot, extra) + addOnsPrice(ao.addOns, { currency: "PKR", interval }) - erpOff + cm.amount;
   const doc = {
     orgId: toObjectId(orgId), orgName: org.name || null, planId, interval, pilot: isPilot,
-    extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now, quoted: false,
+    extraUsers: extra, addOns: ao.addOns, commerce: cm.amount ? { ...cm.selection, amount: cm.amount, summary: cm.summary } : null, amountPkr: amount, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now, quoted: false,
     currency: "PKR", paymentMethod: PAYMENT_METHODS[paymentMethod] ? paymentMethod : "bank_transfer", contact,
   };
   const before = await col.findOneAndUpdate({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true, returnDocument: "before" });

@@ -34,9 +34,11 @@ export async function POST(req) {
     const { orgs } = await getOrgCollections();
     const org = await orgs.findOne({ _id: toObjectId(orgId) }, { projection: { billingRegion: 1 } });
     const region = pricingRegion({ country: req.headers.get("x-vercel-ip-country"), orgRegion: org?.billingRegion });
-    const args = { orgId, planId, interval, extraUsers: Number(extraUsers) || 0, addOns, actorEmail: auth.session.email, membership: auth.membership, contact, paymentMethod };
+    const args = { orgId, planId, interval, extraUsers: Number(extraUsers) || 0, addOns, commerce: body.commerce || null, actorEmail: auth.session.email, membership: auth.membership, contact, paymentMethod };
     const result = region === "PK" ? await requestPkPlan({ ...args, pilot: !!pilot }) : await requestUsdPlan({ ...args, currency: currencyOfRegion(region) });
     if (result.error) return NextResponse.json({ error: result.error }, { status: result.status });
+    // A request sent from the pricing calculator: its saved quote is marked requested (never paid).
+    if (body.quoteRef) { const Q = await import("../../../../../lib/priceQuotes.js"); await Q.markQuoteRequested(body.quoteRef, orgId).catch(() => {}); }
 
     // Affiliate code added at the package request (signed up on another device than the link): review queue only.
     if (body.referralCode) { const A = await import("../../../../../lib/salesPortal/affiliate.js"); await A.claimAfterSignup({ orgId, code: body.referralCode }); }

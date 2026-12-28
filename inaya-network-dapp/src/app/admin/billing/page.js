@@ -229,6 +229,29 @@ function CodeOrders() {
   );
 }
 
+/** Quotes saved by the pricing calculator (src/lib/priceQuotes.js): what a buyer chose and the exact amount, to match a
+ *  Payoneer payment by its IQ- reference. Read only: a package is still switched on from the request list or Elite above. */
+function PriceQuotes() {
+  const [quotes, setQuotes] = useState(null); const [q, setQ] = useState("");
+  useEffect(() => { fetch("/api/admin/price-quotes").then((r) => (r.ok ? r.json() : null)).then((d) => setQuotes(d?.quotes || [])).catch(() => setQuotes([])); }, []);
+  if (!quotes?.length) return null;
+  const shown = quotes.filter((x) => !q || `${x.ref} ${x.email || ""} ${x.packageName}`.toLowerCase().includes(q.toLowerCase()));
+  const money = (cur, n) => (n == null ? "" : `${cur} ${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`);
+  return (
+    <div className="bg-[#090d16]/80 border border-white/5 rounded-xl p-4 mb-6">
+      <div className="flex flex-wrap items-center gap-3 justify-between"><p className="text-white text-sm font-bold">Price calculator quotes ({quotes.length})</p>
+        <input aria-label="Find a quote by reference, email or package" placeholder="IQ- reference, email or package" value={q} onChange={(e) => setQ(e.target.value)} className="bg-[#0b1220] border border-white/10 rounded px-2 py-1.5 text-xs text-white min-w-[220px]" /></div>
+      <p className="text-[#94a3b8] text-[11px] mt-1">A quote is never a payment. Match the IQ- reference and the exact amount in Payoneer, then activate the company as usual.</p>
+      <ul className="divide-y divide-white/5 mt-2">{shown.slice(0, 50).map((x) => (
+        <li key={x.ref} className="py-2 text-[12px]">
+          <p className="text-white font-bold">{x.ref}: {x.packageName}, {x.selection?.users} users, {x.selection?.interval === "year" ? "yearly" : x.selection?.interval === "starter_3m" ? "3 months by card" : "monthly"} · {x.dueToday != null ? `${money(x.currency, x.dueToday)} due` : "price to agree"} · {x.route === "buy" ? "Payoneer" : x.route === "request" ? "request" : "assisted"} · {x.status}</p>
+          <p className="text-[#94a3b8]">{new Date(x.createdAt).toLocaleString()}{x.email ? ` · ${x.email}` : ""}{x.lines?.length ? ` · ${x.lines.map((l) => `${l.qty > 1 ? `${l.qty} x ` : ""}${l.label} ${money(x.currency, l.amount)}`).join("; ")}` : ""}{x.setup ? ` · setup ${money(x.currency, x.setup)}` : ""}{x.reason ? ` · ${x.reason}` : ""}</p>
+          {x.priceChanged && <p className="text-amber-300">Prices changed since this quote: check the amount before activating.</p>}
+        </li>))}</ul>
+    </div>
+  );
+}
+
 /** Elite at an agreed price, mostly for more than 250 users (src/lib/eliteQuote.js). It joins the list below as a normal request. */
 function EliteQuote({ onDone }) {
   const blank = { users: "50", currency: "USD", interval: "month", amount: "", setupFee: "", storageTB: "0", tested: false };
@@ -357,6 +380,7 @@ export default function BillingRequestsAdminPage() {
         </p>
         <PaymentDetails />
         <EliteQuote onDone={load} />
+        <PriceQuotes />
         <CodeOrders />
         <CodeStorage />
         {loadError && <p className="text-red-400 text-sm mb-4">{loadError}</p>}

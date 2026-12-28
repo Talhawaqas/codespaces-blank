@@ -209,8 +209,13 @@ function readPendingChoice() {
 }
 /** Commerce option picked with the package (cleared together with the package by takePendingPlanId). */
 let pendingCommerceNote = null;
+/** The whole selection made in the pricing calculator (users, add-ons, Commerce, interval, quote reference), or null. */
+let pendingConfig = null;
+/** Calculator selection -> what the activation request form starts with. */
+const configToRequest = (cfg, plan) => (cfg ? { extraUsers: Math.max(0, (Number(cfg.users) || 0) - (plan?.maxUsers || 0)), addOns: cfg.addOns || {}, commerce: cfg.commerce || null, interval: cfg.interval === "year" ? "year" : "month", quoteRef: cfg.quoteRef || null } : {});
 function takePendingPlanId() {
   try { pendingCommerceNote = readPendingChoice()?.commerce || null; } catch { pendingCommerceNote = null; }
+  try { pendingConfig = readPendingChoice()?.config || null; } catch { pendingConfig = null; }
   try {
     const raw = localStorage.getItem(PENDING_PLAN_KEY);
     if (!raw) return null;
@@ -522,16 +527,16 @@ function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout
   }, [membership.orgId]);
 
   // Every package (USD or PKR, Enterprise included) is requested through the activation form.
-  const [requestPlan, setRequestPlan] = useState(null); const [requestCommerce, setRequestCommerce] = useState(null);
+  const [requestPlan, setRequestPlan] = useState(null); const [requestCommerce, setRequestCommerce] = useState(null); const [requestConfig, setRequestConfig] = useState({});
   function handleSelect(plan) {
     setError("");
-    setRequestPlan(plan);
+    setRequestConfig({}); setRequestPlan(plan);
   }
   useEffect(() => {
     if (!plans) return;
     const pendingId = takePendingPlanId();
     const p = pendingId && plans.find((x) => x.id === pendingId);
-    if (p) { setRequestCommerce(pendingCommerceNote); setRequestPlan(p); }
+    if (p) { setRequestCommerce(pendingConfig ? null : pendingCommerceNote); setRequestConfig(configToRequest(pendingConfig, p)); setRequestPlan(p); }
   }, [plans]);
 
   return (
@@ -564,7 +569,7 @@ function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout
         </div>
 
         {requestPlan && (
-          <ActivationRequestModal orgId={membership.orgId} plan={requestPlan} initialMessage={requestCommerce ? `I would also like Inaya Commerce: ${requestCommerce}.` : ""} pilot={region === "PK"} onClose={() => setRequestPlan(null)} onDone={(p) => setPkRequested(p)} />
+          <ActivationRequestModal orgId={membership.orgId} plan={requestPlan} {...requestConfig} initialMessage={requestCommerce ? `I would also like Inaya Commerce: ${requestCommerce}.` : ""} pilot={region === "PK"} onClose={() => setRequestPlan(null)} onDone={(p) => setPkRequested(p)} />
         )}
         {pkRequested && (
           <div className="bg-emerald-400/10 border border-emerald-400/30 rounded-xl p-4 mb-6">
@@ -584,7 +589,8 @@ function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout
         {plans && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {plans.map((plan) => (
-              <PricingCard key={plan.id} plan={plan} buyLink={buyLinks[plan.currency || "USD"] || ""} loading={switchingPlanId === plan.id} onSelect={() => handleSelect(plan)} />
+              <PricingCard key={plan.id} plan={plan} buyLink={buyLinks[plan.currency || "USD"] || ""} loading={switchingPlanId === plan.id} onSelect={() => handleSelect(plan)}
+                onCalculatedRequest={(cfg) => { const p = plans.find((x) => x.id === cfg.packageId) || plan; try { localStorage.removeItem(PENDING_PLAN_KEY); } catch { /* */ } setRequestCommerce(null); setRequestConfig(configToRequest(cfg, p)); setRequestPlan(p); }} />
             ))}
           </div>
         )}
@@ -3326,7 +3332,7 @@ function BillingView({ orgId, canManage }) {
     if (!data?.availablePlans) return;
     const pendingId = takePendingPlanId();
     const p = pendingId && data.availablePlans.find((x) => x.id === pendingId);
-    if (p) setRequestFor({ plan: p, extraUsers: 0, pilot: data.region === "PK" && !data.subscription });
+    if (p) setRequestFor({ plan: p, extraUsers: 0, pilot: data.region === "PK" && !data.subscription, ...configToRequest(pendingConfig, p) });
   }, [data]);
 
   if (!data) {
@@ -3359,7 +3365,7 @@ function BillingView({ orgId, canManage }) {
       </div>
 
       {requestFor && (
-        <ActivationRequestModal orgId={orgId} plan={requestFor.plan} extraUsers={requestFor.extraUsers} pilot={requestFor.pilot} onClose={() => setRequestFor(null)} onDone={() => setNotice("Request sent. Our team will contact you within one working day to arrange payment by NayaPay or bank transfer.")} />
+        <ActivationRequestModal orgId={orgId} plan={requestFor.plan} extraUsers={requestFor.extraUsers} pilot={requestFor.pilot} addOns={requestFor.addOns} commerce={requestFor.commerce} interval={requestFor.interval} quoteRef={requestFor.quoteRef} onClose={() => setRequestFor(null)} onDone={() => setNotice("Request sent. Our team will contact you within one working day to arrange payment by NayaPay or bank transfer.")} />
       )}
 
       {canManage && byQuote && (
@@ -3436,6 +3442,7 @@ function BillingView({ orgId, canManage }) {
                 current={(plan.packageId || plan.id) === p.id}
                 loading={switchingPlanId === p.id}
                 onSelect={() => handleSwitch(p.id)}
+                onCalculatedRequest={(cfg) => { const chosen = data?.availablePlans?.find((x) => x.id === cfg.packageId) || p; try { localStorage.removeItem(PENDING_PLAN_KEY); } catch { /* */ } setRequestFor({ plan: chosen, pilot: data.region === "PK" && !data?.subscription, ...configToRequest(cfg, chosen) }); }}
               />
             ))}
           </div>

@@ -16,7 +16,7 @@ function pickAddOn(all, id, on) { const next = { ...all, [id]: on }; for (const 
 
 const field = "w-full bg-[var(--inaya-input,transparent)] border border-[var(--inaya-overlay-15)] rounded-xl px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 
-export default function ActivationRequestModal({ orgId, plan, extraUsers: askedExtra = 0, pilot = false, onClose, onDone, initialMessage = "" }) {
+export default function ActivationRequestModal({ orgId, plan, extraUsers: askedExtra = 0, pilot = false, onClose, onDone, initialMessage = "", addOns: askedAddOns = null, commerce = null, interval = "month", quoteRef = null }) {
   const [form, setForm] = useState({ name: "", phone: "", companySize: "", preferredContact: "whatsapp", paymentMethod: "bank_transfer", message: initialMessage || "", referralCode: "" });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +40,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers: askedE
     // Both answers first, then the list appears: what the company already has used to arrive late and wipe out the ticks made in the meantime.
     let gone = false; const read = (url) => fetch(url, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     Promise.all([read(`/api/orgs/billing/plans${orgId ? `?orgId=${orgId}` : ""}`), orgId ? read(`/api/orgs/billing?orgId=${orgId}`) : null]).then(([d, mine]) => {
-      if (gone) return; setAddOns(mine?.plan?.id === base && mine.plan.addOns ? mine.plan.addOns : {});
+      if (gone) return; setAddOns(askedAddOns && Object.keys(askedAddOns).length ? askedAddOns : mine?.plan?.id === base && mine.plan.addOns ? mine.plan.addOns : {});
       setCatalogue((d?.addOns?.items || []).filter((a) => (a.plans || ["professional"]).includes(base) && (!a.only || a.only === plan.id))); setBusinessMonthly(d?.plans?.find((p) => p.id === "business")?.priceMonthly ?? null);
     });
     return () => { gone = true; };
@@ -60,7 +60,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers: askedE
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          orgId, planId: plan.id, interval: "month", extraUsers, pilot, paymentMethod: form.paymentMethod, addOns: sellsAddOns ? addOns : {},
+          orgId, planId: plan.id, interval: interval === "year" ? "year" : "month", extraUsers, pilot, commerce: commerce?.on ? commerce : null, quoteRef, paymentMethod: form.paymentMethod, addOns: sellsAddOns ? addOns : {},
           ...(form.referralCode.trim() ? { referralCode: form.referralCode.trim().toUpperCase() } : {}),
           contact: { name: form.name, phone: form.phone, companySize: form.companySize || null, preferredContact: form.preferredContact, message: form.message },
         }),
@@ -94,6 +94,7 @@ export default function ActivationRequestModal({ orgId, plan, extraUsers: askedE
                 <p className="text-[var(--inaya-text-muted)] text-xs mt-0.5">
                   {plan.name}{isElite ? ` from ${price}` : `${extraUsers ? ` + ${extraUsers} extra users` : ""} · ${price}`}{pilot && isPkr && plan.pilotMonthly ? " (pilot price)" : ""}
                 </p>
+                {(quoteRef || interval === "year" || commerce?.on) && <p className="text-[var(--inaya-accent)] text-xs mt-0.5">From your price calculation{quoteRef ? ` (${quoteRef})` : ""}: {interval === "year" ? "billed yearly" : "billed monthly"}{commerce?.on ? ", with Inaya Commerce" : ""}. We confirm the exact total with you.</p>}
               </div>
               <button type="button" onClick={onClose} aria-label="Close" className="text-[var(--inaya-text-muted)] hover:text-[var(--inaya-text-primary)] text-lg leading-none">✕</button>
             </div>
