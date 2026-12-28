@@ -63,7 +63,7 @@ export async function readUploads(from, to, { wallet = null, call = rpc } = {}) 
       const logs = await call("eth_getLogs", [{ address: CUSTODY_ADDRESS, topics, fromBlock: hex(a), toBlock: hex(b) }]);
       for (const l of logs) {
         if (l.removed) continue;
-        out.push({ id: `${l.transactionHash}:${l.logIndex}`, wallet: "0x" + l.topics[1].slice(26).toLowerCase(), block: parseInt(l.blockNumber, 16) });
+        out.push({ id: `${l.transactionHash}:${l.logIndex}`, wallet: "0x" + l.topics[1].slice(26).toLowerCase(), fileHash: String(l.topics[2] || "").toLowerCase(), block: parseInt(l.blockNumber, 16) });
       }
     }
   }));
@@ -142,4 +142,30 @@ export async function walletUploads(wallet, { call = rpc, db: givenDb = null } =
   const recent = head >= from ? await readUploads(from, head, { wallet: w, call }) : [];
   const uploads = (saved?.uploads || 0) + recent.length;
   return { complete: true, uploads, reward: uploadReward(uploads) };
+}
+
+/** The most blocks walletUploadHashes() reads for one wallet; a wallet whose uploads are spread wider gets complete: false. */
+export const HASH_SCAN_MAX_BLOCKS = 2_000_000;
+
+/** The fileHash of every upload this wallet registered on chain (Fix B, founder decision 29 Dec 2026: show uploads whose
+ *  details were never saved). Reads only the blocks where the ledger saw this wallet, plus the blocks it has not counted
+ *  yet. Returns { complete, uploads: [{ fileHash, block }] }. */
+export async function walletUploadHashes(wallet, { call = rpc, db: givenDb = null } = {}) {
+  const w = wallet.toLowerCase();
+  const db = givenDb || (await connectToDatabase()).db;
+  const records = db.collection("calendar_records");
+  const ledger = await records.findOne({ _id: LEDGER_ID });
+  const head = parseInt(await call("eth_blockNumber", []), 16);
+  if (!ledger || head - ledger.next > 400_000) return { complete: false, uploads: [] };
+  const saved = await records.findOne({ _id: `airdrop:${w}` });
+  const ranges = [];
+  if (saved?.firstBlock != null) ranges.push([saved.firstBlock, saved.lastBlock]);
+  const from = Math.max(ledger.next, (saved?.lastTo ?? 0) + 1);
+  if (head >= from) ranges.push([from, head]);
+  if (ranges.reduce((n, [a, b]) => n + (b - a + 1), 0) > HASH_SCAN_MAX_BLOCKS) return { complete: false, uploads: [] };
+  const found = [];
+  for (const [a, b] of ranges) found.push(...(await readUploads(a, b, { wallet: w, call })));
+  const byHash = new Map();
+  for (const e of found) if (e.fileHash && !byHash.has(e.fileHash)) byHash.set(e.fileHash, { fileHash: e.fileHash, block: e.block });
+  return { complete: true, uploads: [...byHash.values()].sort((x, y) => x.block - y.block) };
 }
