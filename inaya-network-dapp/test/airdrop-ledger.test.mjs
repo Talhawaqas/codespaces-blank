@@ -3,7 +3,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { ethers } from "ethers";
 import { MongoClient } from "mongodb";
-import { applyRange, catchUpLedger, FIRST_BLOCK, isWallet, readUploads, uploadReward, walletUploads } from "../src/lib/airdropLedger.js";
+import { applyRange, catchUpLedger, FIRST_BLOCK, isWallet, readUploads, uploadReward, walletUploads, walletUploadHashes } from "../src/lib/airdropLedger.js";
 import { rewardRows, toCsv } from "../src/lib/rewardsExport.js";
 import { HACKATHON_TIMELINE } from "../src/lib/hackathon.js";
 
@@ -78,4 +78,35 @@ test("the export holds every kind of reward, no identity data, and no live formu
 
 test("the hackathon runs from 28 December to 31 March", () => {
   assert.equal(HACKATHON_TIMELINE.start, "December 28, 2026"); assert.equal(HACKATHON_TIMELINE.deadline, "March 31, 2027");
+});
+
+// Fix B (29 Dec 2026): the file list also shows uploads whose details were never saved.
+test("walletUploadHashes: every fileHash this wallet registered, from its own blocks and the uncounted ones, once each", async () => {
+  const C = "0x" + "c".repeat(40), D = "0x" + "d".repeat(40);
+  const h = (n) => "0x" + n.toString(16).padStart(64, "0");
+  const records = db.collection("calendar_records");
+  const ledger = await records.findOne({ _id: "airdrop:ledger" });
+  const next = ledger.next;
+  await records.updateOne({ _id: `airdrop:${C}` }, { $set: { kind: "airdrop_wallet", wallet: C, uploads: 2, firstBlock: next - 30_000, lastBlock: next - 29_000, lastTo: next - 1 } }, { upsert: true });
+  const ups = [
+    { wallet: C, block: next - 30_000, hash: h(1) }, { wallet: C, block: next - 29_000, hash: h(2) },
+    { wallet: D, block: next - 29_500, hash: h(9) }, { wallet: C, block: next + 10, hash: h(3) }, { wallet: C, block: next + 11, hash: h(3) },
+  ];
+  let asked = 0;
+  const call = async (method, [f] = []) => {
+    if (method === "eth_blockNumber") return "0x" + (next + 50).toString(16);
+    asked += 1;
+    const from = parseInt(f.fromBlock, 16), to = parseInt(f.toBlock, 16);
+    assert.ok(to - from < 10_000);
+    const only = "0x" + f.topics[1].slice(26).toLowerCase();
+    return ups.map((u, i) => ({ ...u, i })).filter((u) => u.block >= from && u.block <= to && u.wallet === only)
+      .map((u) => ({ transactionHash: "0x" + u.i, logIndex: "0x0", blockNumber: "0x" + u.block.toString(16), topics: ["t", ethers.zeroPadValue(u.wallet, 32), u.hash] }));
+  };
+  const r = await walletUploadHashes(C.toUpperCase().replace("0X", "0x"), { db, call });
+  assert.equal(r.complete, true);
+  assert.deepEqual(r.uploads.map((u) => u.fileHash), [h(1), h(2), h(3)], "own uploads only, a repeated hash once");
+  assert.ok(asked < 10, "reads only this wallet's blocks, not the whole chain");
+  const none = await walletUploadHashes("0x" + "e".repeat(40), { db, call });
+  assert.deepEqual(none, { complete: true, uploads: [] });
+  await records.deleteOne({ _id: `airdrop:${C}` });
 });
