@@ -105,6 +105,13 @@ export async function POST(req) {
     const department = await departments.findOne({ _id: departmentObjectId, orgId: orgObjectId });
     if (!department) return NextResponse.json({ error: "Department not found." }, { status: 404 });
 
+    // Duplicate protection (29 Dec 2026): same email, same phone, or same name at the same company -> 409 with the matches,
+    // unless the person confirms with allowDuplicate: true (or merges instead).
+    if (!body.allowDuplicate) {
+      const { findDuplicates } = await import("../../../../../lib/crm/crmPlus.js");
+      const dups = (await findDuplicates({ orgId, contact: { name, email, phone, company } })).filter((m) => canAccessDepartment(auth.membership, m.contact.departmentId));
+      if (dups.length) return NextResponse.json({ error: "This looks like a contact you already have.", code: "POSSIBLE_DUPLICATE", matches: dups.map((m) => ({ id: String(m.contact._id), name: m.contact.name, email: m.contact.email || null, phone: m.contact.phone || null, company: m.contact.company || null, reasons: m.reasons })) }, { status: 409 });
+    }
     const now = new Date().toISOString();
     const result = await crmContacts.insertOne({
       orgId: orgObjectId, departmentId: departmentObjectId, type, name,

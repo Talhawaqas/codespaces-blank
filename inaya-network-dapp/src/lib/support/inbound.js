@@ -94,6 +94,18 @@ async function attach({ orgId, settings, ticket, messageId, message, senderEmail
  * message = { messageId, from, to[], cc[], subject, text, html, inReplyTo, references, headers, attachments[], auth:{spf,dkim,dmarc}, receivedAt }
  */
 export async function processInbound({ orgId, settings, message }) {
+  const r = await processInboundCore({ orgId, settings, message });
+  // Only mail the support inbox accepted (authenticated, not quarantined, not an auto-reply) reaches the CRM timeline.
+  if (r?.status === "PROCESSED" && !r.duplicate) {
+    try {
+      const { logInboundEmail } = await import("../crm/crmPlus.js");
+      await logInboundEmail({ orgId, from: parseAddress(message.from).email, subject: message.subject, text: toPlainText(message.text || message.html || "", 5000), messageId: message.messageId || null });
+    } catch (err) { console.error("crm inbound log failed:", err?.message); }
+  }
+  return r;
+}
+
+async function processInboundCore({ orgId, settings, message }) {
   await ensureSupportIndexes();
   const { supportInbound } = await getSupportCollections();
   const oid = toObjectId(orgId);

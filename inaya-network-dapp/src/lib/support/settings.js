@@ -11,7 +11,7 @@ import { localTestHostsAllowed } from "../workflows/http.js";
 import { encryptIntegrationSecret, decryptIntegrationSecret, isIntegrationCryptoConfigured } from "../integrationCrypto.js";
 import { randomBytes } from "node:crypto";
 
-export const DEFAULT_TICKET_TYPES = ["Technical Support", "Billing", "Account", "Access", "Security", "Storage", "Drive", "API", "Integration", "Migration", "Enterprise Support", "Feature Request", "Incident", "Other"];
+export const DEFAULT_TICKET_TYPES = ["Technical Support", "Billing", "Account", "Access", "Security", "Storage", "Drive", "API", "Integration", "Migration", "Enterprise Support", "Feature Request", "Incident", "Complaint", "Other"];
 export const DEFAULT_CATEGORIES = ["General", "Billing", "Account", "Access", "Security", "Storage", "API", "Integration", "Migration", "Other"];
 export const BLOCKED_EXTENSIONS = ["exe", "dll", "bat", "cmd", "com", "scr", "msi", "ps1", "vbs", "vbe", "js", "jse", "jar", "app", "apk", "sh", "reg", "lnk", "hta", "cpl", "wsf", "pif", "iso"];
 

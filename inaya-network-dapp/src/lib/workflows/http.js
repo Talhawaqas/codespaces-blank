@@ -160,3 +160,10 @@ export async function runHttpRequest(config, ctx) {
   if (Array.isArray(output)) output = output.slice(0, 500);
   return { output: scrub(output === undefined ? data : output), meta: { status: res.status, durationMs, host: u.hostname, method, bytes: Buffer.byteLength(res.body) } };
 }
+
+/** A fetch for addresses a customer typed in: https only, no private/internal hosts (checked at DNS time too), size and time limits. */
+export async function safeFetchText(rawUrl, { method = "GET", headers = {}, body = null, timeoutMs = 15000, maxBytes = 2 * 1024 * 1024 } = {}) {
+  const u = assertUrlAllowed(rawUrl, [new URL(rawUrl).hostname.toLowerCase()]);
+  const r = await rawRequest(u, { method, headers: { "user-agent": "InayaCRM/1.0", ...headers }, body, timeoutMs, maxBytes });
+  return { ok: r.status >= 200 && r.status < 300, status: r.status, text: r.body, headers: r.headers };
+}
