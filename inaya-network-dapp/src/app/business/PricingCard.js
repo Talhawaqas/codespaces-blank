@@ -9,7 +9,9 @@
 // Content itself (price/limits/features) comes from src/lib/orgPlans.js
 // via each caller's API response — this file only knows how to render it.
 
+import { useState } from "react";
 import { ELITE, formatMoney } from "../../lib/regionalPricing";
+import PriceCalculator from "./PriceCalculator";
 
 const COLOR_STYLES = {
   green: {
@@ -63,7 +65,8 @@ const pkr = (n) => `PKR ${Math.round(n).toLocaleString("en-US")}`;
 
 const PLAN_ICON_GLYPH = { starter: "🌱", professional: "💼", business: "🏢", business_erp: "🏭", enterprise: "🛡️", elite: "👑" };
 
-export function PricingCard({ plan, current = false, loading = false, onSelect, ctaLabelOverride, compact = false, buyLink = "" }) {
+export function PricingCard({ plan, current = false, loading = false, onSelect, ctaLabelOverride, compact = false, buyLink = "", onCalculatedRequest = null }) {
+  const [calc, setCalc] = useState(false);
   const c = COLOR_STYLES[plan.color] || COLOR_STYLES.cyan;
   // PKR packages (src/lib/pkPricing.js) are paid by bank transfer, so they are requested, not bought.
   const isPkr = plan.currency === "PKR";
@@ -204,6 +207,12 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
       >
         {loading ? "Working…" : ctaLabel}
       </button>}
+      {/* Pricing calculator SOW (28 Dec 2026): opens with this card's package and currency. */}
+      {!compact && !current && plan.id !== "free" && (
+        <button type="button" onClick={() => setCalc(true)} className="mt-2 w-full py-2 rounded-xl text-xs font-bold border border-white/15 text-white hover:border-[#00f2fe]/50">Calculate my price</button>
+      )}
+      {calc && <PriceCalculator plan={plan} includedUsers={plan.maxUsers} onClose={() => setCalc(false)}
+        onRequest={(cfg) => { setCalc(false); if (onCalculatedRequest) onCalculatedRequest(cfg); else window.location.href = "/business#workspace-signin"; }} />}
     </div>
   );
 }
