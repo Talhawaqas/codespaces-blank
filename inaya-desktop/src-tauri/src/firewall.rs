@@ -13,6 +13,8 @@
 // This file has no Tauri dependency so it can be tested on its own:
 //   rustc --edition 2021 --test src/firewall.rs -o /tmp/fw && /tmp/fw              (rule building)
 //   sudo /tmp/fw --ignored                                                           (real iptables)
+//   fw.exe --ignored, as Administrator on Windows                                    (real Windows Firewall;
+//   run by .github/workflows/test-firewall-windows.yml on GitHub's Windows machine)
 
 use std::net::Ipv4Addr;
 use std::process::Command;
@@ -73,6 +75,16 @@ fn linux_rule_exists(spec: &[String]) -> bool {
     running_as_root() && Command::new("iptables").arg("-C").args(spec).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
+/// True when a Windows Firewall rule with this name exists. netsh's exit code does not depend on the Windows language.
+#[cfg(target_os = "windows")]
+fn windows_rule_exists(name: &str) -> bool {
+    Command::new("netsh")
+        .args(["advfirewall", "firewall", "show", "rule", &format!("name={}", name)])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
 fn pkexec_message(code: Option<i32>, stderr: &[u8]) -> String {
     match code {
         Some(126) => "Blocking was cancelled: the administrator password was not given.".into(),
@@ -93,6 +105,10 @@ pub fn block(ip: &str, label: &str) -> Result<String, String> {
 
     #[cfg(target_os = "windows")]
     {
+        // 30 Dec 2026: netsh adds a second rule with the same name if asked twice, so look first (like Linux).
+        if windows_rule_exists(&name) {
+            return Ok(format!("{} was already blocked (rule \"{}\").", addr, name));
+        }
         let output = Command::new("netsh")
             .args(["advfirewall", "firewall", "add", "rule", &format!("name={}", name), "dir=out", "action=block", &format!("remoteip={}", addr)])
             .output()
@@ -220,6 +236,38 @@ mod tests {
         println!("{}", String::from_utf8_lossy(&rule.stdout).lines().filter(|l| l.contains("Inaya")).collect::<Vec<_>>().join("\n"));
         println!("{}", unblock(ip, label).unwrap());
         assert_eq!(count(), 0);
+        assert!(unblock(ip, label).is_err(), "removing a rule that is gone reports it");
+    }
+
+    /// Real Windows Firewall, as Administrator (GitHub's Windows machine): a real, reachable address is
+    /// reachable before, unreachable while blocked, blocking twice makes one rule, and it is reachable again after.
+    #[cfg(target_os = "windows")]
+    #[test]
+    #[ignore]
+    fn real_windows_firewall_block_and_unblock() {
+        let ip = "1.1.1.1"; // a public address that answers on 443, so "unreachable" really means blocked
+        let label = "selftest";
+        let name = rule_name(label);
+        let count = || {
+            let out = Command::new("netsh").args(["advfirewall", "firewall", "show", "rule", &format!("name={}", name)]).output().unwrap();
+            if !out.status.success() { return 0; }
+            String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.contains(&name)).count()
+        };
+        let reach = || std::net::TcpStream::connect_timeout(&format!("{ip}:443").parse().unwrap(), std::time::Duration::from_secs(5)).is_ok();
+        let _ = unblock(ip, label);
+        assert_eq!(count(), 0);
+        assert!(reach(), "the address must be reachable before blocking, or this test proves nothing");
+        println!("{}", block(ip, label).unwrap());
+        assert_eq!(count(), 1);
+        println!("{}", block(ip, label).unwrap());
+        assert_eq!(count(), 1, "a second block must not add a second rule");
+        let started = std::time::Instant::now();
+        let blocked = !reach();
+        println!("reachable while blocked: {} (after {:?})", !blocked, started.elapsed());
+        assert!(blocked, "the address must be unreachable while the rule is in place");
+        println!("{}", unblock(ip, label).unwrap());
+        assert_eq!(count(), 0);
+        assert!(reach(), "the address must be reachable again after unblocking");
         assert!(unblock(ip, label).is_err(), "removing a rule that is gone reports it");
     }
 }

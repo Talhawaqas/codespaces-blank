@@ -1,0 +1,52 @@
+name: Test Inaya Firewall (Windows)
+
+# Runs the desktop app's firewall code (inaya-desktop/src-tauri/src/firewall.rs) on a real Windows machine,
+# as Administrator, against the real Windows Firewall: block a reachable address, check it is unreachable,
+# block again (no second rule), unblock, check it is reachable again. firewall.rs has no Tauri dependency,
+# so it is compiled on its own in about a minute. Nothing is built, signed or published.
+
+on:
+  push:
+    branches: [main-8783hm]
+    paths:
+      - "inaya-desktop/src-tauri/src/firewall.rs"
+      - ".github/workflows/test-firewall-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-firewall:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: ./inaya-desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust (same toolchain as the desktop builds)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+
+      - name: Windows Firewall state (turned on for the test if it is off)
+        shell: pwsh
+        run: |
+          netsh advfirewall show allprofiles state
+          netsh advfirewall set allprofiles state on
+          netsh advfirewall show allprofiles state
+
+      - name: Compile the firewall tests
+        run: rustc --edition 2021 --test src/firewall.rs -o fw.exe
+
+      - name: Rule checks (no system changes)
+        run: ./fw.exe
+
+      - name: Real Windows Firewall block and unblock (Administrator)
+        run: ./fw.exe --ignored --nocapture --test-threads=1
+
+      - name: Leave no test rule behind
+        if: always()
+        shell: pwsh
+        run: netsh advfirewall firewall delete rule name=Inaya-Block-selftest; exit 0
