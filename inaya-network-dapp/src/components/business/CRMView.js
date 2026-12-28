@@ -29,11 +29,12 @@ import Shown from "./Shown";
 import SalesForecast, { salesApi } from "./crm/SalesForecast";
 import CampaignSales from "./crm/CampaignSales";
 import { DealFields, DealEdit } from "./crm/DealFields";
+import { DuplicateWarning, ContactPlusPanel, ComplaintsTab, CrmSetupTab } from "./crm/CrmPlus";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+  if (!res.ok) { const e = new Error(data.error || `Request failed (${res.status}).`); e.data = data; throw e; }
   return data;
 }
 
@@ -83,10 +84,12 @@ export default function CRMView({ orgId, canManage, email }) {
           <button onClick={() => setTab("orders")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "orders" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Orders</button>
           <button onClick={() => setTab("forecast")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "forecast" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Forecast</button>
           <button onClick={() => setTab("campaigns")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "campaigns" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Campaign results</button>
+          <button onClick={() => setTab("complaints")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "complaints" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Complaints</button>
+          <button onClick={() => setTab("setup")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "setup" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Setup</button>
         </div>
       )}
       {error && <p className="text-red-400 text-xs">{error}</p>}
-      {tab === "forecast" ? <SalesForecast orgId={orgId} onOpenDeal={(id) => { setFocusDealId(id); setTab("deals"); }} /> : tab === "campaigns" ? <CampaignSales orgId={orgId} /> : tab === "orders" ? (
+      {tab === "complaints" ? <ComplaintsTab orgId={orgId} /> : tab === "setup" ? <CrmSetupTab orgId={orgId} departments={departments} canManage={canManage} /> : tab === "forecast" ? <SalesForecast orgId={orgId} onOpenDeal={(id) => { setFocusDealId(id); setTab("deals"); }} /> : tab === "campaigns" ? <CampaignSales orgId={orgId} /> : tab === "orders" ? (
         <SalesOrdersTab orgId={orgId} departments={departments} openCreateSignal={newOrderSignal} />
       ) : tab === "contacts" ? (
         <ContactsTab orgId={orgId} departments={departments} focusContactId={focusContactId} onFocusHandled={() => setFocusContactId(null)} />
@@ -212,17 +215,18 @@ function CreateContactModal({ orgId, departments, onClose, onCreated }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  const [dupes, setDupes] = useState(null);
+  async function handleSubmit(e, allowDuplicate = false) {
+    e?.preventDefault?.();
     if (!departmentId || !name.trim()) return;
     setSubmitting(true);
     setError("");
     try {
-      await api("/api/orgs/crm/contacts", { method: "POST", body: JSON.stringify({ orgId, departmentId, type, name: name.trim(), company: companyName.trim() || undefined, email: contactEmail.trim() || undefined, phone: phone.trim() || undefined, taxId: taxId.trim() || undefined, paymentTerms: paymentTerms.trim() || undefined, billingAddress: cleanAddress(billing) || undefined, shippingAddress: cleanAddress(shipping) || undefined }) });
+      await api("/api/orgs/crm/contacts", { method: "POST", body: JSON.stringify({ orgId, departmentId, type, name: name.trim(), company: companyName.trim() || undefined, email: contactEmail.trim() || undefined, phone: phone.trim() || undefined, taxId: taxId.trim() || undefined, paymentTerms: paymentTerms.trim() || undefined, billingAddress: cleanAddress(billing) || undefined, shippingAddress: cleanAddress(shipping) || undefined, ...(allowDuplicate ? { allowDuplicate: true } : {}) }) });
       window.dispatchEvent(new CustomEvent("inaya:guided-contact-created"));
       onCreated();
     } catch (err) {
-      setError(err.message);
+      if (err.data?.code === "POSSIBLE_DUPLICATE") { setDupes(err.data.matches); setError(""); } else setError(err.message);
     } finally {
       setSubmitting(false);
     }
@@ -262,6 +266,7 @@ function CreateContactModal({ orgId, departments, onClose, onCreated }) {
         <AddressFields label="Billing address" value={billing} onChange={setBilling} />
         <AddressFields label="Shipping address" value={shipping} onChange={setShipping} />
         {error && <p className="text-red-400 text-xs">{error}</p>}
+        {dupes && <DuplicateWarning matches={dupes} busy={submitting} onSaveAnyway={() => { setDupes(null); handleSubmit(null, true); }} />}
         <button disabled={submitting || !departmentId || !name.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create contact"}</button>
       </form>
     </Modal>
@@ -336,6 +341,7 @@ function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
         </button>
         <CustomFieldsSection orgId={orgId} entity="customer" recordId={contact.id} />
         <ContactActivityPanel orgId={orgId} contact={contact} />
+        <ContactPlusPanel orgId={orgId} contact={contact} onChanged={onChanged} />
       </div>
     </Modal>
   );
@@ -553,7 +559,7 @@ function DealDetailModal({ orgId, dealId, onClose, onChanged }) {
 // email from CRM (outbound only) and calendar invites (lib/crm-activity.js).
 // ============================================================
 const BAND_TONE = { HOT: "text-red-400 border-red-400/40 bg-red-400/10", WARM: "text-amber-400 border-amber-400/40 bg-amber-400/10", COLD: "text-[#4facfe] border-[#4facfe]/40 bg-[#4facfe]/10" };
-const ACTIVITY_ICON = { NOTE: "📝", CALL: "📞", MEETING: "📅", EMAIL: "✉️" };
+const ACTIVITY_ICON = { NOTE: "📝", CALL: "📞", MEETING: "📅", EMAIL: "✉️", EMAIL_IN: "📨", FORM: "🌐", SOCIAL: "💬" };
 
 function ContactActivityPanel({ orgId, contact }) {
   const [data, setData] = useState(null);
@@ -631,7 +637,7 @@ function ContactActivityPanel({ orgId, contact }) {
         <ul className="space-y-2 max-h-64 overflow-y-auto">
           {activities.map((a) => (
             <li key={a.id} className="text-xs">
-              <p className="text-[var(--inaya-text-primary)]">{ACTIVITY_ICON[a.type]} <span className="font-bold">{a.subject || a.type.toLowerCase()}</span>{a.delivery === "NOT_SENT" && <span className="text-amber-400"> · not sent</span>}</p>
+              <p className="text-[var(--inaya-text-primary)]">{ACTIVITY_ICON[a.type]} <span className="font-bold">{a.subject || a.type.toLowerCase()}</span>{a.delivery === "NOT_SENT" && <span className="text-amber-400"> · not sent</span>}{a.openedAt && <span className="text-emerald-400"> · opened{a.opens > 1 ? ` ${a.opens}×` : ""}</span>}</p>
               <p className="text-[10px] font-mono text-[var(--inaya-text-muted)]">{new Date(a.at).toLocaleString()}{a.durationMinutes ? ` · ${a.durationMinutes} min` : ""} · {a.createdByEmail}
                 {a.hasInvite && <> · <a href={`${base}/meetings?orgId=${orgId}&activityId=${a.id}`} className="text-[#00f2fe]">invite.ics</a></>}
               </p>
