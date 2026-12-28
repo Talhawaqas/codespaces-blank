@@ -17,7 +17,7 @@ import { NextResponse } from "next/server";
 import { connectToDatabase } from "../../../../lib/mongodb";
 import { verifyMetadataAuth, verifyOnChainFileOwner } from "../../../../lib/metadata-auth";
 import { badInput } from "../../../../lib/badInput.js";
-import { findBlock, noteFileSave, BLOCKED_MESSAGE } from "../../../../lib/walletAbuse.js";
+import { findBlock, noteFileSave, blockTarget, admitWallet, hasHumanPass, isBotFilePattern, BLOCKED_MESSAGE, BUSY_MESSAGE, HUMAN_PASS_MESSAGE, IP_BLOCK_MS } from "../../../../lib/walletAbuse.js";
 import { getClientIp } from "../../../../lib/rateLimit.js";
 
 export async function POST(req) {
@@ -34,7 +34,16 @@ export async function POST(req) {
     // does is blocked automatically (with its IP for a day). Checked after the signature, so nobody can block someone else's wallet.
     const ip = getClientIp(req);
     if (await findBlock({ wallet: address, ip })) return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
-    if (await noteFileSave({ wallet: address, ip })) return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
+    // Stronger bot block (29 Dec 2026, see walletAbuse.js): the bots' own file pattern is refused and the wallet blocked;
+    // a wallet needs today's human check; only a few never-seen wallets may start each hour; new wallets get a lower limit.
+    if (isBotFilePattern(filename, fileSizeBytes)) {
+      await blockTarget({ wallet: address, ip, reason: "automatic: bot file pattern (sample-N.txt)", until: new Date(Date.now() + IP_BLOCK_MS) });
+      return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
+    }
+    if (!(await hasHumanPass(address))) return NextResponse.json({ error: HUMAN_PASS_MESSAGE, code: "HUMAN_CHECK" }, { status: 403 });
+    const admitted = await admitWallet(address);
+    if (!admitted.ok) return NextResponse.json({ error: BUSY_MESSAGE, code: "BUSY" }, { status: 429 });
+    if (await noteFileSave({ wallet: address, ip, isNew: admitted.isNew })) return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
 
     const { db } = await connectToDatabase();
     const now = new Date().toISOString();

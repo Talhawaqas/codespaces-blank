@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { ethers } from "ethers";
 import { isAdminAuthenticated } from "../../../../../lib/admin-auth";
-import { listBlocks, blockTarget, unblockTarget } from "../../../../../lib/walletAbuse.js";
+import { listBlocks, blockTarget, unblockTarget, cleanBlockedWalletFiles } from "../../../../../lib/walletAbuse.js";
 import { badInput } from "../../../../../lib/badInput.js";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,14 @@ export async function GET(req) {
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   try {
-    const { action, wallet = null, ip = null } = ((await req.json()) ?? {});
+    const { action, wallet = null, ip = null, confirm = false } = ((await req.json()) ?? {});
+    // Clean bot files (29 Dec 2026): "clean-preview" counts the file records of blocked wallets; "clean-files" with
+    // confirm: true deletes them. Only wallets on the block list are touched.
+    if (action === "clean-preview") return NextResponse.json({ ok: true, ...(await cleanBlockedWalletFiles({ preview: true })) });
+    if (action === "clean-files") {
+      if (confirm !== true) return NextResponse.json({ error: "Confirm the clean-up first." }, { status: 400 });
+      return NextResponse.json({ ok: true, ...(await cleanBlockedWalletFiles({ preview: false })) });
+    }
     if (wallet && !ethers.isAddress(wallet)) return NextResponse.json({ error: "That is not a wallet address." }, { status: 400 });
     if (ip && !IP_RE.test(ip)) return NextResponse.json({ error: "That is not an IP address." }, { status: 400 });
     if (!wallet === !ip) return NextResponse.json({ error: "Give one wallet or one IP." }, { status: 400 });

@@ -125,3 +125,78 @@ test("sales demo companies are never restricted when free access ends", () => {
   assert.equal(c.category, "internal");
   assert.deepEqual(c.reasons, ["demo_company"]);
 });
+
+// ---- Stronger bot block (29 Dec 2026) ----------------------------------------------------------------------------------
+
+test("the bots' file pattern is recognised, and real files are not", () => {
+  assert.equal(A.isBotFilePattern("sample-20.txt", 3960), true);
+  assert.equal(A.isBotFilePattern("SAMPLE-1.TXT", 41), true);
+  assert.equal(A.isBotFilePattern("sample-20.txt", 50_000), false);
+  assert.equal(A.isBotFilePattern("sample.txt", 100), false);
+  assert.equal(A.isBotFilePattern("report-2026.csv", 3960), false);
+});
+
+test("never-seen wallets are admitted up to the hourly cap, then refused as busy; known wallets always pass", async () => {
+  const d = await db();
+  const base = Date.now() + 10 * 365 * 24 * 3600 * 1000; // a clock far ahead, so live wallet_seen rows never count
+  const ws = Array.from({ length: 4 }, wallet);
+  try {
+    for (const w of ws.slice(0, 3)) assert.deepEqual(await A.admitWallet(w, { now: base, perHour: 3 }), { ok: true, isNew: true });
+    assert.deepEqual(await A.admitWallet(ws[3], { now: base, perHour: 3 }), { ok: false, busy: true });
+    assert.deepEqual(await A.admitWallet(ws[0], { now: base, perHour: 3 }), { ok: true, isNew: true }, "an admitted wallet is not refused later");
+    assert.deepEqual(await A.admitWallet(ws[0], { now: base + A.NEW_WALLET_MS + 1, perHour: 3 }), { ok: true, isNew: false });
+    assert.deepEqual(await A.admitWallet(ws[3], { now: base + 61 * 60 * 1000, perHour: 3 }), { ok: true, isNew: true }, "after an hour there is room again");
+  } finally { await d.collection("calendar_records").deleteMany({ kind: A.SEEN_KIND, wallet: { $in: ws } }); }
+});
+
+test("a wallet with storage use older than a day counts as known, not new", async () => {
+  const d = await db(); const w = wallet();
+  await d.collection("user_subscriptions").insertOne({ walletAddress: w, lastReset: new Date(Date.now() - 3 * 24 * 3600 * 1000), testRun: RUN });
+  try {
+    assert.deepEqual(await A.admitWallet(w, { perHour: 0 }), { ok: true, isNew: false }, "known even when the hourly cap is full");
+  } finally {
+    await d.collection("user_subscriptions").deleteMany({ walletAddress: w });
+    await d.collection("calendar_records").deleteMany({ kind: A.SEEN_KIND, wallet: w });
+  }
+});
+
+test("the daily human check: required only when Turnstile is configured, and lasts 24 hours", async () => {
+  const d = await db(); const w = wallet(); const now = Date.now();
+  try {
+    assert.equal(await A.hasHumanPass(w, { required: false }), true);
+    assert.equal(await A.hasHumanPass(w, { required: true }), false);
+    await A.grantHumanPass(w.toUpperCase().replace("0X", "0x"), { now });
+    assert.equal(await A.hasHumanPass(w, { required: true, now: now + 1000 }), true);
+    assert.equal(await A.hasHumanPass(w, { required: true, now: now + A.HUMAN_PASS_MS + 1 }), false);
+  } finally { await d.collection("calendar_records").deleteMany({ kind: A.SEEN_KIND, wallet: w }); }
+});
+
+test("a new wallet is blocked after 10 quick saves, an older one only after 20", async () => {
+  const fresh = wallet(); const old = wallet(); const i = ip();
+  let blockedAt = null;
+  for (let n = 1; n <= 11 && !blockedAt; n++) if (await A.noteFileSave({ wallet: fresh, ip: i, isNew: true })) blockedAt = n;
+  assert.equal(blockedAt, 11);
+  for (let n = 1; n <= 11; n++) assert.equal(await A.noteFileSave({ wallet: old, ip: ip(), isNew: false }), null);
+  const d = await db();
+  await d.collection("calendar_records").deleteMany({ kind: A.KIND, wallet: { $in: [fresh, old] } });
+  await d.collection("calendar_records").deleteMany({ kind: A.KIND, ip: i, wallet: null });
+});
+
+test("clean-up: preview counts only blocked wallets' files, then deletes exactly those", async () => {
+  const d = await db(); const bad = wallet(); const good = wallet();
+  const files = d.collection("metadata_files");
+  await files.insertMany([
+    { fileHash: `0x${RUN}a`, owner: bad, filename: "sample-1.txt" },
+    { fileHash: `0x${RUN}b`, owner: bad, filename: "sample-2.txt" },
+    { fileHash: `0x${RUN}c`, owner: good, filename: "real.pdf" },
+  ]);
+  try {
+    const before = await A.cleanBlockedWalletFiles({ preview: true });
+    await A.blockTarget({ wallet: bad, reason: `test ${RUN}`, by: `test-${RUN}` });
+    const after = await A.cleanBlockedWalletFiles({ preview: true });
+    assert.equal(after.files - before.files, 2);
+    await A.cleanBlockedWalletFiles({ preview: false });
+    assert.equal(await files.countDocuments({ owner: bad }), 0);
+    assert.equal(await files.countDocuments({ owner: good }), 1);
+  } finally { await files.deleteMany({ owner: { $in: [bad, good] } }); }
+});

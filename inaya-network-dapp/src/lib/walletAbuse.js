@@ -69,13 +69,107 @@ export async function listBlocks(limit = 300) {
   return docs.map((d) => ({ id: String(d._id), wallet: d.wallet, ip: d.ip, reason: d.reason, by: d.by, at: d.at, until: d.until }));
 }
 
-/** Counts one file save by this wallet. Past FILE_BURST it blocks the wallet (and its IP for a day) and returns the block. */
-export async function noteFileSave({ wallet, ip }) {
-  const r = await slidingWindowCheck({ action: "dapp-file-save", key: norm(wallet), max: FILE_BURST.max, windowMs: FILE_BURST.windowMs, countRejected: true });
+/** Counts one file save by this wallet. Past its burst limit (stricter for a wallet first seen in the last day) it
+ *  blocks the wallet (and its IP for a day) and returns the block. */
+export async function noteFileSave({ wallet, ip, isNew = false }) {
+  const burst = isNew ? NEW_WALLET_FILE_BURST : FILE_BURST;
+  const r = await slidingWindowCheck({ action: "dapp-file-save", key: norm(wallet), max: burst.max, windowMs: burst.windowMs, countRejected: true });
   if (r.allowed) return null;
-  const reason = `automatic: more than ${FILE_BURST.max} files saved in ${FILE_BURST.windowMs / 60000} minutes`;
+  const reason = `automatic: more than ${burst.max} files saved in ${burst.windowMs / 60000} minutes${isNew ? " (new wallet)" : ""}`;
   await blockTarget({ wallet, ip, reason, until: new Date(Date.now() + IP_BLOCK_MS) });
   return { reason };
+}
+
+// ---- Stronger bot block (founder decision, 29 Dec 2026) --------------------------------------------------------------
+// On 28 Dec, after the first block went live, 184 fresh wallets on fresh IPs each saved about 20 "sample-N.txt" files
+// before the per-wallet limit caught them. These checks act before a new wallet's first file instead of after its 20th:
+//   1. a wallet must pass the Cloudflare human check on inayanetwork.com once a day before saving file details,
+//   2. no more than NEW_WALLETS_PER_HOUR never-seen wallets may start saving or uploading files each hour, site-wide,
+//   3. a wallet first seen in the last day may save NEW_WALLET_FILE_BURST files per 30 minutes instead of FILE_BURST,
+//   4. the bots' own pattern (tiny "sample-N.txt" files) is refused and the wallet blocked.
+// Records live in calendar_records (kind "wallet_seen"): no new collection.
+
+export const SEEN_KIND = "wallet_seen";
+export const NEW_WALLET_MS = 24 * 60 * 60 * 1000;
+export const NEW_WALLET_FILE_BURST = { max: 10, windowMs: 30 * 60 * 1000 };
+export const NEW_WALLETS_PER_HOUR = 10;
+export const HUMAN_PASS_MS = 24 * 60 * 60 * 1000;
+export const BOT_FILE_PATTERN = /^sample-\d+\.txt$/i;
+export const BOT_FILE_MAX_BYTES = 10 * 1024;
+
+/** The answer when too many new wallets started in the last hour. It names no number a bot could tune itself to. */
+export const BUSY_MESSAGE = "Too many new wallets are starting right now. Please try again in an hour.";
+/** The answer when a wallet has no human check for today. */
+export const HUMAN_PASS_MESSAGE = "Please verify this wallet first: open inayanetwork.com, connect this wallet and complete the human check next to the faucet. It lasts 24 hours.";
+
+let seenIndexed = false;
+async function ensureSeenIndexes() {
+  if (seenIndexed) return;
+  const c = await records();
+  await c.createIndex({ kind: 1, wallet: 1 });
+  await c.createIndex({ kind: 1, firstSeen: 1 });
+  seenIndexed = true;
+}
+
+/** True for the bots' known file pattern: a tiny file named "sample-<number>.txt". */
+export function isBotFilePattern(filename, sizeBytes) {
+  const size = Number(sizeBytes);
+  return BOT_FILE_PATTERN.test(String(filename || "").trim()) && Number.isFinite(size) && size <= BOT_FILE_MAX_BYTES;
+}
+
+/** Looks a wallet up, and admits it when it was never seen. A wallet with storage use older than a day counts as seen
+ *  since then. Returns { ok, isNew } or { ok: false, busy: true } when NEW_WALLETS_PER_HOUR new wallets already started. */
+export async function admitWallet(wallet, { now = Date.now(), perHour = NEW_WALLETS_PER_HOUR } = {}) {
+  const w = norm(wallet);
+  await ensureSeenIndexes();
+  const c = await records();
+  let seen = await c.findOne({ kind: SEEN_KIND, wallet: w }, { projection: { firstSeen: 1, humanUntil: 1 } });
+  if (!seen) {
+    const { db } = await connectToDatabase();
+    const sub = await db.collection("user_subscriptions").findOne({ walletAddress: w }, { projection: { lastReset: 1 } });
+    const since = sub?.lastReset ? new Date(sub.lastReset) : null;
+    if (since && now - since.getTime() > NEW_WALLET_MS) {
+      await c.updateOne({ kind: SEEN_KIND, wallet: w }, { $setOnInsert: { kind: SEEN_KIND, wallet: w, firstSeen: since, createdAt: new Date(now) } }, { upsert: true });
+      return { ok: true, isNew: false };
+    }
+    const recent = await c.countDocuments({ kind: SEEN_KIND, firstSeen: { $gt: new Date(now - 60 * 60 * 1000) } });
+    if (recent >= perHour) return { ok: false, busy: true };
+    await c.updateOne({ kind: SEEN_KIND, wallet: w }, { $setOnInsert: { kind: SEEN_KIND, wallet: w, firstSeen: new Date(now), createdAt: new Date(now) } }, { upsert: true });
+    return { ok: true, isNew: true };
+  }
+  return { ok: true, isNew: now - new Date(seen.firstSeen).getTime() < NEW_WALLET_MS };
+}
+
+/** Records that this wallet passed the human check, for HUMAN_PASS_MS. */
+export async function grantHumanPass(wallet, { now = Date.now() } = {}) {
+  await ensureSeenIndexes();
+  const w = norm(wallet);
+  await (await records()).updateOne(
+    { kind: SEEN_KIND, wallet: w },
+    { $set: { humanUntil: new Date(now + HUMAN_PASS_MS) }, $setOnInsert: { kind: SEEN_KIND, wallet: w, firstSeen: new Date(now), createdAt: new Date(now) } },
+    { upsert: true },
+  );
+}
+
+/** True when the wallet passed the human check in the last day. With no TURNSTILE_SECRET_KEY set (local runs and tests,
+ *  same as the faucet) the check is skipped. */
+export async function hasHumanPass(wallet, { now = Date.now(), required = Boolean((process.env.TURNSTILE_SECRET_KEY || "").trim()) } = {}) {
+  if (!required) return true;
+  await ensureSeenIndexes();
+  const seen = await (await records()).findOne({ kind: SEEN_KIND, wallet: norm(wallet) }, { projection: { humanUntil: 1 } });
+  return Boolean(seen?.humanUntil && new Date(seen.humanUntil).getTime() > now);
+}
+
+/** Admin clean-up: the file records saved by wallets on the block list. preview only counts; otherwise deletes them. */
+export async function cleanBlockedWalletFiles({ preview = true } = {}) {
+  const c = await records();
+  const wallets = await c.distinct("wallet", { kind: KIND, active: true, wallet: { $ne: null } });
+  const { db } = await connectToDatabase();
+  const files = db.collection("metadata_files");
+  const filter = { owner: { $in: wallets } };
+  if (preview) return { wallets: wallets.length, files: await files.countDocuments(filter) };
+  const r = await files.deleteMany(filter);
+  return { wallets: wallets.length, deleted: r.deletedCount };
 }
 
 /** The answer a blocked caller sees. It names no rule a bot could tune itself to. */
