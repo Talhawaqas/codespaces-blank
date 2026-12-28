@@ -9,6 +9,7 @@ const fmt = (d) => (d ? new Date(d).toLocaleString() : "—");
 
 export default function BlockList() {
   const [blocks, setBlocks] = useState([]);
+  const [drop, setDrop] = useState(null);
   const [target, setTarget] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,6 +20,7 @@ export default function BlockList() {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Could not load the block list.");
       setBlocks(d.blocks || []);
+      setDrop(d.dropList || null);
     } catch (e) { setMsg(e.message); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -62,6 +64,14 @@ export default function BlockList() {
         <button disabled={busy} onClick={() => change("unblock", target)} className="text-xs px-4 py-2 bg-white/5 border border-white/10 rounded-lg disabled:opacity-50">Unblock</button>
         <button disabled={busy} onClick={cleanFiles} className="text-xs px-4 py-2 bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-lg disabled:opacity-50">Clean bot files</button>
       </div>
+      {drop && (
+        <p className="text-xs text-[#8a96ab] mb-3">
+          {drop.loadedAt
+            ? `Criminal network list (DROP): ${Number(drop.count).toLocaleString()} network ranges, last loaded ${new Date(drop.loadedAt).toLocaleString()}.`
+            : "Criminal network list (DROP): not loaded yet. It loads by itself on the first check of the day."}
+          {drop.lastError ? ` Last download failed: ${drop.lastError}.` : ""}
+        </p>
+      )}
       {msg && <p className="text-xs text-[#00f2fe] mb-3" role="status">{msg}</p>}
       <div className="overflow-x-auto max-h-80">
         <table className="w-full text-xs">
