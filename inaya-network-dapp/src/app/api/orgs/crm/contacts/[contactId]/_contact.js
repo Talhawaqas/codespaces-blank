@@ -20,6 +20,7 @@ export function serializeActivity(a) {
     id: a._id.toString(), type: a.type, subject: a.subject, body: a.body, at: a.at,
     durationMinutes: a.durationMinutes ?? null, location: a.location || null, attendees: a.attendees || [],
     delivery: a.delivery || null, deliveryReason: a.deliveryReason || null, hasInvite: !!a.ics,
+    opens: a.opens || 0, openedAt: a.openedAt || null, sentiment: a.social?.sentiment || null,
     createdByEmail: a.createdByEmail, createdAt: a.createdAt,
   };
 }
