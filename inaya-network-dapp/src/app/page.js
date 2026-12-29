@@ -30,6 +30,7 @@ import { CHAIN_IDS, ensureChain, getChain } from '../lib/chains';
 import { STORAGE_USDT_PER_TB_MONTH, ACCOUNT_FEE_USDT_PER_YEAR, EGRESS_INAYA_PER_HALF_TB, CORPORATE_RESERVE_TIERS, NODE_SHARE_PERCENT, COMPETITOR_PRICES, competitorAnnualCost, formatUsdt } from '../lib/dappPricing';
 import { track } from '@vercel/analytics';
 import { registerWalletSigner, walletFetch } from '../lib/walletPassClient';
+import { missingForUpload, uploadFailureReason } from '../lib/uploadChecklist.js';
 import TurnstileBox, { turnstileEnabled } from '../components/TurnstileBox';
 
 // Styling for assistant chat replies rendered via react-markdown — kept
@@ -3003,6 +3004,7 @@ export default function Home() {
   const [requiredInayaWei, setRequiredInayaWei] = useState(0n);
   const [requiredUsdtWei, setRequiredUsdtWei] = useState(0n);
   const [uploadProgress, setUploadProgress] = useState([]);
+  const [uploadFailure, setUploadFailure] = useState(''); // why the last upload stopped; shown in the upload box
   const [assetIdHistory, setAssetIdHistory] = useState([]);
   const [showAssetIdDropdown, setShowAssetIdDropdown] = useState(false);
   const [lastBatchResults, setLastBatchResults] = useState([]);
@@ -4202,7 +4204,7 @@ export default function Home() {
       return;
     }
 
-    setTxHashLink(''); setDownloadUrl(''); setLastBatchResults([]);
+    setTxHashLink(''); setDownloadUrl(''); setLastBatchResults([]); setUploadFailure('');
     const isBatch = selectedFiles.length > 1;
     const fileHashes = [];
     const fileSizes = [];
@@ -4240,6 +4242,7 @@ export default function Home() {
       } catch (prepErr) {
         console.error(prepErr);
         updateProgress(i, 'error', prepErr.message || 'Encryption/sharding failed');
+        setUploadFailure(uploadFailureReason(prepErr));
         alert(`❌ Sharding Pipeline Error on file [${file.name}]: ${prepErr.message}`);
         return;
       }
@@ -4268,6 +4271,7 @@ export default function Home() {
           if (assetRecord && assetRecord[0] !== ethers.ZeroAddress) {
             alert(`🚨 DUPLICATE ASSET ID DETECTED!\n\nThe Tracking ID [${pendingFilenameMappings[i].assetIdText}] is already registered. Please use a different one.`);
             setStatusLog("❌ Transaction cancelled: Duplicate Tracking ID mapping found on-chain.");
+            setUploadFailure(`The Tracking ID [${pendingFilenameMappings[i].assetIdText}] is already registered. Please use a different one.`);
             fileHashes.forEach((_, idx) => updateProgress(idx, 'error', 'Duplicate tracking ID'));
             return;
           }
@@ -4358,6 +4362,7 @@ export default function Home() {
     } catch (txErr) {
       console.error(txErr);
       fileHashes.forEach((_, idx) => updateProgress(idx, 'error', 'Transaction failed'));
+      setUploadFailure(uploadFailureReason(txErr));
       alert(`❌ Contract Interaction Failed: ${txErr.reason || txErr.message || txErr}`);
       if (txErr.code === 'ACTION_REJECTED') {
         setStatusLog("❌ Transaction cancelled: Signature rejected by host operator.");
@@ -5322,6 +5327,7 @@ export default function Home() {
   const oversizedFiles = selectedFiles.filter(f => f.size / (1024 * 1024) > b2bTierData.maxFileMB);
   const isOverTotalLimit = totalSelectedMB > b2bTierData.maxTotalMB;
   const hasSizeViolation = oversizedFiles.length > 0 || isOverTotalLimit;
+  const uploadMissing = missingForUpload({ connected: isConnected, signedUp: isSignedUp, trackingId: assetId, passkey: masterPasskey, overSize: hasSizeViolation });
 
   // ========================================================
   // 💵 PAYG DASHBOARD DERIVED TOTALS
@@ -6478,7 +6484,7 @@ export default function Home() {
 
       {/* Action Controls */}
       <div className="flex items-center gap-3 shrink-0">
-        <input ref={fileInputRef} type="file" multiple onChange={(e) => setSelectedFiles(Array.from(e.target.files))} className="hidden" />
+        <input ref={fileInputRef} type="file" multiple onChange={(e) => { setSelectedFiles(Array.from(e.target.files)); setUploadFailure(''); }} className="hidden" />
         <button 
           onClick={() => fileInputRef.current && fileInputRef.current.click()}
           className="px-5 py-2.5 bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-[#060913] font-extrabold text-xs rounded-full shadow-lg hover:brightness-110 active:scale-95 transition-all flex items-center gap-2"
@@ -6555,6 +6561,18 @@ export default function Home() {
                 <span className="text-emerald-400 font-bold">{dynamicInayaCost} $INAYA</span>
               </div>
             </div>
+
+            {uploadMissing.length > 0 && (
+              <div role="status" className="mt-2 bg-amber-400/10 border border-amber-400/40 rounded-lg p-2.5 text-[12px] leading-relaxed text-amber-300">
+                <div className="font-bold">Before you can upload:</div>
+                <ul className="list-disc pl-4 mt-1 space-y-1">{uploadMissing.map((m) => <li key={m}>{m}</li>)}</ul>
+              </div>
+            )}
+            {uploadFailure && (
+              <div role="alert" className="mt-2 bg-red-400/10 border border-red-400/40 rounded-lg p-2.5 text-[12px] leading-relaxed text-red-300 break-words">
+                <span className="font-bold">Upload not finished:</span> {uploadFailure}
+              </div>
+            )}
 
             <button 
               onClick={handleUploadSequence} 
