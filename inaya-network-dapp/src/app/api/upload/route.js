@@ -158,12 +158,12 @@ export async function POST(request) {
       if (await findBlock({ wallet: hasWalletAddress ? walletAddress : null, ip: getClientIp(request) })) {
         return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
       }
-      // Stronger bot block (29 Dec 2026): only a few never-seen wallets may start uploading each hour, site-wide.
       // Human check (founder decision, 30 Dec 2026): 511 old wallets came back on 29 Dec and stored files without one. The
       // phone app cannot show the check, but it connects the person's own wallet and shows this message, so they verify the
       // same wallet on the website. No exception for the app: a script could claim to be it.
       if (hasWalletAddress && !(await hasHumanPass(walletAddress))) return NextResponse.json({ error: HUMAN_PASS_MESSAGE, code: "HUMAN_CHECK" }, { status: 403 });
       if (hasWalletAddress && !(await admitWallet(walletAddress)).ok) return NextResponse.json({ error: BUSY_MESSAGE, code: "BUSY" }, { status: 429 });
+      // Stronger bot block (29 Dec 2026): only a few never-seen wallets may start uploading each hour, site-wide.
       const { db } = await connectToDatabase();
       const subscriptionsCollection = db.collection("user_subscriptions");
       const cleanWallet = cardEmail ? `card:${cardEmail}` : walletAddress.toLowerCase();
