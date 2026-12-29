@@ -70,7 +70,8 @@ export async function reviewHold(wallet, { cleared, by = "admin", db: givenDb = 
   return r.matchedCount > 0;
 }
 
-/** wallet -> { status: "blocked" | "held" | "checks" | "qualified", checks, passedToday, sharedWith }. */
+/** wallet -> { status: "blocked" | "held" | "checks" | "qualified", checks, passedToday, passActive, sharedWith }.
+ *  passActive: the last human check is under 24 hours old, so the wallet may upload. */
 export async function rewardStatuses(wallets, { db: givenDb = null, now = Date.now() } = {}) {
   const list = [...new Set(wallets.map((w) => String(w || "").toLowerCase()))].filter(Boolean);
   const out = new Map();
@@ -95,7 +96,7 @@ export async function rewardStatuses(wallets, { db: givenDb = null, now = Date.n
     const most = Math.max(0, ...(s?.humanNets || []).map((n) => perNet.get(n) || 0));
     out.set(w, {
       status: isBlocked.has(w) ? "blocked" : isHeld.has(w) ? "held" : checks < CHECKS_NEEDED ? "checks" : "qualified",
-      checks, passedToday: days.includes(today), sharedWith: most >= SHARED_NETWORK_MIN ? most : 0,
+      checks, passedToday: days.includes(today), passActive: Boolean(s?.humanUntil && new Date(s.humanUntil).getTime() > now), sharedWith: most >= SHARED_NETWORK_MIN ? most : 0,
     });
   }
   return out;

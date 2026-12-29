@@ -19,7 +19,7 @@ export async function GET(req) {
     // `reward` is what the uploads are worth; it is only due once `eligibility` is "qualified" (rewardRules.js). A blocked
     // wallet reads as held: this answer is public and must not tell a bot which of its wallets were caught.
     const s = statuses.get(wallet.toLowerCase());
-    return NextResponse.json({ ...counted, eligibility: s.status === "blocked" ? "held" : s.status, checks: s.checks, checksNeeded: CHECKS_NEEDED, passedToday: s.passedToday });
+    return NextResponse.json({ ...counted, eligibility: s.status === "blocked" ? "held" : s.status, checks: s.checks, checksNeeded: CHECKS_NEEDED, passedToday: s.passedToday, passActive: s.passActive });
   } catch (err) {
     console.error("airdrop/uploads failed:", err.message);
     return NextResponse.json({ complete: false }, { status: 503 });

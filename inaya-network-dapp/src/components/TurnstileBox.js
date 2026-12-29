@@ -25,8 +25,9 @@ function loadScript() {
 
 export const turnstileEnabled = () => Boolean(SITE_KEY);
 
-/** resetKey: change it after each faucet request, so a used answer is never sent twice (answers are single use). */
-export default function TurnstileBox({ onToken, resetKey = 0, onError }) {
+/** size: "compact" (150 px) for narrow columns; the normal box needs 300 px.
+ *  resetKey: change it after each faucet request, so a used answer is never sent twice (answers are single use). */
+export default function TurnstileBox({ onToken, resetKey = 0, onError, size = "normal" }) {
   const box = useRef(null);
   const id = useRef(null);
   // Cloudflare's explicit-render examples pass the container as a CSS selector, so the box gets its own id.
@@ -39,6 +40,7 @@ export default function TurnstileBox({ onToken, resetKey = 0, onError }) {
       if (!alive || !box.current) return;
       id.current = ts.render(`#${domId}`, {
         sitekey: SITE_KEY,
+        size,
         callback: (t) => onToken(t),
         "expired-callback": () => onToken(""),
         "error-callback": () => { onToken(""); onError?.("The human check could not load. Please refresh the page."); },

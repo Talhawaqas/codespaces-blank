@@ -6,10 +6,10 @@ import { missingForUpload, uploadFailureReason } from "../src/lib/uploadChecklis
 const ready = { connected: true, signedUp: true, trackingId: "A-1", passkey: "secret", overSize: false };
 test("nothing is listed when the upload can start", () => assert.deepEqual(missingForUpload(ready), []));
 test("each missing step adds its own line, and all of them show together", () => {
-  for (const change of [{ connected: false }, { signedUp: false }, { trackingId: "" }, { passkey: "" }, { overSize: true }]) {
+  for (const change of [{ connected: false }, { signedUp: false }, { trackingId: "" }, { passkey: "" }, { overSize: true }, { humanCheck: true }]) {
     assert.equal(missingForUpload({ ...ready, ...change }).length, 1);
   }
-  assert.equal(missingForUpload({ connected: false, signedUp: false, trackingId: "", passkey: "", overSize: true }).length, 5);
+  assert.equal(missingForUpload({ connected: false, signedUp: false, trackingId: "", passkey: "", overSize: true, humanCheck: true }).length, 6);
 });
 test("a failure reason is one short line", () => {
   assert.equal(uploadFailureReason({ shortMessage: "user rejected action", message: "user rejected action (action=...)" }), "user rejected action");
