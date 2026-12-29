@@ -11,6 +11,7 @@ import { ethers } from "ethers";
 import { CHAINS } from "@/lib/chains";
 import { getChainCursor, setChainCursor, recordTransferInitiated, markTransferStatus } from "@/lib/bridge";
 import { getAdapter } from "@/lib/chain-adapters";
+import { readBridgeEvents } from "@/lib/bridgeEvents";
 
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { finishLater } from "../../../../../lib/finishLater.js";
@@ -52,11 +53,7 @@ export async function GET(request) {
         continue;
       }
 
-      const [sentEvents, executedEvents, failedEvents] = await Promise.all([
-        messenger.queryFilter(messenger.filters.MessageSent(), fromBlock, toBlock),
-        messenger.queryFilter(messenger.filters.MessageExecuted(), fromBlock, toBlock),
-        messenger.queryFilter(messenger.filters.MessageFailed(), fromBlock, toBlock),
-      ]);
+      const { sent: sentEvents, executed: executedEvents, failed: failedEvents, reached } = await readBridgeEvents(messenger, fromBlock, toBlock, chain.maxLogRange);
 
       for (const ev of sentEvents) {
         const { messageId, message } = ev.args;
@@ -96,8 +93,8 @@ export async function GET(request) {
         await markTransferStatus(ev.args.messageId, "failed", { failureReason: ev.args.reason });
       }
 
-      await setChainCursor(chainId, toBlock);
-      results.push({ chainId: Number(chainId), scanned: toBlock - fromBlock + 1, sent: sentEvents.length, executed: executedEvents.length, failed: failedEvents.length });
+      await setChainCursor(chainId, reached);
+      results.push({ chainId: Number(chainId), scanned: reached - fromBlock + 1, sent: sentEvents.length, executed: executedEvents.length, failed: failedEvents.length });
     } catch (err) {
       results.push({ chainId: Number(chainId), error: err.message });
     }
