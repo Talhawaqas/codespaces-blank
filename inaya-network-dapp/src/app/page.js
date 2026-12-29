@@ -4202,10 +4202,10 @@ export default function Home() {
     const networkCorrect = await ensureCorrectNetwork();
     if (!networkCorrect) { alert("🚨 Please switch your wallet to BNB Chain Testnet first!"); return; }
 
-    if (!isSignedUp) { alert("🚨 Sign-up is not finished. Click 'COMPLETE SIGN UP (VERIFY NODE)' in the sidebar and sign the message."); return; }
+    if (!isSignedUp) { alert('🚨 Finish sign-up: press "Complete sign up (one free signature)" in the sidebar and sign the message.'); return; }
     if (!assetId) { alert("🚨 Asset Tracking ID is missing. Enter any ID in the field first."); return; }
     if (selectedFiles.length === 0) { alert("🚨 No file selected. Attach a file first."); return; }
-    if (!masterPasskey) { alert("🚨 Master Node Passkey is missing. Enter your passkey in the sidebar."); return; }
+    if (!masterPasskey) { alert("🚨 Enter your Vault passkey in the sidebar."); return; }
     
     if (hasSizeViolation) {
       alert(`❌ Size limit violation: Your allocation limits allow up to ${b2bTierData.displayLimit} processing capacity under ${selectedB2BTier}.`);

@@ -7,9 +7,9 @@
 export function missingForUpload({ connected, signedUp, trackingId, passkey, overSize }) {
   const out = [];
   if (!connected) out.push("Connect your wallet (top right).");
-  if (!signedUp) out.push('Finish sign-up: press "COMPLETE SIGN UP (VERIFY NODE)" in the sidebar and sign the message.');
+  if (!signedUp) out.push('Finish sign-up: press "Complete sign up (one free signature)" in the sidebar and sign the message.');
   if (!trackingId) out.push("Enter an Asset Tracking ID.");
-  if (!passkey) out.push("Enter your Master Node Passkey in the sidebar.");
+  if (!passkey) out.push("Enter your Vault passkey in the sidebar.");
   if (overSize) out.push("Your files are over the size limit for your plan. Remove a file or choose a smaller one.");
   return out;
 }
