@@ -11,9 +11,9 @@
 
 import Stripe from "stripe";
 import { NextResponse } from "next/server";
+import { CARD_COOKIE, CARD_COOKIE_MAX_AGE, signCardCustomer } from "../../../lib/cardCustomer.js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year, matches the Corporate Reserve term
 
 export async function GET(req) {
   const sessionId = req.nextUrl.searchParams.get("session_id");
@@ -36,11 +36,11 @@ export async function GET(req) {
     }
 
     const response = NextResponse.json({ email });
-    response.cookies.set("inaya_customer_email", email.toLowerCase(), {
+    response.cookies.set(CARD_COOKIE, signCardCustomer(email), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: COOKIE_MAX_AGE,
+      maxAge: CARD_COOKIE_MAX_AGE,
       path: "/",
     });
     return response;

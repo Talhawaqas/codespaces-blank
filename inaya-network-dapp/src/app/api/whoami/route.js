@@ -8,8 +8,9 @@
 // connecting a wallet or re-entering their email.
 
 import { NextResponse } from "next/server";
+import { cardCustomerEmail } from "../../../lib/cardCustomer.js";
 
 export async function GET(req) {
-  const email = req.cookies.get("inaya_customer_email")?.value || null;
+  const email = cardCustomerEmail(req);
   return NextResponse.json({ email });
 }
