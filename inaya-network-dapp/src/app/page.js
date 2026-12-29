@@ -5345,7 +5345,7 @@ export default function Home() {
       isWrongNetwork={isWrongNetwork}
       signMessage={signMessage}
     >
-    <div className="min-h-screen bg-[#060913] text-[#e2e8f0] font-sans w-full overflow-x-hidden relative z-0">
+    <div className="site min-h-screen bg-[#060913] text-[#e2e8f0] font-sans w-full overflow-x-hidden relative z-0">
       <GlobeBackground variant="ambient" />
 
       {/* GLOBAL TOP HEADER — sticky at the extreme top of the viewport,
