@@ -1,6 +1,7 @@
 // src/lib/rewardsExport.js -- all rewards from our own records as plain rows (see api/admin/rewards-export).
 // Staking rewards are not here: they are held and paid by the staking contract itself.
 import { uploadReward } from "./airdropLedger.js";
+import { verifiedWallets } from "./walletAbuse.js";
 import { PRIZE_SLOTS } from "./hackathon.js";
 import { WATCHER_POINTS_PER_INAYA } from "./watcherPioneer.js";
 
@@ -14,9 +15,11 @@ export async function rewardRows(db) {
     db.collection("watcher_pioneers").find({}).toArray(),
     db.collection("hackathon_winners").find({}).toArray(),
   ]);
+  // Upload rewards are only due to verified people (founder decision, 29 Dec 2026). Nobody is left out of the record.
+  const verified = await verifiedWallets(wallets.map((w) => w.wallet), { db });
   const prize = new Map(PRIZE_SLOTS.map((s) => [s.place, s.amount]));
   return [
-    ...wallets.map((w) => ({ source: "Genesis Airdrop uploads", who: w.wallet, amount: uploadReward(w.uploads), detail: `${w.uploads} uploads, blocks ${w.firstBlock} to ${w.lastBlock}, counted to block ${(ledger?.next ?? 1) - 1}`, recorded: iso(w.createdAt), paid: "" })),
+    ...wallets.map((w) => ({ source: "Genesis Airdrop uploads", who: w.wallet, amount: uploadReward(w.uploads), verified: verified.has(w.wallet), detail: `${w.uploads} uploads, blocks ${w.firstBlock} to ${w.lastBlock}, counted to block ${(ledger?.next ?? 1) - 1}`, recorded: iso(w.createdAt), paid: "" })),
     ...referrals.map((r) => ({ source: "Referral", who: r.claimWalletAddress || r.user, amount: r.amount, detail: r.claimWalletAddress ? `${r.role}, ${r.user}` : r.role, recorded: iso(r.recordedAt), paid: iso(r.distributedAt) })),
     ...pioneers.map((p) => ({ source: "Watcher Pioneer", who: p.walletAddress, amount: (p.totalPoints || 0) / WATCHER_POINTS_PER_INAYA, detail: `${p.totalPoints || 0} points`, recorded: iso(p.enrolledAt || p.createdAt), paid: "" })),
     ...winners.map((h) => ({ source: "Hackathon", who: h.walletAddress, amount: prize.get(h.place) ?? "", detail: [h.place, h.projectName].filter(Boolean).join(", "), recorded: iso(h.createdAt), paid: h.claimed ? "claimed" : "" })),

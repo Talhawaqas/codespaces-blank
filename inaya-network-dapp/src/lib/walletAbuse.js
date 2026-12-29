@@ -186,6 +186,21 @@ export async function hasHumanPass(wallet, { now = Date.now(), required = Boolea
   return Boolean(seen?.humanUntil && new Date(seen.humanUntil).getTime() > now);
 }
 
+/** Upload rewards go only to verified people (founder decision, 29 Dec 2026): of these wallets, the ones that EVER passed
+ *  the human check and are not blocked now. A pass lasts a day for saving files, but once is enough for the reward. */
+export async function verifiedWallets(wallets, { db: givenDb = null } = {}) {
+  const list = [...new Set(wallets.map(norm))].filter(Boolean);
+  if (!list.length) return new Set();
+  const c = (givenDb || (await connectToDatabase()).db).collection("calendar_records");
+  const [passed, blocked] = await Promise.all([
+    c.distinct("wallet", { kind: SEEN_KIND, wallet: { $in: list }, humanUntil: { $ne: null } }),
+    c.distinct("wallet", { kind: KIND, active: true, wallet: { $in: list } }),
+  ]);
+  const out = new Set(passed);
+  for (const w of blocked) out.delete(w);
+  return out;
+}
+
 /** Admin clean-up: the file records saved by wallets on the block list. preview only counts; otherwise deletes them. */
 export async function cleanBlockedWalletFiles({ preview = true } = {}) {
   const c = await records();

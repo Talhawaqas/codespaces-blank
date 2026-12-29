@@ -3,6 +3,7 @@
 // public chain events: no file names, no hashes, so it needs no wallet signature.
 import { NextResponse } from "next/server";
 import { isWallet, walletUploads } from "../../../../lib/airdropLedger.js";
+import { verifiedWallets } from "../../../../lib/walletAbuse.js";
 import { getClientIp, slidingWindowCheck } from "../../../../lib/rateLimit.js";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,9 @@ export async function GET(req) {
   try {
     const gate = await slidingWindowCheck({ action: "airdrop_uploads", key: getClientIp(req), max: 60, windowMs: 10 * 60_000 });
     if (!gate.allowed) return NextResponse.json({ error: "Too many requests. Please try again in a few minutes." }, { status: 429 });
-    return NextResponse.json(await walletUploads(wallet));
+    const [counted, verified] = await Promise.all([walletUploads(wallet), verifiedWallets([wallet])]);
+    // `reward` is what the uploads are worth; it is only due to a verified wallet (founder decision, 29 Dec 2026).
+    return NextResponse.json({ ...counted, verified: verified.has(wallet.toLowerCase()) });
   } catch (err) {
     console.error("airdrop/uploads failed:", err.message);
     return NextResponse.json({ complete: false }, { status: 503 });
