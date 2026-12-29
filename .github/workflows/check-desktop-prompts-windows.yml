@@ -1,0 +1,109 @@
+name: Check desktop prompts (Windows)
+
+# On GitHub's throwaway Windows machine:
+#  permission-box: turns normal Windows prompting back on (GitHub's image turns it off), runs the app's own firewall
+#    code without Administrator rights, photographs the permission box, and answers it No, then Yes.
+#  update: installs the previous version, accepts the app's own update question, checks the new version is installed.
+# Publishes nothing.
+
+on:
+  push:
+    branches: [main-8783hm]
+    paths:
+      - ".github/workflows/check-desktop-prompts-windows.yml"
+      - "inaya-desktop/test/windows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  permission-box:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the small test program from the app's firewall code
+        run: rustc --edition 2021 inaya-desktop/test/windows/fwcli.rs -o fwcli.exe
+      - name: Turn normal Windows prompting back on (this machine only)
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+          Get-ItemProperty $k | Format-List EnableLUA, ConsentPromptBehaviorAdmin, PromptOnSecureDesktop
+          Set-ItemProperty $k ConsentPromptBehaviorAdmin 5   # the Windows default: ask Yes or No
+          Set-ItemProperty $k PromptOnSecureDesktop 0        # not dimmed, so a screenshot can see it
+          netsh advfirewall set allprofiles state on
+          Invoke-WebRequest https://live.sysinternals.com/PsExec64.exe -OutFile PsExec64.exe
+          (Get-AuthenticodeSignature PsExec64.exe) | Format-List Status, @{n='Signer';e={$_.SignerCertificate.Subject}}
+          if ((Get-AuthenticodeSignature PsExec64.exe).Status -ne 'Valid') { throw 'PsExec is not signed' }
+      - name: Block without Administrator rights, answer No, then Yes, then unblock with Yes
+        run: |
+          $out = "$PWD\out"; New-Item -ItemType Directory $out | Out-Null
+          icacls $out /grant "Everyone:(OI)(CI)F" | Out-Null
+          $session = (Get-Process -Id $PID).SessionId
+          function Rules { (netsh advfirewall firewall show rule name=Inaya-Block-boxtest | Select-String 'Inaya-Block-boxtest').Count }
+          function Reach { $c = New-Object Net.Sockets.TcpClient; try { $c.ConnectAsync('1.1.1.1', 443).Wait(4000) -and $c.Connected } catch { $false } finally { $c.Dispose() } }
+          function Try-It($action, $answer, $tag) {
+            $res = "$out\result-$tag.txt"
+            $a = New-ScheduledTaskAction -Execute "$PWD\fwcli.exe" -Argument "$action 1.1.1.1 boxtest `"$res`""
+            $pr = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+            Register-ScheduledTask "box-$tag" -Action $a -Principal $pr -Force | Out-Null
+            New-Item -ItemType Directory "$out\$tag" | Out-Null
+            Start-ScheduledTask "box-$tag"
+            cmd /c ".\PsExec64.exe -accepteula -nobanner -s -i $session powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PWD\inaya-desktop\test\windows\answer-prompt.ps1`" -Answer $answer -Out `"$out\$tag`" 2>nul"
+            for ($i = 0; $i -lt 20 -and -not (Test-Path $res); $i++) { Start-Sleep 1 }
+            Get-Content "$out\$tag\answer-$answer.txt" -ErrorAction SilentlyContinue | Select-String 'BOX|\[Control|pressed|keyboard|still open' | ForEach-Object { Write-Host "RESULT $tag box: $_" }
+            $msg = if (Test-Path $res) { Get-Content $res -Raw } else { '(no answer from the app code)' }
+            Write-Host "RESULT $tag message: $msg"
+            $script:last = $msg
+          }
+          $bad = @()
+          $r = Reach; Write-Host "RESULT start: rules $(Rules), reachable $r"; if (-not $r) { $bad += 'not reachable at start' }
+          Try-It block No block-no
+          $r = Reach; Write-Host "RESULT after No: rules $(Rules), reachable $r"
+          if ($last -notlike '*you chose No*' -or (Rules) -ne 0 -or -not $r) { $bad += 'answering No' }
+          Try-It block Yes block-yes
+          $r = Reach; Write-Host "RESULT after Yes: rules $(Rules), reachable $r"
+          if ($last -notlike 'OK: Blocked*' -or (Rules) -ne 1 -or $r) { $bad += 'answering Yes' }
+          Try-It unblock Yes unblock-yes
+          $r = Reach; Write-Host "RESULT after unblock: rules $(Rules), reachable $r"
+          if ($last -notlike 'OK: Removed*' -or (Rules) -ne 0 -or -not $r) { $bad += 'unblocking' }
+          if ($bad) { throw "failed: $($bad -join ', ')" }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: permission-box, path: out }
+
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults: { run: { shell: pwsh } }
+    env: { FROM: "0.3.3", TO: "0.3.4" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the previous version, accept the update, check the version
+        run: |
+          . .\inaya-desktop\test\windows\common.ps1
+          $out = "$PWD\out"; New-Item -ItemType Directory $out | Out-Null
+          function Installed { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like '*Inaya Business*' | Select-Object -First 1 }
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/desktop-latest/Inaya-Business-Workspace_$($env:FROM)_x64-setup.exe" -OutFile old.exe
+          Start-Process .\old.exe -ArgumentList /S -Wait
+          $app = Installed; Write-Host "RESULT installed first: $($app.DisplayVersion)"
+          if ($app.DisplayVersion -ne $env:FROM) { throw 'old version not installed' }
+          $p = Start-Process "$($app.InstallLocation.Trim('"'))\inaya-desktop.exe" -PassThru
+          $yes = $false
+          for ($i = 0; $i -lt 30 -and -not $yes; $i++) {
+            Start-Sleep 2
+            $words = Get-Elements $p.Id | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like '*is available*' }
+            if ($words) { Write-Host "RESULT question: $($words | Select-Object -First 1)"; Save-Screen "$out\update-question.png"; $yes = Press-Button $p.Id 'Yes' }
+          }
+          Write-Host "RESULT pressed Yes: $yes"
+          if (-not $yes) { Save-Screen "$out\no-question.png"; throw 'the update question did not appear' }
+          for ($i = 0; $i -lt 60 -and (Installed).DisplayVersion -ne $env:TO; $i++) { Start-Sleep 1 }
+          Start-Sleep 12
+          Save-Screen "$out\after-update.png"
+          $run = Get-Process inaya-desktop -ErrorAction SilentlyContinue | Select-Object -First 1
+          Write-Host "RESULT installed now: $((Installed).DisplayVersion), app running again: $([bool]$run), file version $($run.MainModule.FileVersionInfo.FileVersion)"
+          if ((Installed).DisplayVersion -ne $env:TO -or -not $run) { throw 'update did not finish' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: update, path: out }
