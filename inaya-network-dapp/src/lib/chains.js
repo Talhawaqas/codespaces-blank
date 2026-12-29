@@ -73,6 +73,7 @@ export const CHAINS = {
     isHome: false,
     hexChainId: "0xa869",
     name: "Avalanche Fuji",
+    maxLogRange: 100, // its public RPC refuses eth_getLogs over more blocks (see bridgeEvents.js)
     nativeCurrency: { name: "AVAX", symbol: "AVAX", decimals: 18 },
     rpcUrl: process.env.NEXT_PUBLIC_FUJI_RPC || "https://api.avax-test.network/ext/bc/C/rpc",
     serverRpcUrl: process.env.AVALANCHE_FUJI_RPC || "https://api.avax-test.network/ext/bc/C/rpc",
