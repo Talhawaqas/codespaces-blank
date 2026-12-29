@@ -1,6 +1,6 @@
 // test/affiliate-program.test.mjs -- Affiliate & Partner Program (SOW 16 Dec 2026) acceptance tests on the TEST database,
 // synthetic data only: application + approval + terms, off-switch, referral link/code attribution, self-referral,
-// existing customer and Account Manager conflicts, cross-device fallback, annual-only 15%/20%, monthly and renewal zero,
+// existing customer and Account Manager conflicts, cross-device fallback, 15%/20% on annual plans, 10%/15% on 10 paid months, renewal zero,
 // PKR included, duplicate confirmations, 30-day hold, minimum payout, refund reversal, isolation between affiliates and
 // from the Account Manager portal, and the Ops Lead's 5% excluded from affiliate customers.
 import { test, after } from "node:test";
@@ -146,7 +146,7 @@ test("late claim: a code added at the package request goes to review, once, with
   assert.equal((await A.claimAfterSignup({ orgId: old, code: codeA })).reason, "too_late");
 });
 
-test("commission: annual only, 15%/20%, PKR included, once, idempotent, 30-day hold, minimum payout, refund reversal", async () => {
+test("commission: annual 15%/20%, monthly 10%, PKR included, once, idempotent, 30-day hold, minimum payout, refund reversal", async () => {
   const now = Date.now();
   await backdate(cAnnual, 60); await pay(cAnnual, 1990, { at: new Date(now - 40 * DAY) }); // past the hold
   // a payment made before the referral never earns
@@ -158,7 +158,7 @@ test("commission: annual only, 15%/20%, PKR included, once, idempotent, 30-day h
   await C.syncCommissions(); await C.syncCommissions(); // twice: still one entry per payment
   const [ea] = await entriesFor(cAnnual); assert.equal(ea.amount, 298.5); assert.equal(ea.rate, 0.15); assert.ok(ea.holdUntil);
   const [eEarly] = await entriesFor(early.orgId); assert.equal(eEarly.amount, 0); assert.match(eEarly.explanation, /before the referral/);
-  const [em] = await entriesFor(cMonthly); assert.equal(em.amount, 0); assert.match(em.explanation, /Monthly subscriptions are not eligible/);
+  const [em] = await entriesFor(cMonthly); assert.equal(em.amount, 19.9); assert.equal(em.rate, 0.1); assert.equal(em.months, 1); assert.ok(em.holdUntil);
   const [ee] = await entriesFor(cEnt); assert.equal(ee.amount, 1598); assert.equal(ee.rate, 0.2);
   const [el] = await entriesFor(cElite); assert.equal(el.amount, 2598); assert.equal(el.rate, 0.2);
   const [ep] = await entriesFor(cPk); assert.equal(ep.amount, 15000); assert.equal(ep.currency, "PKR");
@@ -180,6 +180,43 @@ test("commission: annual only, 15%/20%, PKR included, once, idempotent, 30-day h
   await (await db()).collection("billing_requests").updateOne({ _id: pk }, { $set: { paymentStatus: "reversed", reversedAt: new Date(now + 3 * DAY).toISOString() } });
   await C.syncCommissions();
   const rev = (await entriesFor(cPk)).find((e) => e.type === "reversal"); assert.equal(rev.amount, -15000);
+});
+
+test("monthly plans: 10 paid months, Enterprise/Elite 15%, then yearly less the monthly already earned; refunds never count twice", async () => {
+  const now = Date.now(); const mon = { billingCycle: "monthly" }; const sum = async (id) => Math.round((await entriesFor(id)).reduce((n, e) => n + e.amount, 0) * 100) / 100;
+  const refund = async (id, days) => (await db()).collection("billing_requests").updateOne({ _id: id }, { $set: { paymentStatus: "reversed", reversedAt: new Date(now - days * DAY).toISOString() } });
+  const co = async (n, o = {}) => { const s = await signup(`Two ${n} ${RUN}`, `${n}-${RUN}@${n}co.test`, { cookieCode: codeA, cycle: "monthly", ...o }); await backdate(s.orgId, 500); return s.orgId; };
+  // 12 months paid in PKR: only the first 10 earn, 30,000 in total
+  const cap = await co("cap", { currency: "PKR" }); for (let i = 0; i < 12; i++) await pay(cap, 30000, { ...mon, currency: "PKR", at: new Date(now - (400 - i * 30) * DAY) });
+  // 12 months paid at once: 10 of them earn; EUR and GBP follow the same rule
+  const bulk = await co("bulk", { currency: "EUR" }); const bp = await pay(bulk, 199 * 12, { ...mon, currency: "EUR" }); await (await db()).collection("billing_requests").updateOne({ _id: bp }, { $set: { periods: 12 } });
+  const gb = await co("gb", { plan: "enterprise", currency: "GBP" }); await pay(gb, 699, { ...mon, currency: "GBP" });
+  // 4 months, then yearly: 45,000 in total, never 57,000; monthly afterwards earns nothing
+  const move = await co("move", { currency: "PKR" }); const m = []; for (let i = 0; i < 4; i++) m.push(await pay(move, 30000, { ...mon, currency: "PKR", at: new Date(now - (160 - i * 30) * DAY) }));
+  await pay(move, 300000, { currency: "PKR", billingCycle: "yearly", at: new Date(now - 40 * DAY) }); await pay(move, 30000, { ...mon, currency: "PKR", at: new Date(now - 5 * DAY) });
+  // one month refunded before moving: it gives back its month and is not taken off the yearly commission
+  const early = await co("rbefore", { currency: "PKR" }); const e1 = await pay(early, 30000, { ...mon, currency: "PKR", at: new Date(now - 100 * DAY) }); await pay(early, 30000, { ...mon, currency: "PKR", at: new Date(now - 90 * DAY) }); await refund(e1, 95);
+  await pay(early, 300000, { currency: "PKR", billingCycle: "yearly", at: new Date(now - 40 * DAY) });
+  // a renewal of the yearly plan after the yearly commission was reduced to zero stays zero
+  const down = await co("down", { plan: "enterprise" }); await pay(down, 7990, { ...mon, at: new Date(now - 90 * DAY) }); await (await db()).collection("org_subscriptions").updateOne({ orgId: down }, { $set: { planId: "enterprise" } });
+  await C.syncCommissions(); await C.syncCommissions();
+  assert.equal(await sum(cap), 30000); assert.equal((await entriesFor(cap)).filter((e) => e.type === "earned").length, 10); assert.match((await entriesFor(cap)).find((e) => e.type === "not_eligible").explanation, /used up/);
+  const [b1] = await entriesFor(bulk); assert.equal(b1.amount, 199); assert.equal(b1.months, 10); assert.equal(b1.currency, "EUR");
+  const [g1] = await entriesFor(gb); assert.equal(g1.amount, 104.85); assert.equal(g1.rate, 0.15);
+  assert.equal(await sum(move), 45000); const y = (await entriesFor(move)).find((e) => e.billing === "annual"); assert.equal(y.amount, 33000); assert.equal(y.monthlyOffset, 12000); assert.match(y.explanation, /less PKR 12000/);
+  assert.equal(await sum(early), 45000);
+  await pay(down, 1000, { billingCycle: "yearly", at: new Date(now - 40 * DAY) }); await pay(down, 1000, { billingCycle: "yearly", at: new Date(now - 2 * DAY) }); await C.syncCommissions();
+  assert.equal(await sum(down), 1198.5, "a small yearly payment never takes back or repeats commission");
+  // the last month is refunded after the yearly payment: still 45,000
+  await refund(m[3], 1); await C.syncCommissions(); await C.syncCommissions();
+  assert.equal(await sum(move), 45000); assert.equal((await entriesFor(move)).filter((e) => e.type === "reversal").length, 1);
+});
+
+test("minimum payout in other currencies: under the equivalent of USD 50 carries forward", async () => {
+  const f = await C.affiliateMinimum("PKR"); assert.ok(f > 5000 && f < 50000, `PKR ${f}`); assert.equal(await C.affiliateMinimum("USD"), 50);
+  const s = await signup(`Euro ${RUN}`, `euro-${RUN}@euroco.test`, { cookieCode: codeB, cycle: "monthly", currency: "EUR" });
+  await backdate(s.orgId, 60); await pay(s.orgId, 199, { billingCycle: "monthly", currency: "EUR", at: new Date(Date.now() - 40 * DAY) }); await C.syncCommissions();
+  await assert.rejects(C.prepareBatch(mgr, { payee: { kind: "partner", partnerId: String(pb._id) }, currency: "EUR" }), /minimum payout of USD 50 \(about EUR/);
 });
 
 test("minimum payout: an affiliate USD balance under $50 carries forward", async () => {

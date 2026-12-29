@@ -16,5 +16,5 @@ test("statusLines gives counts, never business names, emails or amounts", () => 
 });
 
 test("guide carries product, rates, hold, disclosure and testnet rules", () => {
-  for (const k of ["$7.99", "14-day free trial", "15% for Business", "20% for Enterprise", "held 30 days", "90 days", "disclose", "testnet", "affiliates/portal", "Register referral"]) assert.ok(AS.GUIDE.includes(k), k);
+  for (const k of ["$7.99", "14-day free trial", "15% for Business", "20% for Enterprise", "10% of each monthly payment", "first 10 paid months", "Business ERP", "held 30 days", "90 days", "disclose", "testnet", "affiliates/portal", "Register referral"]) assert.ok(AS.GUIDE.includes(k), k);
 });
