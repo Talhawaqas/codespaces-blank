@@ -21,7 +21,8 @@ export async function POST(request) {
     if (denied) return NextResponse.json({ error: denied.error, code: denied.code }, { status: denied.status });
     const ip = getClientIp(request);
     if (await findBlock({ wallet: walletAddress, ip })) return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
-    try { await checkRateLimit({ action: "dapp-human-pass", key: ip, max: 5, windowMs: 24 * 60 * 60 * 1000 }); }
+    // 20, not 5: phone networks put many people behind one IP, and uploading now needs this check too (30 Dec 2026).
+    try { await checkRateLimit({ action: "dapp-human-pass", key: ip, max: 20, windowMs: 24 * 60 * 60 * 1000 }); }
     catch (err) { return NextResponse.json({ error: err.message }, { status: 429 }); }
     const human = await verifyTurnstile(turnstileToken, ip);
     if (!human.ok) return NextResponse.json({ error: human.error, code: "HUMAN_CHECK" }, { status: 400 });

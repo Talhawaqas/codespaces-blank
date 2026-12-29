@@ -2924,6 +2924,7 @@ export default function Home() {
   const [faucetHumanToken, setFaucetHumanToken] = useState('');
   const [faucetHumanReset, setFaucetHumanReset] = useState(0);
   const [airdropVerifyError, setAirdropVerifyError] = useState('');
+  const [humanCheckWallet, setHumanCheckWallet] = useState(''); // the wallet that must pass the human check before it can upload
   
   // ========================================================
   // 7. BROADCAST TELEMETRY & CONSOLE LOGGERS
@@ -4143,6 +4144,10 @@ export default function Home() {
   
   // Yahan data.pinata print karwayenge taake exact error pata chale
   if (!response.ok || data.error) {
+    if (data.code === "HUMAN_CHECK") { // e.g. it ran out while the page was open: the check is shown in the upload box
+      setHumanCheckWallet(walletAddress);
+      throw new Error("Pass the human check below. It lasts 24 hours.");
+    }
     throw new Error(data.error || data.pinata || "IPFS Pipeline drop failure.");
   }
   return data.IpfsHash;
@@ -4207,6 +4212,8 @@ export default function Home() {
     if (selectedFiles.length === 0) { alert("🚨 No file selected. Attach a file first."); return; }
     if (!masterPasskey) { alert("🚨 Enter your Vault passkey in the sidebar."); return; }
     
+    if (turnstileEnabled() && humanCheckWallet === walletAddress) { alert("🚨 Pass the human check in the upload box first. It lasts 24 hours."); return; }
+
     if (hasSizeViolation) {
       alert(`❌ Size limit violation: Your allocation limits allow up to ${b2bTierData.displayLimit} processing capacity under ${selectedB2BTier}.`);
       return;
@@ -4507,7 +4514,7 @@ export default function Home() {
   const fetchOnChainHistory = async () => {
   if (!walletAddress) return;
   const countedWallet = walletAddress;
-  fetch(`/api/airdrop/uploads?wallet=${countedWallet}`).then((r) => r.json()).then((d) => { if (d.complete) setChainUploads({ wallet: countedWallet, uploads: d.uploads, eligibility: d.eligibility, checks: d.checks, checksNeeded: d.checksNeeded, passedToday: d.passedToday }); }).catch(() => {});
+  fetch(`/api/airdrop/uploads?wallet=${countedWallet}`).then((r) => r.json()).then((d) => { if (typeof d.passActive === 'boolean') setHumanCheckWallet(d.passActive ? '' : countedWallet); if (d.complete) setChainUploads({ wallet: countedWallet, uploads: d.uploads, eligibility: d.eligibility, checks: d.checks, checksNeeded: d.checksNeeded, passedToday: d.passedToday }); }).catch(() => {});
   setIsLoadingHistory(true);
   try {
     // 1. Get local upload history first (Instant load)
@@ -5088,6 +5095,7 @@ export default function Home() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) { throw new Error(data.error || "Faucet request failed."); }
+      setHumanCheckWallet(''); // the faucet's human check also covers uploads
       const lines = [];
       lines.push(data.results.inaya.sent ? `✅ Sent ${data.results.inaya.amount} $INAYA` : `ℹ️ $INAYA: ${data.results.inaya.reason}`);
       lines.push(data.results.usdt.sent ? `✅ Sent ${data.results.usdt.amount} mUSDT` : `ℹ️ mUSDT: ${data.results.usdt.reason}`);
@@ -5117,6 +5125,8 @@ export default function Home() {
       if (!res.ok || !data.ok) throw new Error(data.error || "Verification failed.");
       setFaucetLog("✅ This wallet is verified for developer tools for the next 24 hours.");
       setAirdropVerifyError('');
+      setHumanCheckWallet('');
+      setUploadFailure('');
       const checked = walletAddress;
       const latest = await fetch(`/api/airdrop/uploads?wallet=${checked}`).then((r) => r.json()).catch(() => null);
       if (latest?.complete) setChainUploads({ ...latest, wallet: checked });
@@ -5340,7 +5350,9 @@ export default function Home() {
   const oversizedFiles = selectedFiles.filter(f => f.size / (1024 * 1024) > b2bTierData.maxFileMB);
   const isOverTotalLimit = totalSelectedMB > b2bTierData.maxTotalMB;
   const hasSizeViolation = oversizedFiles.length > 0 || isOverTotalLimit;
-  const uploadMissing = missingForUpload({ connected: isConnected, signedUp: isSignedUp, trackingId: assetId, passkey: masterPasskey, overSize: hasSizeViolation });
+  // Uploading needs a human check under 24 hours old (api/upload). Unknown (not loaded yet) shows nothing; the server decides.
+  const needsHumanCheck = Boolean(isConnected && turnstileEnabled() && walletAddress && humanCheckWallet === walletAddress);
+  const uploadMissing = missingForUpload({ connected: isConnected, signedUp: isSignedUp, trackingId: assetId, passkey: masterPasskey, overSize: hasSizeViolation, humanCheck: needsHumanCheck });
 
   // ========================================================
   // 💵 PAYG DASHBOARD DERIVED TOTALS
@@ -6579,6 +6591,19 @@ export default function Home() {
               <div role="status" className="mt-2 bg-amber-400/10 border border-amber-400/40 rounded-lg p-2.5 text-[12px] leading-relaxed text-amber-300">
                 <div className="font-bold">Before you can upload:</div>
                 <ul className="list-disc pl-4 mt-1 space-y-1">{uploadMissing.map((m) => <li key={m}>{m}</li>)}</ul>
+              </div>
+            )}
+            {needsHumanCheck && (
+              <div className="mt-2 space-y-2" data-testid="upload-human-check">
+                <TurnstileBox size="compact" onToken={setFaucetHumanToken} resetKey={faucetHumanReset} onError={setAirdropVerifyError} />
+                <button
+                  onClick={handleHumanPassRequest}
+                  disabled={isFauceting || !faucetHumanToken}
+                  className="w-full py-2 border border-[#00f2fe]/50 text-[#00f2fe] font-bold text-xs rounded-lg hover:bg-[#00f2fe]/10 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Verify this wallet
+                </button>
+                {airdropVerifyError && <p className="text-red-400" role="alert">{airdropVerifyError}</p>}
               </div>
             )}
             {uploadFailure && (
