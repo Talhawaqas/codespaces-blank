@@ -47,6 +47,12 @@ test("after the check the same wallet uploads, until the check is 24 hours old",
   assert.equal((await upload(w)).code, "HUMAN_CHECK");
 });
 
+test("an unverified new wallet is asked for the check and does not use up a place for new wallets", async () => {
+  const w = person(); assert.equal((await upload(w)).code, "HUMAN_CHECK");
+  const { db } = await connectToDatabase();
+  assert.equal(await db.collection("calendar_records").countDocuments({ kind: A.SEEN_KIND, wallet: w.address.toLowerCase() }), 0);
+});
+
 test("a blocked wallet stays blocked even with a fresh check", async () => {
   const w = person(); await A.grantHumanPass(w.address); await A.blockTarget({ wallet: w.address, reason: "test", by: "test" });
   const r = await upload(w);
