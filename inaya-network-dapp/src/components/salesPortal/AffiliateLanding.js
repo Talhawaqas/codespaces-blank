@@ -26,7 +26,7 @@ export default function AffiliateLanding({ open }) {
         <div>
           <p className="text-sm font-medium" style={{ color: GOLD }}>Affiliate & Partner Program</p>
           <h1 className="text-3xl md:text-4xl font-semibold mt-2 leading-tight" style={{ color: NAVY }}>Connect. Refer. Earn.</h1>
-          <p className="mt-4 text-[17px] text-slate-600 leading-relaxed">Introduce businesses to Inaya Business OS and earn a one-time commission of up to 20% on their first annual subscription. Free to join. Every application is reviewed by hand.</p>
+          <p className="mt-4 text-[17px] text-slate-600 leading-relaxed">Introduce businesses to Inaya Business OS and earn up to 20% of their first annual subscription, or up to 15% of their first 10 monthly payments. Free to join. Every application is reviewed by hand.</p>
           <div className="mt-6 grid grid-cols-2 gap-3 max-w-md">
             <div className="border border-slate-200 rounded-lg p-4"><p className="text-xs text-slate-500">Business and Business ERP, annual</p><p className="text-2xl font-semibold" style={{ color: NAVY }}>15%</p><p className="text-xs text-slate-500">one time</p></div>
             <div className="border border-slate-200 rounded-lg p-4"><p className="text-xs text-slate-500">Enterprise or Elite, annual</p><p className="text-2xl font-semibold" style={{ color: NAVY }}>20%</p><p className="text-xs text-slate-500">one time</p></div>
