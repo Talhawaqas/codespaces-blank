@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import InayaCodeView from "../../components/business/InayaCodeView";
 import { btn, danger, field, ghost, muted, panel } from "../../components/business/inayaCodeStyles";
+import WhatYouGet, { CodeJourney, CodeVideo } from "./CodeIntro";
 import { walletMessage } from "../../lib/code/private/walletMessage.js";
 
 async function post(action, body = {}) {
@@ -35,11 +36,12 @@ export default function CodeClient() {
   useEffect(() => { load(); }, [load]);
   const act = async (fn) => { setError(""); try { return await fn(); } catch (e) { setError(e.message); return undefined; } }; const signedOut = useCallback(() => { setMe({ signedIn: false }); }, []);
   const here = me?.spaces?.find((s) => s.id === space); const mine = me?.spaces?.some((s) => s.role === "owner");
+  const intro = me && !me.signedIn && !me.linkWaiting;
   return (
     <main className="min-h-screen bg-[var(--inaya-bg)] text-[var(--inaya-text-primary)] font-sans px-4 py-8 md:px-10">
-      <div className="max-w-4xl mx-auto space-y-5">
+      <div className={`${intro ? "max-w-6xl" : "max-w-4xl"} mx-auto space-y-5`}>
         <header className="flex flex-wrap items-start gap-3 justify-between">
-          <div><a href="/" className="text-sm underline">Inaya Network</a><h1 className="text-2xl font-bold mt-1">Inaya Code</h1><p className="text-sm">Private storage for your code. Encrypted on your own device, then stored on IPFS.</p></div>
+          <div><a href="/" className="text-sm underline">Inaya Network</a><div className="flex items-center gap-4 mt-3">{intro && <img src="/inaya-logo.png" alt="" width="72" height="72" className="w-14 h-14 md:w-[72px] md:h-[72px] rounded-2xl border border-[var(--inaya-overlay-10)]" />}<div><h1 className={intro ? "text-3xl md:text-5xl font-black tracking-tight" : "text-2xl font-bold"}>Inaya Code</h1><p className={intro ? "text-sm md:text-lg mt-1" : "text-sm"}>Private storage for your code. Encrypted on your own device, then stored on IPFS.</p></div></div></div>
           {me?.signedIn && <div className="text-sm sm:text-right"><p className="break-all">{short(me.who)}</p><button type="button" className="underline" onClick={() => act(async () => { await post("logout"); setMe({ signedIn: false }); })}>Sign out</button></div>}
         </header>
         {error && <p className={danger} role="alert">{error}</p>}
@@ -61,11 +63,8 @@ function SignIn({ waiting, act, done }) {
   useEffect(() => { setHasWallet(!!window.ethereum); }, []); const go = async (fn) => { setBusy(true); await act(fn); setBusy(false); };
   if (waiting) return <section className={panel}><h2 className="font-semibold">Welcome back</h2><p className="text-sm">Your email link works. Press the button to open Inaya Code in this browser.</p><button type="button" className={btn} disabled={busy} onClick={() => go(async () => { try { await post("login.finish"); } finally { await done(); } })}>Open Inaya Code</button></section>;
   return (
-    <div className="space-y-4">
-      <section className={panel}>
-        <h2 className="font-semibold">What you get</h2>
-        <ul className="text-sm list-disc pl-5 space-y-1"><li>1 GB free, for you or a team of up to 10 people.</li><li>Add Inaya Code Team ($79 a month) for project access, protected branches, reviews and issues, or DevOps ($199 a month) for builds on your own Linux machine and deployments a person approves. Each covers up to 10 developers.</li><li>Inaya Code AI ($29 a month for the whole space) answers questions about files you pick and suggests changes. It is off until you switch it on, and nothing changes until you press Apply.</li><li>Full history, branches, comparing versions and search, with an app for Windows, Mac and Linux.</li><li>We don&apos;t have your key, so we can&apos;t read your code. We also can&apos;t reset a lost key, so you save two backup files at the start.</li><li>Delete a project and its files are removed and its key is destroyed.</li></ul>
-      </section>
+    <div className="space-y-8">
+      <div className="grid gap-6 lg:grid-cols-2 items-center"><CodeJourney /><CodeVideo /></div>
       <div className="grid gap-4 md:grid-cols-2">
         <section className={panel}><h2 className="font-semibold">Sign in with a wallet</h2><p className="text-sm">You sign a short message. It moves no funds and costs nothing.</p><div className="flex flex-wrap gap-2">{hasWallet && <button type="button" className={btn} disabled={busy} onClick={() => go(async () => { await walletSignIn(false); await done(); })}>Use this browser&apos;s wallet</button>}<button type="button" className={hasWallet ? ghost : btn} disabled={busy} onClick={() => go(async () => { await walletSignIn(true); await done(); })}>Use a phone wallet</button></div></section>
         <section className={panel}><h2 className="font-semibold">Sign in by email</h2>
@@ -73,6 +72,7 @@ function SignIn({ waiting, act, done }) {
             : <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); go(async () => { const r = await post("login.email", { email }); setSent({ to: email, link: r.link }); }); }}><p className="text-sm">No password. The link opens Inaya Code only.</p><div className="flex flex-wrap gap-2"><input className={`${field} flex-1 min-w-0`} type="email" autoComplete="email" required placeholder="you@example.com" aria-label="Email address" value={email} onChange={(e) => setEmail(e.target.value)} /><button className={btn} disabled={busy}>Send link</button></div></form>}
         </section>
       </div>
+      <WhatYouGet />
     </div>
   );
 }
