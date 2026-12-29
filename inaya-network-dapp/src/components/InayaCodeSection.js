@@ -4,7 +4,7 @@
 const POINTS = ["Encrypted on your own device before it is sent", "Full history, with every save signed", "Bring projects from GitHub, GitLab or Bitbucket", "Apps for Windows, Mac and Linux"];
 
 const PLACES = [
-  { tag: "Inaya dApp · testnet", tagClass: "text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20", title: "For you or a small team", desc: "1 GB free for up to 10 people, stored encrypted on IPFS. Sign in with a wallet or an email link. Add reviews and issues, builds on your own computer or GitHub account, or an AI that sees only the files you pick.", link: "Open Inaya Code", href: "/code", primary: true, dapp: true },
+  { tag: "Inaya dApp · testnet", tagClass: "text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20", title: "For you or a small team", desc: "1 GB free for up to 10 people, stored encrypted on IPFS. Sign in with a wallet or an email link. Add reviews and issues, builds on your own computer or GitHub account, or an AI that sees only the files you pick.", link: "Open Inaya Code", href: "/code", primary: true, dapp: true, prices: "/code/pricing" },
   { tag: "Inaya Business OS", tagClass: "text-violet-300 bg-violet-400/10 border-violet-400/20", title: "For software teams", desc: "20 GB of private storage comes with Business. Add reviews and issues, builds where a person approves every deployment, or an AI that suggests changes and leaves the decision to you.", link: "See packages", href: "/business/pricing" },
 ];
 
@@ -37,7 +37,7 @@ export default function InayaCodeSection() {
             <span className={`self-start text-[11px] font-bold uppercase tracking-wide border rounded-full px-2.5 py-1 ${p.tagClass}`}>{p.tag}</span>
             <h3 className="text-white font-bold text-base">{p.title}</h3>
             <p className="text-[#94a3b8] text-[13px] leading-relaxed flex-1">{p.desc}</p>
-            <a href={p.href} className={`self-start text-center text-xs font-bold px-4 py-2.5 rounded-lg mt-1 ${p.primary ? "text-black bg-gradient-to-r from-[#00f2fe] to-violet-400 hover:brightness-110" : "text-slate-200 border border-white/15 hover:bg-white/5"}`}>{p.link}</a>
+            <div className="flex flex-wrap items-center gap-4 mt-1"><a href={p.href} className={`text-center text-xs font-bold px-4 py-2.5 rounded-lg ${p.primary ? "text-black bg-gradient-to-r from-[#00f2fe] to-violet-400 hover:brightness-110" : "text-slate-200 border border-white/15 hover:bg-white/5"}`}>{p.link}</a>{p.prices && <a href={p.prices} className="text-xs font-bold text-slate-200 underline">See prices</a>}</div>
           </div>
         ))}
       </div>
