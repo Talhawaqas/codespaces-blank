@@ -37,18 +37,25 @@ jobs:
           if ((Get-AuthenticodeSignature PsExec64.exe).Status -ne 'Valid') { throw 'PsExec is not signed' }
       - name: Block without Administrator rights, answer No, then Yes, then unblock with Yes
         run: |
-          $out = "$PWD\out"; New-Item -ItemType Directory $out | Out-Null
+          $out = 'C:\box\out'; New-Item -ItemType Directory $out | Out-Null
+          Copy-Item fwcli.exe C:\box
+          # Two ordinary accounts, as on a real PC: the PC's owner (an administrator, but not running as one) and a staff
+          # member without administrator rights. GitHub's own account is always fully elevated, so it never sees the box.
+          function New-Person($name, $admin) {
+            $pw = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+            New-LocalUser $name -Password $pw | Out-Null
+            Add-LocalGroupMember $(if ($admin) { 'Administrators' } else { 'Users' }) -Member $name
+            New-Object pscredential ".\$name", $pw
+          }
+          $owner = New-Person 'pcowner' $true; $staff = New-Person 'staffmember' $false
           icacls $out /grant "Everyone:(OI)(CI)F" | Out-Null
           $session = (Get-Process -Id $PID).SessionId
           function Rules { (netsh advfirewall firewall show rule name=Inaya-Block-boxtest | Select-String 'Inaya-Block-boxtest').Count }
           function Reach { $c = New-Object Net.Sockets.TcpClient; try { $c.ConnectAsync('1.1.1.1', 443).Wait(4000) -and $c.Connected } catch { $false } finally { $c.Dispose() } }
-          function Try-It($action, $answer, $tag) {
+          function Try-It($action, $answer, $tag, $who = $owner) {
             $res = "$out\result-$tag.txt"
-            $a = New-ScheduledTaskAction -Execute "$PWD\fwcli.exe" -Argument "$action 1.1.1.1 boxtest `"$res`""
-            $pr = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-            Register-ScheduledTask "box-$tag" -Action $a -Principal $pr -Force | Out-Null
             New-Item -ItemType Directory "$out\$tag" | Out-Null
-            Start-ScheduledTask "box-$tag"
+            Start-Process C:\box\fwcli.exe -ArgumentList $action, '1.1.1.1', 'boxtest', $res -Credential $who -WorkingDirectory C:\box -LoadUserProfile
             cmd /c ".\PsExec64.exe -accepteula -nobanner -s -i $session powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PWD\inaya-desktop\test\windows\answer-prompt.ps1`" -Answer $answer -Out `"$out\$tag`" 2>nul"
             for ($i = 0; $i -lt 20 -and -not (Test-Path $res); $i++) { Start-Sleep 1 }
             Get-Content "$out\$tag\answer-$answer.txt" -ErrorAction SilentlyContinue | Select-String 'BOX|\[Control|pressed|keyboard|still open' | ForEach-Object { Write-Host "RESULT $tag box: $_" }
@@ -67,11 +74,14 @@ jobs:
           Try-It unblock Yes unblock-yes
           $r = Reach; Write-Host "RESULT after unblock: rules $(Rules), reachable $r"
           if ($last -notlike 'OK: Removed*' -or (Rules) -ne 0 -or -not $r) { $bad += 'unblocking' }
+          Try-It block No staff-no $staff
+          $r = Reach; Write-Host "RESULT staff after No: rules $(Rules), reachable $r"
+          if ($last -notlike '*you chose No*' -or (Rules) -ne 0 -or -not $r) { $bad += 'staff answering No' }
           if ($bad) { throw "failed: $($bad -join ', ')" }
           exit 0
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: permission-box, path: out }
+        with: { name: permission-box, path: 'C:\box\out' }
 
   update:
     runs-on: windows-latest
