@@ -278,10 +278,10 @@ function OpsLeadSettings({ p, act }) {
 
 // ---------------------------------------------------------------- Affiliate & Partner Program (SOW 16 Dec 2026)
 const DUP = { self_referral: "Self-referral", existing_customer: "Existing customer", another_partner: "Another partner's protected lead", inaya_contact: "Inaya's own pipeline", two_codes: "Two different codes", added_after_signup: "Code added after signup (check with the customer)", another_partner_name: "Another partner" };
-function Affiliates({ d, act }) {
+function Affiliates({ d, act, say }) {
   const [view, setView] = useState("applications"); const affs = d.affiliates || [], q = d.affiliateQueue || [];
   const ask = (msg) => { const r = window.prompt(msg); return r === null ? null : r.trim(); };
-  const review = async (a, decision) => { const reason = decision === "approve" ? (ask("Optional note for the record:") ?? null) : ask(`Reason to ${decision} ${a.name} (recorded):`); if (reason === null || (decision !== "approve" && !reason)) return; await act(`/api/partners/affiliates/${a.id}/review`, { decision, reason }, "Saved."); };
+  const review = async (a, decision) => { const reason = decision === "approve" ? ask(`Approve ${a.name} as an affiliate? Press OK to approve. You can add a note for the record, or leave it empty.`) : ask(`Reason to ${decision} ${a.name} (recorded):`); if (reason === null && decision === "approve") say(`Not approved. ${a.name} is still waiting for a decision.`, true); if (reason === null || (decision !== "approve" && !reason)) return; await act(`/api/partners/affiliates/${a.id}/review`, { decision, reason }, "Saved."); };
   const decide = async (l, decision) => { const note = ask(`Reason to ${decision} this referral (recorded):`); if (!note) return; let customerOrgId; if (decision === "approve" && !l.customerOrg) { customerOrgId = ask("Customer company id to credit (leave empty to approve the lead only):") || undefined; } await act(`/api/partners/referrals/${l.id}/decide`, { decision, note, customerOrgId }, "Saved."); };
   const apps = affs.filter((a) => a.status === "applied"), members = affs.filter((a) => a.status !== "applied"); const open = q.filter((l) => ["duplicate_review", "submitted"].includes(l.status));
   return (<>
