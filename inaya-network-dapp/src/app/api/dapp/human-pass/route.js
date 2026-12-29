@@ -25,7 +25,7 @@ export async function POST(request) {
     catch (err) { return NextResponse.json({ error: err.message }, { status: 429 }); }
     const human = await verifyTurnstile(turnstileToken, ip);
     if (!human.ok) return NextResponse.json({ error: human.error, code: "HUMAN_CHECK" }, { status: 400 });
-    await grantHumanPass(walletAddress);
+    await grantHumanPass(walletAddress, { ip });
     return NextResponse.json({ ok: true, validHours: 24 });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
