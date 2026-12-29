@@ -10,8 +10,9 @@
 // business the affiliate registered by hand that later signs up with a matching email/domain. Every claim is checked on
 // the server; anything doubtful (self-referral, an existing customer, another partner's protected lead, Inaya's own
 // pipeline, two different codes) goes to the review queue and is never credited automatically.
-// Commission: the ledger (commission.js) pays affiliates once, on the first annual Business, Enterprise or Elite payment actually
-// collected, after a 30-day hold. Monthly payments and renewals earn nothing.
+// Commission: the ledger (commission.js) pays affiliates on money actually collected, after a 30-day hold: yearly plans once,
+// on the first annual payment; monthly plans on the first 10 paid months (founder decision 30 Dec 2026, all currencies). A
+// customer who moves from monthly to yearly earns the yearly commission less the monthly commission already earned.
 import { getOrgCollections, normalizeEmail, isValidEmail } from "../orgs.js";
 import { nowIso } from "../commerce/store.js";
 import { col, K, scope, fail, need, oid, sid, t, audit, dupKeys, protection, currentPolicy, leadView, partnerView, FREE_MAIL, partnerById, DAY } from "./core.js";
@@ -22,8 +23,11 @@ export const REF_COOKIE = "inaya_ref";
 export const REF_DAYS = 90;
 export const HOLD_DAYS = 30;
 // Elite is stored as the enterprise plan plus its `elite` part, so it earns the enterprise rate (founder decision 27 Dec 2026).
+// Business ERP is stored as the business plan plus a part, so it earns the business rate.
 export const AFFILIATE_RATES = { business: 0.15, enterprise: 0.2 };
-export const MIN_PAYOUT = { USD: 50 };
+export const AFFILIATE_MONTHLY_RATES = { business: 0.1, enterprise: 0.15 };
+export const AFFILIATE_MONTHS = 10;
+export const MIN_PAYOUT = { USD: 50 }; // other currencies: the equivalent at the day's rate (commission.js prepareBatch)
 /** Off-switch (rollback): when off, applications, new referrals and link clicks stop; existing records and money stay. */
 export const affiliateOn = () => String(process.env.AFFILIATE_PROGRAM || "").toLowerCase() === "on";
 const isAff = (p) => p?.type === "affiliate";
@@ -129,7 +133,7 @@ export async function dashboard(p) {
   return {
     affiliate: { name: p.name, email: p.email, status: p.status, code: p.code || null, link: p.code ? `${site()}/r/${p.code}` : null, clicks: p.clicks || 0, agreement: p.agreement || null, country: p.country || null },
     termsVersion: AFFILIATE_TERMS_VERSION, needsTerms: p.agreement?.version !== AFFILIATE_TERMS_VERSION,
-    rules: { rates: AFFILIATE_RATES, holdDays: HOLD_DAYS, protectionDays: policy.protectionDays || 90, refundWindowDays: policy.refundWindowDays || 90, minPayout: MIN_PAYOUT, cookieDays: REF_DAYS },
+    rules: { rates: AFFILIATE_RATES, monthlyRates: AFFILIATE_MONTHLY_RATES, months: AFFILIATE_MONTHS, holdDays: HOLD_DAYS, protectionDays: policy.protectionDays || 90, refundWindowDays: policy.refundWindowDays || 90, minPayout: MIN_PAYOUT, cookieDays: REF_DAYS },
     referrals: leads.map((l) => referralView(l, policy)), commissions: comms,
     totals: { pendingHold: sum("pending_hold"), eligible: sum("eligible"), approved: sum("approved"), paid: sum("paid") },
     payouts: payouts.map((b) => ({ id: sid(b._id), amount: b.amount, currency: b.currency, paidAt: b.paidAt, reference: b.reference || null })),
@@ -255,15 +259,22 @@ export async function reviewQueue(ctx) {
   return leads.map((l) => ({ ...leadView(l, policy, true), affiliate: { name: affs.get(String(l.partnerId))?.name, email: affs.get(String(l.partnerId))?.email }, customerOrg: l.customerOrg ? { orgId: sid(l.customerOrg.orgId), name: l.customerOrg.name } : null, referral: l.referral || null }));
 }
 
-/** The commission rule for an affiliate payment (used by commission.js syncCommissions). Pure. */
-export function affiliateDecision({ pkg, billing, pay, annualDone, referredAt }) {
+/** The commission rule for an affiliate payment (used by commission.js syncCommissions). Pure.
+ *  monthsUsed / monthlyEarned: paid months and monthly commission (same currency) this customer already earned, net of refunds. */
+export function affiliateDecision({ pkg, billing, pay, annualDone, referredAt, monthsUsed = 0, monthlyEarned = 0 }) {
   const no = (why, rate = 0) => ({ type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate, amount: 0, explanation: why });
-  const rate = AFFILIATE_RATES[pkg];
-  if (!rate) return no(`The ${pkg || "current"} package is not eligible in the affiliate program (Business, Enterprise and Elite only).`);
+  const rate = (billing === "annual" ? AFFILIATE_RATES : AFFILIATE_MONTHLY_RATES)[pkg];
+  if (!rate) return no(`The ${pkg || "current"} package is not eligible in the affiliate program (Business, Business ERP, Enterprise and Elite only).`);
   if (referredAt && Date.parse(pay.confirmedAt) < Date.parse(referredAt)) return no("Payment was made before the referral.", rate);
-  if (billing !== "annual") return no("Monthly subscriptions are not eligible in the affiliate program.", rate);
-  if (annualDone) return no("Affiliate commission is paid once; renewals are not eligible.", rate);
-  const amount = Math.round(pay.amount * rate * 100) / 100;
+  if (annualDone) return no("The yearly commission was already earned; later payments and renewals are not eligible.", rate);
+  const r2 = (n) => Math.round(n * 100) / 100; const pct = `${Math.round(rate * 100)}%`;
   const holdUntil = new Date(Date.parse(pay.confirmedAt) + HOLD_DAYS * DAY).toISOString();
-  return { type: "earned", status: "earned", eligibleAmount: pay.amount, rate, amount, holdUntil, explanation: `${Math.round(rate * 100)}% of the first annual payment (${pay.currency} ${pay.amount}), payable after a ${HOLD_DAYS}-day hold.` };
+  if (billing !== "annual") {
+    const periods = pay.periods || 1; const months = Math.max(0, Math.min(periods, AFFILIATE_MONTHS - monthsUsed));
+    if (!months) return no(`The ${AFFILIATE_MONTHS} commissionable months for this customer are used up.`, rate);
+    const eligible = r2(pay.amount * (months / periods));
+    return { type: "earned", status: "earned", months, monthFrom: monthsUsed + 1, eligibleAmount: eligible, rate, amount: r2(eligible * rate), holdUntil, explanation: `${pct} of paid month${months > 1 ? "s" : ""} ${monthsUsed + 1}${months > 1 ? `-${monthsUsed + months}` : ""} of ${AFFILIATE_MONTHS} (${pay.currency} ${eligible}), payable after a ${HOLD_DAYS}-day hold.` };
+  }
+  const offset = Math.max(0, r2(monthlyEarned)); const amount = Math.max(0, r2(pay.amount * rate - offset));
+  return { type: "earned", status: "earned", eligibleAmount: pay.amount, rate, amount, holdUntil, ...(offset ? { monthlyOffset: offset } : {}), explanation: `${pct} of the first annual payment (${pay.currency} ${pay.amount})${offset ? `, less ${pay.currency} ${offset} monthly commission already earned` : ""}, payable after a ${HOLD_DAYS}-day hold.` };
 }

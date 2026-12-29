@@ -50,11 +50,13 @@ export async function syncCommissions() {
         const base = { ...scope(), kind: K.ledger, dedupeKey: key, partnerId: o.partnerId, oppId: o._id, customerOrgId: o.customer.orgId, customerName: o.customer.name, package: pkg, billing, paymentId: String(pay._id), currency: pay.currency, earnedAt: pay.confirmedAt, policyVersion: policy.version, createdAt: nowIso() };
         let entry;
         if (partner.type === "affiliate") {
-          // Affiliate program (SOW 16 Dec 2026): first annual payment only, 30-day hold; termination rules as for partners.
+          // Affiliate program: first annual payment, or the first 10 paid months (affiliate.js); 30-day hold; termination as for partners.
           const ab = (pay.billingCycle || lic.billingCycle) === "yearly" ? "annual" : "monthly";
           const term = terminationAllows(partner, ab, pay.confirmedAt, policy);
-          const prior = await c.findOne({ ...scope(), kind: K.ledger, oppId: o._id, type: "earned", billing: "annual" });
-          entry = term.ok ? { ...base, billing: ab, ...affiliateDecision({ pkg, billing: ab, pay, annualDone: !!prior, referredAt: o.referredAt }) } : { ...base, billing: ab, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: `Not commissionable: payment ${term.why}.` };
+          const prior = await c.find({ ...scope(), kind: K.ledger, oppId: o._id, type: { $in: ["earned", "reversal"] } }).toArray();
+          const monthly = prior.filter((e) => e.billing === "monthly"); // reversals carry negative months and amounts
+          entry = term.ok ? { ...base, billing: ab, ...affiliateDecision({ pkg, billing: ab, pay, annualDone: prior.some((e) => e.type === "earned" && e.billing === "annual"), referredAt: o.referredAt,
+            monthsUsed: monthly.reduce((n, e) => n + (e.months || 0), 0), monthlyEarned: monthly.filter((e) => e.currency === pay.currency).reduce((n, e) => n + e.amount, 0) }) } : { ...base, billing: ab, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: `Not commissionable: payment ${term.why}.` };
         } else if (!PACKAGES.includes(pkg)) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: `The ${pkg} package is not commissionable under the agreement.` };
         else if (Date.parse(pay.confirmedAt) < Date.parse(o.wonAt || o.customer.linkedAt) - 365 * DAY) entry = { ...base, type: "not_eligible", status: "not_eligible", eligibleAmount: pay.amount, rate: 0, amount: 0, explanation: "Payment predates this sale." };
         else {
@@ -84,6 +86,12 @@ export async function syncCommissions() {
         const within = Date.parse(pay.reversedAt) - Date.parse(pay.confirmedAt) <= (policy.refundWindowDays || 90) * DAY;
         if (!within) continue;
         const rev = { ...scope(), kind: K.ledger, dedupeKey: rkey, partnerId: orig.partnerId, oppId: orig.oppId, customerOrgId: orig.customerOrgId, customerName: orig.customerName, package: orig.package, billing: orig.billing, paymentId: orig.paymentId, currency: orig.currency, type: "reversal", status: "earned", eligibleAmount: -orig.eligibleAmount, months: orig.months ? -orig.months : null, rate: orig.rate, amount: -orig.amount, relatedId: orig._id, earnedAt: pay.reversedAt, expectedPayDate: payDate(pay.reversedAt), policyVersion: orig.policyVersion, explanation: `Payment refunded/reversed within ${policy.refundWindowDays || 90} days: reverses the commission on it.`, createdAt: nowIso() };
+        // Affiliates: this month's commission was already taken off the yearly one, so taking it back again would count it twice.
+        if (partner.type === "affiliate" && orig.billing === "monthly") {
+          const yearly = await c.findOne({ ...scope(), kind: K.ledger, oppId: o._id, type: "earned", billing: "annual", monthlyOffset: { $gt: 0 }, currency: orig.currency, amount: { $gt: 0 }, earnedAt: { $gte: orig.earnedAt } });
+          const yearlyPay = yearly && pays.find((p) => String(p._id) === yearly.paymentId);
+          if (yearly && yearlyPay?.paymentStatus !== "reversed" && Date.parse(pay.reversedAt) > Date.parse(yearly.earnedAt)) Object.assign(rev, { amount: 0, status: "not_eligible", expectedPayDate: null, explanation: "Refunded month: its commission was already taken off the yearly commission, so nothing more is deducted." });
+        }
         try { const r = await c.insertOne(rev); reversed++; await audit("system:commission", "SALES_COMMISSION_REVERSAL", r.insertedId, { original: String(orig._id) }); } catch (e) { if (e.code !== 11000) throw e; }
       }
     }
@@ -201,6 +209,12 @@ export async function approveEntries(ctx, ids) {
   await audit(ctx.email, "SALES_COMMISSION_APPROVED", null, { count: r.modifiedCount }); return { approved: r.modifiedCount };
 }
 
+/** The affiliate minimum payout in a currency: USD 50, or the equivalent at the day's rate (terms, section 5). */
+export async function affiliateMinimum(cur) {
+  if (MIN_PAYOUT[cur]) return MIN_PAYOUT[cur];
+  const { convertAt } = await import("../fx-rates.js"); const r = await convertAt(MIN_PAYOUT.USD, "USD", cur);
+  return r.convertedAmount || 0; // a currency without a rate: no minimum, finance decides
+}
 /** Finance prepares a batch: every earned, unbatched line for one payee in one currency (reversals included). */
 export async function prepareBatch(ctx, { payee, currency, note }) {
   need(ctx, "prep"); await syncCommissions(); const c = await ledger();
@@ -212,7 +226,8 @@ export async function prepareBatch(ctx, { payee, currency, note }) {
   const entries = await c.find({ ...scope(), kind: K.ledger, ...payeeFilter(pe), status: "earned", currency: cur, amount: { $ne: 0 }, batchId: null, $or: [{ holdUntil: null }, { holdUntil: { $lte: nowIso() } }] }).toArray();
   if (!entries.length) fail(409, "Nothing earned to pay in this currency.", "NOTHING_TO_PAY");
   const amount = r2(entries.reduce((n, e) => n + e.amount, 0)); if (amount <= 0) fail(409, "Reversals exceed commission; nothing to pay this time.", "NEGATIVE");
-  if (pe.kind === "partner" && MIN_PAYOUT[cur] && amount < MIN_PAYOUT[cur]) { const pp = await c.findOne({ ...scope(), kind: K.partner, _id: pe.partnerId }, { projection: { type: 1 } }); if (pp?.type === "affiliate") fail(409, `Below the affiliate minimum payout of ${cur} ${MIN_PAYOUT[cur]}; the balance carries forward.`, "BELOW_MINIMUM"); }
+  const floor = pe.kind === "partner" ? await affiliateMinimum(cur) : 0;
+  if (amount < floor) { const pp = await c.findOne({ ...scope(), kind: K.partner, _id: pe.partnerId }, { projection: { type: 1 } }); if (pp?.type === "affiliate") fail(409, `Below the affiliate minimum payout of USD ${MIN_PAYOUT.USD}${cur === "USD" ? "" : ` (about ${cur} ${floor})`}; the balance carries forward.`, "BELOW_MINIMUM"); }
   const doc = { ...scope(), kind: K.payout, payee: pe, partnerId: pe.partnerId || null, currency: cur, amount, status: "prepared", entryIds: entries.map((e) => e._id), preparedBy: ctx.email, preparedAt: nowIso(), note: String(note || "").slice(0, 500) || null, createdAt: nowIso() };
   const r = await c.insertOne(doc);
   const u = await c.updateMany({ _id: { $in: doc.entryIds }, status: "earned", batchId: null }, { $set: { batchId: r.insertedId } });
