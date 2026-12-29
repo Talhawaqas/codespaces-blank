@@ -9,6 +9,7 @@ import { realStorageAllowed } from '@/lib/pinningProviders/testGuard.js';
 import { badInput } from "../../../lib/badInput.js";
 import { findBlock, admitWallet, hasHumanPass, BLOCKED_MESSAGE, BUSY_MESSAGE, HUMAN_PASS_MESSAGE, TESTNET_STORAGE_BYTES, TESTNET_TIER } from "../../../lib/walletAbuse.js";
 import { getClientIp } from "../../../lib/rateLimit.js";
+import { cardCustomerEmail } from "../../../lib/cardCustomer.js";
 
 // Backup & Recovery Mechanism (docs/backup-redundancy-architecture.md) — best-effort fan-out to a
 // second pinning provider after THIS route's own primary Pinata pin succeeds, bounded by a soft
@@ -134,7 +135,10 @@ export async function POST(request) {
     // nothing this app can hold accountable for usage, so it's rejected outright.
     const hasWalletAddress = typeof walletAddress === 'string' && /^0x[a-fA-F0-9]{40}$/.test(walletAddress);
     const session = hasWalletAddress ? null : await getSession(getRawSessionToken(request));
-    if (!hasWalletAddress && !session) {
+    // Third caller (30 Dec 2026): a card customer, who has neither. Refused since the anonymous upload hole was closed; the
+    // signed cookie (cardCustomer.js) is only ever given after a paid checkout, so it names someone accountable.
+    const cardEmail = hasWalletAddress || session ? null : cardCustomerEmail(request);
+    if (!hasWalletAddress && !session && !cardEmail) {
       return NextResponse.json({ error: "A valid walletAddress or an active session is required." }, { status: 401 });
     }
     // Security Review 8 Dec 2026 (F2): a walletAddress alone no longer identifies the caller; the wallet must prove it signed.
@@ -147,22 +151,22 @@ export async function POST(request) {
     }
 
 
-    // 🔒 MONGO-BACKED B2B SUBSCRIPTION CHECK SYSTEM -- only applies to the wallet-identified
-    // path; a session-authenticated Business Workspace caller has no wallet to key this on.
-    if (hasWalletAddress) {
+    // 🔒 MONGO-BACKED B2B SUBSCRIPTION CHECK SYSTEM -- only applies to the wallet and card callers; a session-authenticated
+    // Business Workspace caller has neither to key this on.
+    if (hasWalletAddress || cardEmail) {
       // Bot protection (28 Dec 2026): a blocked wallet or IP stores nothing.
-      if (await findBlock({ wallet: walletAddress, ip: getClientIp(request) })) {
+      if (await findBlock({ wallet: hasWalletAddress ? walletAddress : null, ip: getClientIp(request) })) {
         return NextResponse.json({ error: BLOCKED_MESSAGE }, { status: 403 });
       }
       // Stronger bot block (29 Dec 2026): only a few never-seen wallets may start uploading each hour, site-wide.
       // Human check (founder decision, 30 Dec 2026): 511 old wallets came back on 29 Dec and stored files without one. The
       // phone app cannot show the check, but it connects the person's own wallet and shows this message, so they verify the
       // same wallet on the website. No exception for the app: a script could claim to be it.
-      if (!(await hasHumanPass(walletAddress))) return NextResponse.json({ error: HUMAN_PASS_MESSAGE, code: "HUMAN_CHECK" }, { status: 403 });
-      if (!(await admitWallet(walletAddress)).ok) return NextResponse.json({ error: BUSY_MESSAGE, code: "BUSY" }, { status: 429 });
+      if (hasWalletAddress && !(await hasHumanPass(walletAddress))) return NextResponse.json({ error: HUMAN_PASS_MESSAGE, code: "HUMAN_CHECK" }, { status: 403 });
+      if (hasWalletAddress && !(await admitWallet(walletAddress)).ok) return NextResponse.json({ error: BUSY_MESSAGE, code: "BUSY" }, { status: 429 });
       const { db } = await connectToDatabase();
       const subscriptionsCollection = db.collection("user_subscriptions");
-      const cleanWallet = walletAddress.toLowerCase();
+      const cleanWallet = cardEmail ? `card:${cardEmail}` : walletAddress.toLowerCase();
 
       // Testnet storage is 100 MB per wallet (founder decision, 28 Dec 2026). The tier is no longer taken from the
       // request: any wallet used to be able to name itself "250 TB / Year". One atomic update counts the request and
@@ -186,13 +190,13 @@ export async function POST(request) {
         { $inc: { apiRequestsCount: 1, bytesUsed: size }, $set: { tier: TESTNET_TIER, storageLimitBytes: TESTNET_STORAGE_BYTES } }
       );
       if (!admitted) {
-        return NextResponse.json({ error: "This wallet has used its 100 MB of testnet storage (or its request limit)." }, { status: 429 });
+        return NextResponse.json({ error: cardEmail ? "You have used your 100 MB of testnet storage (or your request limit)." : "This wallet has used its 100 MB of testnet storage (or its request limit)." }, { status: 429 });
       }
     }
 
     const pinContent = { shard: encryptedShard, element: elementTag };
     const pinName = `inaya_next_${elementTag}_${filename}`;
-    const pinned = hasWalletAddress ? await pinShardWithFallback(pinContent, pinName) : await pinShardWorkspace(pinContent, pinName);
+    const pinned = hasWalletAddress || cardEmail ? await pinShardWithFallback(pinContent, pinName) : await pinShardWorkspace(pinContent, pinName);
     if (!pinned) {
       return NextResponse.json({ error: "Storage is temporarily unavailable. Please try again in a few minutes." }, { status: 503 });
     }

@@ -19,6 +19,7 @@
 // customer's unlock status).
 
 import { NextResponse } from "next/server";
+import { cardCustomerEmail } from "../../../lib/cardCustomer.js";
 import { connectToDatabase } from "../../../lib/mongodb";
 import { claimIncludedRetrieval, getAllowance } from "../../../lib/egressAllowance.js";
 
@@ -29,7 +30,7 @@ async function paidUnlock(db, email, fileHash) {
 }
 
 export async function GET(req) {
-  const email = req.cookies.get("inaya_customer_email")?.value;
+  const email = cardCustomerEmail(req);
   const fileHash = req.nextUrl.searchParams.get("fileHash");
 
   if (!email || !fileHash) {
@@ -43,7 +44,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const email = req.cookies.get("inaya_customer_email")?.value;
+  const email = cardCustomerEmail(req);
   const { fileHash } = ((await req.json().catch(() => ({}))) ?? {});
 
   if (!email || !fileHash) {

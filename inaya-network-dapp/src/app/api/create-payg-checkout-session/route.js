@@ -15,6 +15,7 @@
 import Stripe from "stripe";
 import { ethers } from "ethers";
 import { NextResponse } from "next/server";
+import { cardCustomerEmail } from "../../../lib/cardCustomer.js";
 import { STORAGE_USDT_PER_TB_MONTH } from "../../../lib/dappPricing.js";
 import { badInput } from "../../../lib/badInput.js";
 
@@ -73,6 +74,7 @@ export async function POST(req) {
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      ...(cardCustomerEmail(req) ? { customer_email: cardCustomerEmail(req) } : {}), // the file must land under the customer who uploaded it
       payment_method_types: ["card"],
       line_items: [
         {

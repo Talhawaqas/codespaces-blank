@@ -13,10 +13,11 @@
 // customer's plan/billing status).
 
 import { NextResponse } from "next/server";
+import { cardCustomerEmail } from "../../../lib/cardCustomer.js";
 import { connectToDatabase } from "../../../lib/mongodb";
 
 export async function GET(req) {
-  const email = req.cookies.get("inaya_customer_email")?.value;
+  const email = cardCustomerEmail(req);
   if (!email) {
     return NextResponse.json({ error: "No inaya_customer_email cookie set" }, { status: 401 });
   }

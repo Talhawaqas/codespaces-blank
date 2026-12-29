@@ -3943,13 +3943,12 @@ export default function Home() {
       const { shardAlpha, shardBeta } = await InayaKernel.disperseAndSlice({ file: cardUploadFile, encryptionKey });
 
       setCardUploadStatus('Sharding & uploading to IPFS...');
+      // The hash first, so the second storage copy is made for card uploads too (same as wallet uploads).
+      const fileHash = computeFileHash(`${cardCustomerEmail}-${cardUploadFile.name}-${Date.now()}`);
       const [cidAlpha, cidBeta] = await Promise.all([
-        uploadToPinata(shardAlpha, cardUploadFile.name, "Alpha"),
-        uploadToPinata(shardBeta, cardUploadFile.name, "Beta"),
+        uploadToPinata(shardAlpha, cardUploadFile.name, "Alpha", fileHash, "alpha"),
+        uploadToPinata(shardBeta, cardUploadFile.name, "Beta", fileHash, "beta"),
       ]);
-
-      const assetIdText = `${cardCustomerEmail}-${cardUploadFile.name}-${Date.now()}`;
-      const fileHash = computeFileHash(assetIdText);
 
       setCardUploadStatus('Getting price quote & redirecting to payment...');
       const res = await fetch('/api/create-payg-checkout-session', {
