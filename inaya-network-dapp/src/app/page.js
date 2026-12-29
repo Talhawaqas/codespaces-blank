@@ -2875,6 +2875,9 @@ export default function Home() {
   const [chainUploads, setChainUploads] = useState(null);
   const airdropUploadCount = chainUploads && chainUploads.wallet === walletAddress ? Math.max(chainUploads.uploads, 0) : (vaultHistory?.length || 0);
 
+  // Only real people get the reward (src/lib/rewardRules.js): checks passed so far, or held for review. null until loaded.
+  const airdropStatus = chainUploads && chainUploads.wallet === walletAddress && chainUploads.eligibility ? chainUploads : null;
+
   // Notification center's client-computed events -- see the state/effect
   // block near isUpdatesDrawerOpen for why this lives here: it needs
   // stakingOverview, vaultHistory, and UPLOAD_REWARD_* to already exist
@@ -2898,7 +2901,11 @@ export default function Home() {
           id: 'airdrop-cap-reached',
           icon: '🎁',
           title: 'Genesis Airdrop upload cap reached',
-          body: `You've earned the full ${UPLOAD_REWARD_CAP_PER_USER} $INAYA available from uploads.`,
+          body: !airdropStatus || airdropStatus.eligibility === 'qualified'
+            ? `You've earned the full ${UPLOAD_REWARD_CAP_PER_USER} $INAYA available from uploads.`
+            : airdropStatus.eligibility === 'held'
+              ? 'This wallet is held for review. If you are a real person, contact support@inayanetwork.com.'
+              : `You've reached the full ${UPLOAD_REWARD_CAP_PER_USER} $INAYA from uploads. Complete your ${airdropStatus.checksNeeded} human checks to qualify.`,
           occurredAt: new Date().toISOString(),
         });
       }
@@ -2916,6 +2923,7 @@ export default function Home() {
   const [isFauceting, setIsFauceting] = useState(false);
   const [faucetHumanToken, setFaucetHumanToken] = useState('');
   const [faucetHumanReset, setFaucetHumanReset] = useState(0);
+  const [airdropVerifyError, setAirdropVerifyError] = useState('');
   
   // ========================================================
   // 7. BROADCAST TELEMETRY & CONSOLE LOGGERS
@@ -4499,7 +4507,7 @@ export default function Home() {
   const fetchOnChainHistory = async () => {
   if (!walletAddress) return;
   const countedWallet = walletAddress;
-  fetch(`/api/airdrop/uploads?wallet=${countedWallet}`).then((r) => r.json()).then((d) => { if (d.complete) setChainUploads({ wallet: countedWallet, uploads: d.uploads }); }).catch(() => {});
+  fetch(`/api/airdrop/uploads?wallet=${countedWallet}`).then((r) => r.json()).then((d) => { if (d.complete) setChainUploads({ wallet: countedWallet, uploads: d.uploads, eligibility: d.eligibility, checks: d.checks, checksNeeded: d.checksNeeded, passedToday: d.passedToday }); }).catch(() => {});
   setIsLoadingHistory(true);
   try {
     // 1. Get local upload history first (Instant load)
@@ -5108,8 +5116,13 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || "Verification failed.");
       setFaucetLog("✅ This wallet is verified for developer tools for the next 24 hours.");
+      setAirdropVerifyError('');
+      const checked = walletAddress;
+      const latest = await fetch(`/api/airdrop/uploads?wallet=${checked}`).then((r) => r.json()).catch(() => null);
+      if (latest?.complete) setChainUploads({ ...latest, wallet: checked });
     } catch (err) {
       setFaucetLog(`❌ Verification failed: ${err.message}`);
+      setAirdropVerifyError(err.message);
     } finally {
       setFaucetHumanReset((n) => n + 1);
       setIsFauceting(false);
@@ -7328,6 +7341,7 @@ export default function Home() {
                   <span className="text-[#00f2fe] font-bold">{UPLOAD_REWARD_PER_FILE} $INAYA / upload · capped at {UPLOAD_REWARD_CAP_PER_USER} $INAYA / wallet</span>
                 </div>
                 <p className="text-slate-500">No form needed for this one — every successful upload from your connected wallet counts automatically, up to the per-wallet cap. This replaces the old points system entirely.</p>
+                <p className="text-slate-300">This reward is for real people only. To qualify, pass the human check on 3 different days before mainnet. Uploads you already made still count. Wallets that act as a group or use automated uploads are held for review and may be asked for an ID check. One person, one reward.</p>
                 <p className="text-slate-500">Want to fully test download/egress, not just upload? This airdrop is intentionally small — grab additional test $INAYA anytime from the{' '}
                   <button onClick={() => setCurrentPage('Faucet')} className="text-[#00f2fe] font-bold underline underline-offset-2 hover:text-white transition-colors">Faucet</button>.
                 </p>
@@ -7352,6 +7366,30 @@ export default function Home() {
                           <span>0 $INAYA</span>
                           {capped ? <span className="text-emerald-400 font-bold">✓ Cap reached ({UPLOAD_REWARD_CAP_PER_USER} $INAYA)</span> : <span>{UPLOAD_REWARD_CAP_PER_USER} $INAYA cap</span>}
                         </div>
+                        {airdropStatus && (
+                          <div className="border-t border-white/10 pt-3 space-y-3" data-testid="airdrop-status">
+                            {airdropStatus.eligibility === 'qualified' && <p className="text-emerald-400 font-bold" role="status">✓ All {airdropStatus.checksNeeded} checks passed. This wallet qualifies, subject to the final review before mainnet.</p>}
+                            {airdropStatus.eligibility === 'held' && <p className="text-amber-300 font-bold" role="status">This wallet is held for review. If you are a real person, contact <a href="mailto:support@inayanetwork.com" className="underline">support@inayanetwork.com</a>.</p>}
+                            {airdropStatus.eligibility === 'checks' && (
+                              <>
+                                <p className="text-amber-300 font-bold" role="status">Human checks passed: {airdropStatus.checks} of {airdropStatus.checksNeeded}.{airdropStatus.passedToday ? ' Come back on another day for the next one.' : ''}</p>
+                                {!airdropStatus.passedToday && (
+                                  <>
+                                    <TurnstileBox onToken={setFaucetHumanToken} resetKey={faucetHumanReset} onError={setAirdropVerifyError} />
+                                    <button
+                                      onClick={handleHumanPassRequest}
+                                      disabled={isFauceting || (turnstileEnabled() && !faucetHumanToken)}
+                                      className="px-5 py-2 bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-[#060913] font-bold text-xs rounded-xl hover:brightness-110 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      Verify this wallet
+                                    </button>
+                                  </>
+                                )}
+                                {airdropVerifyError && <p className="text-red-400" role="alert">{airdropVerifyError}</p>}
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })()

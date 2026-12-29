@@ -224,20 +224,3 @@ test("findBlock: a confirmed Security Layer threat IP is refused; unconfirmed or
     await confirmedThreatIps({ fresh: true });
   }
 });
-
-test("only a wallet that once passed the human check, and is not blocked, counts as verified for the upload reward", async () => {
-  const passed = wallet(), never = wallet(), old = wallet(), bot = wallet();
-  const c = (await db()).collection("calendar_records");
-  try {
-    await A.grantHumanPass(passed);
-    await A.grantHumanPass(old, { now: Date.now() - 90 * 86_400_000 });
-    await A.grantHumanPass(bot);
-    await A.admitWallet(never, { perHour: 1_000_000 });
-    await A.blockTarget({ wallet: bot, reason: `test ${RUN}`, by: `test-${RUN}` });
-    const got = await A.verifiedWallets([passed.toUpperCase().replace("0X", "0x"), never, old, bot]);
-    assert.deepEqual([...got].sort(), [passed, old].sort());
-    await A.unblockTarget({ wallet: bot, by: `test-${RUN}` });
-    assert.ok((await A.verifiedWallets([bot])).has(bot), "a wallet blocked by mistake qualifies again once unblocked");
-    assert.equal((await A.verifiedWallets([])).size, 0);
-  } finally { await c.deleteMany({ kind: A.SEEN_KIND, wallet: { $in: [passed, never, old, bot] } }); }
-});

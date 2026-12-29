@@ -72,7 +72,7 @@ test("the export holds every kind of reward, no identity data, and no live formu
   await db.collection("watcher_pioneers").insertOne({ walletAddress: B, totalPoints: 11000, enrolledAt: new Date() });
   await db.collection("hackathon_winners").insertOne({ place: "1st", walletAddress: A, projectName: "X, Y", claimed: false });
   const csv = toCsv(await rewardRows(db));
-  assert.match(csv, /Genesis Airdrop uploads,0xa{40},0\.3,/); assert.match(csv, /Watcher Pioneer,0xb{40},11,11000 points/);
+  assert.match(csv, /Genesis Airdrop uploads,0xa{40},0\.3,.*,Checks 0 of 3\r?\n/); assert.match(csv, /Watcher Pioneer,0xb{40},11,11000 points/);
   assert.match(csv, /Hackathon,0xa{40},40000,"1st, X, Y"/); assert.match(csv, /Referral,'=cmd@example\.com,5,referrer/);
 });
 

@@ -61,7 +61,7 @@ export async function POST(request) {
     const human = await verifyTurnstile(turnstileToken, ip);
     if (!human.ok) return NextResponse.json({ success: false, error: human.error, code: "HUMAN_CHECK" }, { status: 400 });
     // A passed human check also counts as this wallet's daily check for saving file details (29 Dec 2026).
-    await grantHumanPass(walletAddress);
+    await grantHumanPass(walletAddress, { ip });
 
     // SQA-009: bound how many wallets one address can farm per day. Lowered from 20 to 3 on 28 Dec 2026 (bot wallets farmed the faucet).
     try { await checkRateLimit({ action: 'faucet', key: ip, max: 3, windowMs: 24 * 60 * 60 * 1000 }); }

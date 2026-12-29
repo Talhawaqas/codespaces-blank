@@ -9,6 +9,7 @@
 //   - caps each wallet's testnet storage at 100 MB.
 // The blockchain itself cannot refuse a wallet; these checks run on our own website and servers.
 
+import { createHmac } from "node:crypto";
 import { connectToDatabase } from "./mongodb.js";
 import { slidingWindowCheck } from "./rateLimit.js";
 import { isDropListed } from "./dropList.js";
@@ -166,13 +167,32 @@ export async function admitWallet(wallet, { now = Date.now(), perHour = NEW_WALL
   return { ok: true, isNew: now - new Date(seen.firstSeen).getTime() < NEW_WALLET_MS };
 }
 
-/** Records that this wallet passed the human check, for HUMAN_PASS_MS. */
-export async function grantHumanPass(wallet, { now = Date.now() } = {}) {
+/** The different days (UTC, "2026-12-29") on which a wallet passed the human check. A pass saved before the days were
+ *  recorded (29 Dec 2026) counts as the day it was given. */
+export function humanDaysOf(seen) {
+  const days = new Set(seen?.humanDays || []);
+  if (!days.size && seen?.humanUntil) days.add(new Date(new Date(seen.humanUntil).getTime() - HUMAN_PASS_MS).toISOString().slice(0, 10));
+  return [...days].sort();
+}
+
+/** An IP as a keyed fingerprint: enough to see that many wallets share one network, without keeping the address here. */
+const netOf = (ip) => (ip && ip !== "unknown" ? createHmac("sha256", process.env.TURNSTILE_SECRET_KEY || "local").update(String(ip)).digest("hex").slice(0, 24) : null);
+
+/** Records that this wallet passed the human check, for HUMAN_PASS_MS, and the day of it (rewardRules.js counts the days). */
+export async function grantHumanPass(wallet, { now = Date.now(), ip = null } = {}) {
   await ensureSeenIndexes();
   const w = norm(wallet);
-  await (await records()).updateOne(
+  const c = await records();
+  const before = await c.findOne({ kind: SEEN_KIND, wallet: w }, { projection: { humanDays: 1, humanUntil: 1 } });
+  const days = [...new Set([...humanDaysOf(before), new Date(now).toISOString().slice(0, 10)])];
+  const net = netOf(ip);
+  await c.updateOne(
     { kind: SEEN_KIND, wallet: w },
-    { $set: { humanUntil: new Date(now + HUMAN_PASS_MS) }, $setOnInsert: { kind: SEEN_KIND, wallet: w, firstSeen: new Date(now), createdAt: new Date(now) } },
+    {
+      $set: { humanUntil: new Date(now + HUMAN_PASS_MS) },
+      $addToSet: { humanDays: { $each: days }, ...(net ? { humanNets: net } : {}) },
+      $setOnInsert: { kind: SEEN_KIND, wallet: w, firstSeen: new Date(now), createdAt: new Date(now) },
+    },
     { upsert: true },
   );
 }
@@ -184,21 +204,6 @@ export async function hasHumanPass(wallet, { now = Date.now(), required = Boolea
   await ensureSeenIndexes();
   const seen = await (await records()).findOne({ kind: SEEN_KIND, wallet: norm(wallet) }, { projection: { humanUntil: 1 } });
   return Boolean(seen?.humanUntil && new Date(seen.humanUntil).getTime() > now);
-}
-
-/** Upload rewards go only to verified people (founder decision, 29 Dec 2026): of these wallets, the ones that EVER passed
- *  the human check and are not blocked now. A pass lasts a day for saving files, but once is enough for the reward. */
-export async function verifiedWallets(wallets, { db: givenDb = null } = {}) {
-  const list = [...new Set(wallets.map(norm))].filter(Boolean);
-  if (!list.length) return new Set();
-  const c = (givenDb || (await connectToDatabase()).db).collection("calendar_records");
-  const [passed, blocked] = await Promise.all([
-    c.distinct("wallet", { kind: SEEN_KIND, wallet: { $in: list }, humanUntil: { $ne: null } }),
-    c.distinct("wallet", { kind: KIND, active: true, wallet: { $in: list } }),
-  ]);
-  const out = new Set(passed);
-  for (const w of blocked) out.delete(w);
-  return out;
 }
 
 /** Admin clean-up: the file records saved by wallets on the block list. preview only counts; otherwise deletes them. */

@@ -11,7 +11,7 @@ const HEADER = "x-inaya-wallet-auth";
 const TTL_MS = 24 * 60 * 60 * 1000;
 const REUSE_MARGIN_MS = 30 * 60 * 1000; // re-sign a little early so a pass never expires mid-session
 const DECLINE_PAUSE_MS = 10 * 60 * 1000;
-const GATED = /^\/api\/(metadata\/list-(files|folders|shared-with-me)|wallet\/(search|notifications|activity-center|trust-health)|upload|faucet)(\?|$)/;
+export const GATED = /^\/api\/(metadata\/list-(files|folders|shared-with-me)|wallet\/(search|notifications|activity-center|trust-health)|upload|faucet|dapp\/human-pass)(\?|$)/;
 
 let signer = null;
 const inflight = new Map();
