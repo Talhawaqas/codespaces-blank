@@ -28,13 +28,14 @@ const sections = [
       "Email address, for Business Workspace accounts (magic-link sign-in or Google Sign-In), referral program activation, and Investor Data Room access requests.",
       "Encrypted file metadata (filename, size, shard locations, timestamps) — never the decrypted file contents.",
       "Inaya Code: your company or team name, the people in it, how many projects you have, the storage used, and when changes are saved, by whom and how big they are. Code, file names and project names are encrypted on your own device first. We don't have the key, so we can't read them.",
+      "Bot protection on the testnet. When you complete the human check, we save your wallet address, the days you passed, and a scrambled fingerprint of your network's IP address. The fingerprint lets us see when many wallets share one network, and we don't save the IP address itself with it. If we block a network for unusual activity, we do save its IP address in our block list.",
       "Payment information. Card payments are processed entirely by Stripe — Inaya Network never receives or stores your card details. For bank transfers (including Payoneer) we record the payer name, amount, date and payment reference so we can match the payment to your company.",
       "Basic usage and performance data via Vercel Analytics and Speed Insights — page views, load performance, and general usage patterns, not tied to file contents.",
     ],
   },
   {
     title: "3. How we use it",
-    body: "To operate the features you use directly — wallet-based rewards, KYC-gated referral payouts, Business Workspace accounts and billing, and Investor Data Room access control — and to monitor and improve the reliability of the app. We do not sell personal data to third parties.",
+    body: "To operate the features you use directly — wallet-based rewards, KYC-gated referral payouts, Business Workspace accounts and billing, and Investor Data Room access control — and to monitor and improve the reliability of the app. We also use upload activity and the human check to keep testnet rewards for real people. Wallets that look automated, or that act as a group, can be held automatically for review. If your wallet is held and you are a real person, contact support@inayanetwork.com and a person will look at it. We do not sell personal data to third parties.",
   },
   {
     title: "4. Where data is stored",
@@ -51,6 +52,7 @@ const sections = [
       "Pinata and Filebase — encrypted file storage.",
       "Google (Gemini API) — the AI assistant and support AI. When you ask the assistant a question, or choose to let the support AI read a screenshot or video you attach, that content is sent to Google to produce the answer. Inaya Code AI, a separate add-on that is off until the owner switches it on, sends only your question and the files you tick.",
       "Resend — sending e-mail from Inaya (sign-in links, invitations, notifications) and receiving replies to our support address.",
+      "Cloudflare (Turnstile) — the human check that tells people and bots apart. It receives your IP address and technical details about your browser.",
       "Vercel — application hosting, analytics, and performance monitoring.",
       "MongoDB Atlas — application database hosting.",
       "Sonetel — telephone provider for Business OS US phone support (+1 917 764 4643). When you call, Sonetel processes your phone number, call time and duration to connect the call to our support staff. Calls are not recorded. If you want a support request opened, our staff note only what you tell them (name, company, callback number, a summary) in our support desk. Caller ID is never used as proof of identity.",
