@@ -83,7 +83,7 @@ export default function DappRoadmap({ phases = [] }) {
                     <span className="font-mono text-[12px] font-bold px-2 py-0.5 rounded text-black" style={{ backgroundColor: r.color }}>Phase {String(r.n).padStart(2, "0")}</span>
                     <h3 className="text-lg md:text-xl font-extrabold text-white tracking-tight">{r.name}</h3>
                   </div>
-                  <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-full border" style={{ color: r.color, borderColor: `${r.color}66`, backgroundColor: `${r.color}14` }}>{LABELS[r.status] || r.status} · {r.done}/{r.total}</span>
+                  <span className="roadmap-status text-[12px] font-semibold px-2.5 py-0.5 rounded-full border" style={{ color: r.color, borderColor: `${r.color}66`, backgroundColor: `${r.color}14` }}>{LABELS[r.status] || r.status} · {r.done}/{r.total}</span>
                 </div>
                 {(() => {
                   // No empty gaps (owner, 23 Nov 2026): long boxes (or a phase's only box) span the full width with items in

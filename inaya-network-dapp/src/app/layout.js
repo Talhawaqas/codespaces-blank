@@ -3,6 +3,7 @@ import { GeistMono } from "geist/font/mono";
 import SiteStats from "../components/SiteStats";
 import { ThemeProvider } from "../components/ThemeProvider";
 import "./globals.css";
+import "./site-themes.css";
 
 // SEO note: og:image / twitter:image point at /public/og-banner.png,
 // which does NOT exist yet — see the SEO handoff guide for how to create
