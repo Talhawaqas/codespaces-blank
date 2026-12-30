@@ -18,8 +18,7 @@ import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb.js";
 import { isNodeOnline } from "../../../../../lib/nodeUptimeHistory.js";
 import { withChainStatus } from "../../../../../lib/nodePublicStatus.js";
-
-const EXPECTED_DAEMON_VERSION = process.env.INAYA_EXPECTED_NODE_DAEMON_VERSION || "0.1.0";
+import { approvedVersion } from "../../../../../lib/daemonRelease.js";
 
 export async function GET() {
   try {
@@ -41,7 +40,7 @@ export async function GET() {
       totalRegisteredNodes: rows.length,
       activeNodes: activeCount,
       tierDistribution,
-      expectedDaemonVersion: EXPECTED_DAEMON_VERSION,
+      expectedDaemonVersion: approvedVersion(), // the same version /api/nodes/daemon-release gives to the nodes
       networkStage: "testnet",
     });
   } catch (err) {

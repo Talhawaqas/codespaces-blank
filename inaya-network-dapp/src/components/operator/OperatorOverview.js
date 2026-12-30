@@ -116,7 +116,7 @@ export default function OperatorOverview({ initialData, onRefresh }) {
           <CopyableField label="Operator Wallet" value={primary.identity.operatorWallet} />
           <div className="flex items-center justify-between text-xs">
             <span className="text-[var(--inaya-text-muted)]">Registered</span>
-            <span className="text-[var(--inaya-text-primary)] font-mono">{new Date(primary.identity.registeredAt).toLocaleDateString()}</span>
+            <span className="text-[var(--inaya-text-primary)] font-mono">{primary.identity.registeredAt ? new Date(primary.identity.registeredAt).toLocaleDateString() : "—"}</span>
           </div>
         </div>
 

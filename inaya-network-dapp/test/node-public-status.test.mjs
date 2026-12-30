@@ -9,6 +9,7 @@ import { GET as adminDashboard } from "../src/app/api/admin/dashboard/route.js";
 import { withChainStatus } from "../src/lib/nodePublicStatus.js";
 import { liveUptimeScoreBps } from "../src/lib/nodeReputation.js";
 import { takeSnapshotForNode } from "../src/lib/nodeUptimeHistory.js";
+import { GET as daemonRelease } from "../src/app/api/nodes/daemon-release/route.js";
 import clientPromise from "../src/lib/mongodb.js";
 
 const col = async () => (await clientPromise).db("inaya_network").collection("nodes");
@@ -77,4 +78,12 @@ test("Admin keeps every node and says which ones are not registered; an answer f
   const { nodeOperators } = await (await adminDashboard(req)).json();
   assert.equal(flag(nodeOperators.nodes, real), true); assert.equal(flag(nodeOperators.nodes, fake), false);
   assert.equal(nodeOperators.total, nodeOperators.nodes.filter((n) => n.registeredOnChain !== false).length); assert.ok(nodeOperators.total < nodeOperators.nodes.length);
+});
+
+test("network page: same software version as the automatic updates; a 12-minute-old heartbeat still counts as active", async () => {
+  const w = wallet(); chain([w]);
+  const before = await (await network()).json();
+  assert.equal(before.expectedDaemonVersion, (await (await daemonRelease()).json()).version);
+  await (await col()).insertOne(doc(w, Date.now() - 12 * 60000));
+  assert.equal((await (await network()).json()).activeNodes, before.activeNodes + 1);
 });
