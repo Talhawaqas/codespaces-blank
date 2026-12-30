@@ -78,3 +78,12 @@ export function computeUptimeScoreBps({ heartbeatLog, lastHeartbeatAt }, now = D
   const combined = (regularity + staleness) / 2;
   return Math.round(Math.min(1, Math.max(0, combined)) * 10000);
 }
+
+const SILENT_MS = 24 * 60 * 60 * 1000; // the same limit nodes/assign uses for "offline"
+
+/** The score as it stands now. The stored `uptimeScoreBps` is only written when a heartbeat arrives, so a node that went silent kept its last
+ *  value for ever (bug report 6b3384af: 100% after 16 days without a heartbeat). Needs lastHeartbeatAt and heartbeatLog. */
+export function liveUptimeScoreBps(node, now = Date.now()) {
+  if (!node?.lastHeartbeatAt || now - new Date(node.lastHeartbeatAt).getTime() > SILENT_MS) return 0;
+  return computeUptimeScoreBps(node, now);
+}

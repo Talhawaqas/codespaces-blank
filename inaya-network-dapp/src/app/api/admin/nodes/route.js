@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth.js";
 import clientPromise from "../../../../lib/mongodb";
+import { liveUptimeScoreBps } from "../../../../lib/nodeReputation.js";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export async function GET(req) {
       nodes: nodes.map((n) => ({
         nodeId: n.nodeId, operatorWallet: n.operatorWallet || null,
         totalCapacityGB: n.totalCapacityGB ?? 0, usedCapacityGB: n.usedCapacityGB ?? 0, shardsStored: n.shardsStored ?? 0,
-        lastHeartbeatAt: n.lastHeartbeatAt || null, uptimeScoreBps: n.uptimeScoreBps ?? null,
+        lastHeartbeatAt: n.lastHeartbeatAt || null, uptimeScoreBps: liveUptimeScoreBps(n),
         daemonVersion: n.daemonVersion || null, daemonUptimeSeconds: n.uptimeSeconds ?? null, restartCount: n.restartCount ?? null,
         lastErrorAt: n.lastErrorAt || null, lastErrorMessage: n.lastErrorMessage || null,
       })),
