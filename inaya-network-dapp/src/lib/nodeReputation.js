@@ -30,9 +30,7 @@ const STALE_GRACE_MULTIPLIER = 3; // a beat up to 3x the expected interval late 
 // online/offline classification elsewhere (the dashboard's health check,
 // the hourly snapshot cron) uses the same threshold this score already
 // implies, instead of a fourth hardcoded "15 minutes" appearing in the
-// codebase (admin/nodes/page.js's inline isStale() and admin/dashboard/
-// route.js's separate 10-minute NODE_ACTIVE_WINDOW_MS predate this and are
-// left as they are — this constant is for new code only).
+// codebase (admin/nodes/page.js's inline isStale() uses the same 15 minutes).
 export const NODE_OFFLINE_TIMEOUT_MS = EXPECTED_INTERVAL_MS * STALE_GRACE_MULTIPLIER;
 
 /** regularityScore in [0,1]: for each consecutive pair of timestamps in

@@ -24,7 +24,7 @@
 //     GitHub's own Releases API (see getMobileApkDownloads below) rather
 //     than a DB counter — GitHub already tracks this for us.
 //   - nodeOperators: total registered nodes + how many are "active" (a
-//     heartbeat within the last 10 minutes) from the 'nodes' collection
+//     heartbeat within the last 15 minutes) from the 'nodes' collection
 //     that @inaya-network/node-daemon's register/heartbeat commands
 //     already write to (see /api/nodes/register, /api/nodes/heartbeat).
 // First three are pulled straight from existing collections — no new
@@ -38,18 +38,11 @@ import { getWatcherCollections, ensureWatcherIndexes, WATCHER_POINTS_PER_INAYA }
 import { getOrgCollections, ensureOrgIndexes } from "../../../../lib/orgs.js";
 import { PLANS } from "../../../../lib/orgPlans.js";
 import { withChainStatus } from "../../../../lib/nodePublicStatus.js";
+import { isNodeOnline } from "../../../../lib/nodeUptimeHistory.js";
 
 export const dynamic = "force-dynamic";
 
 const MOBILE_APK_REPO = "Talhawaqas/inaya-mobile";
-
-// A node counts as "running right now" if its daemon has sent a heartbeat
-// within the last two intervals -- the daemon's own default is 5 minutes
-// (see custody-sdk/packages/node-daemon/src/constants.js), so this gives
-// one full missed beat of slack before a node drops off the active count,
-// without waiting so long that a genuinely-stopped daemon still shows as
-// active for ages.
-const NODE_ACTIVE_WINDOW_MS = 10 * 60 * 1000;
 
 // nodes/register.js and nodes/heartbeat.js write to the 'inaya_network' db
 // directly via the raw client, not through getOrgCollections()'s
@@ -59,7 +52,6 @@ async function getNodeOperatorStats() {
   try {
     const client = await clientPromise;
     const nodes = client.db("inaya_network").collection("nodes");
-    const cutoff = new Date(Date.now() - NODE_ACTIVE_WINDOW_MS);
     const rows = await nodes
       .find({}, { projection: { nodeId: 1, operatorWallet: 1, totalCapacityGB: 1, tier: 1, lastHeartbeatAt: 1, registeredAt: 1, chainCheck: 1 } })
       .sort({ lastHeartbeatAt: -1 })
@@ -69,7 +61,7 @@ async function getNodeOperatorStats() {
       operatorWallet: n.operatorWallet || null,
       totalCapacityGB: n.totalCapacityGB || 0,
       tier: n.tier || "Entry",
-      active: !!(n.lastHeartbeatAt && n.lastHeartbeatAt >= cutoff),
+      active: isNodeOnline(n.lastHeartbeatAt), // the same rule as the public network page
       lastHeartbeatAt: n.lastHeartbeatAt,
       registeredAt: n.registeredAt,
       registeredOnChain: n.registeredOnChain,
