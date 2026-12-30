@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth.js";
 import clientPromise from "../../../../lib/mongodb";
+import { withChainStatus } from "../../../../lib/nodePublicStatus.js";
 import { liveUptimeScoreBps } from "../../../../lib/nodeReputation.js";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +22,11 @@ export async function GET(req) {
   try {
     const client = await clientPromise;
     const db = client.db("inaya_network");
-    const nodes = await db.collection("nodes").find({}).sort({ lastHeartbeatAt: -1 }).limit(500).toArray();
+    const collection = db.collection("nodes");
+    const nodes = await withChainStatus(collection, await collection.find({}).sort({ lastHeartbeatAt: -1 }).limit(500).toArray());
     return NextResponse.json({
       nodes: nodes.map((n) => ({
-        nodeId: n.nodeId, operatorWallet: n.operatorWallet || null,
+        nodeId: n.nodeId, operatorWallet: n.operatorWallet || null, registeredOnChain: n.registeredOnChain,
         totalCapacityGB: n.totalCapacityGB ?? 0, usedCapacityGB: n.usedCapacityGB ?? 0, shardsStored: n.shardsStored ?? 0,
         lastHeartbeatAt: n.lastHeartbeatAt || null, uptimeScoreBps: liveUptimeScoreBps(n),
         daemonVersion: n.daemonVersion || null, daemonUptimeSeconds: n.uptimeSeconds ?? null, restartCount: n.restartCount ?? null,

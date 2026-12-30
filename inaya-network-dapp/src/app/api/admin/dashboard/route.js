@@ -37,6 +37,7 @@ import { getReferralCollections, ensureReferralIndexes } from "../../../../lib/r
 import { getWatcherCollections, ensureWatcherIndexes, WATCHER_POINTS_PER_INAYA } from "../../../../lib/watcherPioneer.js";
 import { getOrgCollections, ensureOrgIndexes } from "../../../../lib/orgs.js";
 import { PLANS } from "../../../../lib/orgPlans.js";
+import { withChainStatus } from "../../../../lib/nodePublicStatus.js";
 
 export const dynamic = "force-dynamic";
 
@@ -60,10 +61,10 @@ async function getNodeOperatorStats() {
     const nodes = client.db("inaya_network").collection("nodes");
     const cutoff = new Date(Date.now() - NODE_ACTIVE_WINDOW_MS);
     const rows = await nodes
-      .find({}, { projection: { nodeId: 1, operatorWallet: 1, totalCapacityGB: 1, tier: 1, lastHeartbeatAt: 1, registeredAt: 1 } })
+      .find({}, { projection: { nodeId: 1, operatorWallet: 1, totalCapacityGB: 1, tier: 1, lastHeartbeatAt: 1, registeredAt: 1, chainCheck: 1 } })
       .sort({ lastHeartbeatAt: -1 })
       .toArray();
-    const list = rows.map((n) => ({
+    const list = (await withChainStatus(nodes, rows)).map((n) => ({
       nodeId: n.nodeId,
       operatorWallet: n.operatorWallet || null,
       totalCapacityGB: n.totalCapacityGB || 0,
@@ -71,8 +72,11 @@ async function getNodeOperatorStats() {
       active: !!(n.lastHeartbeatAt && n.lastHeartbeatAt >= cutoff),
       lastHeartbeatAt: n.lastHeartbeatAt,
       registeredAt: n.registeredAt,
+      registeredOnChain: n.registeredOnChain,
     }));
-    return { total: list.length, active: list.filter((n) => n.active).length, nodes: list };
+    // The page calls these two numbers "registered" and "running now", so a wallet the chain does not know is not counted; the list keeps every row.
+    const registered = list.filter((n) => n.registeredOnChain !== false);
+    return { total: registered.length, active: registered.filter((n) => n.active).length, nodes: list };
   } catch (err) {
     console.error("admin/dashboard: node operator stats fetch failed:", err);
     return null;

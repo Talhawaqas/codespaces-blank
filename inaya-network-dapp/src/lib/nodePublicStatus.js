@@ -7,7 +7,7 @@
 //   - the stored score is only recomputed when a heartbeat arrives: see liveUptimeScoreBps() in nodeReputation.js.
 
 import { ethers } from "ethers";
-import { getOnChainNodeInfo } from "./nodeChainReads.js";
+import { getOnChainNodeInfo, NODE_REGISTRY_ADDRESS } from "./nodeChainReads.js";
 
 const REGISTERED_TTL_MS = 24 * 60 * 60 * 1000;
 const UNREGISTERED_TTL_MS = 10 * 60 * 1000; // short, so an operator who has just registered appears soon
@@ -32,12 +32,12 @@ export async function withChainStatus(collection, rows, now = Date.now()) {
   return Promise.all(rows.map(async (node) => {
     const wallet = walletOf(node);
     if (!wallet) return { ...node, registeredOnChain: false };
-    const known = node.chainCheck?.wallet === wallet ? node.chainCheck : null; // an answer about another wallet is no answer
+    const known = node.chainCheck?.wallet === wallet && node.chainCheck.registry === NODE_REGISTRY_ADDRESS ? node.chainCheck : null; // an answer about another wallet, or from another contract, is no answer
     const age = known?.at ? now - new Date(known.at).getTime() : Infinity;
     if (known && age < (known.registered ? REGISTERED_TTL_MS : UNREGISTERED_TTL_MS)) return { ...node, registeredOnChain: known.registered };
     const registered = reads++ < MAX_CHAIN_READS ? await readChain(wallet) : null;
     if (registered === null) return { ...node, registeredOnChain: known ? known.registered : null };
-    await collection.updateOne({ _id: node._id }, { $set: { chainCheck: { wallet, registered, at: new Date(now) } } }).catch(() => {});
+    await collection.updateOne({ _id: node._id }, { $set: { chainCheck: { wallet, registry: NODE_REGISTRY_ADDRESS, registered, at: new Date(now) } } }).catch(() => {});
     return { ...node, registeredOnChain: registered };
   }));
 }

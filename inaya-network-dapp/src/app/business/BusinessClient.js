@@ -1388,8 +1388,8 @@ function Sidebar({ orgName, role, activeView, onNavigate, canManage, vertical, n
       {mobileOpen && <div onClick={onCloseMobile} aria-hidden="true" className="fixed inset-0 bg-black/60 z-40 lg:hidden" />}
       <aside
         aria-label="Workspace menu"
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 max-w-[85vw] shrink-0 bg-[var(--inaya-surface)] border-r border-[var(--inaya-border)] flex flex-col transition-transform duration-200 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 max-w-[85vw] shrink-0 bg-[var(--inaya-surface)] border-r border-[var(--inaya-border)] flex flex-col transition-[transform,visibility] duration-200 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full invisible lg:visible lg:translate-x-0"
         }`}
       >
         <div className="px-5 py-6 border-b border-[var(--inaya-overlay-5)]">
