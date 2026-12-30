@@ -7,6 +7,7 @@
 // from what the single-node view shows for the same wallet.
 
 import { getNodeHistoryCollections, classifyNodeHealth } from "./nodeUptimeHistory.js";
+import { liveUptimeScoreBps } from "./nodeReputation.js";
 import { getOnChainNodeInfo } from "./nodeChainReads.js";
 import { ensureSecurityIndexes, getReputationSnapshot } from "./security.js";
 
@@ -34,7 +35,7 @@ export async function getNodeOperatorSummary(walletAddress) {
     status: classifyNodeHealth(node),
     telemetry: {
       lastHeartbeatAt: node.lastHeartbeatAt,
-      uptimeScoreBps: node.uptimeScoreBps ?? null,
+      uptimeScoreBps: liveUptimeScoreBps(node),
       totalCapacityGB: node.totalCapacityGB ?? 0,
       usedCapacityGB: node.usedCapacityGB ?? 0,
       shardsStored: node.shardsStored ?? 0,

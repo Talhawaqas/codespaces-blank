@@ -19,6 +19,7 @@
 import clientPromise from '../../../../lib/mongodb.js';
 import { NextResponse } from 'next/server';
 import { verifyMetadataAuth } from '../../../../lib/metadata-auth.js';
+import { withChainStatus } from '../../../../lib/nodePublicStatus.js';
 import { checkRateLimit } from '../../../../lib/rateLimit.js';
 import { badInput } from "../../../../lib/badInput.js";
 
@@ -68,7 +69,7 @@ export async function POST(request) {
     const now = Date.now();
     const candidates = await nodes.find({ active: true }).toArray();
 
-    const eligible = candidates.filter((n) => {
+    const live = candidates.filter((n) => {
       const heartbeatFresh = n.lastHeartbeatAt && (now - new Date(n.lastHeartbeatAt).getTime()) < HEARTBEAT_STALE_MS;
       const uptimeOk = (n.uptimeScoreBps ?? 10000) >= UPTIME_THRESHOLD_BPS;
       const available = (n.declaredCapacityGB || 0) - (n.usedCapacityGB || 0);
@@ -77,6 +78,8 @@ export async function POST(request) {
       const notExcluded = excludeWallet ? n.operatorWallet?.toLowerCase() !== excludeWallet.toLowerCase() : true;
       return heartbeatFresh && uptimeOk && capacityOk && tierOk && notExcluded;
     });
+    // Only an operator the chain confirms can be given data; an unreadable chain counts as "not confirmed" here.
+    const eligible = (await withChainStatus(nodes, live)).filter((n) => n.registeredOnChain === true);
 
     if (eligible.length === 0) {
       if (fallbackWallet) {

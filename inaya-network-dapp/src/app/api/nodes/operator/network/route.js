@@ -17,6 +17,7 @@
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../../lib/mongodb.js";
 import { isNodeOnline } from "../../../../../lib/nodeUptimeHistory.js";
+import { withChainStatus } from "../../../../../lib/nodePublicStatus.js";
 
 const EXPECTED_DAEMON_VERSION = process.env.INAYA_EXPECTED_NODE_DAEMON_VERSION || "0.1.0";
 
@@ -24,7 +25,9 @@ export async function GET() {
   try {
     const client = await clientPromise;
     const nodes = client.db("inaya_network").collection("nodes");
-    const rows = await nodes.find({}, { projection: { tier: 1, lastHeartbeatAt: 1 } }).toArray();
+    const all = await nodes.find({}, { projection: { nodeId: 1, operatorWallet: 1, tier: 1, lastHeartbeatAt: 1, chainCheck: 1 } }).toArray();
+    // "Registered" means registered on-chain; a heartbeat alone does not count.
+    const rows = (await withChainStatus(nodes, all)).filter((n) => n.registeredOnChain !== false);
 
     const tierDistribution = { Entry: 0, Mid: 0, Enterprise: 0 };
     let activeCount = 0;

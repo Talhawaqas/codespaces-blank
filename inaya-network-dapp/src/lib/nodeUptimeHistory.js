@@ -12,7 +12,7 @@
 // pretending to be complete.
 
 import clientPromise from "./mongodb.js";
-import { NODE_OFFLINE_TIMEOUT_MS } from "./nodeReputation.js";
+import { NODE_OFFLINE_TIMEOUT_MS, liveUptimeScoreBps } from "./nodeReputation.js";
 
 export const QUALIFICATION_UPTIME_THRESHOLD_BPS = 9500; // 95%
 export const QUALIFICATION_REQUIRED_DAYS = 90;
@@ -172,7 +172,7 @@ export async function takeSnapshotForNode(node, now = new Date()) {
   await snapshots.insertOne({
     walletAddress: wallet,
     takenAt: now,
-    uptimeScoreBps: node.uptimeScoreBps || 0,
+    uptimeScoreBps: liveUptimeScoreBps(node, now.getTime()),
     online,
     daemonVersion: node.daemonVersion || null,
   });
@@ -322,7 +322,7 @@ export async function getQualificationStatus(walletAddress) {
 export async function runHourlySnapshot(now = new Date()) {
   await ensureNodeHistoryIndexes();
   const { nodes } = await getNodeHistoryCollections();
-  const allNodes = await nodes.find({}, { projection: { nodeId: 1, lastHeartbeatAt: 1, uptimeScoreBps: 1, daemonVersion: 1 } }).toArray();
+  const allNodes = await nodes.find({}, { projection: { nodeId: 1, lastHeartbeatAt: 1, heartbeatLog: 1, daemonVersion: 1 } }).toArray();
 
   const snapshotResults = [];
   for (const node of allNodes) {

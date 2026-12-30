@@ -11,6 +11,7 @@
 
 import { NextResponse } from "next/server";
 import clientPromise from "../../../../lib/mongodb";
+import { liveUptimeScoreBps } from "../../../../lib/nodeReputation.js";
 import { ensureSecurityIndexes, getReputationSnapshot } from "../../../../lib/security.js";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export async function GET(req) {
       usedCapacityGB: node.usedCapacityGB ?? 0,
       shardsStored: node.shardsStored ?? 0,
       lastHeartbeatAt: node.lastHeartbeatAt,
-      uptimeScoreBps: node.uptimeScoreBps ?? null,
+      uptimeScoreBps: liveUptimeScoreBps(node),
       daemonVersion: node.daemonVersion ?? null,
       daemonUptimeSeconds: node.uptimeSeconds ?? null,
       restartCount: node.restartCount ?? null,
