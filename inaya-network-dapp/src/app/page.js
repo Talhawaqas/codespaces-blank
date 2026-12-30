@@ -2175,6 +2175,7 @@ export default function Home() {
   // backdrop doesn't reveal the main dApp scrolling underneath it.
   useEffect(() => {
     if (!isUpdatesDrawerOpen) return;
+    const opener = document.activeElement;
     const handleKeyDown = (e) => { if (e.key === 'Escape') setIsUpdatesDrawerOpen(false); };
     window.addEventListener('keydown', handleKeyDown);
     const previousOverflow = document.body.style.overflow;
@@ -2182,6 +2183,8 @@ export default function Home() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
+      // The closed panel is inert, so focus inside it is about to be dropped: hand it back to the button that opened it.
+      if (document.activeElement === document.body || document.activeElement?.closest('[inert]')) opener?.focus?.({ preventScroll: true });
     };
   }, [isUpdatesDrawerOpen]);
 
@@ -2192,6 +2195,7 @@ export default function Home() {
   const [isFeedbackMenuOpen, setIsFeedbackMenuOpen] = useState(false);
   useEffect(() => {
     if (!isNavMenuOpen) return;
+    const opener = document.activeElement;
     const handleKeyDown = (e) => { if (e.key === 'Escape') setIsNavMenuOpen(false); };
     window.addEventListener('keydown', handleKeyDown);
     const previousOverflow = document.body.style.overflow;
@@ -2199,6 +2203,8 @@ export default function Home() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
+      // The closed panel is inert, so focus inside it is about to be dropped: hand it back to the button that opened it.
+      if (document.activeElement === document.body || document.activeElement?.closest('[inert]')) opener?.focus?.({ preventScroll: true });
     };
   }, [isNavMenuOpen]);
 
@@ -5535,6 +5541,7 @@ export default function Home() {
         role="dialog"
         aria-modal="true"
         aria-label="Site menu"
+        inert={!isNavMenuOpen}
         className={`fixed top-0 left-0 z-[70] h-full w-full sm:w-96 bg-[#0a0f1e] border-r border-[#00f2fe]/15 shadow-2xl transform transition-transform duration-300 ease-in-out flex flex-col ${
           isNavMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
@@ -5604,6 +5611,7 @@ export default function Home() {
         role="dialog"
         aria-modal="true"
         aria-label="Updates and knowledge base"
+        inert={!isUpdatesDrawerOpen}
         className={`fixed inset-0 z-[70] bg-[#0a0f1e] shadow-2xl transform transition-transform duration-300 ease-in-out flex flex-col ${
           isUpdatesDrawerOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
