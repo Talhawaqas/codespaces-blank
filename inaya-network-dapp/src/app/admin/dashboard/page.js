@@ -514,6 +514,7 @@ export default function AdminDashboardPage() {
                         <span className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 bg-[#00f2fe]/10 text-[#00f2fe]">
                           {n.tier}
                         </span>
+                        {n.registeredOnChain === false && <span className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 bg-amber-400/10 text-amber-400">Not registered</span>}
                       </div>
                       <p className="text-[12px] text-[#8a96ab] font-mono mt-1">
                         {n.totalCapacityGB.toLocaleString()} GB declared · last heartbeat:{" "}

@@ -138,7 +138,7 @@ export default function NodesAdminPage() {
             <tbody>
               {(nodes || []).map((n) => (
                 <tr key={n.nodeId} className="border-b border-white/5 last:border-0">
-                  <td className="px-4 py-3 font-mono truncate max-w-[160px]">{n.nodeId}</td>
+                  <td className="px-4 py-3 font-mono"><span className="block truncate max-w-[160px]">{n.nodeId}</span>{n.registeredOnChain === false && <span className="inline-block mt-1 text-[11px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 bg-amber-400/10 text-amber-400">Not registered</span>}</td>
                   <td className="px-4 py-3 font-mono">{n.usedCapacityGB}/{n.totalCapacityGB} GB</td>
                   <td className="px-4 py-3 font-mono">{pctFromBps(n.uptimeScoreBps)}</td>
                   <td className="px-4 py-3 text-[#94a3b8]">{n.daemonVersion ? `v${n.daemonVersion}` : "—"}{n.restartCount !== null ? ` · ${n.restartCount} restart(s)` : ""}</td>

@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { ethers } from "ethers";
 import { GET as nodesList } from "../src/app/api/nodes/list/route.js";
 import { GET as network } from "../src/app/api/nodes/operator/network/route.js";
+import { GET as adminNodes } from "../src/app/api/admin/nodes/route.js";
+import { GET as adminDashboard } from "../src/app/api/admin/dashboard/route.js";
 import { withChainStatus } from "../src/lib/nodePublicStatus.js";
 import { liveUptimeScoreBps } from "../src/lib/nodeReputation.js";
 import { takeSnapshotForNode } from "../src/lib/nodeUptimeHistory.js";
@@ -58,4 +60,21 @@ test("live score: never beaten and long silent are 0; the hourly snapshot uses i
   assert.equal(liveUptimeScoreBps(doc(w, now - 3600000), now), 5000);
   await takeSnapshotForNode(doc(w, now - 2 * 86400000), new Date(now));
   assert.equal((await (await clientPromise).db("inaya_network").collection("node_uptime_snapshots").findOne({ walletAddress: w })).uptimeScoreBps, 0);
+});
+
+test("Admin keeps every node and says which ones are not registered; an answer from another contract is not reused", async () => {
+  process.env.ADMIN_DASHBOARD_PASSPHRASE ||= "test-only";
+  const { ADMIN_SESSION_COOKIE, computeAdminSessionCookieValue } = await import("../src/lib/admin-auth.js");
+  const cookie = computeAdminSessionCookieValue();
+  const req = { cookies: { get: (n) => (n === ADMIN_SESSION_COOKIE ? { value: cookie } : undefined) }, headers: new Headers() };
+  const [real, fake] = [wallet(), wallet()]; const now = Date.now(); const c = await col();
+  await c.insertMany([{ ...doc(real, now), chainCheck: { wallet: real, registry: "0xold", registered: false, at: new Date(now) } }, doc(fake, now)]);
+  chain([real]);
+  mock.method(globalThis, "fetch", async () => new Response("[]")); // the download count on GitHub
+  const flag = (nodes, w) => nodes.find((n) => n.nodeId === w)?.registeredOnChain;
+  const { nodes } = await (await adminNodes(req)).json();
+  assert.equal(flag(nodes, real), true); assert.equal(flag(nodes, fake), false);
+  const { nodeOperators } = await (await adminDashboard(req)).json();
+  assert.equal(flag(nodeOperators.nodes, real), true); assert.equal(flag(nodeOperators.nodes, fake), false);
+  assert.equal(nodeOperators.total, nodeOperators.nodes.filter((n) => n.registeredOnChain !== false).length); assert.ok(nodeOperators.total < nodeOperators.nodes.length);
 });

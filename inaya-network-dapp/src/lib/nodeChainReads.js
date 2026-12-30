@@ -18,7 +18,7 @@
 
 import { ethers } from "ethers";
 
-const NODE_REGISTRY_ADDRESS = process.env.NEXT_PUBLIC_NODE_REGISTRY_ADDRESS || "0xd12a38e8564d19797B19cF8F80b54DB09B3FD881";
+export const NODE_REGISTRY_ADDRESS = process.env.NEXT_PUBLIC_NODE_REGISTRY_ADDRESS || "0xd12a38e8564d19797B19cF8F80b54DB09B3FD881";
 const RPC_URL = process.env.BSC_TESTNET_RPC || "https://data-seed-prebsc-1-s1.binance.org:8545";
 const CACHE_TTL_MS = 60 * 1000;
 const MAX_SETTLEMENTS_SCANNED = 500; // same defensive cap philosophy as the release cron's MAX_SETTLEMENTS_PER_RUN

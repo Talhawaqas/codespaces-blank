@@ -104,8 +104,8 @@ export default function OperatorSidebar({ activeTab, onNavigate, walletAddress, 
     <>
       {mobileOpen && <div onClick={onCloseMobile} className="fixed inset-0 bg-black/60 z-40 md:hidden" />}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-50 w-64 shrink-0 bg-[var(--inaya-surface)] border-r border-[var(--inaya-border)] flex flex-col transition-transform duration-200 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        className={`fixed md:static inset-y-0 left-0 z-50 w-64 shrink-0 bg-[var(--inaya-surface)] border-r border-[var(--inaya-border)] flex flex-col transition-[transform,visibility] duration-200 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full invisible md:visible md:translate-x-0"
         }`}
       >
         <div className="px-5 py-6 border-b border-[var(--inaya-overlay-5)]">
