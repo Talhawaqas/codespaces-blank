@@ -879,7 +879,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
             <button type="button" className="mt-1 underline text-[var(--inaya-text-muted)]" onClick={() => { try { localStorage.removeItem(PENDING_PLAN_KEY); } catch { /* */ } setPendingChoice(null); }}>Change my choice</button>
           </div>}
           <h2 className="text-lg font-extrabold text-[var(--inaya-text-primary)] mb-1">{mode === "create" ? "Create your company" : "Sign in to Inaya Business OS"}</h2>
-          <p className="text-[var(--inaya-text-muted)] text-xs mb-5">{mode === "create" ? "Free to start. You'll get a sign-in link by email." : process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID ? "Use Google or Microsoft, or get a sign-in link by email." : "Use Google or get a sign-in link by email."}</p>
+          <p className="text-[var(--inaya-text-muted)] text-xs mb-5">{mode === "create" ? "Choose your package after you sign up. You'll get a sign-in link by email." : process.env.NEXT_PUBLIC_MICROSOFT_CLIENT_ID ? "Use Google or Microsoft, or get a sign-in link by email." : "Use Google or get a sign-in link by email."}</p>
 
           {notice && <div className="bg-amber-400/10 border border-amber-400/20 text-amber-300 text-xs rounded-lg p-3 mb-4">{notice}</div>}
 
