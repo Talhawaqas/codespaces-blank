@@ -28,6 +28,7 @@ const PENDING_PLAN_KEY = "inaya_pending_plan";
 
 import { COMMERCE_PRICING as CP } from "../../../lib/commercePricing";
 import { formatMoney, currencyOfRegion, priceIn, INTL_PRICES, USD_EXTRA_USER_MONTHLY } from "../../../lib/regionalPricing";
+import AffiliateSection from "../../../components/business/AffiliateSection";
 // Inaya Commerce pricing (owner approved 23 Nov 2026): back office + front office + online selling.
 function CommercePricing({ region, onPick }) {
   const pk = region === "PK"; const cur = currencyOfRegion(region); const m = (x) => formatMoney(cur, priceIn(x, cur));
@@ -207,6 +208,8 @@ export default function PricingPage() {
           </div>
         </div>
         )}
+
+        <AffiliateSection />
 
         <p className="mt-6 text-center text-sm"><a href="/business/countries" className="inline-flex items-center min-h-11 text-[#00f2fe] hover:underline">Packages, payroll and tax by country</a></p>
         <p className="mt-6 text-center text-xs text-[#94a3b8]"><SupportPhone compact /></p>
