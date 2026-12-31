@@ -57,11 +57,13 @@ test("ask, pay, use: Business first, then Business ERP, then Enterprise", async 
   r = await ask(id, "enterprise"); assert.equal(r.request.amount, 799); assert.equal((await pay(id, "c")).activated, true); o = await orgOf(id); assert.equal(o.addOns.erp, undefined); assert.equal(planAllows(o, "erpOps"), true); assert.equal(getOrgPlan(o).name, "Enterprise");
 });
 
-test("yearly, pounds and rupees; the Pakistani pilot is 30% off the whole package", async () => {
+test("yearly, pounds and rupees; the Pakistani pilot offer is 30% off the whole first year", async () => {
   assert.equal((await ask(await mk(), "business_erp", { interval: "year", currency: "GBP", extraUsers: 1 })).request.amount, 2550 + 80);
   const pk = (id, more) => requestPkPlan({ orgId: id, planId: "business_erp", actorEmail: `o@erp-${RUN}.test`, membership: owner, contact, ...more });
   assert.equal((await pk(await mk(), { interval: "year" })).request.amountPkr, 450000);
-  const id = await mk(); const r = await pk(id, { pilot: true, extraUsers: 1 }); assert.equal(r.request.amountPkr, r.request.pilot ? toPkPlan(PACKAGES.business_erp).pilotMonthly + 1750 : 47500); assert.equal(toPkPlan(PACKAGES.business_erp).pilotMonthly, 31500);
+  assert.equal((await pk(await mk(), { pilot: true, extraUsers: 1 })).request.amountPkr, 47500, "monthly is never discounted");
+  assert.equal(toPkPlan(PACKAGES.business_erp).pilotYearly, 315000);
+  const id = await mk(); const r = await pk(id, { pilot: true, interval: "year", extraUsers: 1 }); assert.equal(r.request.amountPkr, r.request.pilot ? 315000 + 17500 : 475000);
 });
 
 test("Professional has one industry edition of its choice, with 30 days to change its mind", async () => {

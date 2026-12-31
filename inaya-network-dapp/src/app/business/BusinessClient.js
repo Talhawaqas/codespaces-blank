@@ -551,7 +551,7 @@ function PlanSelectionGate({ email, membership, orgs = [], onSwitchOrg, onLogout
             <h1 className="text-2xl font-extrabold text-[var(--inaya-text-primary)] mt-1">Activate your workspace</h1>
             {region === "PK" ? (
               <p className="text-[var(--inaya-text-muted)] text-sm mt-1 max-w-xl">
-                Choose the package for your company and send a short request. Pilot companies pay 30% less for the first 6 months. Our team contacts you to arrange payment by NayaPay or bank transfer, and your workspace opens as soon as the payment arrives.
+                Choose the package for your company and send a short request. {plans?.some((p) => p.pilotYearly) ? "The first 5 yearly customers get 30% off the first year and free setup. " : ""}Our team contacts you to arrange payment by NayaPay or bank transfer, and your workspace opens as soon as the payment arrives.
               </p>
             ) : (
               <p className="text-[var(--inaya-text-muted)] text-sm mt-1 max-w-xl">
@@ -3340,7 +3340,7 @@ function BillingView({ orgId, canManage }) {
     e.preventDefault();
     const current = data?.availablePlans?.find((p) => p.id === (data.plan.packageId || data.plan.id)) || { ...data.plan, currency: currencyOfRegion(data.region) };
     setError("");
-    setRequestFor({ plan: current, extraUsers: Number(extraUsers), pilot: !!data.subscription?.pilot });
+    setRequestFor({ plan: current, extraUsers: Number(extraUsers), interval: data.subscription?.billingInterval === "year" ? "year" : "month", pilot: false });
   }
 
   useEffect(() => {
@@ -3401,7 +3401,7 @@ function BillingView({ orgId, canManage }) {
             </p>
             {plan.freeAddOns?.length > 0 && <p className="text-[var(--inaya-text-primary)] text-xs mt-1">Free for you: {plan.freeAddOns.map((a) => `${a.name.split(" (")[0]} until ${a.until.slice(0, 10)}`).join(", ")}.</p>}
           </div>
-          <button type="button" onClick={() => { const current = data?.availablePlans?.find((p) => p.id === (plan.packageId || plan.id)); if (current) setRequestFor({ plan: current, extraUsers: plan.extraUsers || 0, pilot: !!data.subscription?.pilot }); }} className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--inaya-border)] text-[var(--inaya-text-primary)] hover:border-[var(--inaya-accent)]">
+          <button type="button" onClick={() => { const current = data?.availablePlans?.find((p) => p.id === (plan.packageId || plan.id)); if (current) setRequestFor({ plan: current, extraUsers: plan.extraUsers || 0, interval: data.subscription?.billingInterval === "year" ? "year" : "month", pilot: false }); }} className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--inaya-border)] text-[var(--inaya-text-primary)] hover:border-[var(--inaya-accent)]">
             {Object.keys(plan.addOns || {}).some((k) => k !== "erp" && k !== "elite") ? "Change add-ons" : "Choose add-ons"}
           </button>
         </div>

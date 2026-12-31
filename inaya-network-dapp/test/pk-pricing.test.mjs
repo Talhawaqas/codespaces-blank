@@ -40,13 +40,12 @@ test("pilot price is 30% off, rounded to 100 rupees", () => {
   assert.equal(formatPkr(20000), "PKR 20,000");
 });
 
-test("pilot setup: free for the first 5 pilot companies, then the reduced pilot fee; standard fee outside the pilot", async () => {
-  const { pkSetupFee, PK_PILOT } = await import("../src/lib/pkPricing.js");
-  assert.equal(PK_PILOT.maxCompanies, 10);
-  assert.equal(pkSetupFee("professional", { pilot: true, pilotsJoined: 0 }), 0);
-  assert.equal(pkSetupFee("starter", { pilot: true, pilotsJoined: 4 }), 0);
-  assert.equal(pkSetupFee("starter", { pilot: true, pilotsJoined: 5 }), 7500);
-  assert.equal(pkSetupFee("business", { pilot: true, pilotsJoined: 9 }), 12500);
-  assert.equal(pkSetupFee("business", { pilot: false }), 25000);
-  assert.equal(pkSetupFee("starter", { pilot: false }), 10000);
+test("pilot offer: first 5 yearly customers, 30% off the year and free setup; it can be taken off a plan", async () => {
+  const { pkSetupFee, PK_PILOT, withoutPilot } = await import("../src/lib/pkPricing.js");
+  assert.equal(PK_PILOT.maxCompanies, 5); assert.equal(PK_PILOT.interval, "year");
+  for (const id of Object.keys(PK_PACKAGES)) assert.equal(pkSetupFee(id, { pilot: true }), 0);
+  assert.equal(pkSetupFee("business", { pilot: false }), 25000); assert.equal(pkSetupFee("starter"), 10000);
+  assert.deepEqual(Object.values(PK_PACKAGES).map((p) => pkPilotPrice(p.yearly)), [56000, 140000, 210000, 315000, 420000]);
+  const plan = toPkPlan(PLANS.business); assert.equal(plan.pilotYearly, 210000); assert.equal(plan.pilotMonthly, undefined); assert.equal(plan.pilotSetupFee, undefined);
+  assert.equal(withoutPilot(plan).pilotYearly, undefined); assert.equal(withoutPilot(plan).priceYearly, 300000);
 });

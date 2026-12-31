@@ -115,9 +115,9 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
             <p className="text-[#94a3b8] text-[12px] font-mono mt-1">
               {pkr(plan.priceYearly)}/year · 2 months free
             </p>
-            {!compact && plan.pilotMonthly && (
+            {!compact && plan.pilotYearly && (
               <p className="text-emerald-400 text-[12px] font-bold mt-2">
-                Pilot: {pkr(plan.pilotMonthly)}/month for {plan.pilotMonths} months ({plan.pilotDiscountPercent}% off)
+                First {plan.pilotPlaces} yearly customers: {pkr(plan.pilotYearly)} for the first year ({plan.pilotDiscountPercent}% off), free setup
               </p>
             )}
           </>
@@ -160,7 +160,7 @@ export function PricingCard({ plan, current = false, loading = false, onSelect, 
       )}
 
       {isPkr && !compact && (
-        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. One-time setup {pkr(plan.setupFee)} ({pkr(plan.pilotSetupFee)} for pilot companies).</p>
+        <p className="text-[#94a3b8] text-[11px] mb-3 text-center">Paid by NayaPay or bank transfer. One-time setup {pkr(plan.setupFee)}{plan.pilotYearly ? `, free for the first ${plan.pilotPlaces} yearly customers` : ""}.</p>
       )}
       {!isPkr && !compact && (
         <p className="text-[#94a3b8] text-[11px] mb-3 text-center">{buyNow ? `Pay by card or bank transfer through Payoneer, in ${cur}.${intl ? " Prices exclude VAT." : ""}` : intl ? `Paid by bank transfer in ${plan.currency}, invoiced in ${plan.currency}. No card needed. Prices exclude VAT.` : "Paid by NayaPay or bank transfer. No card needed."}{setup ? ` One-time setup ${formatMoney(plan.currency || "USD", setup)}${plan.id === "elite" ? ` up to 100 users, ${formatMoney(plan.currency || "USD", ELITE.largeSetup[plan.currency || "USD"])} up to 250` : ""}${plan.id === "enterprise" ? " (data migration and configuration; dedicated onboarding included)" : " (data import, configuration and training)"}.` : ""}</p>

@@ -160,7 +160,7 @@ export const saasBusinessModel = {
           type: "bullets",
           lead: "Pilot programmes (current terms):",
           items: [
-            "Pakistan — 10 pilot companies pay 30% less for the first 6 months (extra users PKR 1,750). The first 5 get setup free; pilot companies 6–10 pay PKR 7,500 (Starter) or 12,500 (other packages).",
+            "Pakistan — the first 5 customers that pay yearly get 30% off the first year (package and extra users) and free setup. Monthly packages and later years are at the standard price.",
             "Asia (India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines) — priced in USD, 10 pilot places per country, 30% off the package and extra users ($2.10) for 6 months. Setup is always charged: $99 (Starter), $299 (Professional), $599 (Business) or $1,499 (Enterprise: data migration and configuration, with dedicated onboarding included).",
           ],
         },

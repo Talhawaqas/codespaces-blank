@@ -8,12 +8,14 @@
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canManageOrg, toObjectId } from "../../../../lib/orgs.js";
 import { getOrgPlan, getOrgUsage, PACKAGES, PACKAGE_ORDER } from "../../../../lib/orgPlans.js";
-import { pricingRegion, toPkPlan } from "../../../../lib/pkPricing.js";
+import { pricingRegion, toPkPlan, withoutPilot } from "../../../../lib/pkPricing.js";
+import { pkPilotOpen } from "../../../../lib/billingRequests.js";
 import { currencyOfRegion, toIntlPlan } from "../../../../lib/regionalPricing.js";
 import { ADD_ON_PLANS, addOnForPlan, freeAddOnsOf } from "../../../../lib/addOns.js";
 import { badInput } from "../../../../lib/badInput.js";
 
 const BYTES_PER_GB = 1073741824;
+const pkPlan = (p, pilotOpen) => { const pk = toPkPlan(p); return pk && !pilotOpen ? withoutPilot(pk) : pk; };
 
 export async function GET(req) {
   try {
@@ -39,6 +41,8 @@ export async function GET(req) {
     // The company's price list: PKR packages for companies in Pakistan
     // (src/lib/pkPricing.js), EUR in Europe and GBP in the UK (src/lib/regionalPricing.js), USD plans for everyone else.
     const region = pricingRegion({ country: req.headers.get("x-vercel-ip-country"), orgRegion: org.billingRegion });
+
+    const pilotOpen = region === "PK" && !subscription && (await pkPilotOpen()); // the pilot offer is for new companies
 
     return NextResponse.json({
       plan: {
@@ -93,7 +97,7 @@ export async function GET(req) {
           maxFileSizeMB: p.maxFileSizeMB,
           features: p.features,
         };
-      }).map((p) => (region === "PK" ? toPkPlan(p) : ["EU", "GB"].includes(region) ? toIntlPlan(p, currencyOfRegion(region)) : { ...p, currency: "USD", paymentMethod: "card" })).filter(Boolean),
+      }).map((p) => (region === "PK" ? pkPlan(p, pilotOpen) : ["EU", "GB"].includes(region) ? toIntlPlan(p, currencyOfRegion(region)) : { ...p, currency: "USD", paymentMethod: "card" })).filter(Boolean),
     });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;
