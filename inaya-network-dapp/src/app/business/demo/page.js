@@ -111,7 +111,7 @@ export default async function BusinessDemoPage() {
                 <a href="/documents/inaya-pilot-programme-asia.pdf" target="_blank" rel="noreferrer" className="text-center text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-4 py-2.5 rounded-lg">Read the pilot programme (PDF)</a>
               </>
             ) : (
-              <p className="text-[#94a3b8] text-[13px]">Every plan starts with a free trial. Pilot companies get hands-on setup and a say in what we build next.</p>
+              <p className="text-[#94a3b8] text-[13px]">Book a live demo before you choose a package. Pilot companies get hands-on setup and a say in what we build next.</p>
             )}
             <a href="/business/pricing" className="text-center text-[12px] font-bold uppercase text-white bg-white/5 border border-white/10 hover:bg-white/10 px-4 py-2.5 rounded-lg">See packages and pricing</a>
             <a href="/business" className="text-center text-[12px] font-bold uppercase text-white bg-white/5 border border-white/10 hover:bg-white/10 px-4 py-2.5 rounded-lg">Create your company workspace</a>

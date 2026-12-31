@@ -49,7 +49,7 @@ function templateWording(result) {
     profileSummary: (bits.length ? `You told us you are ${bits.join(", ")}.` : "You chose not to share many details, so this is a general walkthrough.") + (a.challenge ? ` Your main challenge: ${CHALLENGES[a.challenge].toLowerCase()}.` : ""),
     fit: fitCaps.map((c) => ({ capability: c, why: CAPABILITIES[c].text })),
     consolidation: "Inaya could consolidate parts of the tools you use today into one system, so records are entered once.",
-    closing: "If this looks useful, try it with a free trial or ask us for a live demo.",
+    closing: "If this looks useful, see our packages or ask us for a live demo.",
   };
 }
 

@@ -28,5 +28,5 @@ test("libraryNotes trims to the budget", () => {
 });
 
 test("guide carries the current prices, trial and testnet rule", () => {
-  for (const k of ["$7.99", "$799", "14-day free trial", "testnet", "inayanetwork.com/sales", "15% of the first year"]) assert.ok(AS.GUIDE.includes(k), k);
+  for (const k of ["$7.99", "$799", "Business OS has no free trial", "testnet", "inayanetwork.com/sales", "15% of the first year"]) assert.ok(AS.GUIDE.includes(k), k);
 });
