@@ -193,13 +193,24 @@ async function requests() {
 }
 
 // Package plus extra users. A year costs 10 months, as for the package itself.
+// The pilot offer is for a first yearly payment: package and extra users 30% off. A monthly price never changes.
 export const pkAmountFor = (planId, interval, pilot, extraUsers = 0) => {
   const pk = PK_PACKAGES[planId];
-  if (interval === "year") return pk.yearly + extraUsers * PK_EXTRA_USER_MONTHLY * 10;
-  const monthly = pk.monthly + extraUsers * PK_EXTRA_USER_MONTHLY;
-  // An extra user in the pilot is exactly 30% off (PKR 1,750), as the proposal quotes; not rounded to 100.
-  return pilot ? pkPilotPrice(pk.monthly) + (extraUsers * PK_EXTRA_USER_MONTHLY * (100 - PK_PILOT.discountPercent)) / 100 : monthly;
+  if (interval !== "year") return pk.monthly + extraUsers * PK_EXTRA_USER_MONTHLY;
+  const users = extraUsers * PK_EXTRA_USER_MONTHLY * 10;
+  return pilot ? pkPilotPrice(pk.yearly) + (users * (100 - PK_PILOT.discountPercent)) / 100 : pk.yearly + users;
 };
+
+/** Companies holding a place in the pilot offer: paid, or already sent an invoice at the pilot price. */
+async function pilotCompanies(col) {
+  const ids = await col.distinct("orgId", { pilot: true, $or: [{ status: "active" }, { status: { $in: ["pending", "activating"] }, "invoices.0": { $exists: true } }] });
+  return ids.map(String);
+}
+
+/** Is a place left in the pilot offer? The price pages show the offer only while this is true. */
+export async function pkPilotOpen() {
+  try { return (await pilotCompanies(await requests())).length < PK_PILOT.maxCompanies; } catch { return false; }
+}
 
 /** True when one of `emails` shares a domain with an outreach lead that was promised free setup. */
 async function setupPromisedTo(emails) {
@@ -237,32 +248,33 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   });
   if (blocked) return { error: blocked, status: 409 };
 
-  // Pilot places: companies whose pilot package was activated. A company already in the pilot keeps
-  // its pilot price; a new one gets it while places remain, otherwise the standard price.
+  // Pilot offer: a company's first yearly payment, while places remain. A company that has already paid for a year
+  // (at any price) pays the standard price from then on.
   const col = await requests();
-  const pilotOrgs = await col.distinct("orgId", { pilot: true, status: "active" });
-  const inPilot = pilotOrgs.some((id) => String(id) === String(org._id));
-  const pilotFull = !inPilot && pilotOrgs.length >= PK_PILOT.maxCompanies;
-  const isPilot = !!pilot && interval === "month" && !pilotFull;
-  // The one-time setup fee comes with a company's first package only, never on upgrades or renewals.
-  // Free for the first 5 pilot companies, and for companies our outreach already promised free setup
-  // (sales_leads.setupFeeWaived, matched on email domain); those don't use up one of the 5 places.
+  const paidYear = await col.findOne({ orgId: toObjectId(orgId), interval: "year", status: "active" }, { projection: { _id: 1 } });
+  const holders = pilot && interval === PK_PILOT.interval && !paidYear ? await pilotCompanies(col) : [];
+  const pilotFull = !holders.includes(String(org._id)) && holders.length >= PK_PILOT.maxCompanies;
+  const isPilot = !!pilot && interval === PK_PILOT.interval && !paidYear && sub?.billingCycle !== "yearly" && !pilotFull;
+  // The one-time setup fee comes with a company's first package only, never on upgrades or renewals. Free in the pilot
+  // offer, and for companies our outreach already promised free setup (sales_leads.setupFeeWaived, matched on email domain).
   let setupFeePkr = 0, setupFeeReason = null;
   if (!org.plan) {
-    const promised = isPilot && (await setupPromisedTo([actorEmail, org.ownerEmail]));
-    const freePlacesUsed = (await col.distinct("orgId", { pilot: true, status: "active", setupFeeReason: "first_five" })).length;
-    setupFeePkr = promised ? 0 : pkSetupFee(planId, { pilot: isPilot, pilotsJoined: freePlacesUsed });
-    setupFeeReason = promised ? "promised_in_outreach" : !isPilot ? "standard" : setupFeePkr ? "pilot_fee" : "first_five";
+    const promised = await setupPromisedTo([actorEmail, org.ownerEmail]);
+    setupFeePkr = promised ? 0 : pkSetupFee(planId, { pilot: isPilot });
+    setupFeeReason = promised ? "promised_in_outreach" : isPilot ? "first_five" : "standard";
   }
   const now = new Date().toISOString();
   // Add-ons are charged at the standard PKR price, never pilot-discounted (src/lib/addOns.js).
   // The ERP part of Business ERP is part of a package, so the pilot discount counts for it.
-  const erpOff = isPilot && ao.addOns.erp ? PK_PACKAGES.business_erp.monthly - PK_PACKAGES.business.monthly - (pkPilotPrice(PK_PACKAGES.business_erp.monthly) - pkPilotPrice(PK_PACKAGES.business.monthly)) : 0;
+  const erpFull = PK_PACKAGES.business_erp.yearly - PK_PACKAGES.business.yearly;
+  const erpOff = isPilot && ao.addOns.erp ? erpFull - (pkPilotPrice(PK_PACKAGES.business_erp.yearly) - pkPilotPrice(PK_PACKAGES.business.yearly)) : 0;
   const cm = commerceCharge(packageIdOf(planId, ao.addOns), "PKR", interval, commerce);
-  const amount = pkAmountFor(planId, interval, isPilot, extra) + addOnsPrice(ao.addOns, { currency: "PKR", interval }) - erpOff + cm.amount;
+  const extras = addOnsPrice(ao.addOns, { currency: "PKR", interval }) + cm.amount;
+  const amount = pkAmountFor(planId, interval, isPilot, extra) + extras - erpOff;
+  const standardAmount = pkAmountFor(planId, interval, false, extra) + extras; // what the second year costs
   const doc = {
     orgId: toObjectId(orgId), orgName: org.name || null, planId, interval, pilot: isPilot,
-    extraUsers: extra, addOns: ao.addOns, commerce: cm.amount ? { ...cm.selection, amount: cm.amount, summary: cm.summary } : null, amountPkr: amount, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now, quoted: false,
+    extraUsers: extra, addOns: ao.addOns, commerce: cm.amount ? { ...cm.selection, amount: cm.amount, summary: cm.summary } : null, amountPkr: amount, renewalAmountPkr: isPilot ? standardAmount : null, setupFeePkr, setupFeeReason, status: "pending", requestedByEmail: actorEmail, requestedAt: now, quoted: false,
     currency: "PKR", paymentMethod: PAYMENT_METHODS[paymentMethod] ? paymentMethod : "bank_transfer", contact,
   };
   const before = await col.findOneAndUpdate({ orgId: doc.orgId, status: "pending" }, { $set: doc }, { upsert: true, returnDocument: "before" });
@@ -276,10 +288,10 @@ export async function requestPkPlan({ orgId, planId, interval = "month", pilot =
   const plan = PLANS[planId];
   const users = extra ? `${plan.maxUsers} users + ${extra} extra` : `up to ${plan.maxUsers} users`;
   const extrasPk = describeAddOns(ao.addOns);
-  const what = `${packageName(planId, ao.addOns)} (${users})${extrasPk ? ` with add-ons: ${extrasPk}` : ""}, ${formatPkr(amount)} per ${interval}${doc.pilot ? " (pilot price, 30% off)" : ""}${setupFeePkr ? `, plus a one-time setup fee of ${formatPkr(setupFeePkr)}` : ""}`;
+  const what = `${packageName(planId, ao.addOns)} (${users})${extrasPk ? ` with add-ons: ${extrasPk}` : ""}, ${formatPkr(amount)} per ${interval}${doc.pilot ? ` (pilot offer: 30% off the first year, then ${formatPkr(standardAmount)} per year)` : ""}${setupFeePkr ? `, plus a one-time setup fee of ${formatPkr(setupFeePkr)}` : ""}`;
   if (!isRepeatRequest(before, doc)) await notifyActivationRequest({ org, orgId, plan: { ...plan, name: packageName(planId, ao.addOns) }, what, actorEmail, contact, paymentMethod: doc.paymentMethod, currency: "PKR" });
 
-  return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, pilot: doc.pilot, pilotFull: !!pilot && pilotFull, status: "pending" } };
+  return { request: { planId, interval, extraUsers: extra, addOns: ao.addOns, amountPkr: amount, setupFeePkr, pilot: doc.pilot, renewalAmountPkr: doc.renewalAmountPkr, pilotFull: !!pilot && pilotFull, status: "pending" } };
 }
 
 /** Pending and recent requests for the admin page, newest first. */
@@ -290,7 +302,7 @@ export async function listBillingRequests({ limit = 100 } = {}) {
   const rows = await col.find({ kind: { $exists: false } }).sort({ requestedAt: -1 }).limit(limit).toArray();
   return rows.map((r) => ({
     id: String(r._id), orgId: String(r.orgId), orgName: r.orgName, planId: r.planId, interval: r.interval, pilot: !!r.pilot,
-    extraUsers: r.extraUsers || 0, addOns: r.addOns || {}, amountPkr: r.amountPkr, setupFeePkr: r.setupFeePkr || 0, setupFeeUsd: r.setupFeeUsd || 0, setupFeeReason: r.setupFeeReason || null, status: r.status, requestedByEmail: r.requestedByEmail, requestedAt: r.requestedAt,
+    extraUsers: r.extraUsers || 0, addOns: r.addOns || {}, amountPkr: r.amountPkr, renewalAmountPkr: r.renewalAmountPkr || null, setupFeePkr: r.setupFeePkr || 0, setupFeeUsd: r.setupFeeUsd || 0, setupFeeReason: r.setupFeeReason || null, status: r.status, requestedByEmail: r.requestedByEmail, requestedAt: r.requestedAt,
     activatedAt: r.activatedAt || null, paidUntil: r.paidUntil || null, paymentReference: r.paymentReference || null,
     quoted: !!r.quoted, currency: r.currency || "PKR", amountUsd: r.amountUsd ?? null, amount: r.amount ?? (r.currency === "USD" ? r.amountUsd : r.amountPkr) ?? null, setupFee: r.setupFee ?? null, paymentMethod: r.paymentMethod || "bank_transfer", paymentLink: r.paymentLink || "", contact: r.contact || null,
     invoices: (r.invoices || []).map((i) => ({ number: i.number, issuedAt: i.issuedAt, total: i.total, currency: i.currency, months: i.months })),
@@ -306,6 +318,7 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
   const reqDoc = await col.findOne({ _id: toObjectId(requestId) });
   if (!reqDoc) return { error: "Request not found.", status: 404 };
   if (reqDoc.status !== "pending") return { error: `This request is already ${reqDoc.status}.`, status: 409 };
+  if (reqDoc.pilot && reqDoc.interval === "year" && m > 12) return { error: "The pilot price is for the first year only. Activate 12 months, then record the next year at the standard price.", status: 400 };
   const method0 = reqDoc.paymentMethod === "nayapay" ? "nayapay" : "bank_transfer";
   const givenRef = String(paymentReference || "").trim().slice(0, 120);
   // A bank or NayaPay reference can only pay for one package. Checked before anything is written, so a mistyped
@@ -351,6 +364,11 @@ export async function activatePkRequest({ requestId, months, paymentReference, a
   } catch (err) {
     await release();
     return { error: err.message, status: err.status || 500 };
+  }
+  // Pilot offer: the second year is charged at the standard price, so that price is set for the next renewal now.
+  if (reqDoc.pilot && reqDoc.interval === "year" && reqDoc.renewalAmountPkr > perPeriod) {
+    await L.changeSubscription({ orgId: String(reqDoc.orgId), amount: reqDoc.renewalAmountPkr, applyAt: "next_renewal", reason: "Pilot offer was for the first year; standard price from the second year", actor: adminLabel })
+      .catch((err) => console.error("pilot renewal price not set:", String(reqDoc.orgId), err.message));
   }
   const now = new Date();
   const paidUntil = new Date(license.paymentDueAt);

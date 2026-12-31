@@ -105,7 +105,7 @@ export function invoiceLines(r, months = 1) {
   const currency = r.currency || "PKR";
   const per = currency === "PKR" ? r.amountPkr : (r.amount ?? r.amountUsd);
   const periods = r.interval === "year" ? 1 : Math.max(1, Math.min(24, Number(months) || 1));
-  const label = `${plan ? packageName(r.planId, r.addOns) : r.planId} package${r.extraUsers ? ` with ${r.extraUsers} extra users` : ""}${r.pilot ? " (pilot price, 30% off)" : ""}`;
+  const label = `${plan ? packageName(r.planId, r.addOns) : r.planId} package${r.extraUsers ? ` with ${r.extraUsers} extra users` : ""}${r.pilot ? " (pilot offer, 30% off the first year)" : ""}`;
   const lines = [{ description: `${label}, ${r.interval === "year" ? "1 year" : `${periods} month${periods > 1 ? "s" : ""}`}`, quantity: periods, unit: per, amount: per * periods }];
   if (r.setupFeePkr && currency === "PKR") lines.push({ description: "One-time setup", quantity: 1, unit: r.setupFeePkr, amount: r.setupFeePkr });
   const setupIntl = currency === "USD" ? r.setupFeeUsd : ["EUR", "GBP"].includes(currency) ? r.setupFee : 0;

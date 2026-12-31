@@ -12,8 +12,9 @@
 
 import { NextResponse } from "next/server";
 import { PACKAGES, PACKAGE_ORDER } from "../../../../../lib/orgPlans.js";
-import { pricingRegion, toPkPlan } from "../../../../../lib/pkPricing.js";
+import { pricingRegion, toPkPlan, withoutPilot } from "../../../../../lib/pkPricing.js";
 import { currencyOfRegion, toIntlPlan, priceIn } from "../../../../../lib/regionalPricing.js";
+import { pkPilotOpen } from "../../../../../lib/billingRequests.js";
 import { addOnCatalogue, ADD_ON_PLAN } from "../../../../../lib/addOns.js";
 import { getOrgCollections, requireMembership, toObjectId } from "../../../../../lib/orgs.js";
 
@@ -65,8 +66,9 @@ export async function GET(req) {
     };
   });
   const currency = currencyOfRegion(region);
+  const pilotOpen = region === "PK" && (await pkPilotOpen());
   const plans = region === "PK"
-    ? base.map(toPkPlan).filter(Boolean)
+    ? base.map(toPkPlan).filter(Boolean).map(pilotOpen ? (p) => p : withoutPilot)
     : currency !== "USD" ? base.map((p) => toIntlPlan(p, currency)).filter(Boolean)
     : base.map((p) => ({ ...p, currency: "USD", paymentMethod: "request" }));
   // Add-ons (src/lib/addOns.js), each with the package(s) it is sold on, priced in the region's currency.

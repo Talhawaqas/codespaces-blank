@@ -37,9 +37,9 @@ test("extra users above the cap are refused; no active package means anything go
   assert.equal(planChangeError({ currentPlanId: "business", active: false, planId: "starter" }), null);
 });
 
-test("PKR amounts include extra users at PKR 2,500 (1,750 in the pilot)", () => {
+test("PKR amounts include extra users at PKR 2,500 (30% off in the pilot offer's first year)", () => {
   assert.equal(pkAmountFor("starter", "month", false, 3), 8000 + 7500);
-  assert.equal(pkAmountFor("starter", "month", true, 3), 5600 + 5250);
+  assert.equal(pkAmountFor("starter", "year", true, 3), 56000 + 52500);
   assert.equal(pkAmountFor("professional", "year", false, 2), 200000 + 50000);
-  assert.equal(pkAmountFor("business", "month", true, 0), 21000);
+  assert.equal(pkAmountFor("business", "month", true, 0), 30000);
 });

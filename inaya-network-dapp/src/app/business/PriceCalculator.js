@@ -49,6 +49,8 @@ export default function PriceCalculator({ plan, includedUsers, onClose, onReques
   const included = catalogue.filter((a) => !a.only && !a.perUnit && !a.plans.includes(base) && RANK.indexOf(base) > RANK.indexOf(a.plans[a.plans.length - 1]));
   const pick = (id, v) => { const next = { ...sel.addOns, [id]: v }; if (v) for (const k of SWAP[id] || []) delete next[k]; if (!v) { delete next[id]; delete next[`${id}Devs`]; } set({ addOns: next }); };
   const q = res?.quote; const isPkr = currency === "PKR";
+  // Pilot offer (src/lib/pkPricing.js): 30% off the package and extra users in the first year, no setup fee.
+  const pilotFirstYear = isPkr && plan.pilotYearly && sel.interval === "year" && q?.status === "priced" ? Math.round(q.firstPeriod - (q.lines.filter((l) => l.key === "package" || l.key === "extraUsers").reduce((n, l) => n + l.amount, 0) * plan.pilotDiscountPercent) / 100) : null;
   const canOffer = sel.packageId === "starter" && !isPkr;
   const commerceOk = !["starter"].includes(sel.packageId);
 
@@ -119,6 +121,7 @@ export default function PriceCalculator({ plan, includedUsers, onClose, onReques
                 <div className="border-t border-white/10 mt-3 pt-3 space-y-1">
                   <p className="flex justify-between text-white font-extrabold text-lg"><span>Due at activation</span><span>{money(q.dueToday)}</span></p>
                   <p className="flex justify-between text-sm text-[#cbd5e1]"><span>Recurring subscription</span><span>{money(q.recurring.amount)} / {q.recurring.per}</span></p>
+                  {pilotFirstYear != null && <p className="text-sm text-emerald-300">First {plan.pilotPlaces} yearly customers: {money(pilotFirstYear)} for the first year, free setup. Then {money(q.recurring.amount)} / year.</p>}
                   {q.recurring.note && <p className="text-xs text-[#94a3b8]">{q.recurring.note}</p>}
                 </div>
                 {q.nowIncluded.length > 0 && <p className="text-xs text-emerald-300 mt-2">Now included, no charge: {q.nowIncluded.join(", ")}.</p>}

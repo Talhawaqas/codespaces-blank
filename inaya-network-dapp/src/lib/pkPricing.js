@@ -13,25 +13,20 @@
 import { maxExtraUsersIn, PACKAGES } from "./orgPlans.js";
 import { REGIONS, regionOfCountry } from "./regionalPricing.js";
 
-// pilotSetupFee: pilot companies pay a reduced one-time setup fee (setup,
-// data import and two training sessions), set to cover the setup work.
 export const PK_PACKAGES = {
-  starter: { monthly: 8000, yearly: 80000, setupFee: 10000, pilotSetupFee: 7500 },
-  professional: { monthly: 20000, yearly: 200000, setupFee: 25000, pilotSetupFee: 12500 },
-  business: { monthly: 30000, yearly: 300000, setupFee: 25000, pilotSetupFee: 12500 },
-  business_erp: { monthly: 45000, yearly: 450000, setupFee: 25000, pilotSetupFee: 12500 },
-  enterprise: { monthly: 60000, yearly: 600000, setupFee: 25000, pilotSetupFee: 12500 },
+  starter: { monthly: 8000, yearly: 80000, setupFee: 10000 },
+  professional: { monthly: 20000, yearly: 200000, setupFee: 25000 },
+  business: { monthly: 30000, yearly: 300000, setupFee: 25000 },
+  business_erp: { monthly: 45000, yearly: 450000, setupFee: 25000 },
+  enterprise: { monthly: 60000, yearly: 600000, setupFee: 25000 },
 };
 export const PK_EXTRA_USER_MONTHLY = 2500;
-// The pilot is open to 10 companies; the first 5 also get setup free.
-export const PK_PILOT = { months: 6, discountPercent: 30, maxCompanies: 10, freeSetupCompanies: 5 };
+// Pilot offer (founder decision 31 Dec 2026): the first 5 companies that pay yearly get 30% off the first year and free
+// setup. Monthly packages, renewals and add-ons are always at the standard price.
+export const PK_PILOT = { interval: "year", discountPercent: 30, maxCompanies: 5 };
 
-/** The one-time setup fee for a company's first package, given how many pilot companies have already joined. */
-export function pkSetupFee(planId, { pilot, pilotsJoined = 0 } = {}) {
-  const pk = PK_PACKAGES[planId];
-  if (!pilot) return pk.setupFee;
-  return pilotsJoined < PK_PILOT.freeSetupCompanies ? 0 : pk.pilotSetupFee;
-}
+/** The one-time setup fee for a company's first package: free in the pilot offer. */
+export const pkSetupFee = (planId, { pilot } = {}) => (pilot ? 0 : PK_PACKAGES[planId].setupFee);
 
 /** "PK" (PKR), "EU" (EUR), "GB" (GBP) or "INTL" (USD): src/lib/regionalPricing.js. An org's saved region wins over the
  *  visitor's IP country. */
@@ -41,8 +36,8 @@ export function pricingRegion({ country, orgRegion } = {}) {
 }
 
 /** A pilot price: the standard price less the pilot discount, rounded to the nearest 100 rupees. */
-export function pkPilotPrice(monthly) {
-  return Math.round((monthly * (100 - PK_PILOT.discountPercent)) / 100 / 100) * 100;
+export function pkPilotPrice(standard) {
+  return Math.round((standard * (100 - PK_PILOT.discountPercent)) / 100 / 100) * 100;
 }
 
 /** `rupees` formatted for display: "PKR 20,000". */
@@ -64,10 +59,15 @@ export function toPkPlan(plan) {
     priceMonthly: pk.monthly,
     priceYearly: pk.yearly,
     setupFee: pk.setupFee,
-    pilotSetupFee: pk.pilotSetupFee,
-    pilotMonthly: pkPilotPrice(pk.monthly),
-    pilotMonths: PK_PILOT.months,
+    pilotYearly: pkPilotPrice(pk.yearly), // first year only; withoutPilot() removes it once the places are taken
     pilotDiscountPercent: PK_PILOT.discountPercent,
+    pilotPlaces: PK_PILOT.maxCompanies,
     extraUserMonthly: PK_EXTRA_USER_MONTHLY,
   };
+}
+
+/** The same plan with the pilot offer taken off, for when all places are gone. */
+export function withoutPilot(plan) {
+  const { pilotYearly, pilotDiscountPercent, pilotPlaces, ...rest } = plan;
+  return rest;
 }

@@ -7,6 +7,7 @@
 // pointed at pricing, which is region-aware on its own (src/lib/pkPricing.js).
 
 import { headers } from "next/headers";
+import { pkPilotOpen } from "../../../lib/billingRequests.js";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,7 @@ const videoJsonLd = {
 export default async function BusinessDemoPage() {
   const country = (await headers()).get("x-vercel-ip-country");
   const isPk = String(country || "").toUpperCase() === "PK";
+  const pilotOpen = isPk && (await pkPilotOpen());
   // Asia pilot (USD): India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines.
   const isAsiaPilot = ["IN", "BD", "LK", "AE", "SA", "MY", "ID", "SG", "PH"].includes(String(country || "").toUpperCase());
 
@@ -100,9 +102,9 @@ export default async function BusinessDemoPage() {
           </div>
           <div className="bg-[#090d16]/80 border border-white/5 rounded-2xl p-5 flex flex-col gap-3">
             <p className="text-white text-sm font-bold">Try it with your team</p>
-            {isPk ? (
+            {isPk && pilotOpen ? (
               <>
-                <p className="text-[#94a3b8] text-[13px]">6-month pilot for Pakistani companies: 30% off, setup and data import free, paid in rupees by bank transfer.</p>
+                <p className="text-[#94a3b8] text-[13px]">Pilot offer for Pakistani companies: the first 5 yearly customers get 30% off the first year, with setup and data import free. Paid in rupees by NayaPay or bank transfer.</p>
                 <a href="/documents/inaya-erp-pilot-programme-pakistan.pdf" target="_blank" rel="noreferrer" className="text-center text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-4 py-2.5 rounded-lg">Read the pilot programme (PDF)</a>
               </>
             ) : isAsiaPilot ? (

@@ -156,13 +156,15 @@ export default function PricingPage() {
             <p className="text-white font-bold mb-1">Additional Users</p>
             <p>PKR 2,500 / user / month, up to a limit per package</p>
           </div>
+          {plans?.some((p) => p.pilotYearly) && (
           <div>
-            <p className="text-white font-bold mb-1">6-Month Pilot</p>
-            <p>30% off for 10 pilot companies; setup free for the first 5</p>
+            <p className="text-white font-bold mb-1">Pilot Offer</p>
+            <p>30% off the first year and free setup for the first 5 yearly customers</p>
           </div>
+          )}
           <div>
             <p className="text-white font-bold mb-1">Payment</p>
-            <p>Monthly by NayaPay or bank transfer, invoiced in PKR</p>
+            <p>Monthly or yearly, by NayaPay or bank transfer, invoiced in PKR</p>
           </div>
           <div>
             <p className="text-white font-bold mb-1">Support</p>

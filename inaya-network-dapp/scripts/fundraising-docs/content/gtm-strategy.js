@@ -148,7 +148,7 @@ export const gtmStrategy = {
         rows: [
           ["Business OS public launch", "1 January 2027"],
           ["Workspace packages paid by NayaPay or bank transfer, invoices, data export, daily backups, built-in support assistant", "Done (November 2026)"],
-          ["Pilot outreach: Pakistan (10 places), nine Asian countries (10 places each), UK", "Running"],
+          ["Pilot outreach: Pakistan (first 5 yearly customers), nine Asian countries (10 places each), UK", "Running"],
           ["Storage network price book for launch (6.49 USDT/TB, 35% node share)", "Set on testnet (November 2026)"],
           ["Inaya Commerce (point of sale, stock, web store, Shopify and WooCommerce sync) and Inaya Connect (WhatsApp)", "Live (November 2026)"],
           ["Security audit, then storage network mainnet", "Open"],
@@ -693,7 +693,7 @@ export const gtmStrategy = {
           type: "table",
           headers: ["Pilot programme (November 2026)", "Who", "Terms"],
           rows: [
-            ["Pakistan", "Mid-size manufacturers and pharma, traders and distributors, clinics, schools", "Priced in PKR. 10 pilot places at 30% off for 6 months; setup free for the first 5, then PKR 7,500 or 12,500"],
+            ["Pakistan", "Mid-size manufacturers and pharma, traders and distributors, clinics, schools", "Priced in PKR. The first 5 yearly customers get 30% off the first year and free setup"],
             ["Asia — India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines", "The same four industries", "Priced in USD. 10 pilot places per country at 30% off for 6 months; setup always charged (from $99)"],
             ["United Kingdom", "Food and drink producers, cosmetics, food supplements, trade wholesale", "Direct email outreach to company role addresses"],
           ],
@@ -1218,7 +1218,7 @@ export const gtmStrategy = {
           type: "bullets",
           lead: "Business OS channels in use today (November 2026):",
           items: [
-            "Pilot programmes by industry: Pakistan (10 places, priced in PKR), nine Asian countries (10 places each, priced in USD) and UK outreach.",
+            "Pilot programmes by industry: Pakistan (first 5 yearly customers, priced in PKR), nine Asian countries (10 places each, priced in USD) and UK outreach.",
             "Founder-approved outbound email to business leads, tracked in Inaya's own CRM, with an investor outreach track running alongside.",
             "WhatsApp: through Inaya Connect, the product now meets owners where they already work, and our own WhatsApp support number follows Meta business verification after incorporation in March 2027.",
             "Public proof: a demo video per area, the Why Inaya comparison page, a documentation site and customer guides.",
