@@ -97,3 +97,8 @@ test("Admin label for a company without a package follows the lock", async () =>
   assert.equal(label({ org, pendingRequests: 1 }, now), "No Plan Selected");
   assert.equal(label({ org, sub: { status: "trialing" } }, now), "No Plan Selected");
 });
+
+test("nothing for Business OS promises a free trial or free access any more", async () => {
+  const { readFileSync } = await import("node:fs"); const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
+  for (const p of ["lib/email.js", "app/business/demo/page.js", "app/business/BusinessClient.js", "lib/whyInaya/script.js", "lib/salesPortal/assistant.js", "lib/salesPortal/affiliateAssistant.js", "lib/salesPortal/successAssistant.js"]) assert.doesNotMatch(read(p).replace(/^\s*(\/\/|\*|\/\*).*$/gm, ""), /14-day|with a free trial|the free trial|continue for free on|free to start/i, p);
+});
