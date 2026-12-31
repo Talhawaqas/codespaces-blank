@@ -76,6 +76,19 @@ export function classifyCompany({ org, sub = null, pendingRequests = 0 }, now = 
 }
 
 /**
+ * Pure. The label Admin shows for a company without a package (wording approved by the founder, 31 Dec 2026). It follows
+ * the same rule as the lock (freeAccessEnded in licensing/gate.js), so "locked" is only said when the company is locked.
+ */
+export function noPackageLabel({ org, sub = null, pendingRequests = 0 }, now = new Date()) {
+  const { category, reasons } = classifyCompany({ org, sub, pendingRequests }, now);
+  if (org?.demoPresenter || domainOf(org?.ownerEmail) === "inaya-demo.test") return "Demo company";
+  if (["internal", "exempt"].includes(category)) return "Own or exempt company";
+  const open = reasons.includes("activation_request_pending") || reasons.includes("card_trial");
+  if (!["eligible", "review"].includes(category) || open) return "No Plan Selected";
+  return org?.requiresPlanSelection ? "Signed up, not paid (locked)" : "Old company, not paid (locked)";
+}
+
+/**
  * Pure. Activity segment for a company that is eligible or in review. Thresholds are the exported constants above, so
  * the report states exactly why a company is in a segment. `actions30d` / `actions90d` count recorded business actions
  * (org_activity); sign-ins and page views are deliberately not counted.

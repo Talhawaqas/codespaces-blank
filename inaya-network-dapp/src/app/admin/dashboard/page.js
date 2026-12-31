@@ -568,8 +568,8 @@ export default function AdminDashboardPage() {
                   return (
                     <div key={b.orgId} className="grid grid-cols-[1fr_auto] gap-3 items-center border border-white/10 rounded-xl p-3 bg-black/20">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="font-bold text-white truncate">{b.name}</span>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                          <span className="font-bold text-white truncate max-w-full">{b.name}</span>
                           <span
                             className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0"
                             style={{ color: planColor, background: `${planColor}1a` }}

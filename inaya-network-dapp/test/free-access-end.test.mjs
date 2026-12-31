@@ -82,3 +82,18 @@ test("switch: FREE_ACCESS_RESTRICTION=off turns it off", async () => {
   try { assert.equal(await G.licenseGate(req("/api/orgs/inventory"), orgId, { now: AFTER }), null); }
   finally { process.env.FREE_ACCESS_RESTRICTION = "on"; }
 });
+
+test("Admin label for a company without a package follows the lock", async () => {
+  const { noPackageLabel: label } = await import("../src/lib/freePlanTransition.js");
+  const now = new Date("2026-12-31T00:00:00Z"); const org = { ownerEmail: "a@customer.com", plan: null };
+  assert.equal(label({ org: { ...org, requiresPlanSelection: true } }, now), "Signed up, not paid (locked)");
+  assert.equal(label({ org }, now), "Old company, not paid (locked)");
+  assert.equal(label({ org: { ...org, demoPresenter: "x@y.com" } }, now), "Demo company");
+  assert.equal(label({ org: { ...org, ownerEmail: "demo-owner@inaya-demo.test" } }, now), "Demo company");
+  assert.equal(label({ org: { ...org, transitionExempt: { at: "2026-12-13" } } }, now), "Own or exempt company");
+  assert.equal(label({ org: { ...org, ownerEmail: "contact@inayanetwork.com" } }, now), "Own or exempt company");
+  assert.equal(label({ org: { ...org, transitionExempt: { at: "2026-12-13", until: "2026-12-20" } } }, now), "Old company, not paid (locked)");
+  // Waiting for Inaya to activate, or a card trial: not locked, so the label must not say so.
+  assert.equal(label({ org, pendingRequests: 1 }, now), "No Plan Selected");
+  assert.equal(label({ org, sub: { status: "trialing" } }, now), "No Plan Selected");
+});

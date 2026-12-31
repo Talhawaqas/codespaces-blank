@@ -32,11 +32,12 @@
 
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "../../../../lib/admin-auth.js";
-import clientPromise from "../../../../lib/mongodb.js";
+import clientPromise, { connectToDatabase } from "../../../../lib/mongodb.js";
 import { getReferralCollections, ensureReferralIndexes } from "../../../../lib/referrals.js";
 import { getWatcherCollections, ensureWatcherIndexes, WATCHER_POINTS_PER_INAYA } from "../../../../lib/watcherPioneer.js";
 import { getOrgCollections, ensureOrgIndexes } from "../../../../lib/orgs.js";
 import { PLANS } from "../../../../lib/orgPlans.js";
+import { noPackageLabel } from "../../../../lib/freePlanTransition.js";
 import { withChainStatus } from "../../../../lib/nodePublicStatus.js";
 import { isNodeOnline } from "../../../../lib/nodeUptimeHistory.js";
 
@@ -117,7 +118,7 @@ export async function GET(req) {
     const { orgs, orgMembers, db } = await getOrgCollections();
     const orgSubscriptions = db.collection("org_subscriptions");
 
-    const [referrerRows, pioneerRows, activeSessionRows, orgRows, memberCountRows, subscriptionRows, mobileDownloads, nodeOperators] = await Promise.all([
+    const [referrerRows, pioneerRows, activeSessionRows, orgRows, memberCountRows, subscriptionRows, pendingRequestRows, mobileDownloads, nodeOperators] = await Promise.all([
       referrers
         .find({}, { projection: { email: 1, successfulReferralCount: 1, status: 1 } })
         .sort({ successfulReferralCount: -1 })
@@ -128,11 +129,12 @@ export async function GET(req) {
         .toArray(),
       sessions.find({ status: "active" }, { projection: { walletAddress: 1 } }).toArray(),
       orgs
-        .find({}, { projection: { name: 1, ownerEmail: 1, plan: 1, planUpdatedAt: 1, requiresPlanSelection: 1, createdAt: 1 } })
+        .find({}, { projection: { name: 1, ownerEmail: 1, plan: 1, planUpdatedAt: 1, requiresPlanSelection: 1, noPlanConfirmedAt: 1, transitionExempt: 1, demoPresenter: 1, createdAt: 1 } })
         .sort({ createdAt: -1 })
         .toArray(),
       orgMembers.aggregate([{ $match: { status: "active" } }, { $group: { _id: "$orgId", count: { $sum: 1 } } }]).toArray(),
-      orgSubscriptions.find({}, { projection: { orgId: 1, status: 1, billingInterval: 1 } }).toArray(),
+      orgSubscriptions.find({}, { projection: { orgId: 1, status: 1, billingInterval: 1, licenseId: 1, licenseStatus: 1, paymentDueAt: 1, graceEndsAt: 1, cancelEffectiveAt: 1, overrideUntil: 1, lastPaymentAt: 1 } }).toArray(),
+      (await connectToDatabase()).db.collection("billing_requests").find({ kind: { $exists: false }, status: { $in: ["pending", "activating"] } }, { projection: { orgId: 1 } }).toArray(),
       getMobileApkDownloads(),
       getNodeOperatorStats(),
     ]);
@@ -140,6 +142,8 @@ export async function GET(req) {
     const activeWallets = new Set(activeSessionRows.map((s) => s.walletAddress));
     const memberCountByOrg = new Map(memberCountRows.map((m) => [m._id.toString(), m.count]));
     const subscriptionByOrg = new Map(subscriptionRows.map((s) => [s.orgId.toString(), s]));
+
+    const pendingOrgs = new Set(pendingRequestRows.map((r) => String(r.orgId)));
 
     return NextResponse.json({
       referrers: referrerRows.map((r) => ({
@@ -161,7 +165,7 @@ export async function GET(req) {
           name: o.name,
           ownerEmail: o.ownerEmail,
           plan: o.plan || null,
-          planName: o.plan ? PLANS[o.plan]?.name || o.plan : o.requiresPlanSelection ? "No Plan Selected" : "Legacy (Unrestricted)",
+          planName: o.plan ? PLANS[o.plan]?.name || o.plan : noPackageLabel({ org: o, sub, pendingRequests: pendingOrgs.has(idStr) ? 1 : 0 }),
           subscriptionStatus: sub?.status || null,
           billingInterval: sub?.billingInterval || null,
           memberCount: memberCountByOrg.get(idStr) || 0,
