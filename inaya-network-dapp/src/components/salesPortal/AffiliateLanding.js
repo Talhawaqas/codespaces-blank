@@ -3,6 +3,7 @@
 // Copy rules (SOW §4): no earnings promises, no suggestion of employment, certification or guaranteed customers.
 import { useState } from "react";
 import Link from "next/link";
+import TurnstileBox, { turnstileEnabled } from "../TurnstileBox";
 import { api, NAVY, GOLD, Btn, Input, Select, Text, Field } from "./ui";
 
 const WHO = ["Accounting and bookkeeping firms", "ERP and business consultants", "IT service providers", "POS distributors and resellers", "Ecommerce and digital agencies", "Independent professionals"];
@@ -53,7 +54,9 @@ export default function AffiliateLanding({ open }) {
 function ApplyForm({ open }) {
   const [f, setF] = useState({ kind: "individual", name: "", businessName: "", email: "", country: "", website: "", experience: "", markets: "", strategy: "", agree18: false });
   const [state, setState] = useState(null); const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-  async function submit(e) { e.preventDefault(); setState({ busy: true }); try { const r = await api("/api/affiliates/apply", { method: "POST", body: JSON.stringify(f) }); setState({ done: r.message }); } catch (x) { setState({ error: x.message }); } }
+  // The human check answer works once, so a new one is asked for after every failed try.
+  const [human, setHuman] = useState(""); const [humanReset, setHumanReset] = useState(0);
+  async function submit(e) { e.preventDefault(); setState({ busy: true }); try { const r = await api("/api/affiliates/apply", { method: "POST", body: JSON.stringify({ ...f, turnstileToken: human }) }); setState({ done: r.message }); } catch (x) { setState({ error: x.message }); setHumanReset((n) => n + 1); } }
   if (!open) return <div className="border border-slate-200 rounded-xl p-6 bg-slate-50"><p className="font-medium" style={{ color: NAVY }}>Applications open soon</p><p className="text-sm text-slate-600 mt-2">The program is being prepared. Check back shortly, or write to <a className="underline" href="mailto:contact@inayanetwork.com">contact@inayanetwork.com</a>.</p></div>;
   if (state?.done) return <div className="border border-emerald-200 rounded-xl p-6 bg-emerald-50"><p className="font-medium text-emerald-900">Application sent</p><p className="text-sm text-emerald-800 mt-2">{state.done}</p></div>;
   return (
@@ -67,7 +70,8 @@ function ApplyForm({ open }) {
       <Field label="Markets you'd refer from"><Input maxLength={300} value={f.markets} onChange={set("markets")} placeholder="e.g. UK restaurants, UAE retail" /></Field>
       <Field label="How will you refer businesses? *"><Text required maxLength={1500} value={f.strategy} onChange={set("strategy")} placeholder="e.g. recommending it to my bookkeeping clients" /></Field>
       <label className="flex items-start gap-2 text-sm text-slate-600"><input type="checkbox" className="mt-1" checked={f.agree18} onChange={set("agree18")} required /><span>I am at least 18, and I agree that Inaya may use these details to review my application and contact me about it, as described in the <Link href="/privacy" className="underline">privacy notice</Link>.</span></label>
-      <Btn type="submit" className="w-full" disabled={state?.busy}>{state?.busy ? "Sending…" : "Send application"}</Btn>
+      <TurnstileBox onToken={setHuman} resetKey={humanReset} onError={(m) => setState({ error: m })} />
+      <Btn type="submit" className="w-full" disabled={state?.busy || (turnstileEnabled() && !human)}>{state?.busy ? "Sending…" : "Send application"}</Btn>
       {state?.error && <p className="text-sm text-red-700">{state.error}</p>}
       <p className="text-xs text-slate-500">We don't ask for bank or tax details here. If you're approved, we ask for them securely when a payment is due.</p>
     </form>
