@@ -27,6 +27,7 @@
 // the app already uses, nothing here is placeholder content.
 
 import SecuritySection from "../../components/business/SecuritySection";
+import TurnstileBox, { turnstileEnabled } from "../../components/TurnstileBox";
 import AffiliateSection from "../../components/business/AffiliateSection";
 import InstallAppHint from "../../components/business/InstallAppHint";
 import AppUpdateNotice from "../../components/business/AppUpdateNotice";
@@ -756,6 +757,10 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
     };
   }, [handleGoogleCredential]);
 
+  // Human check for new companies. An answer works once, so every try asks for a new one.
+  const [human, setHuman] = useState("");
+  const [humanReset, setHumanReset] = useState(0);
+
   async function handleSubmit(e) {
     e.preventDefault();
     setSubmitting(true);
@@ -764,7 +769,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
     setFallbackUrl("");
     try {
       if (mode === "create") {
-        const data = await api("/api/orgs/create", { method: "POST", body: JSON.stringify({ orgName, ownerEmail: email, vertical, ...(refCode ? { referralCode: refCode } : {}) }) });
+        const data = await api("/api/orgs/create", { method: "POST", body: JSON.stringify({ orgName, ownerEmail: email, vertical, turnstileToken: human, ...(refCode ? { referralCode: refCode } : {}) }) });
         setMessage(data.emailSent ? "Company created — check your email for a sign-in link." : data.loginUrl ? "Company created." : "Company created, but we couldn't send the sign-in email. Wait a minute, then choose Sign in and enter your email.");
         if (data.loginUrl) setFallbackUrl(data.loginUrl);
       } else {
@@ -775,6 +780,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
     } catch (err) {
       setError(err.message);
     } finally {
+      if (mode === "create") setHumanReset((n) => n + 1);
       setSubmitting(false);
     }
   }
@@ -917,7 +923,8 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
               </>
             )}
             <input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="you@company.com" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-            <button disabled={submitting} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">
+            {mode === "create" && <TurnstileBox onToken={setHuman} resetKey={humanReset} onError={setError} />}
+            <button disabled={submitting || (mode === "create" && turnstileEnabled() && !human)} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">
               {submitting ? "Working…" : mode === "create" ? "Create company" : "Send sign-in link"}
             </button>
             {mode === "signin" && (
