@@ -77,7 +77,7 @@ export default function OperatorOverview({ initialData, onRefresh }) {
 
       {updateVersion && (
         <p role="status" className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-[var(--inaya-text-primary)] break-words">
-          Update available: version {updateVersion}. Inaya Node app: install the newest version from <a href="/download" className="underline">inayanetwork.com/download</a>. Command line: run <code className="font-mono break-all">npm install -g @inaya-network/node-daemon@latest</code>, then restart your node. On a Mac, you may be asked once for your Mac password after the update. This is expected, and your wallet is kept.
+          Update available: version {updateVersion}. Inaya Node app: install the newest version from <a href="/download" className="underline">inayanetwork.com/download</a>. Command line: run <code className="font-mono">npm install -g @inaya-network/node-daemon@latest</code>, then restart your node. On a Mac, you may be asked once for your Mac password after the update. This is expected, and your wallet is kept.
         </p>
       )}
 
