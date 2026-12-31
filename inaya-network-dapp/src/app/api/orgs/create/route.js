@@ -1,7 +1,7 @@
 // app/api/orgs/create/route.js
 //
 // POST /api/orgs/create
-// Body: { orgName, ownerEmail }
+// Body: { orgName, ownerEmail, turnstileToken }
 //
 // Creates the org and its owner membership. Two callers:
 //
@@ -30,13 +30,16 @@ import {
 } from "../../../../lib/orgs.js";
 import { sendMagicLinkEmail } from "../../../../lib/email.js";
 import { assessRisk } from "../../../../lib/fraudRisk.js";
-import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
+import { checkRateLimit, slidingWindowCheck, getClientIp } from "../../../../lib/rateLimit.js";
+import { verifyTurnstile } from "../../../../lib/walletAbuse.js";
 import { ORG_VERTICALS } from "../../../../lib/industry-config.js";
 import { badInput } from "../../../../lib/badInput.js";
 
+const APP_CREATES_A_DAY = 20;
+
 export async function POST(req) {
   try {
-    const { orgName, ownerEmail: rawEmail, vertical: rawVertical, referralCode } = ((await req.json()) ?? {});
+    const { orgName, ownerEmail: rawEmail, vertical: rawVertical, referralCode, turnstileToken } = ((await req.json()) ?? {});
     const name = String(orgName || "").trim();
     if (!name) return NextResponse.json({ error: "Company name is required." }, { status: 400 });
     // Healthcare & Legal Expansion SOW — the company-type picker at signup.
@@ -61,6 +64,21 @@ export async function POST(req) {
       await checkRateLimit({ action: "org-create-ip", key: getClientIp(req), max: 10, windowMs: 15 * 60 * 1000 });
     } catch {
       return NextResponse.json({ error: "Too many attempts — please wait a while and try again." }, { status: 429 });
+    }
+
+    // Human check (31 Dec 2026). Someone already signed in has a verified identity and skips it. A browser always sends Origin
+    // or Sec-Fetch-Site and must pass the Cloudflare check. The mobile app sends neither and cannot show the check, so
+    // requests like that get a tight limit instead: 2 an hour per network and 20 a day in total (December had at most 5
+    // new companies a day from everywhere together).
+    if (!existingSession) {
+      if (turnstileToken || req.headers.get("origin") || req.headers.get("sec-fetch-site")) {
+        const human = await verifyTurnstile(turnstileToken, getClientIp(req));
+        if (!human.ok) return NextResponse.json({ error: human.error, code: "HUMAN_CHECK" }, { status: 403 });
+      } else {
+        const perNetwork = await slidingWindowCheck({ action: "org-create-app-ip", key: getClientIp(req), max: 2, windowMs: 60 * 60 * 1000 });
+        const all = perNetwork.allowed && await slidingWindowCheck({ action: "org-create-app-all", key: "all", max: APP_CREATES_A_DAY, windowMs: 24 * 60 * 60 * 1000 });
+        if (!all?.allowed) return NextResponse.json({ error: "Too many attempts — please wait a while and try again." }, { status: 429 });
+      }
     }
 
     // Fraud & Abuse Protection Layer, Phase 2 -- monitor-only, same
