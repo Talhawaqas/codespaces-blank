@@ -6,15 +6,15 @@ const { quote, STARTER_OFFER } = await import("../src/lib/priceQuote.js");
 const usd = (o) => quote({ currency: "USD", ...o });
 
 test("Elite USD monthly: the SOW examples (50, 100, 250 users)", () => {
-  for (const [users, sub, setup, due] of [[50, 1299, 2999, 4298], [100, 1749, 2999, 4748], [250, 3099, 4999, 8098]]) {
+  for (const [users, sub, setup, due] of [[50, 1299, 2999, 4298], [100, 1449, 2999, 4448], [250, 1899, 4999, 6898]]) {
     const q = usd({ packageId: "elite", users, interval: "month" });
     assert.equal(q.status, "priced"); assert.equal(q.firstPeriod, sub); assert.equal(q.setup, setup); assert.equal(q.dueToday, due); assert.equal(q.recurring.amount, sub);
   }
 });
 
 test("Elite boundaries: 99 and 101 follow the published rules, 251 is assisted", () => {
-  assert.deepEqual([usd({ packageId: "elite", users: 99 }).firstPeriod, usd({ packageId: "elite", users: 99 }).setup], [1740, 2999]);
-  assert.deepEqual([usd({ packageId: "elite", users: 101 }).firstPeriod, usd({ packageId: "elite", users: 101 }).setup], [1758, 4999]);
+  assert.deepEqual([usd({ packageId: "elite", users: 99 }).firstPeriod, usd({ packageId: "elite", users: 99 }).setup], [1446, 2999]);
+  assert.deepEqual([usd({ packageId: "elite", users: 101 }).firstPeriod, usd({ packageId: "elite", users: 101 }).setup], [1452, 4999]);
   const big = usd({ packageId: "elite", users: 251 }); assert.equal(big.status, "assisted"); assert.equal(big.route, "assisted"); assert.equal(big.dueToday, null);
 });
 

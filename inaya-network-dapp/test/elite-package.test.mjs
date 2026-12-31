@@ -1,4 +1,4 @@
-// test/elite-package.test.mjs -- founder decision 26 Dec 2026: Elite, for 50 users or more ($1,299 for 50, $9 for each extra user).
+// test/elite-package.test.mjs -- founder decision 26 Dec 2026: Elite, for 50 users or more ($1,299 for 50, $3 for each extra user).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -27,8 +27,8 @@ test("Elite is exactly Enterprise plus the Elite part, in every currency, by the
 });
 
 test("the prices shown are the approved ones", () => {
-  assert.deepEqual(PACKAGES.elite.tiers.map((t) => [t.users, t.monthly]), [[50, 1299], [100, 1749], [250, 3099]]);
-  assert.deepEqual(toIntlPlan(PACKAGES.elite, "GBP").tiers.map((t) => t.monthly), [1129, 1529, 2729]); assert.equal(toIntlPlan(PACKAGES.elite, "EUR").priceMonthly, 1299);
+  assert.deepEqual(PACKAGES.elite.tiers.map((t) => [t.users, t.monthly]), [[50, 1299], [100, 1449], [250, 1899]]);
+  assert.deepEqual(toIntlPlan(PACKAGES.elite, "GBP").tiers.map((t) => t.monthly), [1129, 1254, 1629]); assert.equal(toIntlPlan(PACKAGES.elite, "EUR").priceMonthly, 1299);
   assert.deepEqual([50, 100, 101, 250].map((u) => eliteSetupFee("USD", u, 2999)), [2999, 2999, 4999, 4999]); assert.equal(eliteSetupFee("GBP", 200, 2599), 4349);
   assert.equal(toPkPlan(PACKAGES.elite), null); const e = toPkPlan(PACKAGES.enterprise); assert.equal(e.maxExtraUsers, 100); assert.equal(toPkPlan({ id: "business", features: [] }).maxExtraUsers, PLANS.business.maxExtraUsers); assert.ok(e.features.includes("Add up to 100 Extra Users")); assert.ok(!e.features.some((f) => /Elite/.test(f)));
 });
@@ -48,17 +48,17 @@ test("the user limit is what was bought, and above 250 we agree it first", () =>
 });
 
 test("ask, pay, use: a new company with 180 users", async () => {
-  const id = await mk(); const r = await ask(id, "elite", { extraUsers: 130 }); assert.equal(r.error, undefined, r.error); assert.equal(r.request.amount, 2469); assert.equal(r.request.setupFee, 4999);
+  const id = await mk(); const r = await ask(id, "elite", { extraUsers: 130 }); assert.equal(r.error, undefined, r.error); assert.equal(r.request.amount, 1689); assert.equal(r.request.setupFee, 4999);
   assert.match(invoiceLines(await pending(id), 1).lines[0].description, /^Elite package with 130 extra users/); assert.equal((await pay(id, "a")).activated, true);
   const o = await orgOf(id); assert.equal(o.plan, "enterprise"); assert.equal(getOrgPlan(o).maxUsers, 180); assert.equal(planAllows(o, "powerBi"), true);
-  const lic = await c.db.collection("org_subscriptions").findOne({ orgId: o._id }); assert.equal(lic.planSnapshot.name, "Elite"); assert.equal(lic.planSnapshot.maxUsers, 50); assert.equal(lic.amount, 2469);
-  const more = await ask(id, "elite", { extraUsers: 150 }); assert.equal(more.request.amount, 1299 + 1350); assert.equal(more.request.setupFee, 0); assert.equal((await ask(id, "elite", { extraUsers: 201 })).status, 409);
+  const lic = await c.db.collection("org_subscriptions").findOne({ orgId: o._id }); assert.equal(lic.planSnapshot.name, "Elite"); assert.equal(lic.planSnapshot.maxUsers, 50); assert.equal(lic.amount, 1689);
+  const more = await ask(id, "elite", { extraUsers: 150 }); assert.equal(more.request.amount, 1299 + 450); assert.equal(more.request.setupFee, 0); assert.equal((await ask(id, "elite", { extraUsers: 201 })).status, 409);
 });
 
 test("from Enterprise up to Elite, with no second setup fee; extra storage; pounds by the year", async () => {
-  const id = await mk(); await ask(id, "enterprise", { extraUsers: 20 }); await pay(id, "b"); const r = await ask(id, "elite", { extraUsers: 50, addOns: { eliteStorageTB: 2 } }); assert.equal(r.error, undefined, r.error); assert.equal(r.request.amount, 1749 + 60); assert.equal(r.request.setupFee, 0);
+  const id = await mk(); await ask(id, "enterprise", { extraUsers: 20 }); await pay(id, "b"); const r = await ask(id, "elite", { extraUsers: 50, addOns: { eliteStorageTB: 2 } }); assert.equal(r.error, undefined, r.error); assert.equal(r.request.amount, 1449 + 60); assert.equal(r.request.setupFee, 0);
   assert.equal((await pay(id, "c")).activated, true); const o = await orgOf(id); assert.equal(getOrgPlan(o).maxUsers, 100); assert.equal(getOrgPlan(o).maxStorageGB, 12000);
-  const g = await ask(await mk(), "elite", { currency: "GBP", interval: "year", extraUsers: 50 }); assert.equal(g.request.amount, 11290 + 4000); assert.equal(g.request.setupFee, 2599);
+  const g = await ask(await mk(), "elite", { currency: "GBP", interval: "year", extraUsers: 50 }); assert.equal(g.request.amount, 11290 + 1250); assert.equal(g.request.setupFee, 2599);
 });
 
 test("Pakistan has no Elite; Enterprise takes up to 100 extra users there, and 20 elsewhere", async () => {
