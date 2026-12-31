@@ -2140,6 +2140,7 @@ const NAV_GROUPS = [
     items: [
       { label: 'Inaya Business OS', icon: '🏢', href: '/business' },
       { label: 'Business OS Roadmap', icon: '🧩', href: '/business/roadmap' },
+      { label: 'Affiliate program', icon: '💼', href: '/affiliates' },
     ],
   },
   {

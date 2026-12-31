@@ -27,6 +27,7 @@
 // the app already uses, nothing here is placeholder content.
 
 import SecuritySection from "../../components/business/SecuritySection";
+import AffiliateSection from "../../components/business/AffiliateSection";
 import InstallAppHint from "../../components/business/InstallAppHint";
 import AppUpdateNotice from "../../components/business/AppUpdateNotice";
 import { COMMERCE_PRICING } from "../../lib/commercePricing";
@@ -1113,6 +1114,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
           </div>
         </div>
       </section>
+      <AffiliateSection />
 
       {/* RESOURCES */}
       <div className="mt-6 mb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
