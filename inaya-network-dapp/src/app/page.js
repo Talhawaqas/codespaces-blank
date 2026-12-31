@@ -3869,7 +3869,7 @@ export default function Home() {
         setStatusLog(`❌ Handshake dropped by user: ${err.message}`);
       }
     } else { 
-      alert(`Runtime error: Injected web3 extension context missing for ${walletType}.`); 
+      alert(`We couldn't find ${walletType} in this browser. Install the ${walletType} extension, then refresh this page and try again. Or choose WalletConnect to connect with a wallet on your phone.`); 
     }
   };
 

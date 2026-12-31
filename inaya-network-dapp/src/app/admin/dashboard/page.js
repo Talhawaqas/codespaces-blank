@@ -372,7 +372,7 @@ export default function AdminDashboardPage() {
               </p>
             </div>
             <span className="text-[12px] text-[#8a96ab] font-mono">
-              {data.nodeOperators.total.toLocaleString()} registered total · "running now" = heartbeat in the last 10 min
+              {data.nodeOperators.total.toLocaleString()} registered total · "running now" = heartbeat in the last 15 min
             </span>
           </div>
         )}

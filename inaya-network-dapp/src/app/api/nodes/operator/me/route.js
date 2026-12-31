@@ -10,6 +10,7 @@
 import { NextResponse } from "next/server";
 import { requireNodeSession } from "../../../../../lib/nodeOperatorAuth.js";
 import { getNodeOperatorSummary } from "../../../../../lib/nodeOperatorSummary.js";
+import { approvedVersion, isOutdatedDaemon } from "../../../../../lib/daemonRelease.js";
 
 export async function GET(req) {
   try {
@@ -19,7 +20,7 @@ export async function GET(req) {
     const summary = await getNodeOperatorSummary(session.walletAddress);
     if (summary.error) return NextResponse.json({ error: summary.error }, { status: summary.status });
 
-    return NextResponse.json({ primary: summary, walletAddress: session.walletAddress, linkedWallets: session.linkedWallets });
+    return NextResponse.json({ primary: summary, walletAddress: session.walletAddress, linkedWallets: session.linkedWallets, updateVersion: isOutdatedDaemon(summary.version?.daemonVersion) ? approvedVersion() : null });
   } catch (err) {
     console.error("nodes/operator/me GET failed:", err);
     return NextResponse.json({ error: "Could not load your node." }, { status: 500 });
