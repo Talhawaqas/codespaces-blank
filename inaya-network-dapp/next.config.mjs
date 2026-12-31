@@ -89,6 +89,7 @@ const nextConfig = {
     // files must be listed explicitly or they are missing from the function (verified with a trace simulation, SQA-026).
     "/api/**/*": ["./node_modules/pdfkit/js/standard-fonts/**/*.cjs", "./node_modules/pdfkit/js/data/**/*"], // **: the font files require a shared chunks/ helper
 
+    "/api/affiliates/**/*": ["./content/affiliate-kit/**/*"], // the seller kit an affiliate downloads after accepting the terms
     "/api/orgs/documents-automation/**/*": ["./src/lib/documentAutomation/fonts/**/*"],
     "/api/orgs/finance/invoices/**/*": ["./src/lib/documentAutomation/fonts/**/*"],
     "/api/cron/document-automation": ["./src/lib/documentAutomation/fonts/**/*"],

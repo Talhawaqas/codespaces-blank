@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { SalesError, partnerFromRequest, createSupport } from "../../../../lib/salesPortal/core.js";
 import * as A from "../../../../lib/salesPortal/affiliate.js";
+import { kitList, readKitFile } from "../../../../lib/salesPortal/affiliateKit.js";
 import { ask } from "../../../../lib/salesPortal/affiliateAssistant.js";
 import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
 import { verifyTurnstile } from "../../../../lib/walletAbuse.js";
@@ -13,8 +14,15 @@ const ok = (d) => NextResponse.json(d);
 function err(e) { if (e instanceof SalesError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status }); console.error("affiliates api:", e); return NextResponse.json({ error: "Something went wrong." }, { status: 500 }); }
 async function body(req) { try { return ((await req.json()) ?? {}); } catch { return {}; } }
 
-export async function GET(req) {
-  try { const p = await partnerFromRequest(req, { type: "affiliate" }); return ok(await A.dashboard(p)); } catch (e) { return err(e); }
+export async function GET(req, { params } = {}) {
+  try {
+    const p = await partnerFromRequest(req, { type: "affiliate" }); const [a, name] = (await params)?.path || [];
+    if (a === "kit") {
+      const f = await readKitFile(p, name);
+      return new NextResponse(f.data, { headers: { "Content-Type": f.type, "Content-Disposition": `attachment; filename="${f.file}"`, "Content-Length": String(f.data.length), "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    }
+    return ok({ ...(await A.dashboard(p)), kit: kitList(p) });
+  } catch (e) { return err(e); }
 }
 
 export async function POST(req, { params }) {

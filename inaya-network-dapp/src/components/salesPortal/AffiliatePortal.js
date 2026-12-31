@@ -108,12 +108,20 @@ function Commissions({ d }) {
   </>);
 }
 
+function SellerKit({ kit }) {
+  if (!kit?.length) return null;
+  return (<Card title="Seller kit for Pakistan">
+    <p className="text-sm text-slate-600 mb-2">Ready-made material in Roman Urdu for introducing Inaya Business OS to businesses in Pakistan.</p>
+    <ul className="divide-y divide-slate-100">{kit.map((f) => <li key={f.file} className="py-2.5 flex items-center justify-between gap-3 text-sm"><span className="font-medium">{f.title}</span><a className="underline shrink-0" href={`/api/affiliates/kit/${f.file}`} download aria-label={`Download: ${f.title}`}>Download</a></li>)}</ul>
+  </Card>);
+}
+
 function Resources({ d }) {
-  return (<Card title="Approved resources">
+  return (<><SellerKit kit={d.kit} /><Card title="Approved resources">
     {!d.materials.length ? <Empty>Inaya hasn't published affiliate resources yet. Use only the wording on the program page until then.</Empty> :
       <ul className="divide-y divide-slate-100">{d.materials.map((x) => <li key={x.id} className="py-3"><p className="font-medium text-sm">{x.title} <span className="text-xs text-slate-400">v{x.version}</span></p>{x.description && <p className="text-sm text-slate-600">{x.description}</p>}{x.url && <a className="text-sm underline" href={x.url} target="_blank" rel="noreferrer">Open</a>}{x.body && <p className="text-sm text-slate-700 whitespace-pre-wrap mt-1">{x.body}</p>}</li>)}</ul>}
     <p className="text-xs text-slate-500 mt-3">Say you are an Inaya affiliate when you promote Inaya. Don't make claims that aren't in these resources, and never offer discounts.</p>
-  </Card>);
+  </Card></>);
 }
 
 function Support({ d, act }) {
