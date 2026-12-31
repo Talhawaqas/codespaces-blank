@@ -1,5 +1,5 @@
 // test/business-erp-package.test.mjs -- founder decision 25 Dec 2026: the Business ERP package (Business plus the five big ERP screens),
-// $9 extra users, and one industry edition below Business.
+// $3 extra users, and one industry edition below Business.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -29,7 +29,7 @@ test("the package price is exactly Business plus the ERP part, in every currency
   for (const cur of ["EUR", "GBP"]) { const p = INTL_PRICES[cur].plans; assert.equal(p.business_erp.monthly, p.business.monthly + e[cur.toLowerCase()]); assert.equal(p.business_erp.yearly, p.business_erp.monthly * 10); }
   assert.equal(PK_PACKAGES.business_erp.monthly, PK_PACKAGES.business.monthly + e.pkr); assert.equal(PK_PACKAGES.business_erp.yearly, PK_PACKAGES.business_erp.monthly * 10);
   assert.deepEqual([299, 299, 255, 45000], [PACKAGES.business_erp.priceMonthly, toIntlPlan(PACKAGES.business_erp, "EUR").priceMonthly, toIntlPlan(PACKAGES.business_erp, "GBP").priceMonthly, toPkPlan(PACKAGES.business_erp).priceMonthly]);
-  assert.equal(EXTRA_USER_MONTHLY_USD, 9); assert.equal(INTL_PRICES.EUR.extraUserMonthly, 9); assert.equal(INTL_PRICES.GBP.extraUserMonthly, 8); assert.equal(PLANS.professional.maxStorageGB, 500);
+  assert.equal(EXTRA_USER_MONTHLY_USD, 3); assert.equal(INTL_PRICES.EUR.extraUserMonthly, 3); assert.equal(INTL_PRICES.GBP.extraUserMonthly, 2.5); assert.equal(PLANS.professional.maxStorageGB, 500);
   assert.deepEqual(PACKAGE_ORDER.map((k) => PACKAGES[k].name), ["Starter", "Professional", "Business", "Business ERP", "Enterprise", "Elite"]);
 });
 
@@ -47,7 +47,7 @@ test("moving between the packages: up any time, down only by writing to us", () 
 });
 
 test("ask, pay, use: Business first, then Business ERP, then Enterprise", async () => {
-  const id = await mk(); let r = await ask(id, "business", { extraUsers: 2, addOns: { erp: true } }); assert.equal(r.error, undefined, r.error); assert.equal(r.request.amount, 199 + 18, "the ERP part isn't added to a Business request, nor given away");
+  const id = await mk(); let r = await ask(id, "business", { extraUsers: 2, addOns: { erp: true } }); assert.equal(r.error, undefined, r.error); assert.equal(r.request.amount, 199 + 6, "the ERP part isn't added to a Business request, nor given away");
   assert.equal((await pay(id, "a")).activated, true); let o = await orgOf(id); assert.equal(planAllows(o, "erpOps"), false); assert.equal(planAllows(o, "erpMore"), true);
   r = await ask(id, "business_erp", { addOns: { powerBi: true } }); assert.equal(r.error, undefined, r.error); assert.equal(r.request.amount, 299 + 79); assert.equal(r.request.setupFee, 0);
   const p = await pending(id); assert.equal(p.planId, "business"); assert.match(invoiceLines(p, 1).lines[0].description, /^Business ERP package/);
@@ -58,7 +58,7 @@ test("ask, pay, use: Business first, then Business ERP, then Enterprise", async 
 });
 
 test("yearly, pounds and rupees; the Pakistani pilot offer is 30% off the whole first year", async () => {
-  assert.equal((await ask(await mk(), "business_erp", { interval: "year", currency: "GBP", extraUsers: 1 })).request.amount, 2550 + 80);
+  assert.equal((await ask(await mk(), "business_erp", { interval: "year", currency: "GBP", extraUsers: 1 })).request.amount, 2550 + 25);
   const pk = (id, more) => requestPkPlan({ orgId: id, planId: "business_erp", actorEmail: `o@erp-${RUN}.test`, membership: owner, contact, ...more });
   assert.equal((await pk(await mk(), { interval: "year" })).request.amountPkr, 450000);
   assert.equal((await pk(await mk(), { pilot: true, extraUsers: 1 })).request.amountPkr, 47500, "monthly is never discounted");

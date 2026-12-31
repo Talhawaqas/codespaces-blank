@@ -50,7 +50,7 @@ const REGISTRY = {
   "investment-memorandum": { name: "Inaya-Investment-Memorandum.pdf", dir: path.join(os.homedir(), "Downloads"), html: buildInvestmentMemorandumHTML(investmentMemorandum) },
   // Confidential: written to the founder's Downloads folder, never to public/documents.
   "hospitality-summary": { name: "Inaya-Hospitality-OS-Summary.pdf", dir: path.join(os.homedir(), "Downloads"), html: buildInvestmentMemorandumHTML(hospitalitySummary) },
-  "combined-business-model": { name: "Inaya-Combined-Business-Model.pdf", dir: path.join(os.homedir(), "Downloads"), html: buildInvestmentMemorandumHTML(combinedBusinessModel) },
+  "combined-business-model": { name: "Inaya-Combined-Business-Model.pdf", dir: path.join(os.homedir(), "Downloads"), html: buildCustomerGuideHTML(combinedBusinessModel).replace("In this guide", "Contents") },
 };
 
 const CANDIDATE_CHROME_PATHS = [

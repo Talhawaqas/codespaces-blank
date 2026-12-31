@@ -33,7 +33,7 @@ test("a page-supplied total is ignored: the server prices the selection itself",
   const r = await saveQuote({ selection: { currency: "USD", packageId: "business", users: 77, interval: "month", dueToday: 1, amount: 1 } });
   assert.match(r.error, /takes up to/); // too many users for Business: refused, not saved at a made-up price
   const ok = await saveQuote({ selection: { currency: "USD", packageId: "elite", users: 77, dueToday: 1 } });
-  assert.equal(ok.quote.dueToday, 1299 + 27 * 9 + 2999);
+  assert.equal(ok.quote.dueToday, 1299 + 27 * 3 + 2999);
 });
 
 test("Commerce is priced the same way for the calculator and a request", () => {
