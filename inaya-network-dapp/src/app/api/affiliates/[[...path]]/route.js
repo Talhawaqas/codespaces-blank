@@ -1,11 +1,12 @@
 // app/api/affiliates/[[...path]]/route.js -- Affiliate & Partner Program API.
-// POST /apply is public (rate-limited). Everything else resolves the affiliate from the Inaya session; nothing a client
+// POST /apply is public (rate-limited, and behind the Cloudflare Turnstile human check). Everything else resolves the affiliate from the Inaya session; nothing a client
 // sends can widen what it sees, and no client value sets a commission or a partner.
 import { NextResponse } from "next/server";
 import { SalesError, partnerFromRequest, createSupport } from "../../../../lib/salesPortal/core.js";
 import * as A from "../../../../lib/salesPortal/affiliate.js";
 import { ask } from "../../../../lib/salesPortal/affiliateAssistant.js";
 import { checkRateLimit, getClientIp } from "../../../../lib/rateLimit.js";
+import { verifyTurnstile } from "../../../../lib/walletAbuse.js";
 
 export const dynamic = "force-dynamic";
 const ok = (d) => NextResponse.json(d);
@@ -24,6 +25,8 @@ export async function POST(req, { params }) {
         await checkRateLimit({ action: "affiliate-apply-ip", key: getClientIp(req), max: 5, windowMs: 60 * 60 * 1000 });
         await checkRateLimit({ action: "affiliate-apply-email", key: String(b.email || "").toLowerCase().slice(0, 200), max: 3, windowMs: 24 * 60 * 60 * 1000 });
       } catch { return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 }); }
+      const human = await verifyTurnstile(b.turnstileToken, getClientIp(req));
+      if (!human.ok) return NextResponse.json({ error: human.error, code: "HUMAN_CHECK" }, { status: 403 });
       return ok(await A.apply(b));
     }
     const p = await partnerFromRequest(req, { type: "affiliate" });
