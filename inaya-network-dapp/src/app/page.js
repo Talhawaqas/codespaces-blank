@@ -7388,8 +7388,9 @@ export default function Home() {
                     const capped = rawReward >= UPLOAD_REWARD_CAP_PER_USER;
                     return (
                       <div className="bg-black/30 border border-white/5 rounded-lg p-4 space-y-3">
-                        <div className="flex justify-between items-baseline">
-                          <span className="text-slate-400">Your uploads counted: <span className="text-white font-bold">{uploadCount}</span></span>
+                        {/* Count and reward on their own lines on a phone, apart on a wide screen: "2" next to "0.02" was read as 20.02. */}
+                        <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:items-baseline sm:gap-8">
+                          <span className="text-slate-400">Your uploads counted: <span className="text-white font-bold">{uploadCount}</span></span>{" "}
                           <span className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-[#00f2fe] to-emerald-400">{cappedReward.toFixed(2)} $INAYA</span>
                         </div>
                         <div className="w-full bg-black/40 rounded-full h-1.5 border border-white/5 overflow-hidden">
