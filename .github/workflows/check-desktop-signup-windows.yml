@@ -29,10 +29,15 @@ jobs:
           $app = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -like '*Inaya Business*' | Select-Object -First 1
           Write-Host "RESULT installed: $($app.DisplayVersion)"
           npm install --no-save --no-audit --no-fund playwright-core | Out-Null
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          # GitHub's account is always an administrator, and there WebView2 only reads this from the machine-wide setting.
+          $k = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $k -Force | Out-Null; New-ItemProperty $k -Name 'inaya-desktop.exe' -Value '--remote-debugging-port=9222' -Force | Out-Null
           Start-Process "$($app.InstallLocation.Trim('"'))\inaya-desktop.exe" | Out-Null
-          node inaya-desktop/test/windows/signup-check.cjs
-          exit $LASTEXITCODE
+          . .\inaya-desktop\test\windows\common.ps1
+          node inaya-desktop/test/windows/signup-check.cjs; $code = $LASTEXITCODE
+          Save-Screen "$PWD\out\screen.png"
+          Write-Host "RESULT debugging switch reached the app: $([bool](Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -like '*remote-debugging-port=9222*'))"
+          exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: signup, path: out }
