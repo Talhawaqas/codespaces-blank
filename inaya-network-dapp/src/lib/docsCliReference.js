@@ -48,7 +48,7 @@ export const CLI_TOOLS = [
     commands: [
       { command: "inaya-node-daemon login", detail: "Store the node operator wallet, encrypted at rest. For unattended use: INAYA_PRIVATE_KEY / INAYA_DAEMON_PASSWORD env vars." },
       { command: "inaya-node-daemon register <capacityGB>", detail: "Register on-chain (InayaNodeRegistry) and with the coordinator backend.", options: "--api-base-url" },
-      { command: "inaya-node-daemon start", detail: "Run the foreground heartbeat loop.", options: "--api-base-url, --interval <seconds> (default 300)" },
+      { command: "inaya-node-daemon start", detail: "Run the foreground heartbeat loop.", options: "--api-base-url, --interval <seconds> (default 300), --no-auto-update (do not install approved updates automatically), --no-threat-watch (do not report threats from the public Feodo Tracker list)" },
       { command: "inaya-node-daemon report <indicator>", detail: "Submit a signed security-threat observation.", options: "--category, --confidence, --evidence, --api-base-url" },
       { command: "inaya-node-daemon status", detail: "Show coordinator-recorded heartbeat recency, uptime score, version, and threat-reporting reputation.", options: "--api-base-url" },
       { command: "inaya-node-daemon service install", detail: "Install as a native background service (Windows Service / systemd / launchd)." },
