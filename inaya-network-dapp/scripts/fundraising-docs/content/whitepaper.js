@@ -195,9 +195,9 @@ export const whitepaper = {
         {
           type: "bullets",
           items: [
-            "InayaNodeRegistry tracks each node's capacity, tier, uptime, and stake — but per the contract's own header comment, this is coordinator-verified telemetry (an authorized verifier wallet attests it), not cryptographic proof-of-storage. Described accurately here, not oversold.",
+            "InayaNodeRegistry tracks each node's capacity, uptime, and stake — but per the contract's own header comment, this is coordinator-verified telemetry (an authorized verifier wallet attests it), not cryptographic proof-of-storage. Described accurately here, not oversold.",
             "InayaProofRegistry separately stores a Merkle root per asset and verifies chunk-level proofs — today this verification is backend-checked (onlyOwner); the contract's own comment documents a planned path to make it permissionless and stake-slashing-backed, not yet built.",
-            "Settlement is deliberately timelocked: a verifier queues a settlement (computing commission, not moving funds), and only after a 36-hour delay can anyone call releaseSettlement — protecting the reserve from a single compromised key.",
+            "Settlement is deliberately timelocked: a verifier queues a settlement (computing the operator's payment, not moving funds), and only after a 36-hour delay can anyone call releaseSettlement — protecting the reserve from a single compromised key.",
           ],
         },
       ],
@@ -228,7 +228,7 @@ export const whitepaper = {
           items: [
             "A 3-month, 90%-uptime commitment cliff before a node qualifies for any Swarm Reserve emission.",
             "Monthly cap by tier: 30 $INAYA (98%+ uptime), 20 $INAYA (95–97.9%), 10 $INAYA (90–94.9%), 0 below 90%.",
-            "InayaNodeRegistry's tier/commission logic is confirmed directly in the deployed contract code; the emission-cap schedule above is the tokenomics design that logic implements.",
+            "This schedule covers INAYA token rewards only. In USDT, node operators together receive 35% of every storage payment. The testnet contract still carries earlier capacity-based rates; it will be aligned with the 35% share before mainnet.",
           ],
         },
       ],

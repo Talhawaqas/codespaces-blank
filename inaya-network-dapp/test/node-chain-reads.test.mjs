@@ -49,8 +49,8 @@ test("getOnChainNodeInfo: a registered wallet's tier/earnings are decoded from t
 
   const result = await getOnChainNodeInfo(wallet);
   assert.equal(result.isRegistered, true);
-  assert.equal(result.tier, "Enterprise");
-  assert.equal(result.commissionPct, 50, "Enterprise tier must map to the documented 50% commission");
+  assert.equal(result.capacityGB, 5000);
+  assert.equal(result.commissionPct, undefined, "no per-node commission level: operators share 35% of every storage payment");
   assert.equal(result.totalEarnedUsdt, "42.5");
 });
 

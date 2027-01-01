@@ -100,7 +100,7 @@ export async function syncCommissions() {
   return { created: created + ops.created, reversed: reversed + ops.reversed, skipped: skipped + ops.skipped };
 }
 
-// ---------------------------------------------------------------- Finance & Sales Operations Lead (Team Member Agreement clause 4)
+// ---------------------------------------------------------------- Director, Sales and Finance (Team Member Agreement clause 4)
 // 5% (policy.opsLead.rate) on EVERY Business and Enterprise subscription the Company or its Account Managers sell from the start
 // date: yearly plans once, monthly plans on each paid month for up to 10 months per customer. Only NEW customers (first confirmed
 // payment on or after the start date); renewals are not commissionable (4.5). Refunds within the window reverse it (4.4).

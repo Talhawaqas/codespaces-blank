@@ -2,7 +2,7 @@
 
 // src/components/operator/OperatorRewards.js
 //
-// SOW §9-10: tier/commission + rewards/settlements, including the real
+// SOW §9-10: node operators' share + rewards/settlements, including the real
 // 36-hour on-chain timelock (see nodeChainReads.js). Read-only by design --
 // there is no claim button, because releasing an unlocked settlement is
 // already fully automated by the existing relayer cron
@@ -52,12 +52,13 @@ export default function OperatorRewards() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-4">
-          <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono mb-1">Current Tier</p>
-          <p className="text-[var(--inaya-text-primary)] text-xl font-bold">{data.tier}</p>
+          <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono mb-1">Your Capacity</p>
+          <p className="text-[var(--inaya-text-primary)] text-xl font-bold">{data.capacityGB} GB</p>
         </div>
         <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-4">
-          <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono mb-1">Commission Rate</p>
-          <p className="text-[var(--inaya-text-primary)] text-xl font-bold">{data.commissionPct}%</p>
+          <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono mb-1">Node Operators' Share</p>
+          <p className="text-[var(--inaya-text-primary)] text-xl font-bold">{data.nodeSharePct}%</p>
+          <p className="text-[var(--inaya-text-muted)] text-[11px] mt-1">Of every storage payment, shared by all operators</p>
         </div>
         <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-4">
           <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono mb-1">Total Earned (USDT)</p>

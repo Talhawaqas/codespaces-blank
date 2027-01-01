@@ -46,30 +46,6 @@ export default function OperatorNetwork() {
           <p className="text-[var(--inaya-text-primary)] text-2xl font-bold font-mono">{data.expectedDaemonVersion}</p>
         </div>
       </div>
-
-      <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-4">
-        <p className="text-[var(--inaya-text-muted)] text-[11px] font-bold uppercase mb-3">Tier Distribution</p>
-        <div className="space-y-2">
-          {Object.entries(data.tierDistribution).map(([tier, count]) => {
-            const pct = data.totalRegisteredNodes ? Math.round((count / data.totalRegisteredNodes) * 100) : 0;
-            return (
-              <div key={tier}>
-                <div className="flex items-center justify-between text-xs mb-1">
-                  <span className="text-[var(--inaya-text-primary)]">{tier}</span>
-                  <span className="text-[var(--inaya-text-muted)] font-mono">{count} ({pct}%)</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-[var(--inaya-overlay-10)] overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg, #00f2fe, #4facfe)" }} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <p className="text-[var(--inaya-text-muted)] text-[11px]">
-        This tier distribution reads each node's last-registered tier, a rough network-wide picture — not a per-operator authoritative value (see your own Tier &amp; Rewards tab for that, read live from the chain).
-      </p>
     </div>
   );
 }

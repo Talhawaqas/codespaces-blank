@@ -24,22 +24,18 @@ export async function GET() {
   try {
     const client = await clientPromise;
     const nodes = client.db("inaya_network").collection("nodes");
-    const all = await nodes.find({}, { projection: { nodeId: 1, operatorWallet: 1, tier: 1, lastHeartbeatAt: 1, chainCheck: 1 } }).toArray();
+    const all = await nodes.find({}, { projection: { nodeId: 1, operatorWallet: 1, lastHeartbeatAt: 1, chainCheck: 1 } }).toArray();
     // "Registered" means registered on-chain; a heartbeat alone does not count.
     const rows = (await withChainStatus(nodes, all)).filter((n) => n.registeredOnChain !== false);
 
-    const tierDistribution = { Entry: 0, Mid: 0, Enterprise: 0 };
     let activeCount = 0;
     for (const n of rows) {
-      const tier = tierDistribution[n.tier] !== undefined ? n.tier : "Entry";
-      tierDistribution[tier] += 1;
       if (isNodeOnline(n.lastHeartbeatAt)) activeCount += 1;
     }
 
     return NextResponse.json({
       totalRegisteredNodes: rows.length,
       activeNodes: activeCount,
-      tierDistribution,
       expectedDaemonVersion: approvedVersion(), // the same version /api/nodes/daemon-release gives to the nodes
       networkStage: "testnet",
     });

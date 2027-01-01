@@ -1,4 +1,4 @@
-// src/lib/opsPortal/records.js -- the finance record-keeping layer of /ops (Finance & Sales Operations Lead's requests, 19 Dec 2026).
+// src/lib/opsPortal/records.js -- the finance record-keeping layer of /ops (Director, Sales and Finance's requests, 19 Dec 2026).
 //   1. reference numbers   EXP-YYYY-NNNNN on every expense, RCP-YYYY-NNNNN on every uploaded document (never reused)
 //   2. two-way links       a document knows its expense (postedExpenseId), an expense knows its documents
 //                          (bookkeeperDocumentId + supportingDocumentIds); originals can be opened/downloaded

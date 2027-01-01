@@ -1,6 +1,6 @@
 // src/lib/opsPortal/core.js -- Inaya Finance & Sales Operations portal (/ops). Owner decision 9 Dec 2026.
 //
-// One page for Inaya's Finance & Sales Operations Lead (the "preparer") and for the owner who approves. It is built on what
+// One page for Inaya's Director, Sales and Finance (the "preparer") and for the owner who approves. It is built on what
 // already exists, inside Inaya's own Business OS company (homeOrgId, the same company the Sales Partner Portal uses):
 //   expenses        org expenses + the existing DRAFT -> PENDING_APPROVAL -> APPROVED|REJECTED workflow
 //   receipts/bank   the AI Bookkeeper (receipt capture, statement import, matching, the month-close checklist)
@@ -222,7 +222,7 @@ export async function buildReport(ctx, period) {
   const S = await import("../salesPortal/commission.js");
   const ledger = await S.allEntries({ email: ctx.email, roles: ["prep"], isOwner: ctx.isOwner });
   const earned = ledger.filter((e) => String(e.earnedAt || "").slice(0, 7) === period && e.amount !== 0);
-  const byPayee = {}; for (const e of earned) { const k = `${e.earner === "ops" ? "Finance & Sales Ops Lead" : e.partnerId}|${e.currency}`; byPayee[k] = r2((byPayee[k] || 0) + e.amount); }
+  const byPayee = {}; for (const e of earned) { const k = `${e.earner === "ops" ? "Director, Sales and Finance" : e.partnerId}|${e.currency}`; byPayee[k] = r2((byPayee[k] || 0) + e.amount); }
   const partners = new Map(); try { const { listPartners } = await import("../salesPortal/core.js"); for (const p of await listPartners({})) partners.set(p.id, p.name); } catch { /* names optional */ }
   return {
     period, preparedBy: ctx.email, preparedAt: nowIso(),
@@ -240,7 +240,7 @@ export async function buildReport(ctx, period) {
     checklist: [...(d.bank.scan?.checklist || []), ...((period === d.period && d.bank.checks) || [])].map((k) => [k.label, String(k.count), k.status]),
     reconciliation: (period === d.period ? d.bank.recon || [] : []).map((x) => [x.account, x.currency || "", x.opening ?? "", x.moneyIn.toFixed(2), x.moneyOut.toFixed(2), x.expected ?? "", x.closing ?? "", x.difference ?? "", x.status.replace(/_/g, " ").toLowerCase()]),
     commission: Object.entries(byPayee).map(([k, v]) => { const [who, cur] = k.split("|"); return [partners.get(who) || who, cur, v.toFixed(2)]; }),
-    batches: d.sales.batches.filter((b) => String(b.preparedAt || "").slice(0, 7) >= period).map((b) => [String(b.preparedAt || "").slice(0, 10), b.payee.kind === "ops" ? "Finance & Sales Ops Lead" : partners.get(b.payee.partnerId) || "Partner", `${b.currency} ${Number(b.amount).toFixed(2)}`, b.status, b.reference || ""]),
+    batches: d.sales.batches.filter((b) => String(b.preparedAt || "").slice(0, 7) >= period).map((b) => [String(b.preparedAt || "").slice(0, 10), b.payee.kind === "ops" ? "Director, Sales and Finance" : partners.get(b.payee.partnerId) || "Partner", `${b.currency} ${Number(b.amount).toFixed(2)}`, b.status, b.reference || ""]),
   };
 }
 

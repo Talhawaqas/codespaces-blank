@@ -32,7 +32,7 @@ const leadership = [
   },
   {
     name: "Umer Farooq Awan",
-    title: "Finance & Sales Operations Lead",
+    title: "Director, Sales and Finance",
     bio: "Accountant with over 15 years of experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya's finance operations and expense records, and leads the sales team, including commissions and payouts.",
   },
 ];

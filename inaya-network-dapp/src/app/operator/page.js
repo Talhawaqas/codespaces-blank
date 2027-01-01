@@ -43,7 +43,7 @@ const TAB_TITLES = {
   overview: "Overview",
   uptime: "Uptime & Telemetry",
   qualification: "Qualification",
-  rewards: "Tier & Rewards",
+  rewards: "Rewards",
   events: "Events",
   network: "Network",
   fleet: "Fleet",
@@ -119,7 +119,7 @@ export default function OperatorPage() {
           <div className="text-3xl">🛰️</div>
           <h1 className="text-[var(--inaya-text-primary)] text-xl font-bold">Node Operator Dashboard</h1>
           <p className="text-[var(--inaya-text-muted)] text-sm">
-            Sign in with the same wallet your node daemon registered with to see its real, measured health, uptime, tier, and rewards.
+            Sign in with the same wallet your node daemon registered with to see its real, measured health, uptime, and rewards.
           </p>
           <button
             onClick={handleSignIn}
