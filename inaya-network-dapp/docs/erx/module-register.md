@@ -184,7 +184,7 @@ Tracked apart from module coverage. The rules read results these services leave 
 
 Used by every module, with no screen of their own: app-handoff, create, demo-reset, erp, guide, guided-tasks, login, logout, notifications, notify, search, session. They take part through the module that calls them.
 
-Scheduled jobs of the storage network and wallet app, outside Inaya Business OS: /api/cron/ha-gateway, /api/nodes/settlements/release, /api/cron/watcher-backup, /api/security/cron/checkpoint-reputation, /api/cron/db-backup, /api/bridge/cron/index-events, /api/bridge/cron/relay-messages, /api/interop/wtt/relay, /api/backup/cron/check-pins, /api/backup/cron/verify-integrity, /api/backup/cron/recover, /api/cron/nodes-snapshot, /api/cron/proof-spotcheck, /api/cron/founders-journey, /api/cron/uptime.
+Scheduled jobs of the storage network and wallet app, outside Inaya Business OS: /api/cron/ha-gateway, /api/nodes/settlements/release, /api/cron/watcher-backup, /api/security/cron/checkpoint-reputation, /api/cron/db-backup, /api/bridge/cron/index-events, /api/bridge/cron/relay-messages, /api/interop/wtt/relay, /api/backup/cron/check-pins, /api/backup/cron/verify-integrity, /api/backup/cron/recover, /api/cron/nodes-snapshot, /api/cron/proof-spotcheck, /api/cron/founders-journey, /api/cron/uptime, /api/cron/airdrop-ledger.
 
 ## Core
 
