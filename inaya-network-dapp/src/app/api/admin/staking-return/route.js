@@ -18,8 +18,8 @@ export async function GET(req) {
 
 export async function POST(req) {
   if (!isAdminAuthenticated(req)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
-  const body = await req.json().catch(() => null);
-  if (body?.confirm !== "RETURN") return NextResponse.json({ error: "Not confirmed." }, { status: 400, headers: H });
+  const body = (await req.json().catch(() => null)) ?? {};
+  if (body.confirm !== "RETURN") return NextResponse.json({ error: "Not confirmed." }, { status: 400, headers: H });
   try { return NextResponse.json({ ok: true, ...(await returnFounderReward({ by: String(adminActorName(req) || "admin") })) }, { headers: H }); }
   catch (err) { console.error("staking-return:", err?.code || err?.name); return NextResponse.json({ error: safe(err) }, { status: 502, headers: H }); }
 }

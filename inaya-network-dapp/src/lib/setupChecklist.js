@@ -6,6 +6,7 @@
 // steps the owner marked "not needed" and whether the checklist was hidden: two fields on the company document
 // (no new collection).
 
+import { OWN_DEPARTMENTS } from "./systemDepartments.js";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { canManageOrg } from "./orgGates.js";
 import { getDocumentSettings } from "./documentAutomation/settings.js";
@@ -31,7 +32,7 @@ export async function getSetupChecklist({ orgId, membership }) {
   if (!org) return fail("Unknown company.", 404);
   const [doc, depts, products, customers, opening, members] = await Promise.all([
     getDocumentSettings(orgId),
-    c.departments.countDocuments({ orgId: oid }, { limit: 1 }),
+    c.departments.countDocuments({ orgId: oid, ...OWN_DEPARTMENTS }, { limit: 1 }),
     c.products.countDocuments({ orgId: oid, deletedAt: null }, { limit: 1 }),
     c.crmContacts.countDocuments({ orgId: oid, type: "CUSTOMER", deletedAt: null }, { limit: 1 }),
     c.journalEntries.countDocuments({ orgId: oid, "source.type": "import", "source.event": "opening_balances" }, { limit: 1 }),

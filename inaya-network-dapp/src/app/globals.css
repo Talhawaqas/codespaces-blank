@@ -214,6 +214,8 @@ html:has(.bw) :is(input,select,textarea) { color-scheme: dark; }
 html[data-theme="white"]:has(:is(.bw,.site)) :is(input,select,textarea) { color-scheme: light; }
 html[data-theme="white"]:has(:is(.bw,.site)) body { background: var(--inaya-bg); }
 .bw { font-family: var(--font-workspace), system-ui, -apple-system, "Segoe UI", sans-serif; }
+/* A text box in a grid keeps to its column instead of pushing the others out of the form. */
+.bw .grid > :is(input, select, textarea) { min-width: 0; }
 html[data-theme="white"]:has(:is(.bw,.site)) [data-globe-bg] { display: none; }
 /* Simple view: nothing smaller than 14px, body text 15 to 16px, and no all-capitals labels. */
 .bw[data-simple] :is([class~="text-[9px]"],[class~="text-[10px]"],[class~="text-[11px]"],[class~="text-[12px]"],[class~="text-xs"]) { font-size: 14px; line-height: 1.45; }

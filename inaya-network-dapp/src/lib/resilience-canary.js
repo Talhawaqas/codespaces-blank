@@ -34,6 +34,7 @@
 // server-side," and it exists specifically so recovery testing can be
 // fully unattended.
 
+import { RESILIENCE_DEPARTMENT } from "./systemDepartments.js";
 import { createHash, randomBytes } from "node:crypto";
 import { InayaKernel } from "@inaya-network/custody-sdk";
 import { getOrgCollections, toObjectId } from "./orgs.js";
@@ -41,7 +42,7 @@ import { getProvider, listAvailableProviders } from "./pinningProviders/index.js
 import { replicateShard } from "./backupEngine.js";
 import { getPolicy } from "./resilience-policy.js";
 
-const RESILIENCE_DEPARTMENT_NAME = "Resilience Testing (System)";
+const RESILIENCE_DEPARTMENT_NAME = RESILIENCE_DEPARTMENT;
 const RESILIENCE_PROJECT_NAME = "Canary Assets";
 
 function sha256Hex0x(text) {

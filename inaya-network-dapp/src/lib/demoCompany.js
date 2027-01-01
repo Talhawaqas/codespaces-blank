@@ -18,6 +18,7 @@ import { deletableCompany } from "./adminCleanup.js";
 import { updateSettings as updateCommerceSettings } from "./commerce/store.js";
 import { seedStory } from "./erx/demo.js";
 import { seedPractice } from "./demoPractice.js";
+import { fillDemoBilling } from "./demoBilling.js";
 
 export const DEMO_OWNER = "demo-owner@inaya-demo.test";
 export const DEMO_NAME = "Crescent Home & Grocery (demo)";
@@ -131,6 +132,7 @@ async function seed(orgId, ownerEmail, presenter = null) {
   const missing = story.error ? ["the ERX examples"] : [...(story.missing || [])];
   // Sales history, invoices, a delivery, a recipe, a project, a van, pay and a budget: enough to try the whole ERP.
   missing.push(...(await seedPractice({ orgId: String(orgId), ownerEmail, presenter })).missing);
+  await fillDemoBilling(orgId).catch((e) => { console.error("demo billing:", e?.message || "error"); missing.push("the billing details"); });
   return { status: run.plan?.status || null, missing, results: (run.plan?.results || []).map((r) => ({ type: r.type, created: r.created, status: r.status })) };
 }
 
@@ -173,6 +175,7 @@ export async function enableAllOnDemo({ orgId, actor = "admin" } = {}) {
   const set = Object.fromEntries(FEATURES.map((f) => [`features.${f}`, true]));
   const r = await orgs.updateOne({ _id: oid, ...DEMO_FILTER, demoPresenter: { $type: "string" } }, { $set: { ...set, plan: "enterprise", "freeAddOns.codeAi": { until, by: `admin:${actor}`, at, reason: "Demo company" } } });
   if (!r.matchedCount) return { error: "Demo company not found.", status: 404 };
+  await fillDemoBilling(oid); // billing details for invoices, only where still empty
   await log("demo_all_on", oid, actor, { switches: FEATURES.length });
   return { ok: true, orgId: String(oid), switches: FEATURES.length };
 }

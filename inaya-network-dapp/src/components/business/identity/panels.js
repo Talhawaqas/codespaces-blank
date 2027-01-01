@@ -226,7 +226,7 @@ export function DriftPanel({ orgId, canManage }) {
             <textarea className={area} rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder='[{"externalId":"...","email":"a@corp.com","accountEnabled":true,"groups":["Finance"]}]' /></label>
           <div className="flex gap-2"><Btn busy={act.busy} disabled={!pid || !text} onClick={run}>Compare with Inaya</Btn>
             {provs.find((p) => p.providerId === pid)?.kind === "entra" && <Btn busy={act.busy} onClick={() => act.run(() => send(orgId, "reconcile", { providerId: pid, mode: "graph" }))}>Pull from Microsoft Graph</Btn>}</div>
-          <Note>Graph pull needs the organization's own app registration configured on the provider (UNVERIFIED against a real tenant; see docs).</Note>
+          <Note>To pull from Microsoft Graph, first add your company's own app registration to this provider. We have not yet tested this with a live Microsoft company account.</Note>
         </Card>
       )}
     </div>

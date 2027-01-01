@@ -18,6 +18,7 @@ import EmptyState from "../EmptyState";
 
 import RoomV2Panel from "./RoomV2Panel";
 import { useOrgFeatureFlags } from "./BetaFeaturesPanel";
+import PickField from "./ui/PickField";
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
   const data = await res.json().catch(() => ({}));
@@ -171,7 +172,7 @@ export default function DataRoomsView({ orgId, email }) {
 function RoomRow({ room, orgId, actorEmail, expanded, onToggle, onChanged }) {
   const flags = useOrgFeatureFlags(orgId);
   const [detail, setDetail] = useState(null);
-  const [documentId, setDocumentId] = useState("");
+  const [picked, setPicked] = useState([]);
   const [section, setSection] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteResult, setInviteResult] = useState(null);
@@ -241,15 +242,15 @@ function RoomRow({ room, orgId, actorEmail, expanded, onToggle, onChanged }) {
           )}
           {!room.closedAt && (
             <>
-              <form onSubmit={(e) => { e.preventDefault(); act("addDocument", { documentId: documentId.trim(), section: section || undefined }); setDocumentId(""); setSection(""); }} className="flex gap-2">
-                <input aria-label="Document ID" value={documentId} onChange={(e) => setDocumentId(e.target.value)} placeholder="Document ID" className="flex-1 bg-black/45 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+              <form onSubmit={(e) => { e.preventDefault(); if (!picked.length) return; act("addDocument", { documentId: picked[0].id, section: section || undefined }); setPicked([]); setSection(""); }} className="flex gap-2">
+                <PickField className="flex-1" orgId={orgId} value={picked} onChange={setPicked} />
                 {room.sections?.length > 0 && (
                   <select aria-label="Section" value={section} onChange={(e) => setSection(e.target.value)} className="bg-black/45 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-[var(--inaya-text-primary)]">
                     <option value="">No section</option>
                     {room.sections.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 )}
-                <button disabled={!documentId.trim()} className="text-[10px] font-bold uppercase text-[#00f2fe] disabled:opacity-40">Add doc</button>
+                <button disabled={!picked.length} className="text-[10px] font-bold uppercase text-[#00f2fe] disabled:opacity-40">Add doc</button>
               </form>
               <form onSubmit={(e) => { e.preventDefault(); act("invite", { externalEmail: inviteEmail.trim() }); setInviteEmail(""); }} className="flex gap-2">
                 <input aria-label="External email to invite" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="External email to invite" className="flex-1 bg-black/45 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />

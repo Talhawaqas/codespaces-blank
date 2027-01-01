@@ -8,13 +8,14 @@
 // sensitive, only the documents inside it are, which is enforced
 // separately per-document). Only owner/admin can create one.
 
+import { isSystemDepartment, departmentLabel, S3_DEPARTMENT } from "../../../../lib/systemDepartments.js";
 import { NextResponse } from "next/server";
 import { getOrgCollections, ensureOrgIndexes, requireMembership, toObjectId } from "../../../../lib/orgs.js";
 import { badInput } from "../../../../lib/badInput.js";
 
 export async function GET(req) {
   try {
-    const orgId = new URL(req.url).searchParams.get("orgId");
+    const q = new URL(req.url).searchParams; const orgId = q.get("orgId");
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
 
     await ensureOrgIndexes();
@@ -22,10 +23,12 @@ export async function GET(req) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     const { departments } = await getOrgCollections();
-    const list = await departments.find({ orgId: toObjectId(orgId) }).sort({ name: 1 }).toArray();
+    // The departments Inaya makes for itself are left out. The file browser asks for the storage one with files=1, last in the list.
+    const found = await departments.find({ orgId: toObjectId(orgId) }).sort({ name: 1 }).toArray();
+    const list = [...found.filter((d) => !isSystemDepartment(d)), ...(q.get("files") === "1" ? found.filter((d) => d.name === S3_DEPARTMENT) : [])];
 
     return NextResponse.json({
-      departments: list.map((d) => ({ id: d._id.toString(), name: d.name, createdAt: d.createdAt })),
+      departments: list.map((d) => ({ id: d._id.toString(), name: departmentLabel(d), createdAt: d.createdAt })),
     });
   } catch (err) {
     const bad = badInput(err); if (bad) return bad;

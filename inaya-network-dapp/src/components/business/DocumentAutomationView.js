@@ -13,6 +13,7 @@ import CreateDocumentWizard from "./documents/CreateDocumentWizard";
 import DocumentDetail from "./documents/DocumentDetail";
 import ScanPaper from "./documents/ScanPaper";
 import TemplatesPanel from "./documents/TemplatesPanel";
+import WordDesigns from "./documents/WordDesigns";
 import SettingsPanel from "./documents/SettingsPanel";
 import { VerifyPanel, HealthPanel } from "./documents/VerifyHealthPanels";
 import { useErpSection } from "./erp/ErpNavContext";
@@ -110,7 +111,7 @@ export default function DocumentAutomationView({ orgId, canManage, initialDocume
       )}
 
       {tab === "Create" && <CreateDocumentWizard orgId={orgId} types={meta.types} templates={meta.templates} onCreated={(d) => { setTab("Documents"); setSelected(d.id); loadDocs(); }} />}
-      {tab === "Templates" && <TemplatesPanel orgId={orgId} types={meta.types} canManage={canManage} onChanged={loadMeta} />}
+      {tab === "Templates" && <div className="space-y-4"><WordDesigns orgId={orgId} canManage={canManage} /><TemplatesPanel orgId={orgId} types={meta.types} canManage={canManage} onChanged={loadMeta} /></div>}
       {tab === "Settings" && <SettingsPanel orgId={orgId} canManage={canManageFinance} />}
       {tab === "Verify" && <VerifyPanel />}
       {tab === "Health" && <HealthPanel orgId={orgId} canManage={canManage} />}

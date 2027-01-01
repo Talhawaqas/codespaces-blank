@@ -60,10 +60,10 @@ export default function DatabasesView({ orgId }) {
     <div className="space-y-6">
       <header>
         <h2 className="text-lg font-semibold">Databases</h2>
-        <p className="text-sm text-[var(--inaya-text-muted)]">A real, managed PostgreSQL instance, hosted by a configured external provider (Vercel serverless cannot itself run a database engine, so this always provisions a real instance elsewhere on your behalf).</p>
+        <p className="text-sm text-[var(--inaya-text-muted)]">Create and manage PostgreSQL databases for your own applications.</p>
       </header>
 
-      {!providers.length && <Note>No database provider is configured on this server yet. Ask your operator to set SUPABASE_ACCESS_TOKEN.</Note>}
+      {!providers.length && <Note>This feature isn't available yet.</Note>}
 
       {!!providers.length && (
         <form onSubmit={provision} className="max-w-xl space-y-3 rounded border border-white/10 p-4">

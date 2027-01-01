@@ -74,7 +74,7 @@ export default function RecordSharingPanel({ orgId, basePath, idPrefix = "share"
             <div className="flex gap-1.5 flex-wrap">
               <input id={`${idPrefix}-email`} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" className={`${inputCls} flex-1 min-w-[10rem]`} />
               <select id={`${idPrefix}-level`} value={level} onChange={(e) => setLevel(e.target.value)} className={inputCls}><option value="VIEW">Can view</option><option value="EDIT">Can edit</option></select>
-              <input id={`${idPrefix}-expires`} type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} aria-label="Access ends" className={inputCls} />
+              <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Access ends</span><input id={`${idPrefix}-expires`} type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} aria-label="Access ends" className={inputCls} /></label>
               <button disabled={busy || !email.trim()} onClick={grant} className="text-[11px] font-bold uppercase px-3 py-1.5 rounded-md bg-white/10 text-[var(--inaya-text-primary)] disabled:opacity-40">Share</button>
             </div>
           )}

@@ -8,10 +8,11 @@
 //   - NAS share: a daily immutable snapshot schedule only if the share has no snapshot policy (enabled or not);
 //     a nightly off-site backup to Inaya cloud storage only if the share has no backup policy.
 // Preview by default (apply=false) -- it reports what it WOULD change. Idempotent: a second run changes nothing.
+import { S3_DEPARTMENT } from "./systemDepartments.js";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { NONCURRENT_VERSION_DAYS, DEFAULT_LIFECYCLE_RULE_ID, DEFAULT_NAS_SNAPSHOT_POLICY, DEFAULT_NAS_BACKUP_POLICY } from "./protectionDefaults.js";
 
-const S3_SYSTEM_DEPARTMENT_NAME = "S3/Azure Compatible Storage (System)";
+const S3_SYSTEM_DEPARTMENT_NAME = S3_DEPARTMENT;
 const SYSTEM = { role: "owner" }; // system actor for the NAS policy setters (they check canManageNAS)
 const ACTOR = "inaya-protection-defaults";
 

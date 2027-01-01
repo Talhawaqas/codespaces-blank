@@ -40,8 +40,8 @@ export function CopilotPanel({ orgId, onDrafted }) {
   const review = act.result?.review;
   return (
     <Card title="Workflow copilot">
-      <textarea aria-label="Describe the workflow" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} className="w-full rounded border border-white/10 bg-transparent px-2 py-1 text-sm"
-        placeholder="Every morning at 8 AM, check overdue invoices above $10,000, compare them with the supplier and purchase order status, identify urgent cases, and send me a report." />
+      <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Describe the workflow</span><textarea aria-label="Describe the workflow" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} className="w-full rounded border border-white/10 bg-transparent px-2 py-1 text-sm"
+        placeholder="Every morning at 8 AM, check overdue invoices above $10,000, compare them with the supplier and purchase order status, identify urgent cases, and send me a report." /></label>
       <div className="flex items-center gap-2"><Btn busy={act.busy} disabled={prompt.trim().length < 15} onClick={() => act.run(() => api("/api/orgs/workflows/copilot", { method: "POST", body: JSON.stringify({ orgId, prompt }) }))}>Draft it</Btn><Err error={act.error} /></div>
       {review && (
         <div className="rounded border border-white/10 p-2 text-xs space-y-1" role="status">

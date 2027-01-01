@@ -16,7 +16,7 @@
 //   invoice SENT/OVERDUE/PAID      Dr Accounts Receivable / Cr Sales Revenue (before tax) + Cr Sales Tax Payable (tax)
 //   invoice PAID                   Dr Cash / Cr Accounts Receivable, for whatever its payments haven't already posted
 //   invoice CANCELLED after posted  the exact reverse of the entry posted when it was sent
-//   expense APPROVED               Dr Operating Expenses / Cr Accounts Payable
+//   expense APPROVED               Dr its category's account, or Operating Expenses / Cr Accounts Payable
 //   payment APPROVED
 //     OUTGOING for an expense      Dr Accounts Payable / Cr Cash
 //     INCOMING for an invoice      Dr Cash / Cr Accounts Receivable, up to what is
@@ -46,6 +46,7 @@
 // (Financial OS) and legal trust money are NOT posted: they belong to the
 // fund or the client, not to the organization's own books.
 
+import { EXPENSE_CATEGORIES } from "./expenseCategories.js";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { logOrgActivity, logOrgActivities } from "./org-activity-log.js";
 import { convertAt, getRatesOn } from "./fx-rates.js";
@@ -72,8 +73,17 @@ export const DEFAULT_ACCOUNTS = [
   { code: ACCOUNTS.SALES, name: "Sales Revenue", type: "REVENUE" },
   { code: ACCOUNTS.OTHER_INCOME, name: "Other Income", type: "REVENUE" },
   { code: ACCOUNTS.OPEX, name: "Operating Expenses", type: "EXPENSE" },
+  ...EXPENSE_CATEGORIES.map((c) => ({ ...c, type: "EXPENSE" })),
   { code: ACCOUNTS.OTHER_EXPENSE, name: "Other Expenses", type: "EXPENSE" },
 ];
+
+/** Which account an expense belongs to, by the name of its category: the company's own expense account of that name first, then
+ *  Inaya's. Anything else is an operating expense. An expense already in the books stays where it is. */
+export function expenseAccountFor(accounts) {
+  const byName = new Map(); const key = (v) => String(v || "").trim().toLowerCase().replace(/&/g, "and").replace(/\s+/g, " ");
+  for (const a of [...accounts].sort((x, y) => Number(!!x.system) - Number(!!y.system) || x.code.localeCompare(y.code))) if (a.type === "EXPENSE" && !byName.has(key(a.name))) byName.set(key(a.name), a.code);
+  return (category) => byName.get(key(category)) || ACCOUNTS.OPEX;
+}
 
 const toCents = (n) => Math.round(Number(n) * 100);
 const fromCents = (c) => c / 100;
@@ -408,11 +418,12 @@ export async function syncLedger(orgId, { actorEmail = "system:ledger" } = {}) {
       });
     }
   }
+  const accountOf = expenseAccountFor(expList.length ? await ledgerAccounts.find({ orgId: orgObjectId, type: "EXPENSE" }, { projection: { code: 1, name: 1, type: 1, system: 1 } }).toArray() : []);
   for (const exp of expList) {
     const amount = Number(exp.amount) || 0;
     if (amount <= 0) continue;
     const memo = `${exp.vendor || "Expense"}${exp.category ? ` (${exp.category})` : ""}`;
-    if (!exp.opening) add("EXPENSE", exp, "APPROVED", when(exp, "EXPENSE_APPROVED", exp.expenseDate), memo, usdLines(amount, exp.currency, ACCOUNTS.OPEX, ACCOUNTS.AP, memo)); // opening bill: the payable is in the opening balances
+    if (!exp.opening) add("EXPENSE", exp, "APPROVED", when(exp, "EXPENSE_APPROVED", exp.expenseDate), memo, usdLines(amount, exp.currency, accountOf(exp.category), ACCOUNTS.AP, memo)); // opening bill: the payable is in the opening balances
   }
   for (const pay of payList) {
     const amount = Number(pay.amount) || 0;

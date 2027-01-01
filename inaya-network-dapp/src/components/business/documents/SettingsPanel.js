@@ -78,6 +78,7 @@ export default function SettingsPanel({ orgId, canManage }) {
           <Field label="Default payment terms"><input className={inputClass} disabled={dis} value={bp.defaultPaymentTerms || ""} onChange={(e) => set("billingProfile.defaultPaymentTerms", e.target.value)} /></Field>
           <Field label="Footer note"><input className={inputClass} disabled={dis} value={bp.footerNote || ""} onChange={(e) => set("billingProfile.footerNote", e.target.value)} /></Field>
           <Field label="Default terms & conditions"><input className={inputClass} disabled={dis} value={bp.defaultTerms || ""} onChange={(e) => set("billingProfile.defaultTerms", e.target.value)} /></Field>
+          <Field label="How to pay you" hint="Printed on invoices, for example your bank details."><textarea className={inputClass} rows={3} maxLength={600} disabled={dis} value={bp.paymentDetails || ""} onChange={(e) => set("billingProfile.paymentDetails", e.target.value)} /></Field>
           <Field label="Logo (PNG or JPEG, up to 200 KB)" hint={s.billingProfile.logo?.present ? `A logo is set (${Math.round((s.billingProfile.logo.bytes || 0) / 1024)} KB).` : "No logo set."}><input type="file" accept="image/png,image/jpeg" disabled={dis} onChange={(e) => onLogo(e.target.files?.[0])} /></Field>
         </div>
       </Section>

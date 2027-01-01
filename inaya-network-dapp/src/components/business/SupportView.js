@@ -270,7 +270,7 @@ function TagEditor({ tags, onChange }) {
   return (
     <div className="text-xs">
       <div className="mb-1 flex flex-wrap gap-1">{tags.map((tg) => <button key={tg} type="button" onClick={() => onChange([], [tg])} title="Remove tag" className="rounded border border-white/15 px-1.5 py-0.5">{tg} ×</button>)}</div>
-      <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onChange([v.trim()], []); setV(""); } }} className="flex gap-1"><input aria-label="Add tag" value={v} onChange={(e) => setV(e.target.value)} placeholder="Add tag" className="w-full rounded border border-white/10 bg-transparent px-2 py-1" /><Btn small onClick={() => { if (v.trim()) { onChange([v.trim()], []); setV(""); } }}>Add</Btn></form>
+      <form onSubmit={(e) => { e.preventDefault(); if (v.trim()) { onChange([v.trim()], []); setV(""); } }} className="flex gap-1"><label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Add tag</span><input aria-label="Add tag" value={v} onChange={(e) => setV(e.target.value)} className="w-full rounded border border-white/10 bg-transparent px-2 py-1" /></label><Btn small onClick={() => { if (v.trim()) { onChange([v.trim()], []); setV(""); } }}>Add</Btn></form>
     </div>
   );
 }

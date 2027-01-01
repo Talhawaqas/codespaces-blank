@@ -126,7 +126,7 @@ export async function beginClosing({ orgId, exitId, actorEmail, membership }) {
     { $set: { status: "CLOSING", updatedAt: now } },
     { returnDocument: "after" }
   );
-  if (!updated) return { error: "Closing can only begin from IC_APPROVED.", status: 409 };
+  if (!updated) return { error: "Closing can only begin after the investment committee has approved the exit.", status: 409 };
   await logOrgActivity({ orgId, recordType: "EXIT", recordId: updated._id, actorEmail, action: "CLOSING_STARTED", previousState: "IC_APPROVED", newState: "CLOSING", metadata: {} });
   return { exit: updated };
 }

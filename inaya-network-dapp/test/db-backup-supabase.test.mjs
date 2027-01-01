@@ -54,7 +54,7 @@ test("restore check: the Supabase copy reads back and every record rebuilds; a c
     JSON.stringify({ c: "orgs", d: { _id: { $oid: "6b234acb7c323db19b552e34" }, name: "B" } }),
     JSON.stringify({ c: "invoices", d: { _id: { $oid: "6b234acb7c323db19b552e35" }, amount: { $numberDouble: "80.5" } } }),
   ].join("\n");
-  const r = await copyToSupabase({ day: "2026-12-17", fileName: "full.bin", buf: encryptBackup(gzipSync(Buffer.from(lines))), client: sb });
+  const r = await copyToSupabase({ day: "2026-12-17", fileName: "full.bin", buf: encryptBackup(gzipSync(Buffer.from(lines))), now: Date.parse("2026-12-17T02:30:00Z"), client: sb });
   const ok = await verifyRestore(r.path, { orgs: 2, invoices: 1, empty_one: 0 }, { supabaseClient: sb });
   assert.deepEqual([ok.ok, ok.documents, ok.collections], [true, 3, 3]);
   const short = await verifyRestore(r.path, { orgs: 3, invoices: 1 }, { supabaseClient: sb });

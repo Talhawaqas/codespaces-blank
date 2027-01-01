@@ -406,7 +406,7 @@ export async function anchorSigningRequestOnChain({ orgId, requestId, actorEmail
 
   const providerName = listAvailableProviders()[0];
   if (!providerName) return { error: "No pinning provider is configured — cannot anchor on-chain.", status: 503 };
-  if (!process.env.TREASURY_WALLET_PRIVATE_KEY) return { error: "On-chain anchoring is not configured on this server.", status: 503 };
+  if (!process.env.TREASURY_WALLET_PRIVATE_KEY) return { error: "Recording on the blockchain isn't available yet.", status: 503 };
 
   const certificate = {
     completedAt: request.completedAt,

@@ -92,7 +92,8 @@ export const NAV_ITEMS = [
   { key: "help", label: "Help & Support", icon: "activity", group: "trust" },
   { key: "ideas", label: "Suggest an improvement", icon: "aiAssistant", group: "trust" },
   { key: "docIntelligence", label: "Document Intelligence", icon: "insights", group: "operations" },
-  { key: "databases", label: "Databases", icon: "activity", manageOnly: true, group: "enterprise" },
+  { key: "databases", label: "Databases", icon: "activity", manageOnly: true, notReady: true, // off every menu until a provider account is set up
+    group: "enterprise" },
   { key: "mlStudio", label: "AI/ML Studio", icon: "aiAssistant", manageOnly: true, group: "enterprise" },
   { key: "identity", label: "Identity & Access", icon: "lock", manageOnly: true, group: "enterprise" },
   { key: "evidence", label: "Evidence", icon: "lock", group: "trust" },
@@ -144,6 +145,7 @@ export const GROUP_LABELS = {
 export const OUTSIDE_VIEWS = ["finance", "finPlan", "reportBuilder", "security"];
 export const isOutsider = (membership) => !!membership?.accessScope?.startsWith?.("outside_");
 export function isNavItemVisible(item, { canManage, membership, vertical }) {
+  if (item.notReady) return false;
   if (isOutsider(membership)) return OUTSIDE_VIEWS.includes(item.key);
   return (
     (!item.manageOnly || canManage || (item.adminRole && hasAdminRole(membership, item.adminRole, { read: true }))) &&

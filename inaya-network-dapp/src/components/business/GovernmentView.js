@@ -46,7 +46,7 @@ export default function GovernmentView({ orgId, canManage, email }) {
           <button key={key} onClick={() => setTab(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
         ))}
       </div>
-      {tab === "records" && <CitizenRecordsTab orgId={orgId} email={email} />}
+      {tab === "records" && <CitizenRecordsTab orgId={orgId} canManage={canManage} email={email} />}
       {tab === "cases" && <CasesTab orgId={orgId} />}
       {tab === "policyKb" && <PolicyKbTab orgId={orgId} />}
       {tab === "dashboard" && <DashboardTab orgId={orgId} />}
@@ -57,7 +57,7 @@ export default function GovernmentView({ orgId, canManage, email }) {
 // ============================================================
 // CITIZEN RECORDS
 // ============================================================
-function CitizenRecordsTab({ orgId, email }) {
+function CitizenRecordsTab({ orgId, canManage, email }) {
   const [records, setRecords] = useState(null);
   const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -117,7 +117,7 @@ function CitizenRecordsTab({ orgId, email }) {
       {showCreate && (
         <form onSubmit={create} className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-5 flex flex-wrap gap-2">
           <input aria-label="Legal name" value={legalName} onChange={(e) => setLegalName(e.target.value)} placeholder="Legal name" className="flex-1 min-w-[160px] bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-          <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Date of birth</span><input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
           <button disabled={!legalName.trim()} className="text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3.5 py-2 rounded-lg disabled:opacity-40">Create</button>
         </form>
       )}

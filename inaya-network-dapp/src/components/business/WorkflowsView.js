@@ -124,7 +124,7 @@ function ImportCard({ orgId, onDone }) {
   const act = useAction((r) => onDone(r?.workflow));
   return (
     <Card title="Import a workflow">
-      <textarea aria-label="Workflow JSON" value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder='Paste an exported "inaya.workflow/1" file' className="w-full rounded border border-white/10 bg-transparent px-2 py-1 font-mono text-xs" />
+      <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Workflow JSON</span><textarea aria-label="Workflow JSON" value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder='Paste an exported "inaya.workflow/1" file' className="w-full rounded border border-white/10 bg-transparent px-2 py-1 font-mono text-xs" /></label>
       <div className="flex items-center gap-2"><Btn busy={act.busy} disabled={!text.trim()} onClick={() => act.run(() => api("/api/orgs/workflows/import", { method: "POST", body: JSON.stringify({ orgId, payload: JSON.parse(text) }) }))}>Import as draft</Btn><Err error={act.error} /></div>
       <Note>Exports never contain credentials. An imported workflow is a draft: it must pass validation and be published explicitly.</Note>
     </Card>

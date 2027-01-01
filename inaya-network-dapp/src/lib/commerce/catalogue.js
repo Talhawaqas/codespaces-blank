@@ -20,7 +20,7 @@ const idOk = (v) => { try { toObjectId(String(v)); return true; } catch { return
 
 export function validateCatalogueFields(body = {}) {
   const f = {};
-  if (body.productType !== undefined) { if (!PRODUCT_TYPES.includes(body.productType)) return { error: "productType must be STOCK, NON_STOCK, SERVICE, KIT or GIFT_CARD." }; f.productType = body.productType; }
+  if (body.productType !== undefined) { if (!PRODUCT_TYPES.includes(body.productType)) return { error: "Choose a product type from the list." }; f.productType = body.productType; }
   if (body.category !== undefined) f.category = clean(body.category, 80) || null;
   if (body.brand !== undefined) f.brand = clean(body.brand, 80) || null;
   if (body.tags !== undefined) {

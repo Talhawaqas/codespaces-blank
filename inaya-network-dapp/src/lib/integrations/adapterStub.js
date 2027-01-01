@@ -22,7 +22,7 @@ export function createStubAdapter(name, methods) {
   for (const method of methods) {
     adapter[method] = async () => ({
       configured: false,
-      message: `${name} integration is not configured. Provide the required credentials/environment variables to enable it.`,
+      message: `The ${name} connection isn't available yet.`,
     });
   }
   return adapter;

@@ -13,6 +13,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import EmptyState from "../EmptyState";
 import { useErpSection } from "./erp/ErpNavContext";
+import PickField from "./ui/PickField";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -270,7 +271,7 @@ function AppointmentDrawer({ orgId, id, onClose }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [resched, setResched] = useState(false);
-  const [docId, setDocId] = useState("");
+  const [picked, setPicked] = useState([]);
   const a = data?.appointment;
   useEffect(() => { if (a) { setNotes(a.notes || ""); setOutcome(a.outcome || ""); } }, [a?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = async (fn, ok) => { setBusy(true); setMsg(""); try { await fn(); setMsg(ok); await reload(); } catch (e) { setMsg(e.message); } finally { setBusy(false); } };
@@ -311,7 +312,7 @@ function AppointmentDrawer({ orgId, id, onClose }) {
           <div>
             <p className={h3}>Attachments</p>
             {(a.attachments || []).map((x) => <div key={x.id} className={`${row} mb-1`}><span className="text-sm text-[var(--inaya-text-primary)] truncate">{x.label}</span><button className={ghost} onClick={() => act(() => api(`/api/orgs/appointments/appointments/${id}`, { method: "PATCH", body: JSON.stringify({ orgId, removeAttachmentId: x.id }) }), "Removed.")}>Remove</button></div>)}
-            <div className="flex gap-2"><input className={`${input} flex-1`} placeholder="Document ID from Documents" value={docId} onChange={(e) => setDocId(e.target.value)} /><button disabled={!docId || busy} className={ghost} onClick={() => act(() => api(`/api/orgs/appointments/appointments/${id}`, { method: "PATCH", body: JSON.stringify({ orgId, addAttachment: { documentId: docId.trim() } }) }).then(() => setDocId("")), "Attached.")}>Attach</button></div>
+            <div className="flex gap-2"><PickField className="flex-1" orgId={orgId} value={picked} onChange={setPicked} /><button disabled={!picked.length || busy} className={ghost} onClick={() => act(() => api(`/api/orgs/appointments/appointments/${id}`, { method: "PATCH", body: JSON.stringify({ orgId, addAttachment: { documentId: picked[0].id } }) }).then(() => setPicked([])), "Attached.")}>Attach</button></div>
             <p className={`${muted} mt-1`}>Attach files already uploaded to Documents (they stay encrypted there).</p>
           </div>
           <div>
@@ -394,8 +395,8 @@ function BookTab({ orgId, email, types, isManager, openAppointment }) {
     <div className="grid lg:grid-cols-2 gap-4">
       <div className={panel}>
         <h3 className={h3}>1. Choose a time</h3>
-        <select className={`${input} w-full mb-2`} value={typeId} onChange={(e) => setTypeId(e.target.value)}><option value="">Appointment type…</option>{active.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.durationMinutes} min)</option>)}</select>
-        {type && (staffChoices.length ? <select className={`${input} w-full mb-3`} value={staff} onChange={(e) => setStaff(e.target.value)}>{staffChoices.map((s) => <option key={s} value={s}>{s}</option>)}</select> : <p className="text-amber-300 text-sm mb-2">You don&apos;t take this appointment type. A calendar manager can book it for the team.</p>)}
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Appointment type</span><select className={`${input} w-full mb-2`} value={typeId} onChange={(e) => setTypeId(e.target.value)}><option value="">Appointment type…</option>{active.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.durationMinutes} min)</option>)}</select></label>
+        {type && (staffChoices.length ? <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Team member</span><select className={`${input} w-full mb-3`} value={staff} onChange={(e) => setStaff(e.target.value)}>{staffChoices.map((s) => <option key={s} value={s}>{s}</option>)}</select></label> : <p className="text-amber-300 text-sm mb-2">You don&apos;t take this appointment type. A calendar manager can book it for the team.</p>)}
         {type && staffChoices.length > 0 && <>
           <div className="flex justify-between mb-2"><button className={ghost} disabled={from <= startOfDay(new Date())} onClick={() => setFrom((d) => addDays(d, -7))}>‹ Earlier</button><span className={muted}>{fmtDay(from)} – {fmtDay(addDays(from, 6))}</span><button className={ghost} onClick={() => setFrom((d) => addDays(d, 7))}>Later ›</button></div>
           {slots ? <SlotPicker slots={slots} value={pick} onChange={setPick} /> : <p className={muted}>Loading free times…</p>}
@@ -404,10 +405,10 @@ function BookTab({ orgId, email, types, isManager, openAppointment }) {
       <div className={panel}>
         <h3 className={h3}>2. Customer</h3>
         <div className="space-y-2">
-          <input className={`${input} w-full`} placeholder="Full name" value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} />
-          <input className={`${input} w-full`} placeholder="Email" type="email" value={cust.email} onChange={(e) => setCust({ ...cust, email: e.target.value })} />
-          <input className={`${input} w-full`} placeholder="Phone for SMS reminders (optional)" value={cust.phone} onChange={(e) => setCust({ ...cust, phone: e.target.value })} />
-          <textarea className={`${input} w-full`} rows={3} placeholder="Note (visible to the team)" value={cust.note} onChange={(e) => setCust({ ...cust, note: e.target.value })} />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Full name</span><input className={`${input} w-full`} value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} /></label>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Email</span><input className={`${input} w-full`} type="email" value={cust.email} onChange={(e) => setCust({ ...cust, email: e.target.value })} /></label>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Phone for SMS reminders (optional)</span><input className={`${input} w-full`} value={cust.phone} onChange={(e) => setCust({ ...cust, phone: e.target.value })} /></label>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Note (visible to the team)</span><textarea className={`${input} w-full`} rows={3} value={cust.note} onChange={(e) => setCust({ ...cust, note: e.target.value })} /></label>
         </div>
         <p className={`${muted} mt-2`}>The customer is added to the CRM as a lead if they aren&apos;t already there, and gets a confirmation email with a calendar invite and a link to reschedule or cancel.</p>
         <button className={`${primary} mt-3`} disabled={busy || !pick || !cust.name || !cust.email} onClick={book}>{pick ? `Book ${fmtFull(pick)}` : "Choose a time first"}</button>
@@ -545,8 +546,8 @@ function TimeOffAdder({ onAdd }) {
   const [s, setS] = useState(""); const [e, setE] = useState(""); const [r, setR] = useState("");
   return (
     <div className="flex flex-wrap gap-2 items-center">
-      <input type="datetime-local" className={input} value={s} onChange={(x) => setS(x.target.value)} />
-      <input type="datetime-local" className={input} value={e} onChange={(x) => setE(x.target.value)} />
+      <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Starts</span><input type="datetime-local" className={input} value={s} onChange={(x) => setS(x.target.value)} /></label>
+      <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Ends</span><input type="datetime-local" className={input} value={e} onChange={(x) => setE(x.target.value)} /></label>
       <input className={input} placeholder="Reason (optional)" value={r} onChange={(x) => setR(x.target.value)} />
       <button className={ghost} disabled={!s || !e || new Date(e) <= new Date(s)} onClick={() => { onAdd({ start: new Date(s).toISOString(), end: new Date(e).toISOString(), reason: r }); setS(""); setE(""); setR(""); }}>Add</button>
     </div>

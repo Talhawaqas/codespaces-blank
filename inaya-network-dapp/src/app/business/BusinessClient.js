@@ -908,8 +908,8 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
           <form onSubmit={handleSubmit} className="space-y-3">
             {mode === "create" && (
               <>
-                <input value={orgName} onChange={(e) => setOrgName(e.target.value)} required placeholder="Company name" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-                <select value={vertical} onChange={(e) => setVertical(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)]">
+                <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Company name <span className="text-red-400">*</span></span><input value={orgName} onChange={(e) => setOrgName(e.target.value)} required className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+                <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Type of company</span><select value={vertical} onChange={(e) => setVertical(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)]">
                   <option value="general">General business</option>
                   <option value="healthcare">Healthcare (Health OS)</option>
                   <option value="legal">Legal / Law firm (Legal OS)</option>
@@ -919,11 +919,11 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
                   <option value="government">Government / public sector (Government OS)</option>
                   <option value="education">School / college (Education OS)</option>
                   <option value="hospitality">Restaurant / cafe / catering (Hospitality OS)</option>
-                </select>
-                {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-muted)] underline">Referred by an Inaya partner?</button>}
+                </select></label>
+                {showRef ? <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Partner referral code (optional)</span><input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-muted)] underline">Referred by an Inaya partner?</button>}
               </>
             )}
-            <input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="you@company.com" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+            <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Your email <span className="text-red-400">*</span></span><input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="you@company.com" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
             {mode === "create" && <TurnstileBox onToken={setHuman} resetKey={humanReset} onError={setError} />}
             <button disabled={submitting || (mode === "create" && turnstileEnabled() && !human)} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">
               {submitting ? "Working…" : mode === "create" ? "Create company" : "Send sign-in link"}
@@ -1189,14 +1189,14 @@ function CreateCompanyPrompt({ email, onCreated, onLogout }) {
       <p className="text-[var(--inaya-text-muted)] text-sm text-center mb-8">You're signed in but not part of any company yet — create one to get started.</p>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <input
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Company name <span className="text-red-400">*</span></span><input
           value={orgName}
           onChange={(e) => setOrgName(e.target.value)}
           required
-          placeholder="Company name"
+         
           className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]"
-        />
-        <select value={vertical} onChange={(e) => setVertical(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)]">
+        /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Type of company</span><select value={vertical} onChange={(e) => setVertical(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)]">
           <option value="general">General business</option>
           <option value="healthcare">Healthcare (Health OS)</option>
           <option value="legal">Legal / Law firm (Legal OS)</option>
@@ -1206,8 +1206,8 @@ function CreateCompanyPrompt({ email, onCreated, onLogout }) {
           <option value="government">Government / public sector (Government OS)</option>
           <option value="education">School / college (Education OS)</option>
                 <option value="hospitality">Restaurant / cafe / catering (Hospitality OS)</option>
-        </select>
-        {showRef ? <input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} placeholder="Partner referral code (optional)" aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-muted)] underline">Referred by an Inaya partner?</button>}
+        </select></label>
+        {showRef ? <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Partner referral code (optional)</span><input value={refCode} onChange={(e) => setRefCode(e.target.value.toUpperCase().slice(0, 12))} aria-label="Partner referral code" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-xl px-4 py-2.5 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label> : <button type="button" onClick={() => setShowRef(true)} className="text-xs text-[var(--inaya-text-muted)] underline">Referred by an Inaya partner?</button>}
         <button disabled={submitting} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">
           {submitting ? "Creating…" : "Create company"}
         </button>
@@ -2586,7 +2586,7 @@ function OrgWorkspace({ orgId, departmentIds, canManage, initialDeptId, initialP
 
   const loadDepartments = useCallback(async () => {
     try {
-      const data = await api(`/api/orgs/departments?orgId=${orgId}`);
+      const data = await api(`/api/orgs/departments?orgId=${orgId}&files=1`);
       setDepartments(data.departments);
     } catch (err) {
       setError(err.message);
@@ -2853,12 +2853,12 @@ function DocumentColumn({ orgId, departmentId, projectId, documents, canManage, 
     <Column title="Documents">
       <form onSubmit={handleUpload} className="mb-4 space-y-2">
         <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-[12px] text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[12px] file:font-bold file:bg-[#00f2fe]/10 file:text-[#00f2fe]" />
-        <input type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="Encryption passkey" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" />
-        <select value={accessLevel} onChange={(e) => setAccessLevel(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Encryption passkey</span><input type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Who can see it</span><select value={accessLevel} onChange={(e) => setAccessLevel(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]">
           <option value="PRIVATE">Private</option>
           <option value="DEPARTMENT">Department</option>
           <option value="PROJECT">Project</option>
-        </select>
+        </select></label>
         <p className="text-[11px] text-[var(--inaya-text-muted)]">{ACCESS_LEVEL_HINTS[accessLevel]}</p>
         <button disabled={uploading || !file || !passkey} className="w-full text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] py-2 rounded-lg disabled:opacity-40">
           {uploading ? (progress ? `Uploading… ${Math.round((progress.done / progress.count) * 100)}%` : "Encrypting & uploading…") : "Upload document"}
@@ -3568,11 +3568,11 @@ function TeamView({ orgId, email }) {
       <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-overlay-5)] rounded-2xl p-5">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--inaya-text-muted)] mb-4">Invite someone</h3>
         <form onSubmit={handleInvite} className="space-y-3">
-          <input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required type="email" placeholder="colleague@company.com" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
-          <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]">
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Their email <span className="text-red-400">*</span></span><input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required type="email" placeholder="colleague@company.com" className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Role</span><select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} className="w-full bg-black/45 border border-[var(--inaya-overlay-15)] rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]">
             <option value="member">Member</option>
             <option value="admin">Admin</option>
-          </select>
+          </select></label>
           <div>
             <p className="text-[12px] text-[var(--inaya-text-muted)] uppercase mb-1.5">Departments</p>
             <div className="flex flex-wrap gap-1.5">

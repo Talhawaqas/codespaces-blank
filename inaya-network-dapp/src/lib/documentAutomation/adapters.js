@@ -58,6 +58,7 @@ function orgSnapshot(orgDoc, settings) {
     defaultPaymentTerms: bp.defaultPaymentTerms || null,
     defaultTerms: bp.defaultTerms || null,
     hasLogo: !!bp.logo,
+    ...(bp.paymentDetails ? { paymentDetails: bp.paymentDetails } : {}), // only when set, so the hashes of older documents stay the same
   };
 }
 

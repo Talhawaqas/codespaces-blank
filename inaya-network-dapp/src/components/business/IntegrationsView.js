@@ -216,9 +216,9 @@ function ConnectionsTab({ orgId, actorEmail }) {
                 {oidcForm?.providerId === i.id && (
                   <div className="mt-2 pt-2 border-t border-white/5 space-y-2">
                     <p className="text-[11px] text-[var(--inaya-text-muted)]">This identity provider needs your own app registration — enter its issuer URL and the client ID/secret you registered for Inaya's callback.</p>
-                    <input value={oidcForm.issuer} onChange={(e) => setOidcForm({ ...oidcForm, issuer: e.target.value })} placeholder="https://your-org.okta.com" className="w-full bg-black/30 border border-white/10 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--inaya-text-primary)]" />
-                    <input value={oidcForm.clientId} onChange={(e) => setOidcForm({ ...oidcForm, clientId: e.target.value })} placeholder="Client ID" className="w-full bg-black/30 border border-white/10 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--inaya-text-primary)]" />
-                    <input value={oidcForm.clientSecret} onChange={(e) => setOidcForm({ ...oidcForm, clientSecret: e.target.value })} placeholder="Client secret" type="password" className="w-full bg-black/30 border border-white/10 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--inaya-text-primary)]" />
+                    <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Sign-in address</span><input value={oidcForm.issuer} onChange={(e) => setOidcForm({ ...oidcForm, issuer: e.target.value })} placeholder="https://your-org.okta.com" className="w-full bg-black/30 border border-white/10 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--inaya-text-primary)]" /></label>
+                    <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Client ID</span><input value={oidcForm.clientId} onChange={(e) => setOidcForm({ ...oidcForm, clientId: e.target.value })} className="w-full bg-black/30 border border-white/10 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--inaya-text-primary)]" /></label>
+                    <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Client secret</span><input value={oidcForm.clientSecret} onChange={(e) => setOidcForm({ ...oidcForm, clientSecret: e.target.value })} type="password" className="w-full bg-black/30 border border-white/10 rounded-lg px-2.5 py-1.5 text-[12px] text-[var(--inaya-text-primary)]" /></label>
                     <div className="flex gap-2">
                       <button onClick={saveOidcConfigAndConnect} className="text-[10px] font-bold uppercase text-[#00f2fe]">Save &amp; connect</button>
                       <button onClick={() => setOidcForm(null)} className="text-[10px] font-bold uppercase text-[var(--inaya-text-muted)]">Cancel</button>
@@ -240,10 +240,10 @@ function ConnectionsTab({ orgId, actorEmail }) {
                       </>
                     )}
                     {!i.oauthBacked && (i.status === "NOT_CONFIGURED" || i.status === "AWAITING_CREDENTIALS") && (
-                      <p className="text-amber-400/80">No live credentials are configured for this provider — connecting it here records intent only, it does not perform a live sync.</p>
+                      <p className="text-amber-400/80">This connection isn't available yet. If you choose Connect, we only save your interest and no data is synced.</p>
                     )}
                     {i.oauthBacked && i.status === "AWAITING_CREDENTIALS" && (
-                      <p className="text-amber-400/80">Connect was started but not completed — click &quot;Finish connecting&quot; to try again.</p>
+                      <p className="text-amber-400/80">The connection was started but not finished. Click &quot;Finish connecting&quot; to try again.</p>
                     )}
                   </div>
                 )}

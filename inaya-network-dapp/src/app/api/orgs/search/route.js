@@ -22,7 +22,7 @@ export async function GET(req) {
     if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
     const p = url.searchParams; const flag = (k) => p.get(k) === "1";
-    const filters = { classification: p.get("classification") || undefined, locked: flag("locked"), legalHold: flag("legalHold"), type: p.get("type") || undefined, favorite: flag("favorite"), pinned: flag("pinned"), tag: p.get("tag") || undefined };
+    const filters = { classification: p.get("classification") || undefined, locked: flag("locked"), legalHold: flag("legalHold"), type: p.get("type") || undefined, recent: flag("recent"), favorite: flag("favorite"), pinned: flag("pinned"), tag: p.get("tag") || undefined };
     const { results, tiers } = await unifiedSearch({ orgId, membership: auth.membership, email: auth.session.email, query, filters });
     return NextResponse.json({ results, tiers });
   } catch (err) {
