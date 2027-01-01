@@ -82,10 +82,11 @@ async function log(action, orgId, actor, extra = {}) {
 /** Every demo copy, newest first. Read-only. */
 export async function listDemos() {
   const { orgs, orgMembers, products } = await getOrgCollections();
+  const { FEATURES } = await import("./featureFlags.js");
   const list = await orgs.find(DEMO_FILTER).sort({ createdAt: -1 }).toArray();
   return Promise.all(list.map(async (o) => {
     const members = (await orgMembers.find({ orgId: o._id, email: { $ne: o.ownerEmail } }).project({ email: 1 }).toArray()).map((m) => m.email);
-    return { orgId: String(o._id), name: o.name, presenter: o.demoPresenter || null, presenters: members, shared: !o.demoPresenter, createdAt: o.createdAt, resetAt: o.demoResetAt || null, productCount: await products.countDocuments({ orgId: o._id }).catch(() => 0) };
+    return { orgId: String(o._id), name: o.name, presenter: o.demoPresenter || null, presenters: members, shared: !o.demoPresenter, createdAt: o.createdAt, resetAt: o.demoResetAt || null, allOn: FEATURES.every((f) => o.features?.[f] === true) && o.plan === "enterprise", productCount: await products.countDocuments({ orgId: o._id }).catch(() => 0) };
   }));
 }
 
@@ -162,6 +163,18 @@ export async function buildDemo({ presenters = null, reset = false, actor = "adm
     const r = await createCopy(email, actor); if (r.error) return r; built.push(r);
   }
   return { ok: true, built, existing, reset: !!reset };
+}
+
+/** Every switch, the whole package and Inaya Code AI (30 days) on one demo copy. No license or payment is recorded; a real company is refused. */
+export async function enableAllOnDemo({ orgId, actor = "admin" } = {}) {
+  const oid = oidOf(orgId); if (!oid) return { error: "orgId is required.", status: 400 };
+  const { FEATURES } = await import("./featureFlags.js");
+  const { orgs } = await getOrgCollections(); const at = new Date().toISOString(); const until = new Date(Date.now() + 30 * 86400_000).toISOString();
+  const set = Object.fromEntries(FEATURES.map((f) => [`features.${f}`, true]));
+  const r = await orgs.updateOne({ _id: oid, ...DEMO_FILTER, demoPresenter: { $type: "string" } }, { $set: { ...set, plan: "enterprise", "freeAddOns.codeAi": { until, by: `admin:${actor}`, at, reason: "Demo company" } } });
+  if (!r.matchedCount) return { error: "Demo company not found.", status: 404 };
+  await log("demo_all_on", oid, actor, { switches: FEATURES.length });
+  return { ok: true, orgId: String(oid), switches: FEATURES.length };
 }
 
 /** Empties one copy and loads the starting data again; the company id, name and presenter stay. */
