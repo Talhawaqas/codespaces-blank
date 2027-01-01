@@ -30,7 +30,7 @@ import { CHAIN_IDS, ensureChain, getChain } from '../lib/chains';
 import { STORAGE_USDT_PER_TB_MONTH, ACCOUNT_FEE_USDT_PER_YEAR, EGRESS_INAYA_PER_HALF_TB, CORPORATE_RESERVE_TIERS, NODE_SHARE_PERCENT, COMPETITOR_PRICES, competitorAnnualCost, formatUsdt } from '../lib/dappPricing';
 import { track } from '@vercel/analytics';
 import { registerWalletSigner, walletFetch } from '../lib/walletPassClient';
-import { missingForUpload, uploadFailureReason } from '../lib/uploadChecklist.js';
+import { missingForUpload, missingFeeToken, uploadFailureReason } from '../lib/uploadChecklist.js';
 import TurnstileBox, { turnstileEnabled } from '../components/TurnstileBox';
 
 // Styling for assistant chat replies rendered via react-markdown — kept
@@ -4226,6 +4226,31 @@ export default function Home() {
     }
 
     setTxHashLink(''); setDownloadUrl(''); setLastBatchResults([]); setUploadFailure('');
+
+    // Enough of the fee token? Checked before anything is encrypted or sent. If the chain can't be read, the upload goes on
+    // as before and the contract decides.
+    try {
+      const provider = new ethers.BrowserProvider(getActiveProvider());
+      const custody = new ethers.Contract(liveContractAddress, contractABI, provider);
+      const balanceOf = (token) => new ethers.Contract(token, erc20ABI, provider).balanceOf(walletAddress);
+      const [usdtPerGB, inayaPerGB, usdtBalance, inayaBalance] = await Promise.all([
+        custody.usdtFeePerGB(), custody.inayaFeePerGB(), balanceOf(usdtTokenAddress), balanceOf(inayaTokenAddress)
+      ]);
+      const feeFor = (perGB) => selectedFiles.reduce((sum, f) => sum + (BigInt(f.size) * perGB) / 1073741824n, 0n);
+      const shortLine = missingFeeToken([
+        { label: "Mock USDT", needed: feeFor(usdtPerGB), balance: usdtBalance },
+        { label: "$INAYA", needed: feeFor(inayaPerGB), balance: inayaBalance }
+      ]);
+      if (shortLine) {
+        setUploadFailure(shortLine);
+        setStatusLog(`❌ ${shortLine}`);
+        alert(`🚨 ${shortLine}`);
+        return;
+      }
+    } catch (feeCheckErr) {
+      console.warn("Fee balance check skipped:", feeCheckErr);
+    }
+
     const isBatch = selectedFiles.length > 1;
     const fileHashes = [];
     const fileSizes = [];
