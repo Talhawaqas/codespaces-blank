@@ -3,7 +3,6 @@
 Generates the investor-facing PDFs published at `/documents/*.pdf`:
 
 - `content/executive-summary.js` → `public/documents/inaya-executive-summary.pdf`
-- `content/investment-memorandum.js` → `~/Downloads/Inaya-Investment-Memorandum.pdf` (confidential, investors only; never published under `/documents`; build with `generate-one.mjs investment-memorandum`)
 
 ## Why this exists
 
@@ -22,12 +21,9 @@ same pattern: a `content/gtm-strategy.js` file plus a page template in
 
 ## Editing content
 
-Open `content/executive-summary.js` or `content/investment-memorandum.js`
-directly — they're plain JS objects (heading/body/bullets/etc.), not HTML.
-**Read the header comment in `investment-memorandum.js` first** — several
-sections are marked PROTECTED and shouldn't be edited without explicit
-founder sign-off (mainnet-readiness language, financial projections, the
-funding ask).
+Open the file in `content/` directly — they're plain JS objects
+(heading/body/bullets/etc.), not HTML. Never add confidential documents here:
+this repository is public.
 
 ## Regenerating the PDFs
 

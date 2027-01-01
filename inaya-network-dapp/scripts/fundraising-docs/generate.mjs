@@ -18,7 +18,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 import { executiveSummary } from "./content/executive-summary.js";
-import { investmentMemorandum } from "./content/investment-memorandum.js";
 import { gtmStrategy } from "./content/gtm-strategy.js";
 import { saasBusinessModel } from "./content/saas-business-model.js";
 import { operatorManifesto } from "./content/operator-manifesto.js";
@@ -85,9 +84,6 @@ async function inlineBrandCss(html) {
 async function main() {
   const targets = [
     { name: "inaya-executive-summary.pdf", html: buildExecutiveSummaryHTML(executiveSummary) },
-    // The Investment Memorandum is confidential: build it with
-    // `node scripts/fundraising-docs/generate-one.mjs investment-memorandum`,
-    // which writes to Downloads. It must never be written to public/documents.
     { name: "inaya-gtm-strategy.pdf", html: buildStrategyBookHTML(gtmStrategy) },
     // Reuses the Investment Memorandum's builder — same {cover, sections,
     // docId} shape, no new template function needed.
