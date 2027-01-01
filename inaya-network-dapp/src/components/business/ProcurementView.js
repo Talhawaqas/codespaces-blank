@@ -681,6 +681,9 @@ function OrderDetailModal({ orgId, orderId, onClose, onChanged }) {
           <button onClick={handleEmail} disabled={!!acting} className="text-[11px] font-bold uppercase px-2.5 py-1.5 rounded-md bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10 disabled:opacity-40">
             {acting === "email" ? "…" : "Email PO"}
           </button>
+          <a href={`/api/orgs/procurement/orders/${orderId}/print?orgId=${orgId}`} target="_blank" rel="noreferrer" className="text-[11px] font-bold uppercase px-2.5 py-1.5 rounded-md bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10">
+            Print / Save as PDF
+          </a>
         </div>
         {emailStatus && <p className="text-[#00f2fe] text-[11px] font-semibold">{emailStatus}</p>}
         {error && <p className="text-red-400 text-xs">{error}</p>}
