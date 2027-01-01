@@ -62,7 +62,8 @@ export const PLATFORM = {
 // Team (SOW 3.4 / 4.2 D). Owner approved 24 Nov 2026: names, titles and the bios already published on /about; no photos.
 export const TEAM = [
   { name: "Talha Waqas", title: "Founder & CTO", bio: "Core system architect, smart contract architect and lead full-stack engineer, specialising in browser-side cryptography, EVM smart contracts and client-side encrypted storage." },
-  { name: "Yakub Adnan", title: "Co-Founder & Growth Lead", bio: "Growth operator and community strategist, specialising in DePIN, user acquisition and AI-driven ecosystem scaling." },
-  { name: "Fibha Urooj", title: "Chief Financial Officer", bio: "B.Com in Accounting & Finance. Leads financial planning, budgeting, compliance and operational finance." },
+  { name: "Yakub Adnan", title: "Co-Founder & Growth Director", bio: "Growth operator and community strategist, specialising in DePIN, user acquisition and AI-driven ecosystem scaling." },
+  { name: "Fibha Urooj", title: "Co-Founder & CFO", bio: "B.Com in Accounting & Finance. Leads financial planning, budgeting, compliance and operational finance." },
   { name: "Umer Farooq Awan", title: "Director, Sales and Finance", bio: "Accountant with over 15 years of experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya's finance operations and expense records, and leads the sales team, including commissions and payouts." },
+  { name: "Svetoslav Simeonov", title: "Customer Success Manager", bio: "Helps new Inaya Business OS customers set up their workspace, bring in their data and get started." },
 ];

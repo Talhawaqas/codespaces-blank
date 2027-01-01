@@ -114,23 +114,30 @@ export const companyProfile = {
         },
         {
           type: "profile",
-          name: "Yakub Adnan — Co-Founder & Growth Lead",
+          name: "Yakub Adnan — Co-Founder & Growth Director",
           paragraphs: [
             "Web3 growth operator and community strategist. Specializes in DePIN, user acquisition, and AI-driven ecosystem scaling — leads growth architecture, community operations, and campaign distribution, bridging complex protocol features with on-chain adoption.",
           ],
         },
         {
           type: "profile",
-          name: "Fibha Urooj — CFO",
+          name: "Fibha Urooj — Co-Founder & CFO",
           paragraphs: [
             "B.Com in Accounting & Finance. Leads financial planning, budgeting, compliance, and operational finance — building the financial foundation supporting Inaya Network's long-term growth.",
           ],
         },
         {
           type: "profile",
-          name: "Umer Farooq Awan — Finance & Sales Operations Lead",
+          name: "Umer Farooq Awan — Director, Sales and Finance",
           paragraphs: [
             "Accountant with over 15 years of experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya's finance operations and expense records, and leads the sales team, including commissions and payouts.",
+          ],
+        },
+        {
+          type: "profile",
+          name: "Svetoslav Simeonov — Customer Success Manager",
+          paragraphs: [
+            "Helps new Inaya Business OS customers set up their workspace, bring in their data and get started.",
           ],
         },
       ],

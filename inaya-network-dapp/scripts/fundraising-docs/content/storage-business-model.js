@@ -239,12 +239,12 @@ export const storageBusinessModel = {
         },
         {
           type: "profile",
-          name: "Yakub Adnan — Co-Founder & Growth Lead",
+          name: "Yakub Adnan — Co-Founder & Growth Director",
           paragraphs: ["Drives growth architecture, community operations, and campaign distribution across the ecosystem."],
         },
         {
           type: "profile",
-          name: "Fibha Urooj — CFO",
+          name: "Fibha Urooj — Co-Founder & CFO",
           paragraphs: ["Leads financial planning, budgeting, compliance, and operational finance."],
         },
       ],

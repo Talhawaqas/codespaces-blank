@@ -52,10 +52,10 @@ const organizationJsonLd = {
   description: "A decentralized ecosystem for sovereign data storage, business infrastructure, security intelligence, and AI, built on BNB Chain.",
   founder: [
     { "@type": "Person", name: "Talha Waqas", jobTitle: "Founder & CTO" },
-    { "@type": "Person", name: "Yakub Adnan", jobTitle: "Co-Founder & Growth Lead" },
+    { "@type": "Person", name: "Yakub Adnan", jobTitle: "Co-Founder & Growth Director" },
+    { "@type": "Person", name: "Fibha Urooj", jobTitle: "Co-Founder & CFO" },
   ],
   employee: [
-    { "@type": "Person", name: "Fibha Urooj", jobTitle: "Chief Financial Officer" },
     { "@type": "Person", name: "Umer Farooq Awan", jobTitle: "Director, Sales and Finance" },
   ],
   sameAs: [

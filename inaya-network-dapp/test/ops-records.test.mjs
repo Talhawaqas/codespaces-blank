@@ -44,7 +44,7 @@ test("reference numbers: every expense and document, unique, never reassigned", 
   const d = await db(); const c = await getBookkeeperCollections();
   const a = await d.collection("expenses").findOne({ _id: e1 }), b = await d.collection("expenses").findOne({ _id: e2 });
   assert.match(a.opsRef, /^EXP-2026-\d{5}$/); assert.match(b.opsRef, /^EXP-2027-\d{5}$/, "numbered by the expense's year");
-  assert.match((await c.bkDocuments.findOne({ _id: d1 })).opsRef, /^RCP-2026-\d{5}$/);
+  assert.match((await c.bkDocuments.findOne({ _id: d1 })).opsRef, new RegExp(`^RCP-${new Date().getUTCFullYear()}-\\d{5}$`));
   const e3 = await expense(); await R.ensureRefs(); const c3 = await d.collection("expenses").findOne({ _id: e3 });
   assert.notEqual(c3.opsRef, a.opsRef); assert.ok(c3.opsRef > a.opsRef, "numbers only go up");
   assert.equal((await d.collection("expenses").findOne({ _id: e1 })).opsRef, a.opsRef, "an existing number never changes");
@@ -107,7 +107,7 @@ test("registers: CSV exports with references and statuses, period check, logged"
   const x = await R.exportCsv(prep, "expenses", "2026-12");
   assert.match(x.csv, /"Reference",.*"Approval status".*"Payment status".*"Reconciliation status"/); assert.match(x.csv, /EXP-2026-\d{5}/); assert.match(x.csv, /NP-1/);
   assert.match(x.csv, /Confidential\. Exported by/);
-  assert.match((await R.exportCsv(prep, "documents")).csv, /RCP-2026-\d{5}/);
+  assert.match((await R.exportCsv(prep, "documents")).csv, /RCP-\d{4}-\d{5}/);
   assert.match((await R.exportCsv(prep, "reconciliation", "2026-12")).csv, /typo in closing/);
   await assert.rejects(R.exportCsv(prep, "reconciliation"), /month/); await assert.rejects(R.exportCsv(prep, "everything"), /export/);
   assert.ok((await R.expenseRegister(prep)).every((e) => e.department !== "Development"), "only his departments");

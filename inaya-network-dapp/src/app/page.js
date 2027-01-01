@@ -7766,7 +7766,7 @@ export default function Home() {
                   <div className="border border-white/10 bg-black/20 rounded-xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <span className="text-white font-bold text-base">Yakub Adnan</span>
-                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Co-Founder &amp; Growth Lead</span>
+                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Co-Founder &amp; Growth Director</span>
                     </div>
                     <p className="text-[13px] text-slate-500 italic font-mono mb-3">Web3 Growth Operator &amp; Community Strategist</p>
                     <div className="text-[11px] font-bold text-amber-400/80 uppercase tracking-widest mb-1.5">Professional Expertise</div>
@@ -7778,7 +7778,7 @@ export default function Home() {
                   <div className="border border-white/10 bg-black/20 rounded-xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <span className="text-white font-bold text-base">Fibha Urooj</span>
-                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Chief Financial Officer</span>
+                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Co-Founder &amp; CFO</span>
                     </div>
                     <p className="text-[13px] text-slate-500 italic font-mono mb-3">B.Com — Accounting &amp; Finance</p>
                     <div className="text-[11px] font-bold text-amber-400/80 uppercase tracking-widest mb-1.5">Professional Expertise</div>
@@ -7790,12 +7790,24 @@ export default function Home() {
                   <div className="border border-white/10 bg-black/20 rounded-xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <span className="text-white font-bold text-base">Umer Farooq Awan</span>
-                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Finance &amp; Sales Operations Lead</span>
+                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Director, Sales and Finance</span>
                     </div>
                     <p className="text-[13px] text-slate-500 italic font-mono mb-3">Accountant — Finance Operations &amp; Sales Team</p>
                     <div className="text-[11px] font-bold text-amber-400/80 uppercase tracking-widest mb-1.5">Professional Expertise</div>
                     <p className="text-xs text-[#94a3b8] font-mono leading-relaxed">
                       Over 15 years of accounting experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya Network's finance operations and expense records, and leads the sales team, including commissions and payouts.
+                    </p>
+                  </div>
+
+                  <div className="border border-white/10 bg-black/20 rounded-xl p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <span className="text-white font-bold text-base">Svetoslav Simeonov</span>
+                      <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full uppercase tracking-wide">Customer Success Manager</span>
+                    </div>
+                    <p className="text-[13px] text-slate-500 italic font-mono mb-3">Customer Onboarding</p>
+                    <div className="text-[11px] font-bold text-amber-400/80 uppercase tracking-widest mb-1.5">Professional Expertise</div>
+                    <p className="text-xs text-[#94a3b8] font-mono leading-relaxed">
+                      Helps new Inaya Business OS customers set up their workspace, bring in their data and get started.
                     </p>
                   </div>
 
