@@ -102,6 +102,7 @@ export default async function BusinessDemoPage() {
           </div>
           <div className="bg-[#090d16]/80 border border-white/5 rounded-2xl p-5 flex flex-col gap-3">
             <p className="text-white text-sm font-bold">Try it with your team</p>
+            <a href="/business/tour" className="text-center text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-4 py-2.5 rounded-lg">Try it yourself in five minutes</a>
             {isPk && pilotOpen ? (
               <>
                 <p className="text-[#94a3b8] text-[13px]">Pilot offer for Pakistani companies: the first 5 yearly customers get 30% off the first year, with setup and data import free. Paid in rupees by NayaPay or bank transfer.</p>

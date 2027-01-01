@@ -83,7 +83,7 @@ export async function PATCH(req, { params }) {
     }
     if (description !== undefined) updateFields.description = description ? String(description).trim() : null;
     if (unitPrice !== undefined) {
-      if (unitPrice !== null && !Number.isFinite(unitPrice)) return NextResponse.json({ error: "unitPrice must be a number." }, { status: 400 });
+      if (unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0)) return NextResponse.json({ error: "The price must be zero or more." }, { status: 400 });
       updateFields.unitPrice = unitPrice;
     }
     if (reorderThreshold !== undefined) {

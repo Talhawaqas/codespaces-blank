@@ -14,7 +14,9 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import EmptyState from "../EmptyState";
-import { useErpSection, useErpTabsHidden, useSimpleView, useErpCreate } from "./erp/ErpNavContext";
+import { useErpSection, useErpTabsHidden, useSimpleView, useErpCreate, useGo } from "./erp/ErpNavContext";
+import { NextStep, MoreDetails, Labelled, mainButton, plainButton, bigField } from "./ui/Simple";
+import { codeFromName, departmentFor, warehouseFor } from "../../lib/navigation/firstSetup";
 import SectionTabs from "./ui/SectionTabs";
 import { BomsTab, ProductionTab } from "./ProductionViews";
 import { AvailabilityTab, QualityTab, TransfersTab, CountsTab, ReplenishTab, SuppliersCatalogTab, ProductStockSettings } from "./StockControlViews";
@@ -104,6 +106,8 @@ function ProductsTab({ orgId, departments }) {
   const [search, setSearch] = useState("");
   const [showScan, setShowScan] = useState(false);
   const [newBarcode, setNewBarcode] = useState(null);
+  const simple = useSimpleView(); const { go, canOpen } = useGo();
+  const [saved, setSaved] = useState(null); // Simple view: what was just added, for the "what next" line
 
   const load = useCallback(async () => {
     try {
@@ -118,6 +122,58 @@ function ProductsTab({ orgId, departments }) {
   useEffect(() => { load(); }, [load]);
 
   const filtered = (products || []).filter((p) => stockFilter !== "out" || Number(p.totalStock) <= 0).filter((p) => !search.trim() || p.name.toLowerCase().includes(search.trim().toLowerCase()) || p.sku.toLowerCase().includes(search.trim().toLowerCase()) || (p.barcode || "").includes(search.trim()));
+
+  const created = (info) => { setShowCreate(false); setNewBarcode(null); setSaved(info || null); load(); };
+  const dialogs = (<>
+      {showCreate && <CreateProductModal orgId={orgId} departments={departments} initialBarcode={newBarcode} onClose={() => { setShowCreate(false); setNewBarcode(null); }} onCreated={created} />}
+      {showScan && <ScanModal products={products || []} onClose={() => setShowScan(false)} onFound={(p) => { setShowScan(false); setSelected(p); }} onCreate={(code) => { setShowScan(false); setNewBarcode(code); setShowCreate(true); }} />}
+      {showTransfer && <TransferStockModal orgId={orgId} products={products || []} onClose={() => setShowTransfer(false)} onTransferred={() => { setShowTransfer(false); load(); }} />}
+      {selected && <ProductDetailModal orgId={orgId} product={(products || []).find((p) => p.id === selected.id) || selected} onClose={() => setSelected(null)} onChanged={load} />}
+  </>);
+
+  // Simple view: one main button, one line that says what to do next, and a short list. The rest is under "More tools".
+  if (simple) {
+    const word = (n) => (n === 1 ? tw("product", "product", { lower: true }) : tw("product", "products", { plural: true, lower: true }));
+    const active = (products || []).filter((p) => p.status !== "DISCONTINUED");
+    const low = active.filter((p) => p.lowStock || Number(p.totalStock) <= 0); const noPrice = active.filter((p) => p.unitPrice === null);
+    const sell = canOpen("pos");
+    const next = saved ? { done: true, text: saved.note || `${saved.name} is saved.`, action: sell && saved.price ? ["Make a sale", () => go("pos")] : null, second: ["Add another", () => { setSaved(null); setShowCreate(true); }] }
+      : stockFilter !== "all" || !products?.length ? null
+      : sell && noPrice.length ? { text: `${noPrice.length} ${word(noPrice.length)} can't be sold yet: ${noPrice.length === 1 ? "it has" : "they have"} no price.`, action: ["Add a price", () => setSelected(noPrice[0])] }
+      : low.length ? { text: `${low.length} ${word(low.length)} ${low.length === 1 ? "is" : "are"} running low.`, action: ["Show me", () => setStockFilter("need")] }
+      : sell ? { text: "Your stock looks good.", action: ["Make a sale", () => go("pos")] } : null;
+    const rows = stockFilter === "need" ? filtered.filter((p) => low.includes(p)) : filtered;
+    return (
+      <div className="space-y-4 max-w-4xl">
+        {next && <NextStep {...next} />}
+        {!products ? <p className="text-base text-[var(--inaya-text-muted)]">Loading…</p> : !products.length && stockFilter === "all" && !search && !saved ? (
+          <div className="rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] p-8 text-center space-y-4">
+            <p className="text-lg font-bold text-[var(--inaya-text-primary)]">Add your first {tw("product", "product", { lower: true })}</p>
+            <p className="text-base text-[var(--inaya-text-muted)]">A name, a price and how many you have. That is enough to start selling.</p>
+            <button type="button" className={mainButton} onClick={() => setShowCreate(true)}>Add a {tw("product", "product", { lower: true })}</button>
+          </div>
+        ) : (<>
+          <div className="flex flex-wrap items-center gap-3">
+            <input aria-label="Search products" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, code or barcode" className={`${bigField} flex-1 min-w-[12rem]`} />
+            <button type="button" className={next?.action ? plainButton : mainButton} onClick={() => setShowCreate(true)}>Add a {tw("product", "product", { lower: true })}</button>
+          </div>
+          {stockFilter !== "all" && <button type="button" className={plainButton} onClick={() => setStockFilter("all")}>Show all {tw("product", "products", { plural: true, lower: true })}</button>}
+          {error && <p role="alert" className="text-base text-[var(--inaya-danger,#dc2626)]">{error}</p>}
+          {!rows.length ? (saved && !search ? null : <p className="text-base text-[var(--inaya-text-muted)]">Nothing found.</p>) : (
+            <ul className="rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] divide-y divide-[var(--inaya-border)]">
+              <Shown rows={rows}>{(p) => { const n = Number(p.totalStock); const state = p.status === "DISCONTINUED" ? "No longer sold" : p.openReorderRequestId ? "Reorder started" : n <= 0 ? "None left" : p.lowStock ? "Running low" : null; return (
+                <li key={p.id}><button type="button" onClick={() => setSelected(p)} className="w-full min-h-[64px] px-5 py-3 flex items-center gap-4 text-left hover:bg-[var(--inaya-overlay-5)]">
+                  <span className="flex-1 min-w-0"><span className="block text-base font-semibold text-[var(--inaya-text-primary)] break-words">{p.name}</span><span className="block text-[15px] text-[var(--inaya-text-muted)]">{p.unitPrice === null ? "No price yet" : `Price ${p.unitPrice.toLocaleString()}`}</span></span>
+                  <span className="text-right shrink-0"><span className="block text-base font-bold tabular-nums text-[var(--inaya-text-primary)]">{p.totalStock}{p.unit && p.unit !== "each" ? ` ${p.unit}` : " in stock"}</span>{state && <span className={`block text-[15px] font-semibold ${n <= 0 || p.lowStock ? "text-[var(--inaya-warning,#b45309)]" : "text-[var(--inaya-text-muted)]"}`}>{state}</span>}</span>
+                </button></li>); }}</Shown>
+            </ul>
+          )}
+          <MoreDetails label="More tools"><div className="flex flex-wrap gap-3"><button type="button" className={plainButton} onClick={() => setShowScan(true)}>Scan a barcode</button><button type="button" className={plainButton} onClick={() => setShowTransfer(true)}>Move stock between locations</button><button type="button" className={plainButton} onClick={() => setStockFilter("out")}>Show what has run out</button></div></MoreDetails>
+        </>)}
+        {dialogs}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -158,10 +214,7 @@ function ProductsTab({ orgId, departments }) {
           </div>
         )}
       </div>
-      {showCreate && <CreateProductModal orgId={orgId} departments={departments} initialBarcode={newBarcode} onClose={() => { setShowCreate(false); setNewBarcode(null); }} onCreated={() => { setShowCreate(false); setNewBarcode(null); load(); }} />}
-      {showScan && <ScanModal products={products || []} onClose={() => setShowScan(false)} onFound={(p) => { setShowScan(false); setSelected(p); }} onCreate={(code) => { setShowScan(false); setNewBarcode(code); setShowCreate(true); }} />}
-      {showTransfer && <TransferStockModal orgId={orgId} products={products || []} onClose={() => setShowTransfer(false)} onTransferred={() => { setShowTransfer(false); load(); }} />}
-      {selected && <ProductDetailModal orgId={orgId} product={selected} onClose={() => setSelected(null)} onChanged={load} />}
+      {dialogs}
     </div>
   );
 }
@@ -256,17 +309,29 @@ function CreateProductModal({ orgId, departments, initialBarcode = null, onClose
   const [name, setName] = useState("");
   const [reorderThreshold, setReorderThreshold] = useState("");
   const [trackLots, setTrackLots] = useState(false);
+  const simple = useSimpleView(); const tw = useTerms();
+  const [price, setPrice] = useState(""); const [cost, setCost] = useState(""); const [have, setHave] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!departmentId || !sku.trim() || !name.trim()) return;
+    if (!name.trim() || (!simple && !sku.trim())) return;
     setSubmitting(true);
     setError("");
     try {
-      await api("/api/orgs/inventory/products", { method: "POST", body: JSON.stringify({ orgId, departmentId, sku: sku.trim(), name: name.trim(), reorderThreshold: reorderThreshold ? Number(reorderThreshold) : undefined, barcode: barcode.trim() || undefined, unit: unit.trim() || undefined, trackLots, ...(purchaseUnit.trim() ? { purchaseUnit: purchaseUnit.trim(), unitsPerPurchaseUnit: Number(perPurchaseUnit) } : {}) }) });
-      onCreated();
+      // A new company has no department or warehouse yet: "Main" is made when the first product needs one.
+      const dept = await departmentFor({ orgId, chosen: departmentId, call: api });
+      const product = await api("/api/orgs/inventory/products", { method: "POST", body: JSON.stringify({ orgId, departmentId: dept, sku: sku.trim() || codeFromName(name), name: name.trim(), unitPrice: price === "" ? undefined : Number(price), costPrice: cost === "" ? undefined : Number(cost), reorderThreshold: reorderThreshold ? Number(reorderThreshold) : undefined, barcode: barcode.trim() || undefined, unit: unit.trim() || undefined, trackLots, ...(purchaseUnit.trim() ? { purchaseUnit: purchaseUnit.trim(), unitsPerPurchaseUnit: Number(perPurchaseUnit) } : {}) }) });
+      // The product is saved from here on: if the opening stock can't be added, say so instead of asking for the product again.
+      let note = null;
+      if (Number(have) > 0 && !trackLots) {
+        try {
+          const wh = await warehouseFor({ orgId, departmentId: dept, call: api });
+          await api("/api/orgs/inventory/movements", { method: "POST", body: JSON.stringify({ orgId, productId: product.id, warehouseId: wh, type: "RECEIPT", quantity: Number(have), note: "Opening stock" }) });
+        } catch (err) { note = `${name.trim()} is saved, but its stock was not added: ${err.message} Open it to add the stock.`; }
+      }
+      onCreated({ name: name.trim(), price: price !== "", note });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -274,15 +339,41 @@ function CreateProductModal({ orgId, departments, initialBarcode = null, onClose
     }
   }
 
+  if (simple) return (
+    <Modal title={`Add a ${tw("product", "product", { lower: true })}`} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {departments.length > 1 && <Labelled label="Department"><select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className={bigField}><option value="">Choose one</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Labelled>}
+        <Labelled label="Name"><input value={name} onChange={(e) => setName(e.target.value)} required autoFocus placeholder="For example: Coffee beans 1 kg" className={bigField} /></Labelled>
+        <div className="grid grid-cols-2 gap-3">
+          <Labelled label="Selling price"><input value={price} onChange={(e) => setPrice(e.target.value)} required type="number" min="0" step="any" inputMode="decimal" className={bigField} /></Labelled>
+          <Labelled label="How many you have"><input value={have} onChange={(e) => setHave(e.target.value)} disabled={trackLots} type="number" min="0" step="any" inputMode="decimal" className={`${bigField} disabled:opacity-40`} /></Labelled>
+        </div>
+        <MoreDetails>
+          <Labelled label="What it costs you" hint="so you can see your profit"><input value={cost} onChange={(e) => setCost(e.target.value)} type="number" min="0" step="any" inputMode="decimal" className={bigField} /></Labelled>
+          <Labelled label="Warn me when stock falls to"><input value={reorderThreshold} onChange={(e) => setReorderThreshold(e.target.value)} type="number" min="0" className={bigField} /></Labelled>
+          <Labelled label="Product code" hint="we make one if you leave it empty"><input value={sku} onChange={(e) => setSku(e.target.value)} className={bigField} /></Labelled>
+          <UnitFields barcode={barcode} setBarcode={setBarcode} unit={unit} setUnit={setUnit} purchaseUnit={purchaseUnit} setPurchaseUnit={setPurchaseUnit} perPurchaseUnit={perPurchaseUnit} setPerPurchaseUnit={setPerPurchaseUnit} />
+          <label className="flex items-start gap-3 text-[15px] text-[var(--inaya-text-primary)]"><input type="checkbox" checked={trackLots} onChange={(e) => setTrackLots(e.target.checked)} className="mt-1 w-5 h-5" /><span>It has batches with expiry dates<span className="block text-[var(--inaya-text-muted)]">Add the stock afterwards, with its batch number.</span></span></label>
+        </MoreDetails>
+        {error && <p role="alert" className="text-base text-[var(--inaya-danger,#dc2626)]">{error}</p>}
+        <button disabled={submitting || !name.trim() || price === ""} className={`${mainButton} w-full`}>{submitting ? "Saving…" : "Save"}</button>
+      </form>
+    </Modal>
+  );
+
   return (
     <Modal title="New product" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
-          <option value="">Department…</option>
-          {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
+        {departments.length > 0 && <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required={departments.length > 1} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+          <option value="">{departments.length === 1 ? departments[0].name : "Department…"}</option>
+          {departments.length > 1 && departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>}
         <input aria-label="SKU" value={sku} onChange={(e) => setSku(e.target.value)} required placeholder="SKU" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
         <input aria-label="Product name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Product name" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        <div className="grid grid-cols-2 gap-2">
+          <input aria-label="Selling price (optional)" value={price} onChange={(e) => setPrice(e.target.value)} type="number" min="0" step="any" placeholder="Selling price (optional)" className={unitInput} />
+          <input aria-label="Cost price (optional)" value={cost} onChange={(e) => setCost(e.target.value)} type="number" min="0" step="any" placeholder="Cost price (optional)" className={unitInput} />
+        </div>
         <input aria-label="Reorder threshold (optional)" value={reorderThreshold} onChange={(e) => setReorderThreshold(e.target.value)} type="number" min="0" placeholder="Reorder threshold (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
         <UnitFields barcode={barcode} setBarcode={setBarcode} unit={unit} setUnit={setUnit} purchaseUnit={purchaseUnit} setPurchaseUnit={setPurchaseUnit} perPurchaseUnit={perPurchaseUnit} setPerPurchaseUnit={setPerPurchaseUnit} />
         <label className="flex items-start gap-2 text-xs text-[var(--inaya-text-primary)]">
@@ -290,7 +381,7 @@ function CreateProductModal({ orgId, departments, initialBarcode = null, onClose
           <span>Track batches / lots with expiry dates<span className="block text-[11px] text-[var(--inaya-text-muted)]">Stock in needs a batch number; stock out uses the earliest-expiring batch first.</span></span>
         </label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
-        <button disabled={submitting || !departmentId || !sku.trim() || !name.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create product"}</button>
+        <button disabled={submitting || (departments.length > 1 && !departmentId) || !sku.trim() || !name.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create product"}</button>
       </form>
     </Modal>
   );
@@ -397,6 +488,26 @@ function ScanModal({ products, onClose, onFound, onCreate }) {
   );
 }
 
+// The normal selling price: what the till, the online shop and price lists start from. Until 1 Jan 2027 no screen could set it.
+function PriceEditor({ orgId, product, onChanged }) {
+  const now = product.unitPrice === null || product.unitPrice === undefined ? "" : String(product.unitPrice);
+  const [price, setPrice] = useState(now); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(null);
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setMsg(null);
+    try { await api(`/api/orgs/inventory/products/${product.id}`, { method: "PATCH", body: JSON.stringify({ orgId, unitPrice: price === "" ? null : Number(price) }) }); setMsg({ ok: true, text: "Price saved." }); onChanged(); }
+    catch (err) { setMsg({ text: err.message }); } finally { setBusy(false); }
+  }
+  return (
+    <form onSubmit={save} className="space-y-1">
+      <div className="flex items-end gap-2">
+        <div className="flex-1"><Labelled label="Selling price"><input value={price} onChange={(e) => setPrice(e.target.value)} type="number" min="0" step="any" inputMode="decimal" placeholder="No price yet" className={bigField} /></Labelled></div>
+        <button disabled={busy || price === now} className={price === now ? plainButton : mainButton}>{busy ? "Saving…" : "Save price"}</button>
+      </div>
+      {msg && <p role="status" className={`text-[15px] ${msg.ok ? "text-[var(--inaya-success)]" : "text-[var(--inaya-danger,#dc2626)]"}`}>{msg.text}</p>}
+    </form>
+  );
+}
+
 function ProductDetailModal({ orgId, product, onClose, onChanged }) {
   const [stock, setStock] = useState(null);
   const [warehouses, setWarehouses] = useState([]);
@@ -409,6 +520,7 @@ function ProductDetailModal({ orgId, product, onClose, onChanged }) {
   const [trackLots, setTrackLots] = useState(!!product.trackLots);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const simple = useSimpleView(); const { go, canOpen } = useGo(); const [done, setDone] = useState("");
   const incoming = type === "RECEIPT" || (type === "ADJUSTMENT" && Number(quantity) > 0);
 
   const load = useCallback(async () => {
@@ -426,11 +538,13 @@ function ProductDetailModal({ orgId, product, onClose, onChanged }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!warehouseId || !quantity) return;
+    if (!quantity || (!simple && !warehouseId)) return;
     setSubmitting(true);
     setError("");
     try {
-      await api("/api/orgs/inventory/movements", { method: "POST", body: JSON.stringify({ orgId, productId: product.id, warehouseId, type, quantity: Number(quantity), note: note.trim() || undefined, lotNumber: lotNumber.trim() || undefined, expiryDate: incoming && expiryDate ? expiryDate : undefined }) });
+      const wh = await warehouseFor({ orgId, departmentId: product.departmentId, chosen: warehouseId, call: api });
+      await api("/api/orgs/inventory/movements", { method: "POST", body: JSON.stringify({ orgId, productId: product.id, warehouseId: wh, type, quantity: Number(quantity), note: note.trim() || undefined, lotNumber: lotNumber.trim() || undefined, expiryDate: incoming && expiryDate ? expiryDate : undefined }) });
+      setDone(type === "ISSUE" ? `${quantity} taken out of stock.` : `${quantity} added to stock.`);
       setQuantity("");
       setNote("");
       setLotNumber("");
@@ -445,9 +559,44 @@ function ProductDetailModal({ orgId, product, onClose, onChanged }) {
     }
   }
 
+  const total = stock ? stock.levels.reduce((n, l) => n + Number(l.quantity || 0), 0) : null;
+  if (simple) return (
+    <Modal title={product.name} onClose={onClose}>
+      <div className="space-y-5">
+        {done && <NextStep done text={done} action={canOpen("pos") && product.unitPrice !== null ? ["Make a sale", () => go("pos")] : null} />}
+        <p className="text-[var(--inaya-text-primary)]"><span className="text-3xl font-bold tabular-nums">{total ?? product.totalStock ?? "…"}</span><span className="ml-2 text-base text-[var(--inaya-text-muted)]">{product.unit && product.unit !== "each" ? product.unit : ""} in stock</span></p>
+        <PriceEditor orgId={orgId} product={product} onChanged={onChanged} />
+        <form onSubmit={handleSubmit} className="space-y-3 border-t border-[var(--inaya-border)] pt-4">
+          <p className="text-base font-bold text-[var(--inaya-text-primary)]">Change the stock</p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Add or take out">
+            {[["RECEIPT", "Add"], ["ISSUE", "Take out"]].map(([k, l]) => <button key={k} type="button" aria-pressed={type === k} onClick={() => setType(k)} className={`${plainButton} ${type === k ? "!border-[var(--inaya-accent)] !bg-[var(--inaya-accent-soft)] !text-[var(--inaya-accent)]" : ""}`}>{l}</button>)}
+          </div>
+          {warehouses.length > 1 && <Labelled label="Location"><select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} required className={bigField}><option value="">Choose one</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Labelled>}
+          <Labelled label="How many"><input value={quantity} onChange={(e) => setQuantity(e.target.value)} type="number" min="0" step="any" inputMode="decimal" className={bigField} /></Labelled>
+          {trackLots && <Labelled label="Batch number" hint={incoming ? "" : "empty means the earliest expiry first"}><input value={lotNumber} onChange={(e) => setLotNumber(e.target.value)} className={bigField} /></Labelled>}
+          {trackLots && incoming && <Labelled label="Expiry date"><input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className={bigField} /></Labelled>}
+          {error && <p role="alert" className="text-base text-[var(--inaya-danger,#dc2626)]">{error}</p>}
+          <button disabled={submitting || !(Number(quantity) > 0) || (warehouses.length > 1 && !warehouseId) || (trackLots && incoming && !lotNumber.trim())} className={`${mainButton} w-full`}>{submitting ? "Saving…" : type === "ISSUE" ? "Take out of stock" : "Add to stock"}</button>
+        </form>
+        <ReorderSection orgId={orgId} productId={product.id} refreshKey={stock} onChanged={onChanged} />
+        <MoreDetails>
+          <p className="text-[15px] text-[var(--inaya-text-muted)]">Product code {product.sku}{product.barcode ? ` · Barcode ${product.barcode}` : ""}</p>
+          {stock && stock.levels.length > 1 && stock.levels.map((l) => <p key={l.warehouseId} className="flex justify-between text-[15px] text-[var(--inaya-text-primary)]"><span>{l.warehouseName}</span><span className="tabular-nums">{l.quantity}</span></p>)}
+          {stock && stock.movements.slice(0, 5).map((m, k) => <p key={k} className="text-[15px] text-[var(--inaya-text-muted)]"><b className="text-[var(--inaya-text-primary)]">{m.delta > 0 ? "+" : ""}{m.delta}</b> {m.warehouseName} · {new Date(m.createdAt).toLocaleDateString()}</p>)}
+          <UnitsEditor orgId={orgId} product={product} onChanged={onChanged} />
+          <ProductStockSettings orgId={orgId} product={product} onChanged={onChanged} />
+          <BatchTrackingToggle orgId={orgId} productId={product.id} trackLots={trackLots} onChanged={(v) => { setTrackLots(v); load(); onChanged(); }} />
+          <ProductLifecycle orgId={orgId} product={product} totalStock={total} onChanged={onChanged} onClose={onClose} />
+          <CustomFieldsSection orgId={orgId} entity="product" recordId={product.id} />
+        </MoreDetails>
+      </div>
+    </Modal>
+  );
+
   return (
     <Modal title={product.name} onClose={onClose}>
       <div className="space-y-4">
+        <PriceEditor orgId={orgId} product={product} onChanged={onChanged} />
         <ProductStockSettings orgId={orgId} product={product} onChanged={onChanged} />
         <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">SKU {product.sku} · Reorder at {product.reorderThreshold}{product.barcode ? ` · Barcode ${product.barcode}` : ""} · Counted in {product.unit || "each"}{product.purchaseUnit ? ` · Bought by the ${product.purchaseUnit} of ${product.unitsPerPurchaseUnit}` : ""}</p>
         <UnitsEditor orgId={orgId} product={product} onChanged={onChanged} />

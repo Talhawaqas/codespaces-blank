@@ -97,8 +97,8 @@ export default function SimpleHomeView({ onNavigate, visibleKeys, useCase, posRe
 
   const selling = !useCase || useCase === "run" || useCase === "money";
   const steps = !dash ? [] : [
-    ...(selling && useCase !== "money" ? [["inventory", dash.inventorySummary?.totalProducts > 0, `Add your first ${t("product", "product", { lower: true })}`, "A name and a product code (SKU) is enough", { section: "products", action: "new" }]] : []),
-    ...(selling ? [["crm", dash.crmSummary?.totalContacts > 0, `Add your first ${t("customer", "customer", { lower: true })}`, "A name and a phone number or email is enough", { section: "contacts", action: "new" }]] : []),
+    ...(selling && useCase !== "money" ? [["inventory", dash.inventorySummary?.totalProducts > 0, `Add your first ${t("product", "product", { lower: true })}`, "A name, a price and how many you have", { section: "products", action: "new" }]] : []),
+    ...(selling ? [["crm", dash.crmSummary?.totalContacts > 0, `Add your first ${t("customer", "customer", { lower: true })}`, "A name is enough", { section: "contacts", action: "new" }]] : []),
     ...(posReady && useCase !== "money" && selling ? [["pos", (sales?.month?.sales || 0) > 0, "Make your first sale", "Pick a product and take the payment", undefined]] : []),
     ...(selling && invoices ? [["finance", invoices.length > 0, `Create your first ${t("invoice", "invoice", { lower: true })}`, "Choose the customer, add a line, save", { section: "invoices", action: "new" }]] : []),
     ...(!selling ? [["documents", (dash.counts?.documents || 0) > 0, "Upload your first file", "It is encrypted before it leaves your computer", undefined]] : []),

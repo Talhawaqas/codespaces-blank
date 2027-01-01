@@ -106,7 +106,7 @@ export async function POST(req) {
     if (!orgId || !departmentId) return NextResponse.json({ error: "orgId and departmentId are required." }, { status: 400 });
     if (!sku) return NextResponse.json({ error: "SKU is required." }, { status: 400 });
     if (!name) return NextResponse.json({ error: "Product name is required." }, { status: 400 });
-    if (unitPrice !== undefined && unitPrice !== null && !Number.isFinite(unitPrice)) return NextResponse.json({ error: "unitPrice must be a number." }, { status: 400 });
+    if (unitPrice !== undefined && unitPrice !== null && (!Number.isFinite(unitPrice) || unitPrice < 0)) return NextResponse.json({ error: "The price must be zero or more." }, { status: 400 });
     if (reorderThreshold !== undefined && reorderThreshold !== null && (!Number.isFinite(reorderThreshold) || reorderThreshold < 0)) {
       return NextResponse.json({ error: "reorderThreshold must be a non-negative number." }, { status: 400 });
     }

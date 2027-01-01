@@ -21,7 +21,10 @@ import StatusBadge from "./ui/StatusBadge";
 import FormField from "./ui/FormField";
 import RecordRow, { RecordList, RecordRows } from "./ui/RecordRow";
 import RecordSharingPanel from "./RecordSharingPanel";
-import { useErpSection, useErpTabsHidden, useErpCreate } from "./erp/ErpNavContext";
+import { useErpSection, useErpTabsHidden, useErpCreate, useSimpleView, useGo } from "./erp/ErpNavContext";
+import SectionTabs from "./ui/SectionTabs";
+import { NextStep, MoreDetails, Labelled, mainButton, plainButton, bigField } from "./ui/Simple";
+import { departmentFor } from "../../lib/navigation/firstSetup";
 import SalesOrdersTab from "./SalesOrdersTab";
 import { useTerms } from "../../lib/customization/client";
 import { CustomFieldsSection } from "./CustomFields";
@@ -59,7 +62,7 @@ function formatMoney(v) {
 
 export default function CRMView({ orgId, canManage, email }) {
   const [tab, setTab] = useErpSection("contacts", ["contacts", "deals", "orders", "forecast", "campaigns"]);
-  const tabsHidden = useErpTabsHidden();
+  const tabsHidden = useErpTabsHidden(); const simple = useSimpleView(); const tw = useTerms();
   const [departments, setDepartments] = useState([]);
   const [error, setError] = useState("");
   // Set by DealsTab's "View contact" link — ContactsTab auto-opens this
@@ -78,15 +81,8 @@ export default function CRMView({ orgId, canManage, email }) {
   return (
     <div className="space-y-5">
       {!tabsHidden && (
-        <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit max-w-full flex-wrap">
-          <button data-guide-id="crm-tab-contacts" onClick={() => setTab("contacts")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "contacts" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Contacts</button>
-          <button data-guide-id="crm-tab-deals" onClick={() => setTab("deals")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "deals" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Deals</button>
-          <button onClick={() => setTab("orders")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "orders" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Orders</button>
-          <button onClick={() => setTab("forecast")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "forecast" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Forecast</button>
-          <button onClick={() => setTab("campaigns")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "campaigns" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Campaign results</button>
-          <button onClick={() => setTab("complaints")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "complaints" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Complaints</button>
-          <button onClick={() => setTab("setup")} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${tab === "setup" ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>Setup</button>
-        </div>
+        <SectionTabs guidePrefix="crm-tab-" main={["contacts", "orders"]} value={tab} onChange={setTab}
+          tabs={[["contacts", simple ? tw("customer", "Customers", { plural: true }) : "Contacts"], ["deals", "Deals"], ["orders", "Orders"], ["forecast", "Forecast"], ["campaigns", "Campaign results"], ["complaints", "Complaints"], ["setup", "Setup"]]} />
       )}
       {error && <p className="text-red-400 text-xs">{error}</p>}
       {tab === "complaints" ? <ComplaintsTab orgId={orgId} /> : tab === "setup" ? <CrmSetupTab orgId={orgId} departments={departments} canManage={canManage} /> : tab === "forecast" ? <SalesForecast orgId={orgId} onOpenDeal={(id) => { setFocusDealId(id); setTab("deals"); }} /> : tab === "campaigns" ? <CampaignSales orgId={orgId} /> : tab === "orders" ? (
@@ -112,6 +108,7 @@ function ContactsTab({ orgId, departments, focusContactId, onFocusHandled }) {
   const [showCreate, setShowCreate] = useState(false);
   useErpCreate("contacts", () => setShowCreate(true));
   const [selected, setSelected] = useState(null);
+  const simple = useSimpleView(); const { go, canOpen } = useGo(); const [saved, setSaved] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -133,6 +130,46 @@ function ContactsTab({ orgId, departments, focusContactId, onFocusHandled }) {
     if (match) setSelected(match);
     onFocusHandled();
   }, [focusContactId, contacts, onFocusHandled]);
+
+  const dialogs = (<>
+      {showCreate && <CreateContactModal orgId={orgId} departments={departments} onClose={() => setShowCreate(false)} onCreated={(info) => { setShowCreate(false); setSaved(info || null); load(); }} />}
+      {selected && <ContactDetailModal orgId={orgId} contact={selected} onClose={() => setSelected(null)} onChanged={load} />}
+  </>);
+
+  // Simple view: one main button, one line that says what to do next, and a short list.
+  if (simple) {
+    const one = t("customer", "customer", { lower: true }); const invoice = canOpen("finance") ? ["Send an invoice", () => go("finance", { section: "invoices", action: "new" })] : null;
+    const none = contacts && !contacts.length && !search && !typeFilter && !saved; // after a save the new list is still on its way
+    return (
+      <div className="space-y-4 max-w-4xl">
+        {saved ? <NextStep done text={`${saved.name} is saved.`} action={invoice} second={["Add another", () => { setSaved(null); setShowCreate(true); }]} />
+          : contacts?.length > 0 && invoice && <NextStep text={`Open a ${one} to see everything about them, or ask for a payment.`} action={invoice} />}
+        {!contacts && !error ? <p className="text-base text-[var(--inaya-text-muted)]">Loading…</p> : none ? (
+          <div className="rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] p-8 text-center space-y-4">
+            <p className="text-lg font-bold text-[var(--inaya-text-primary)]">Add your first {one}</p>
+            <p className="text-base text-[var(--inaya-text-muted)]">A name is enough. You can add the phone number and email too.</p>
+            <button type="button" className={mainButton} onClick={() => setShowCreate(true)}>Add a {one}</button>
+          </div>
+        ) : (<>
+          <div className="flex flex-wrap items-center gap-3">
+            <input aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, company or email" className={`${bigField} flex-1 min-w-[12rem]`} />
+            <button type="button" className={invoice ? plainButton : mainButton} onClick={() => setShowCreate(true)}>Add a {one}</button>
+          </div>
+          {error && <p role="alert" className="text-base text-[var(--inaya-danger,#dc2626)]">{error}</p>}
+          {contacts && !contacts.length ? (saved && !search ? null : <p className="text-base text-[var(--inaya-text-muted)]">Nobody found.</p>) : (
+            <ul className="rounded-2xl border border-[var(--inaya-border)] bg-[var(--inaya-surface)] divide-y divide-[var(--inaya-border)]">
+              <Shown rows={contacts || []}>{(c) => (
+                <li key={c.id}><button type="button" onClick={() => setSelected(c)} className="w-full min-h-[64px] px-5 py-3 flex items-center gap-4 text-left hover:bg-[var(--inaya-overlay-5)]">
+                  <span className="flex-1 min-w-0"><span className="block text-base font-semibold text-[var(--inaya-text-primary)] break-words">{c.name}</span><span className="block text-[15px] text-[var(--inaya-text-muted)] break-words">{[c.company, c.phone || c.email].filter(Boolean).join(" · ") || "No phone or email yet"}</span></span>
+                  {c.type !== "CUSTOMER" && <span className="text-[15px] font-semibold text-[var(--inaya-text-muted)] shrink-0">Not a {one} yet</span>}
+                </button></li>)}</Shown>
+            </ul>
+          )}
+        </>)}
+        {dialogs}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -170,8 +207,7 @@ function ContactsTab({ orgId, departments, focusContactId, onFocusHandled }) {
         )}
       </RecordList>
 
-      {showCreate && <CreateContactModal orgId={orgId} departments={departments} onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); load(); }} />}
-      {selected && <ContactDetailModal orgId={orgId} contact={selected} onClose={() => setSelected(null)} onChanged={load} />}
+      {dialogs}
     </div>
   );
 }
@@ -203,7 +239,8 @@ function cleanAddress(a) {
 function CreateContactModal({ orgId, departments, onClose, onCreated }) {
   const t = useTerms(); // Customization Studio: the company's word for "customer"
   const [departmentId, setDepartmentId] = useState("");
-  const [type, setType] = useState("LEAD");
+  const simple = useSimpleView();
+  const [type, setType] = useState(simple ? "CUSTOMER" : "LEAD");
   const [name, setName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -218,13 +255,14 @@ function CreateContactModal({ orgId, departments, onClose, onCreated }) {
   const [dupes, setDupes] = useState(null);
   async function handleSubmit(e, allowDuplicate = false) {
     e?.preventDefault?.();
-    if (!departmentId || !name.trim()) return;
+    if (!name.trim()) return;
     setSubmitting(true);
     setError("");
     try {
-      await api("/api/orgs/crm/contacts", { method: "POST", body: JSON.stringify({ orgId, departmentId, type, name: name.trim(), company: companyName.trim() || undefined, email: contactEmail.trim() || undefined, phone: phone.trim() || undefined, taxId: taxId.trim() || undefined, paymentTerms: paymentTerms.trim() || undefined, billingAddress: cleanAddress(billing) || undefined, shippingAddress: cleanAddress(shipping) || undefined, ...(allowDuplicate ? { allowDuplicate: true } : {}) }) });
+      const dept = await departmentFor({ orgId, chosen: departmentId, call: api }); // a new company has none yet: "Main" is made
+      await api("/api/orgs/crm/contacts", { method: "POST", body: JSON.stringify({ orgId, departmentId: dept, type, name: name.trim(), company: companyName.trim() || undefined, email: contactEmail.trim() || undefined, phone: phone.trim() || undefined, taxId: taxId.trim() || undefined, paymentTerms: paymentTerms.trim() || undefined, billingAddress: cleanAddress(billing) || undefined, shippingAddress: cleanAddress(shipping) || undefined, ...(allowDuplicate ? { allowDuplicate: true } : {}) }) });
       window.dispatchEvent(new CustomEvent("inaya:guided-contact-created"));
-      onCreated();
+      onCreated({ name: name.trim() });
     } catch (err) {
       if (err.data?.code === "POSSIBLE_DUPLICATE") { setDupes(err.data.matches); setError(""); } else setError(err.message);
     } finally {
@@ -232,15 +270,37 @@ function CreateContactModal({ orgId, departments, onClose, onCreated }) {
     }
   }
 
+  if (simple) return (
+    <Modal title={`Add a ${t("customer", "customer", { lower: true })}`} onClose={onClose}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {departments.length > 1 && <Labelled label="Department"><select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className={bigField}><option value="">Choose one</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Labelled>}
+        <Labelled label="Name"><input value={name} onChange={(e) => setName(e.target.value)} required autoFocus className={bigField} /></Labelled>
+        <Labelled label="Phone"><input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" className={bigField} /></Labelled>
+        <Labelled label="Email"><input value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" className={bigField} /></Labelled>
+        <MoreDetails>
+          <Labelled label="Company"><input value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={bigField} /></Labelled>
+          <Labelled label="Tax number"><input value={taxId} onChange={(e) => setTaxId(e.target.value)} className={bigField} /></Labelled>
+          <Labelled label="When they pay" hint="for example: 30 days"><input value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} className={bigField} /></Labelled>
+          <label className="flex items-center gap-3 text-[15px] text-[var(--inaya-text-primary)]"><input type="checkbox" checked={type === "LEAD"} onChange={(e) => setType(e.target.checked ? "LEAD" : "CUSTOMER")} className="w-5 h-5" />They haven't bought anything yet</label>
+          <AddressFields label="Billing address" value={billing} onChange={setBilling} />
+          <AddressFields label="Shipping address" value={shipping} onChange={setShipping} />
+        </MoreDetails>
+        {error && <p role="alert" className="text-base text-[var(--inaya-danger,#dc2626)]">{error}</p>}
+        {dupes && <DuplicateWarning matches={dupes} busy={submitting} onSaveAnyway={() => { setDupes(null); handleSubmit(null, true); }} />}
+        <button disabled={submitting || !name.trim() || (departments.length > 1 && !departmentId)} className={`${mainButton} w-full`}>{submitting ? "Saving…" : "Save"}</button>
+      </form>
+    </Modal>
+  );
+
   return (
     <Modal title="New contact" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <FormField label="Department" htmlFor="contact-dept" required>
-          <select id="contact-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
-            <option value="">Department…</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        {departments.length > 0 && <FormField label="Department" htmlFor="contact-dept" required={departments.length > 1}>
+          <select id="contact-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required={departments.length > 1} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+            <option value="">{departments.length === 1 ? departments[0].name : "Department…"}</option>
+            {departments.length > 1 && departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
-        </FormField>
+        </FormField>}
         <FormField label="Type" htmlFor="contact-type">
           <select id="contact-type" value={type} onChange={(e) => setType(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
             <option value="LEAD">Lead</option>
@@ -267,7 +327,7 @@ function CreateContactModal({ orgId, departments, onClose, onCreated }) {
         <AddressFields label="Shipping address" value={shipping} onChange={setShipping} />
         {error && <p className="text-red-400 text-xs">{error}</p>}
         {dupes && <DuplicateWarning matches={dupes} busy={submitting} onSaveAnyway={() => { setDupes(null); handleSubmit(null, true); }} />}
-        <button disabled={submitting || !departmentId || !name.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create contact"}</button>
+        <button disabled={submitting || (departments.length > 1 && !departmentId) || !name.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create contact"}</button>
       </form>
     </Modal>
   );
@@ -278,6 +338,7 @@ function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  const simple = useSimpleView(); const { go, canOpen } = useGo();
   const [taxId, setTaxId] = useState(contact.taxId || "");
   const [paymentTerms, setPaymentTerms] = useState(contact.paymentTerms || "");
   const [billing, setBilling] = useState(contact.billingAddress || {});
@@ -313,7 +374,16 @@ function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
 
   return (
     <Modal title={contact.name} onClose={onClose}>
-      <div className="space-y-3">
+      {simple && (
+        <div className="space-y-4 pb-4">
+          <p className="text-base text-[var(--inaya-text-primary)]">{contact.phone ? <a className="text-[var(--inaya-accent)] font-semibold" href={`tel:${contact.phone}`}>{contact.phone}</a> : null}{contact.phone && contact.email ? " · " : ""}{contact.email ? <a className="text-[var(--inaya-accent)] font-semibold break-all" href={`mailto:${contact.email}`}>{contact.email}</a> : null}{!contact.phone && !contact.email ? "No phone or email yet" : ""}</p>
+          <div className="flex flex-wrap gap-3">
+            {canOpen("finance") && <button type="button" className={mainButton} onClick={() => go("finance", { section: "invoices", action: "new" })}>Send an invoice</button>}
+            {canOpen("pos") && <button type="button" className={plainButton} onClick={() => go("pos")}>Make a sale</button>}
+          </div>
+        </div>
+      )}
+      <Fold on={simple}><div className="space-y-3">
         <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">{contact.company || "No company"}{contact.email ? ` · ${contact.email}` : ""}{contact.phone ? ` · ${contact.phone}` : ""}</p>
         <StatusBadge status={contact.type} tone={contact.type === "CUSTOMER" ? "success" : "warning"} />
         {!editing && (
@@ -342,10 +412,13 @@ function ContactDetailModal({ orgId, contact, onClose, onChanged }) {
         <CustomFieldsSection orgId={orgId} entity="customer" recordId={contact.id} />
         <ContactActivityPanel orgId={orgId} contact={contact} />
         <ContactPlusPanel orgId={orgId} contact={contact} onChanged={onChanged} />
-      </div>
+      </div></Fold>
     </Modal>
   );
 }
+
+/** The Simple view folds the rest of a record away; the other views show it as before. */
+function Fold({ on, children }) { return on ? <MoreDetails label="Notes, history and details">{children}</MoreDetails> : children; }
 
 // ============================================================
 // DEALS

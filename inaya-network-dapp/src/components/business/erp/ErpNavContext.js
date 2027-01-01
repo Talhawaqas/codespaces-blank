@@ -17,7 +17,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 export const ErpNavContext = createContext({
   erp: false, simple: false, section: null, record: null, find: null, request: null,
-  consumeRequest: () => {}, reportSection: () => {}, registerSections: () => {},
+  consumeRequest: () => {}, reportSection: () => {}, registerSections: () => {}, go: () => {}, canOpen: () => false,
 });
 
 const keyOf = (s) => (Array.isArray(s) ? s[0] : s);
@@ -101,6 +101,12 @@ export function useErpTabsHidden() {
 export function useSimpleView() {
   const { simple, erp } = useContext(ErpNavContext);
   return !!simple && !erp;
+}
+
+/** For a "what next" button: go(view, target) opens another screen, canOpen(view) says whether this person has it. */
+export function useGo() {
+  const { go, canOpen } = useContext(ErpNavContext);
+  return { go, canOpen };
 }
 
 /** Runs `open` once for each "New ..." request from the task panel aimed at this section. The
