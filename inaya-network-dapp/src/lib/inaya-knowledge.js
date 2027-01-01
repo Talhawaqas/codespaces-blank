@@ -140,10 +140,10 @@ Inaya Network currently runs on BNB Smart Chain Testnet only. No mainnet funds, 
 5. Retrieve files later using the same Asset Tracking ID and passkey to reconstruct and decrypt them.
 
 ## ROADMAP (HIGH LEVEL)
-- Q1 2027: Mainnet-track deployment/validation across BNB Chain scaling protocols.
-- Q2 2027: Security audits and penetration testing.
-- Q3 2027: Anti-sybil verification, Genesis Airdrop claim portal, and TGE token allocation.
-- Q4 2027: Cross-chain bridge expansion to aggregate more decentralized storage node operators.
+- Today: live on BNB Chain Testnet.
+- Q4 2027 (planned): independent security audit.
+- Q1 2028 (planned, after a clean audit): mainnet launch and node rewards.
+- Genesis Airdrop claims and token distribution open at the token launch. No date has been announced.
 
 ## CONTACT
 - Support: support@inayanetwork.com — for time-sensitive support requests.
