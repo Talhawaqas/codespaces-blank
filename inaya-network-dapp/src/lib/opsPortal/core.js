@@ -9,6 +9,7 @@
 // financePreparer true and salesRole "manager": he records, imports, matches and prepares; the owner approves every payment.
 // No new collections: portal records (report log, reminder log) live in calendar_records under kind "ops_*".
 
+import { OWN_DEPARTMENTS } from "../systemDepartments.js";
 import { getOrgCollections, getRawSessionToken, getSession, getMembership, normalizeEmail, isValidEmail, toObjectId, generateToken, hashToken, MAGIC_LINK_TTL_MS } from "../orgs.js";
 import { ccol, nowIso } from "../commerce/store.js";
 import { logOrgActivity } from "../org-activity-log.js";
@@ -69,7 +70,7 @@ export async function dashboard(ctx, now = new Date()) {
   const { db, departments, expenses } = await getOrgCollections(); const org = oid(); const period = closingPeriod(now);
   const R = await import("./records.js"); await R.ensureRefs().catch((e) => console.error("ops refs:", e.message));
   const [depts, exps] = await Promise.all([
-    departments.find({ orgId: org }).project({ name: 1 }).toArray(),
+    departments.find({ orgId: org, ...OWN_DEPARTMENTS }).project({ name: 1 }).toArray(),
     expenses.find({ orgId: org, deletedAt: null }).sort({ expenseDate: -1 }).limit(2000).toArray(),
   ]);
   const ids = exps.map((e) => e._id);

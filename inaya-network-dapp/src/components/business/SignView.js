@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback } from "react";
 import { ethers } from "ethers";
 import EmptyState from "../EmptyState";
 import Modal from "./ui/Modal.js";
+import PickField from "./ui/PickField";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -83,7 +84,7 @@ export default function SignView({ orgId, email }) {
 }
 
 function CreateSigningRequestModal({ orgId, onClose, onCreated }) {
-  const [documentId, setDocumentId] = useState("");
+  const [picked, setPicked] = useState([]);
   const [signers, setSigners] = useState([{ email: "", wallet: "", role: "required" }]);
   const [deadline, setDeadline] = useState("");
   const [message, setMessage] = useState("");
@@ -96,7 +97,7 @@ function CreateSigningRequestModal({ orgId, onClose, onCreated }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!documentId.trim()) return;
+    if (!picked.length) return;
     setSubmitting(true);
     setError("");
     try {
@@ -105,7 +106,7 @@ function CreateSigningRequestModal({ orgId, onClose, onCreated }) {
       }));
       await api("/api/orgs/sign/requests", {
         method: "POST",
-        body: JSON.stringify({ orgId, documentId: documentId.trim(), signers: validSigners, deadline: deadline || undefined, message: message.trim() || undefined }),
+        body: JSON.stringify({ orgId, documentId: picked[0].id, signers: validSigners, deadline: deadline || undefined, message: message.trim() || undefined }),
       });
       onCreated();
     } catch (err) {
@@ -118,25 +119,25 @@ function CreateSigningRequestModal({ orgId, onClose, onCreated }) {
   return (
     <Modal title="New signing request" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <input aria-label="Document ID" value={documentId} onChange={(e) => setDocumentId(e.target.value)} required placeholder="Document ID" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        <PickField label="Document to sign" orgId={orgId} value={picked} onChange={setPicked} />
         <div className="space-y-2">
           <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">Signers</p>
           {signers.map((s, i) => (
-            <div key={i} className="grid grid-cols-[1fr_1fr_90px] gap-1.5">
-              <input aria-label="Email (org member)" value={s.email} onChange={(e) => updateSigner(i, "email", e.target.value)} placeholder="Email (org member)" className="bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" />
-              <input aria-label="Wallet (0x…)" value={s.wallet} onChange={(e) => updateSigner(i, "wallet", e.target.value)} placeholder="Wallet (0x…)" className="bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)] font-mono" />
-              <select value={s.role} onChange={(e) => updateSigner(i, "role", e.target.value)} className="bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]">
+            <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-white/10 p-2">
+              <div className="col-span-2"><label className="block min-w-0"><span className="block text-[11px] text-[var(--inaya-text-muted)] mb-1">Email of a person in your company</span><input value={s.email} onChange={(e) => updateSigner(i, "email", e.target.value)} type="email" className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" /></label></div>
+              <label className="block min-w-0"><span className="block text-[11px] text-[var(--inaya-text-muted)] mb-1">Or a wallet address</span><input value={s.wallet} onChange={(e) => updateSigner(i, "wallet", e.target.value)} placeholder="0x…" className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)] font-mono" /></label>
+              <label className="block min-w-0"><span className="block text-[11px] text-[var(--inaya-text-muted)] mb-1">Must sign?</span><select value={s.role} onChange={(e) => updateSigner(i, "role", e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]">
                 <option value="required">Required</option>
                 <option value="optional">Optional</option>
-              </select>
+              </select></label>
             </div>
           ))}
           <button type="button" onClick={() => setSigners((prev) => [...prev, { email: "", wallet: "", role: "required" }])} className="text-[11px] font-bold text-[#00f2fe]">+ Add signer</button>
         </div>
-        <input aria-label="Deadline (optional)" value={deadline} onChange={(e) => setDeadline(e.target.value)} type="date" placeholder="Deadline (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
-        <textarea aria-label="Message (optional)" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message (optional)" rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Deadline (optional)</span><input aria-label="Deadline (optional)" value={deadline} onChange={(e) => setDeadline(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Message (optional)</span><textarea aria-label="Message (optional)" value={message} onChange={(e) => setMessage(e.target.value)} rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
-        <button disabled={submitting || !documentId.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create request"}</button>
+        <button disabled={submitting || !picked.length} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create request"}</button>
       </form>
     </Modal>
   );

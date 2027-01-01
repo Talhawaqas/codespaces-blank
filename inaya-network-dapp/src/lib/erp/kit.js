@@ -7,6 +7,7 @@
 //
 // Safety: a change of state is claimed first ({ status, lock }), so a double press or two people at once can never do the same
 // thing twice; what reaches money or stock also carries its own operation id.
+import { OWN_DEPARTMENTS } from "../systemDepartments.js";
 import { createHash, randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { getOrgCollections, canManageOrg, canAccessDepartment } from "../orgs.js";
@@ -113,7 +114,7 @@ const REF = {
   supplier: { col: "suppliers", q: { deletedAt: null }, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   contact: { col: "crmContacts", q: { deletedAt: null }, p: { name: 1, company: 1 }, l: (d) => (d.company && d.company !== d.name ? `${d.name} (${d.company})` : d.name), s: ["name", "company", "email"] },
   warehouse: { col: "warehouses", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
-  department: { col: "departments", q: {}, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
+  department: { col: "departments", q: OWN_DEPARTMENTS, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   project: { col: "projects", q: { name: { $not: /^generated-documents-[0-9a-f]{24}$/ } }, p: { name: 1 }, l: (d) => d.name, s: ["name"] },
   task: { col: "tasks", q: { deletedAt: null }, p: { title: 1 }, l: (d) => d.title, s: ["title"] },
   employee: { col: "employees", q: { deletedAt: null }, p: { fullName: 1 }, l: (d) => d.fullName, s: ["fullName"], ok: (m) => canAccessHR(m) },

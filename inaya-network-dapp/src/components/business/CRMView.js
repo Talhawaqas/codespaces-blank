@@ -656,7 +656,7 @@ function ContactActivityPanel({ orgId, contact }) {
         await api(`${base}/activities`, { method: "POST", body: JSON.stringify({ orgId, type: mode, subject: form.subject, body: form.body, durationMinutes: form.duration ? Number(form.duration) : undefined }) });
       } else if (mode === "EMAIL") {
         const r = await api(`${base}/email`, { method: "POST", body: JSON.stringify({ orgId, subject: form.subject, body: form.body }) });
-        setNotice(r.sent ? "Email sent." : `Logged, but not sent (${r.reason || "mail not configured"}).`);
+        setNotice(r.sent ? "Email sent." : `Logged, but not sent (${r.reason || "email isn't set up yet"}).`);
       } else if (mode === "MEETING") {
         const r = await api(`${base}/meetings`, {
           method: "POST",

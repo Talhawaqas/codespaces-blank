@@ -202,7 +202,7 @@ function StudentForm({ orgId, classes, options, onDone, onError }) {
   return (
     <form onSubmit={submit} className={`${panel} grid grid-cols-1 md:grid-cols-3 gap-2`}>
       <input aria-label="Full name" required value={f.fullName} onChange={set("fullName")} placeholder="Student's full name" className={input} />
-      <input aria-label="Date of birth" type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} className={input} />
+      <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Date of birth</span><input aria-label="Date of birth" type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} className={input} /></label>
       <select aria-label="Gender" value={f.gender} onChange={set("gender")} className={input}><option value="">Gender</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select>
       <ClassSelect classes={classes} value={f.classId} onChange={(v) => setF((x) => ({ ...x, classId: v }))} allLabel="Class (optional)" />
       <input aria-label="Guardian name" value={f.gName} onChange={set("gName")} placeholder="Guardian name" className={input} />
@@ -385,7 +385,7 @@ function AdmissionsTab({ orgId, classes, isRegister }) {
       {show && (
         <form onSubmit={create} className={`${panel} grid grid-cols-1 md:grid-cols-3 gap-2`}>
           <input aria-label="Applicant name" required value={f.applicantName} onChange={(e) => setF((x) => ({ ...x, applicantName: e.target.value }))} placeholder="Applicant's name" className={input} />
-          <input aria-label="Date of birth" type="date" value={f.dateOfBirth} onChange={(e) => setF((x) => ({ ...x, dateOfBirth: e.target.value }))} className={input} />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Date of birth</span><input aria-label="Date of birth" type="date" value={f.dateOfBirth} onChange={(e) => setF((x) => ({ ...x, dateOfBirth: e.target.value }))} className={input} /></label>
           <ClassSelect classes={classes} value={f.classId} onChange={(v) => setF((x) => ({ ...x, classId: v }))} allLabel="Applying for class" />
           <input aria-label="Previous school" value={f.previousSchool} onChange={(e) => setF((x) => ({ ...x, previousSchool: e.target.value }))} placeholder="Previous school" className={input} />
           <input aria-label="Guardian name" required value={f.gName} onChange={(e) => setF((x) => ({ ...x, gName: e.target.value }))} placeholder="Guardian name" className={input} />
@@ -432,7 +432,7 @@ function AttendanceTab({ orgId, classes, options }) {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 items-center">
         <ClassSelect classes={classes} value={effective} onChange={setClassId} allLabel={null} />
-        <input aria-label="Date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className={input} />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Date</span><input aria-label="Date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className={input} /></label>
         <button className={ghost} onClick={async () => { try { const from = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10); setSummary(await api(`/api/orgs/education/attendance/summary?orgId=${orgId}&classId=${effective}&from=${from}`)); } catch (err) { setError(err.message); } }}>Last 30 days</button>
         {msg && <span className="text-emerald-400 text-xs">{msg}</span>}
       </div>
@@ -493,7 +493,7 @@ function ExamsTab({ orgId, classes, isPrincipal }) {
           <input aria-label="Assessment name" required value={f.name} onChange={(e) => setF((x) => ({ ...x, name: e.target.value }))} placeholder="Mid-term, Unit test 2…" className={input} />
           <input aria-label="Term" value={f.term} onChange={(e) => setF((x) => ({ ...x, term: e.target.value }))} placeholder="Term (e.g. Term 1)" className={input} />
           <input aria-label="Maximum marks" type="number" min="1" value={f.maxMarks} onChange={(e) => setF((x) => ({ ...x, maxMarks: e.target.value }))} className={input} />
-          <input aria-label="Date" type="date" value={f.date} onChange={(e) => setF((x) => ({ ...x, date: e.target.value }))} className={input} />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Date</span><input aria-label="Date" type="date" value={f.date} onChange={(e) => setF((x) => ({ ...x, date: e.target.value }))} className={input} /></label>
           <div className="md:col-span-3"><button className={primary} disabled={!f.classId || !f.name.trim()}>Create</button></div>
         </form>
       )}
@@ -610,7 +610,7 @@ function InvoicesPanel({ orgId, classes, options, isPrincipal }) {
                   <input aria-label="Amount" type="number" step="0.01" min="0.01" value={pay.amount} onChange={(e) => setPay((x) => ({ ...x, amount: e.target.value }))} className={`${input} w-32`} />
                   <select aria-label="Method" value={pay.method} onChange={(e) => setPay((x) => ({ ...x, method: e.target.value }))} className={input}>{(options?.paymentMethods || []).map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>
                   <input aria-label="Reference" value={pay.reference} onChange={(e) => setPay((x) => ({ ...x, reference: e.target.value }))} placeholder={pay.method === "cash" ? "Reference (optional)" : "Bank / cheque / transaction ref"} className={input} />
-                  <input aria-label="Paid on" type="date" max={today()} value={pay.paidOn} onChange={(e) => setPay((x) => ({ ...x, paidOn: e.target.value }))} className={input} />
+                  <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Paid on</span><input aria-label="Paid on" type="date" max={today()} value={pay.paidOn} onChange={(e) => setPay((x) => ({ ...x, paidOn: e.target.value }))} className={input} /></label>
                   <button className={primary} onClick={() => record(i)}>Save &amp; issue receipt</button>
                   <button className={ghost} onClick={() => setPaying(null)}>Close</button>
                 </div>
@@ -807,8 +807,8 @@ function SetupTab({ orgId, classes, reloadClasses, options, canManage, isPrincip
           <p className={h3}>Academic years</p>
           <div className="flex flex-wrap gap-2 mb-2">
             <input aria-label="Year name" value={yf.name} onChange={(e) => setYf((x) => ({ ...x, name: e.target.value }))} placeholder="2026-27" className={`${input} w-28`} />
-            <input aria-label="Start" type="date" value={yf.startDate} onChange={(e) => setYf((x) => ({ ...x, startDate: e.target.value }))} className={input} />
-            <input aria-label="End" type="date" value={yf.endDate} onChange={(e) => setYf((x) => ({ ...x, endDate: e.target.value }))} className={input} />
+            <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Start</span><input aria-label="Start" type="date" value={yf.startDate} onChange={(e) => setYf((x) => ({ ...x, startDate: e.target.value }))} className={input} /></label>
+            <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">End</span><input aria-label="End" type="date" value={yf.endDate} onChange={(e) => setYf((x) => ({ ...x, endDate: e.target.value }))} className={input} /></label>
             <button className={primary} onClick={() => run(() => api("/api/orgs/education/years", { method: "POST", body: JSON.stringify({ orgId, ...yf, current: true }) }), "Academic year added.", () => { setYf({ name: "", startDate: "", endDate: "" }); loadYears(); })}>Add</button>
           </div>
           {(years?.years || []).map((y) => <p key={y._id} className="text-sm text-[var(--inaya-text-primary)]">{y.name} {y.current && <span className="text-emerald-400 text-[11px]">current</span>}</p>)}

@@ -105,15 +105,15 @@ function RegisterForm({ orgId, onChanged }) {
   return (
     <form onSubmit={submit} className="rounded-lg border border-white/10 p-4 space-y-3">
       <div className="text-sm font-semibold">Register a data source</div>
-      <input
-        type="text" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} required
+      <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Name <span className="text-red-400">*</span></span><input
+        type="text" value={name} onChange={(e) => setName(e.target.value)} required
         className="w-full rounded border border-white/10 bg-transparent px-3 py-2 text-sm"
-      />
-      <select value={connectorType} onChange={(e) => { setConnectorType(e.target.value); setFields({}); }} className="w-full rounded border border-white/10 bg-transparent px-3 py-2 text-sm">
+      /></label>
+      <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Type</span><select value={connectorType} onChange={(e) => { setConnectorType(e.target.value); setFields({}); }} className="w-full rounded border border-white/10 bg-transparent px-3 py-2 text-sm">
         {Object.keys(CONNECTOR_FIELDS).map((type) => (
           <option key={type} value={type}>{CONNECTOR_LABELS[type]}</option>
         ))}
-      </select>
+      </select></label>
       {CONNECTOR_FIELDS[connectorType].map((f) => {
         const common = {
           key: f.key, value: fields[f.key] ?? (f.choices ? f.choices[0] : ""), required: !f.optional, "aria-label": f.label,

@@ -7,22 +7,29 @@
 // generated binary PDF -- no PDF library exists anywhere in this app
 // (confirmed before writing this), and the browser's own Print dialog
 // already gives both "print to a real printer" and "save as PDF" from the
-// exact same page, with zero new dependency. Values are read verbatim
-// from the stored invoice (subtotal/total/currency) -- never recalculated
-// here, matching the SOW's own "PDF values exactly match the invoice
-// record" acceptance criterion.
+// exact same page, with zero new dependency. The saved total is
+// the truth; the lines between (discount, tax, shipping) come from
+// invoiceFigures.js and are only shown when they add up to that total.
+// Who sends the invoice, how to pay and the terms come from Document
+// settings (billing profile).
 
 import { getOrgCollections, ensureOrgIndexes, requireMembership, canAccessDepartment, canAccessFinance, toObjectId } from "../../../../../../../lib/orgs.js";
 import { isSupportedCurrency } from "../../../../../../../lib/currency.js";
 import { convertAt } from "../../../../../../../lib/fx-rates.js";
 import { badInput } from "../../../../../../../lib/badInput.js";
+import { documentBrand } from "../../../../../../../lib/branding/branding.js";
+import { getDocumentSettings, addressLines, addressesDiffer } from "../../../../../../../lib/documentAutomation/settings.js";
+import { invoiceFigures, invoicePaid } from "../../../../../../../lib/invoiceFigures.js";
+
+const STATUS = { DRAFT: "Draft", SENT: "Sent", OVERDUE: "Overdue", PAID: "Paid", CANCELLED: "Cancelled" };
+const showDay = (d) => { const t = new Date(d); return d && !Number.isNaN(t.getTime()) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—"; };
 
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 function fmtMoney(amount, currency) {
-  return `${currency} ${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currency} ${Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export async function GET(req, { params }) {
@@ -59,71 +66,81 @@ export async function GET(req, { params }) {
         : `<p class="muted">≈ ${fmtMoney(result.convertedAmount, displayCurrency)} at ${result.rate.toFixed(4)} (${result.source?.startsWith("live:") ? `daily market rate as of ${result.ratesAsOf}` : `reference rate as of ${result.ratesAsOf}, not a live rate`})</p>`;
     }
 
-    const rows = invoice.lineItems.map((item) => `
-      <tr>
-        <td>${escapeHtml(item.description)}</td>
-        <td class="num">${item.quantity}</td>
-        <td class="num">${fmtMoney(item.unitPrice, invoice.currency)}</td>
-        <td class="num">${fmtMoney(item.quantity * item.unitPrice, invoice.currency)}</td>
-      </tr>`).join("");
-
     // Logo and colour: Document settings first, otherwise the company's published Customization Studio kit.
-    const brand = await (async () => {
-      const kit = await (await import("../../../../../../../lib/branding/branding.js")).documentBrand(orgId);
-      try {
-        const bp = (await (await import("../../../../../../../lib/documentAutomation/settings.js")).getDocumentSettings(orgId)).billingProfile || {};
-        const own = bp.logo?.dataBase64 && /^image\/(png|jpeg|webp)$/.test(bp.logo.contentType || "") ? `data:${bp.logo.contentType};base64,${bp.logo.dataBase64}` : null;
-        return { logoDataUrl: own || kit.logoDataUrl, accent: /^#[0-9a-fA-F]{6}$/.test(bp.brandColor || "") ? bp.brandColor : kit.accent };
-      } catch { return kit; }
-    })();
+    const [kit, bp] = await Promise.all([documentBrand(orgId).catch(() => ({})), getDocumentSettings(orgId).then((x) => x.billingProfile || {}).catch(() => ({}))]);
+    const own = bp.logo?.dataBase64 && /^image\/(png|jpeg|webp)$/.test(bp.logo.contentType || "") ? `data:${bp.logo.contentType};base64,${bp.logo.dataBase64}` : null;
+    const brand = { logoDataUrl: own || kit?.logoDataUrl, accent: /^#[0-9a-fA-F]{6}$/.test(bp.brandColor || "") ? bp.brandColor : kit?.accent };
+
+    const cur = invoice.currency; const ex = invoice.documentTerms || {}; const fig = invoiceFigures(invoice, bp.defaultTaxPercent); const { paid, due } = await invoicePaid(orgId, invoice);
+    const rows = fig.lines.map((l) => `
+      <tr>
+        <td>${escapeHtml(l.description)}${l.sku ? `<div class="muted">${escapeHtml(l.sku)}</div>` : ""}${l.lineDiscount ? `<div class="muted">Discount ${fmtMoney(l.lineDiscount, cur)}</div>` : ""}</td>
+        <td class="num">${escapeHtml(l.quantity)}</td>
+        <td class="num">${fmtMoney(l.unitPrice, cur)}</td>
+        <td class="num">${fmtMoney(l.lineNet, cur)}</td>
+      </tr>`).join("");
+    const line = (v, label = "") => (v ? `<p class="muted">${label ? `${escapeHtml(label)}: ` : ""}${escapeHtml(v)}</p>` : "");
+    const block = (title, v) => (v ? `<section><h2>${title}</h2><p class="pre">${escapeHtml(v)}</p></section>` : "");
+    const sum = (label, v) => `<div><span>${label}</span><span>${v}</span></div>`;
+    const seller = bp.legalName || org?.name || ""; const buyer = contact?.name || "Unknown contact"; const ship = ex.shippingAddress || contact?.shippingAddress;
+    const shipLines = ship && addressesDiffer(contact?.billingAddress, ship) ? addressLines(ship) : [];
     const html = `<!doctype html>
-<html><head><meta charset="utf-8"><title>Invoice ${escapeHtml(invoice.invoiceNumber)}</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Invoice ${escapeHtml(invoice.invoiceNumber)}</title>
 <style>
-  body { font-family: -apple-system, Arial, sans-serif; color: #0f172a; margin: 0; padding: 40px; }
-  .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 24px; }
-  .toolbar button { font: inherit; font-weight: 700; font-size: 12px; padding: 10px 16px; border-radius: 8px; border: none; background: #00b3bd; color: white; cursor: pointer; }
-  header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid ${brand.accent || "#0f172a"}; padding-bottom: 16px; margin-bottom: 24px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .muted { color: #64748b; font-size: 12px; }
-  .parties { display: flex; justify-content: space-between; margin-bottom: 24px; }
-  .parties h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin: 0 0 6px; }
+  body { font-family: -apple-system, Arial, sans-serif; color: #0f172a; background: #fff; margin: 0 auto; padding: 32px; max-width: 800px; }
+  .toolbar { display: flex; justify-content: flex-end; margin-bottom: 24px; }
+  .toolbar button { font: inherit; font-weight: 700; font-size: 14px; padding: 12px 18px; border-radius: 8px; border: none; background: #0f766e; color: #fff; cursor: pointer; }
+  header, .parties { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 24px; }
+  header { border-bottom: 2px solid ${brand.accent || "#0f172a"}; padding-bottom: 16px; }
+  header > div, .parties > div { min-width: 0; overflow-wrap: anywhere; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: ${brand.accent || "#0f172a"}; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; margin: 0 0 6px; }
+  p { margin: 0 0 4px; font-size: 13px; } .muted { color: #475569; font-size: 12px; } .right { text-align: right; } .pre { white-space: pre-line; overflow-wrap: anywhere; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
-  th { font-size: 11px; text-transform: uppercase; color: #64748b; }
-  .num { text-align: right; }
-  .totals { margin-left: auto; width: 260px; }
-  .totals div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e2e8f0; font-size: 13px; overflow-wrap: anywhere; }
+  th { font-size: 11px; text-transform: uppercase; color: #475569; } .num { text-align: right; } tr { break-inside: avoid; }
+  .totals { margin-left: auto; width: 300px; max-width: 100%; break-inside: avoid; }
+  .totals div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; }
   .totals .grand { font-weight: 700; font-size: 16px; border-top: 2px solid ${brand.accent || "#0f172a"}; margin-top: 6px; padding-top: 8px; }
-  .status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #e2e8f0; }
-  @media print { .toolbar { display: none; } body { padding: 0; } }
+  section { margin-top: 20px; break-inside: avoid; }
+  footer { margin-top: 28px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+  .status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #e2e8f0; margin-top: 4px; }
+  @media print { .toolbar { display: none; } body { padding: 0; max-width: none; } }
 </style></head>
 <body>
   <div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>
   <header>
-    <div>${brand.logoDataUrl ? `<img src="${brand.logoDataUrl}" alt="" style="max-height:56px;max-width:200px;object-fit:contain;margin-bottom:6px;display:block">` : ""}<h1 style="color:${brand.accent || "#0f172a"}">${escapeHtml(org?.name || "Invoice")}</h1><p class="muted">Invoice</p></div>
-    <div style="text-align:right">
-      <p class="muted">Invoice #</p><p><strong>${escapeHtml(invoice.invoiceNumber)}</strong></p>
-    </div>
+    <div>${brand.logoDataUrl ? `<img src="${escapeHtml(brand.logoDataUrl)}" alt="" style="max-height:56px;max-width:200px;object-fit:contain;margin-bottom:6px;display:block">` : ""}<h1>${escapeHtml(seller)}</h1>
+      ${(bp.address ? addressLines(bp.address) : []).map((l) => line(l)).join("")}${line(bp.taxId, bp.taxLabel || "Tax ID")}${line(bp.email, "Email")}${line(bp.phone, "Phone")}${line(bp.website)}</div>
+    <div class="right"><p class="muted">Invoice number</p><p><strong>${escapeHtml(invoice.invoiceNumber)}</strong></p>
+      <p class="muted">Date: ${showDay(invoice.issueDate)}</p><p class="muted">Due: ${showDay(invoice.dueDate)}</p>
+      ${line(invoice.poNumber, "Your order number")}${line(invoice.reference, "Reference")}${line(department?.name, "Department")}<span class="status">${STATUS[invoice.status] || escapeHtml(invoice.status)}</span></div>
   </header>
   <div class="parties">
-    <div><h3>Bill To</h3><p>${escapeHtml(contact?.name || "Unknown contact")}</p><p class="muted">${escapeHtml(contact?.company || "")}</p><p class="muted">${escapeHtml(contact?.email || "")}</p></div>
-    <div style="text-align:right">
-      <p class="muted">Department: ${escapeHtml(department?.name || "—")}</p>
-      <p class="muted">Issue date: ${new Date(invoice.issueDate).toLocaleDateString()}</p>
-      <p class="muted">Due date: ${new Date(invoice.dueDate).toLocaleDateString()}</p>
-      <p class="status">${escapeHtml(invoice.status)}</p>
-    </div>
+    <div><h2>Bill to</h2><p><strong>${escapeHtml(buyer)}</strong></p>${contact?.company && contact.company !== buyer ? line(contact.company) : ""}${addressLines(contact?.billingAddress).map((l) => line(l)).join("")}${line(contact?.taxId, "Tax ID")}${line(contact?.email, "Email")}${line(contact?.phone, "Phone")}</div>
+    ${shipLines.length ? `<div class="right"><h2>Deliver to</h2>${shipLines.map((l) => line(l)).join("")}</div>` : ""}
   </div>
   <table>
-    <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Amount</th></tr></thead>
+    <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>
   <div class="totals">
-    <div><span>Subtotal</span><span>${fmtMoney(invoice.subtotal, invoice.currency)}</span></div>
-    <div class="grand"><span>Total</span><span>${fmtMoney(invoice.total, invoice.currency)}</span></div>
+    ${sum("Subtotal", fmtMoney(fig.subtotal, cur))}
+    ${fig.discount ? sum("Discount", `-${fmtMoney(fig.discount, cur)}`) : ""}
+    ${fig.tax ? sum(fig.taxRate ? `Tax (${fig.taxRate}%)` : "Tax", fmtMoney(fig.tax, cur)) : ""}
+    ${fig.shipping ? sum("Shipping", fmtMoney(fig.shipping, cur)) : ""}
+    ${fig.fees ? sum("Fees", fmtMoney(fig.fees, cur)) : ""}
+    ${fig.other ? sum("Other charges", fmtMoney(fig.other, cur)) : ""}
+    <div class="grand"><span>Total</span><span>${fmtMoney(fig.total, cur)}</span></div>
+    ${paid ? sum("Already paid", fmtMoney(paid, cur)) : ""}
+    ${paid && due !== null ? `<div class="grand"><span>Still to pay</span><span>${fmtMoney(due, cur)}</span></div>` : ""}
   </div>
   ${conversionRow}
-  ${invoice.notes ? `<p class="muted" style="margin-top:24px">${escapeHtml(invoice.notes)}</p>` : ""}
+  ${block("Payment terms", invoice.paymentTerms || contact?.paymentTerms || bp.defaultPaymentTerms)}
+  ${due ? block("How to pay", bp.paymentDetails) : ""}
+  ${block("Notes", invoice.notes)}
+  ${block("Terms", ex.terms || invoice.terms || bp.defaultTerms)}
+  ${bp.footerNote ? `<footer class="muted">${escapeHtml(bp.footerNote)}</footer>` : ""}
 </body></html>`;
 
     return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });

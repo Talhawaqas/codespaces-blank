@@ -14,6 +14,8 @@ import { useState, useEffect, useCallback } from "react";
 import EmptyState from "../EmptyState";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import Modal from "./ui/Modal.js";
+import PickField from "./ui/PickField.js";
+import FormField from "./ui/FormField.js";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -80,8 +82,16 @@ export default function EscrowView({ orgId }) {
   );
 }
 
+/** The company's purchase orders for the picker, by supplier and number. */
+const purchaseOrders = (orgId) => async (q) => {
+  const [o, s] = await Promise.all([api(`/api/orgs/procurement/orders?orgId=${orgId}`), api(`/api/orgs/procurement/suppliers?orgId=${orgId}`).catch(() => ({}))]);
+  const names = new Map((s.suppliers || []).map((x) => [x.id, x.name])); const list = o.orders || o.purchaseOrders || [];
+  const rows = list.filter((p) => p.status !== "CANCELLED").map((p) => ({ id: p.id, currency: p.currency, name: `${names.get(p.supplierId) || "Supplier"} · PO-${String(p.id).slice(-8).toUpperCase()}`, note: [p.total != null ? `${p.currency || "USD"} ${Number(p.total).toFixed(2)}` : null, String(p.status || "").toLowerCase().replaceAll("_", " ")].filter(Boolean).join(" · ") }));
+  const k = q.toLowerCase(); return k ? rows.filter((x) => `${x.name} ${x.note}`.toLowerCase().includes(k)) : rows;
+};
+
 function CreateEscrowModal({ orgId, onClose, onCreated }) {
-  const [purchaseOrderId, setPurchaseOrderId] = useState("");
+  const [order, setOrder] = useState([]); const purchaseOrderId = order[0]?.id || "";
   const [currency, setCurrency] = useState("USD");
   const [milestones, setMilestones] = useState([{ description: "", amount: "" }]);
   const [submitting, setSubmitting] = useState(false);
@@ -93,11 +103,11 @@ function CreateEscrowModal({ orgId, onClose, onCreated }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!purchaseOrderId.trim()) return;
+    if (!purchaseOrderId) return;
     setSubmitting(true); setError("");
     try {
       const validMilestones = milestones.filter((m) => m.description.trim() && Number(m.amount) > 0).map((m) => ({ description: m.description.trim(), amount: Number(m.amount) }));
-      await api("/api/orgs/escrow", { method: "POST", body: JSON.stringify({ orgId, purchaseOrderId: purchaseOrderId.trim(), currency, milestones: validMilestones }) });
+      await api("/api/orgs/escrow", { method: "POST", body: JSON.stringify({ orgId, purchaseOrderId, currency, milestones: validMilestones }) });
       onCreated();
     } catch (err) { setError(err.message); } finally { setSubmitting(false); }
   }
@@ -105,10 +115,10 @@ function CreateEscrowModal({ orgId, onClose, onCreated }) {
   return (
     <Modal title="New escrow" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <input aria-label="Purchase Order ID" value={purchaseOrderId} onChange={(e) => setPurchaseOrderId(e.target.value)} required placeholder="Purchase Order ID" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <PickField orgId={orgId} label="Purchase order" value={order} onChange={(v) => { setOrder(v); if (v[0]?.currency) setCurrency(v[0].currency); }} title="Choose a purchase order" button={order.length ? "Choose a different order" : "Choose a purchase order"} placeholder="Search by supplier or order number" empty="There are no purchase orders yet. Create one in Procurement first." load={purchaseOrders(orgId)} />
+        <FormField label="Currency" htmlFor="escrow-currency"><select id="escrow-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           {SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </select></FormField>
         <div className="space-y-2">
           <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">Milestones</p>
           {milestones.map((m, i) => (
@@ -120,7 +130,7 @@ function CreateEscrowModal({ orgId, onClose, onCreated }) {
           <button type="button" onClick={() => setMilestones((prev) => [...prev, { description: "", amount: "" }])} className="text-[11px] font-bold text-[#00f2fe]">+ Add milestone</button>
         </div>
         {error && <p className="text-red-400 text-xs">{error}</p>}
-        <button disabled={submitting || !purchaseOrderId.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create escrow"}</button>
+        <button disabled={submitting || !purchaseOrderId} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create escrow"}</button>
       </form>
     </Modal>
   );

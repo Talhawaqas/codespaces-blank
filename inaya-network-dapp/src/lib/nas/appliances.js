@@ -38,7 +38,7 @@ export async function registerAppliance({ orgId, name, backend, host, adminUsern
   if (!name?.trim()) return { error: "name is required.", status: 400 };
   if (!APPLIANCE_BACKENDS.includes(backend)) return { error: `Unknown backend "${backend}". Available: ${APPLIANCE_BACKENDS.join(", ")}.`, status: 400 };
   if (!host?.trim()) return { error: "host is required (the appliance's reachable IP/hostname).", status: 400 };
-  if (!isNasCredentialCryptoConfigured()) return { error: "NAS_ENCRYPTION_KEY is not configured on this server.", status: 500 };
+  if (!isNasCredentialCryptoConfigured()) return { error: "Connecting storage devices isn't available yet. Please contact support.", status: 500 };
 
   const { nasAppliances } = await getOrgCollections();
   const orgObjectId = toObjectId(orgId);

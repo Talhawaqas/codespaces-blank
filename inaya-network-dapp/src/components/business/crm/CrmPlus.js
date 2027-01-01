@@ -194,8 +194,8 @@ export function ComplaintsTab({ orgId }) {
               {c.rootCause && <p className={muted}>Root cause: {c.rootCause} · Done: {c.resolution}</p>}
               {!c.closedAt && (closing === c.id ? (
                 <div className="space-y-1">
-                  <input placeholder="Root cause" value={form.rootCause || ""} onChange={(e) => setForm((f) => ({ ...f, rootCause: e.target.value }))} className={`${inputCls} w-full`} />
-                  <input placeholder="What was done" value={form.resolution || ""} onChange={(e) => setForm((f) => ({ ...f, resolution: e.target.value }))} className={`${inputCls} w-full`} />
+                  <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Root cause</span><input value={form.rootCause || ""} onChange={(e) => setForm((f) => ({ ...f, rootCause: e.target.value }))} className={`${inputCls} w-full`} /></label>
+                  <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">What was done</span><input value={form.resolution || ""} onChange={(e) => setForm((f) => ({ ...f, resolution: e.target.value }))} className={`${inputCls} w-full`} /></label>
                   <button disabled={busy} onClick={close} className={btn}>{busy ? "…" : "Close complaint"}</button>
                 </div>
               ) : <button onClick={() => { setClosing(c.id); setForm({}); }} className={btn}>Close…</button>)}
@@ -266,14 +266,14 @@ function LeadForms({ orgId, departments, forms, canManage, onSaved }) {
       {canManage && !form && <button disabled={forms.length >= 20} onClick={() => setForm({ name: "", departmentId: departments[0]?.id || "", fields: ["name", "email", "phone", "message"], thanks: "", enabled: true })} className={btn}>New form</button>}
       {form && (
         <div className="space-y-1.5 border border-white/10 rounded-md p-2">
-          <input placeholder="Form name (e.g. Contact us)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`${inputCls} w-full`} />
-          <select aria-label="Department that receives the leads" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} className={`${inputCls} w-full`}>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Form name</span><input placeholder="Form name (e.g. Contact us)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`${inputCls} w-full`} /></label>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Department that receives the leads</span><select aria-label="Department that receives the leads" value={form.departmentId} onChange={(e) => setForm({ ...form, departmentId: e.target.value })} className={`${inputCls} w-full`}>
             {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
+          </select></label>
           <div className="flex flex-wrap gap-2 text-xs text-[var(--inaya-text-primary)]">
             {FIELDS.map((f) => <label key={f} className="inline-flex items-center gap-1"><input type="checkbox" checked={form.fields.includes(f)} onChange={(e) => setForm({ ...form, fields: e.target.checked ? [...form.fields, f] : form.fields.filter((x) => x !== f) })} />{f}</label>)}
           </div>
-          <input placeholder="Thank-you message (optional)" value={form.thanks || ""} onChange={(e) => setForm({ ...form, thanks: e.target.value })} className={`${inputCls} w-full`} />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Thank-you message (optional)</span><input value={form.thanks || ""} onChange={(e) => setForm({ ...form, thanks: e.target.value })} className={`${inputCls} w-full`} /></label>
           <label className="inline-flex items-center gap-1 text-xs text-[var(--inaya-text-primary)]"><input type="checkbox" checked={form.enabled !== false} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />Form is on</label>
           <div className="flex gap-1.5"><button disabled={busy} onClick={save} className={btn}>{busy ? "…" : "Save form"}</button><button onClick={() => setForm(null)} className={btn}>Cancel</button></div>
         </div>
@@ -301,15 +301,15 @@ function LeadTool({ orgId, connector, canManage, onSaved }) {
       )}
       {c && (
         <div className="space-y-1.5 border border-white/10 rounded-md p-2">
-          <input placeholder="Tool name" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} className={`${inputCls} w-full`} />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Tool name</span><input value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} className={`${inputCls} w-full`} /></label>
           <div className="flex gap-1.5">
             <select aria-label="Method" value={c.method} onChange={(e) => setC({ ...c, method: e.target.value })} className={inputCls}><option>POST</option><option>GET</option></select>
             <input placeholder="https://api.yourtool.com/enrich" value={c.url} onChange={(e) => setC({ ...c, url: e.target.value })} className={`${inputCls} flex-1`} />
           </div>
-          <select aria-label="Saved key" value={c.credentialId || ""} onChange={(e) => setC({ ...c, credentialId: e.target.value || null })} className={`${inputCls} w-full`}>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Saved key</span><select aria-label="Saved key" value={c.credentialId || ""} onChange={(e) => setC({ ...c, credentialId: e.target.value || null })} className={`${inputCls} w-full`}>
             <option value="">No key</option>
             {keys.map((k) => <option key={k.credentialId} value={k.credentialId}>{k.label}</option>)}
-          </select>
+          </select></label>
           <p className={muted}>Where each answer is found in the tool’s reply, for example <code>person.title</code> or <code>data.phones[0]</code>. Leave blank to skip.</p>
           <div className="grid grid-cols-2 gap-1.5">
             {TARGETS.map((t) => <input key={t} placeholder={t} aria-label={`Answer field for ${t}`} value={c.map[t] || ""} onChange={(e) => setC({ ...c, map: { ...c.map, [t]: e.target.value } })} className={inputCls} />)}

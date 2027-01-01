@@ -83,7 +83,7 @@ function TagsAndBatchPanel({ orgId, buckets }) {
         {operation === "SET_RETENTION" && (
           <>
             <select value={mode} onChange={(e) => setMode(e.target.value)} className={input}><option>GOVERNANCE</option><option>COMPLIANCE</option></select>
-            <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className={input} />
+            <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Until</span><input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className={input} /></label>
           </>
         )}
         {operation === "SET_LEGAL_HOLD" && (

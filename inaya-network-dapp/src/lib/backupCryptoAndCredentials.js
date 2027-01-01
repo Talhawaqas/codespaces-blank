@@ -90,7 +90,7 @@ function validateCredentialFields(provider, credentials) {
  *  itself, never returned to a client. */
 export async function storeBackupCredential({ orgId, provider, label, credentials, actorEmail, membership }) {
   if (!canManageOrg(membership)) return { error: "Only the owner or an admin can store a cloud backup credential.", status: 403 };
-  if (!isBackupCryptoConfigured()) return { error: "Cloud backup credential storage is not configured on this deployment.", status: 503 };
+  if (!isBackupCryptoConfigured()) return { error: "Cloud backup isn't available yet. Please contact support.", status: 503 };
   const validationError = validateCredentialFields(provider, credentials);
   if (validationError) return { error: validationError, status: 400 };
 

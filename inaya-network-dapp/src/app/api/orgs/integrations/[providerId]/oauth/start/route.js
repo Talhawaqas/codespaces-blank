@@ -25,7 +25,7 @@ export async function GET(req, { params }) {
       orgId, providerId, redirectUri,
       actorEmail: auth.session.email, membership: auth.membership,
     });
-    if (result.error) return NextResponse.json({ error: result.error }, { status: result.status || 400 });
+    if (result.error) return NextResponse.redirect(`${origin}/business?view=integrations&oauthError=${encodeURIComponent(result.error)}`); // a person opens this address, so show the reason on the screen
 
     return NextResponse.redirect(result.url);
   } catch (err) {

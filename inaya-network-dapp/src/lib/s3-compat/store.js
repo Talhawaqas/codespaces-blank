@@ -22,6 +22,7 @@
 // not built in this pass -- documented here rather than silently differing
 // from the wallet-side behavior without explanation.
 
+import { S3_DEPARTMENT } from "../systemDepartments.js";
 import { ObjectId } from "mongodb";
 import { createHash } from "node:crypto";
 import { InayaKernel } from "@inaya-network/custody-sdk";
@@ -58,7 +59,7 @@ function getOrgS3Passphrase(orgId) {
   return getOwnerS3Passphrase({ type: "org", orgId });
 }
 
-const S3_SYSTEM_DEPARTMENT_NAME = "S3/Azure Compatible Storage (System)";
+const S3_SYSTEM_DEPARTMENT_NAME = S3_DEPARTMENT;
 
 // Filebase is the main Workspace store and Pinata the fallback (owner decision, 17 Nov 2026; see workspaceProviderOrder).
 function primaryProviderName() {

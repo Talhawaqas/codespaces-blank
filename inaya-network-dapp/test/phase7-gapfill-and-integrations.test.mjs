@@ -144,7 +144,7 @@ test("integration adapters: default to configured:false and every method returns
   assert.equal(fhir.configured, false);
   const result = await fhir.getPatient();
   assert.equal(result.configured, false);
-  assert.match(result.message, /not configured/i);
+  assert.match(result.message, /isn.t available yet/i);
 
   const efiling = getEfilingAdapter();
   assert.equal(efiling.configured, false);

@@ -32,7 +32,7 @@ const marketingFrom = () => process.env.MARKETING_EMAIL_FROM || "";
 export function senderStatus() {
   if (!marketingKey()) return { configured: false, message: "Email sending isn't connected yet (Resend API key missing)." };
   const from = marketingFrom();
-  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from)) return { configured: false, message: "The marketing sending address isn't set up yet (MARKETING_EMAIL_FROM on the marketing subdomain)." };
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from)) return { configured: false, message: "The marketing sending address isn't set up yet." };
   return { configured: true, fromAddress: from, domain: from.split("@")[1] };
 }
 

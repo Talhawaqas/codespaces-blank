@@ -12,6 +12,7 @@
 
 import { useState } from "react";
 import FirebasePhoneAuth from "../FirebasePhoneAuth";
+import { isFirebaseConfigured } from "../../lib/firebaseClient";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -72,9 +73,9 @@ export default function MfaVerifyScreen({ mfaPendingToken, onVerified, onCancel 
             </button>
           </form>
 
-          <button onClick={() => setShowPhoneVerify(true)} className="mt-4 text-xs text-[var(--inaya-text-muted)] hover:text-[#00f2fe] block mx-auto">
+          {isFirebaseConfigured() && <button onClick={() => setShowPhoneVerify(true)} className="mt-4 text-xs text-[var(--inaya-text-muted)] hover:text-[#00f2fe] block mx-auto">
             Verify by phone instead
-          </button>
+          </button>}
         </>
       ) : (
         <div className="space-y-3">

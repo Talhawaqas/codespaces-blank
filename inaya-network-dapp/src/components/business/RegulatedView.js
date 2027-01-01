@@ -429,7 +429,7 @@ function RiskExceptionsTab({ orgId }) {
       <p className="text-[var(--inaya-text-muted)] text-xs max-w-lg">Exceptions always require an expiry date — no permanent silent exceptions. The full risk register lives alongside every other Business OS module's risk entries; this view shows compliance exceptions specifically.</p>
       <form onSubmit={request} className="flex flex-wrap gap-2">
         <input aria-label="Justification" value={justification} onChange={(e) => setJustification(e.target.value)} placeholder="Justification" className="flex-1 min-w-[160px] bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-xs text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} type="date" className="bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-xs text-[var(--inaya-text-primary)]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Expires</span><input value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
         <button disabled={!justification.trim() || !expiresAt} className="text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3.5 py-2 rounded-lg disabled:opacity-40">Request exception</button>
       </form>
       {error && <p className="text-red-400 text-xs">{error}</p>}

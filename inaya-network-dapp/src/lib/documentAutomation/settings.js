@@ -37,7 +37,7 @@ export const DEFAULT_SETTINGS = {
   },
   billingProfile: {
     legalName: null, address: null, email: null, phone: null, taxId: null, taxLabel: null, website: null,
-    footerNote: null, brandColor: null, logo: null, defaultTaxPercent: 0, defaultPaymentTerms: null, defaultTerms: null,
+    footerNote: null, brandColor: null, logo: null, defaultTaxPercent: 0, defaultPaymentTerms: null, defaultTerms: null, paymentDetails: null,
   },
   retention: { finalizedRetentionDays: 2555, lockMode: "GOVERNANCE" },
 };
@@ -147,7 +147,7 @@ export function validateSettings(current, updates) {
   const b = updates.billingProfile;
   if (b) {
     const bp = next.billingProfile;
-    for (const [key, max] of [["legalName", 200], ["phone", 40], ["taxId", 64], ["taxLabel", 30], ["footerNote", 300], ["defaultPaymentTerms", 200], ["defaultTerms", 1500]]) {
+    for (const [key, max] of [["legalName", 200], ["phone", 40], ["taxId", 64], ["taxLabel", 30], ["footerNote", 300], ["defaultPaymentTerms", 200], ["defaultTerms", 1500], ["paymentDetails", 600]]) {
       if (b[key] !== undefined) { const v = str(b[key], max, `billingProfile.${key}`, errors); if (v !== undefined) bp[key] = v; }
     }
     if (b.email !== undefined) { if (b.email === null || b.email === "") bp.email = null; else if (typeof b.email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email) || b.email.length > 200) errors.push("billingProfile.email is not a valid email."); else bp.email = b.email.trim().toLowerCase(); }

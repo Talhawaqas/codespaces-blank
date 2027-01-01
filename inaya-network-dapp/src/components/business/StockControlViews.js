@@ -14,6 +14,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavRecord } from "./erp/ErpNavContext";
 import Shown from "./Shown";
 import BaseModal from "./ui/Modal";
+import PickField from "./ui/PickField";
 
 const f = "w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] placeholder-[#8a96ab]";
 const pbtn = "py-2 px-3 rounded-xl text-[11px] font-bold uppercase bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40";
@@ -104,12 +105,12 @@ function Inspections({ orgId, me }) {
   </div>;
 }
 function InspectionDetail({ orgId, me, x, name, onClose, onChanged }) {
-  const [v, setV] = useState({ accept: "", reject: "", hold: "", damaged: "", quarantine: "", reasonCode: "OK", notes: "", sampleSize: x.sampleRequired || "", evidence: "" }); const [chk, setChk] = useState(() => Object.fromEntries((x.policy?.checklist || []).map((i) => [i, null])));
+  const [v, setV] = useState({ accept: "", reject: "", hold: "", damaged: "", quarantine: "", reasonCode: "OK", notes: "", sampleSize: x.sampleRequired || "", evidence: [] }); const [chk, setChk] = useState(() => Object.fromEntries((x.policy?.checklist || []).map((i) => [i, null])));
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [declineWhy, setDeclineWhy] = useState(""); const idem = useRef(`ui-${x.id}-${Date.now()}`);
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const can = me.enabled && (me.role === "manager" || (me.role === "inspector" && x.policy?.inspectorRole !== "manager"));
   const decide = async () => { setBusy(true); setErr(""); try {
-    await api(`quality/inspections/${x.id}/decide`, { orgId, method: "POST", body: { ...Object.fromEntries(["accept", "reject", "hold", "damaged", "quarantine"].filter((k) => v[k] !== "").map((k) => [k, Number(v[k])])), reasonCode: v.reasonCode, notes: v.notes, sampleSize: v.sampleSize === "" ? null : Number(v.sampleSize), checklist: Object.entries(chk).filter(([, p]) => p !== null).map(([item, pass]) => ({ item, pass })), evidenceDocumentIds: v.evidence.split(/[\s,]+/).filter(Boolean), idempotencyKey: idem.current } });
+    await api(`quality/inspections/${x.id}/decide`, { orgId, method: "POST", body: { ...Object.fromEntries(["accept", "reject", "hold", "damaged", "quarantine"].filter((k) => v[k] !== "").map((k) => [k, Number(v[k])])), reasonCode: v.reasonCode, notes: v.notes, sampleSize: v.sampleSize === "" ? null : Number(v.sampleSize), checklist: Object.entries(chk).filter(([, p]) => p !== null).map(([item, pass]) => ({ item, pass })), evidenceDocumentIds: v.evidence.map((d) => d.id), idempotencyKey: idem.current } });
     onChanged(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   const approve = async (decisionId, action) => { setBusy(true); setErr(""); try { await api(`quality/inspections/${x.id}/${action}`, { orgId, method: "POST", body: { decisionId, reason: declineWhy } }); onChanged(); } catch (e) { setErr(e.message); } finally { setBusy(false); } };
   return <Modal title={`${x.number} · ${name}`} onClose={onClose}>
@@ -123,7 +124,7 @@ function InspectionDetail({ orgId, me, x, name, onClose, onChanged }) {
           <label className="space-y-1"><span className={muted}>Units sampled</span><input className={f} inputMode="numeric" value={v.sampleSize} onChange={set("sampleSize")} /></label></div>
         {Object.keys(chk).length > 0 && <div className="space-y-1"><span className={muted}>Checklist</span>{Object.keys(chk).map((i) => <div key={i} className="flex items-center gap-2"><span className="flex-1">{i}</span>{[[true, "Pass"], [false, "Fail"]].map(([val, l]) => <label key={l} className="flex items-center gap-1"><input type="radio" name={`chk-${i}`} checked={chk[i] === val} onChange={() => setChk({ ...chk, [i]: val })} />{l}</label>)}</div>)}</div>}
         <label className="block space-y-1"><span className={muted}>Notes</span><textarea className={f} rows={2} value={v.notes} onChange={set("notes")} /></label>
-        <label className="block space-y-1"><span className={muted}>Evidence document IDs (from Documents; photos or certificates)</span><input className={f} value={v.evidence} onChange={set("evidence")} /></label>
+        <div className="space-y-1"><span className={muted}>Evidence from Documents (photos or certificates)</span><PickField orgId={orgId} multiple value={v.evidence} onChange={(evidence) => setV({ ...v, evidence })} /></div>
         <button className={pbtn} disabled={busy} onClick={decide}>Record decision</button></fieldset>}
       {!can && x.pending > 0 && <p className={muted}>{me.enabled ? "This needs a quality inspector or manager." : "Quality control isn't switched on."}</p>}
       {(x.decisions || []).length > 0 && <div className="space-y-1"><p className="font-bold">History</p>{x.decisions.map((dd) => <div key={dd.id} className="border-t border-white/5 pt-1"><p>{String(dd.at).slice(0, 16).replace("T", " ")} · {dd.by} · {dd.reversal ? `reversed ${n(dd.quantity)} (${lab(dd.from)} → ${lab(dd.to)})` : ["accept", "reject", "hold", "damaged", "quarantine"].filter((k) => dd[k]).map((k) => `${k} ${n(dd[k])}`).join(", ")} {dd.reasonCode && dd.reasonCode !== "OK" ? `· ${lab(dd.reasonCode)}` : ""} · <span className={dd.status === "PENDING_APPROVAL" ? "text-amber-400" : muted}>{lab(dd.status)}</span>{dd.approvedBy ? ` by ${dd.approvedBy}` : ""}</p>{dd.notes && <p className={muted}>{dd.notes}</p>}
@@ -369,10 +370,15 @@ export function ReplenishTab({ orgId }) {
 }
 
 // ================================================================ Supplier catalogue, returns and invoice proposals
+const supplierBills = (orgId) => async (q) => {
+  const r = await fetch(`/api/orgs/finance/bookkeeper/documents?orgId=${encodeURIComponent(orgId)}&limit=100`, { credentials: "include" }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Could not load the supplier invoices.");
+  const rows = (j.documents || []).map((d) => ({ id: d.documentId, name: [d.vendor, d.invoiceNumber].filter(Boolean).join(" · ") || d.filename || "Supplier document", note: [d.total !== null ? `${d.currency || ""} ${Number(d.total).toFixed(2)}`.trim() : null, d.filename].filter(Boolean).join(" · ") }));
+  const k = q.toLowerCase(); return k ? rows.filter((x) => `${x.name} ${x.note}`.toLowerCase().includes(k)) : rows;
+};
 export function SuppliersCatalogTab({ orgId }) {
   const { suppliers, products, warehouses } = useLists(orgId); const [sup, setSup] = useState(""); const [items, setItems] = useState([]); const [rets, setRets] = useState(null); const [err, setErr] = useState(""); const [ok, setOk] = useState("");
   const [form, setForm] = useState({ productId: "", supplierSku: "", price: "", currency: "", leadTimeDays: "", moq: "", orderMultiple: "", preferred: false });
-  const [ret, setRet] = useState(null); const [docId, setDocId] = useState(""); const [prop, setProp] = useState(null);
+  const [ret, setRet] = useState(null); const [bill, setBill] = useState([]); const [prop, setProp] = useState(null);
   const load = useCallback(() => { if (sup) api(`supplier-items?supplierId=${sup}`, { orgId }).then((d) => setItems(d.items)).catch((e) => setErr(e.message)); api(`supplier-returns${sup ? `?supplierId=${sup}` : ""}`, { orgId }).then(setRets).catch(() => {}); }, [orgId, sup]);
   useEffect(() => { load(); }, [load]);
   const pname = (id) => products.find((p) => p.id === id)?.name || id;
@@ -395,8 +401,8 @@ export function SuppliersCatalogTab({ orgId }) {
         {r.status === "SENT" && <button className={gbtn} onClick={async () => { const amount = window.prompt("Credit received (amount)"); if (amount === null) return; const settlement = (window.prompt("Settlement: CREDIT_NOTE, REFUND or REPLACEMENT", "CREDIT_NOTE") || "").toUpperCase(); const reference = window.prompt("Reference (credit note number)") || ""; try { await api(`supplier-returns/${r.id}/credit`, { orgId, method: "POST", body: { amount: Number(amount), settlement, reference } }); load(); } catch (e) { setErr(e.message); } }}>Record credit</button>}</div>)}
     </div>
     <div className={`${box} space-y-2`}><h4 className="text-sm font-bold text-[var(--inaya-text-primary)]">Supplier invoice → purchase order proposal</h4>
-      <p className={`text-[11px] ${muted}`}>Paste the id of a supplier invoice read by the AI Bookkeeper. Inaya proposes which of your products each line is. Nothing is created until you approve the lines, and then only as a draft purchase order.</p>
-      <div className="flex gap-2"><input aria-label="Bookkeeper document id" className={f} placeholder="Document id" value={docId} onChange={(e) => setDocId(e.target.value)} /><button className={gbtn} disabled={!docId} onClick={async () => { setErr(""); try { setProp(await api(`supplier-documents/${docId.trim()}/proposal`, { orgId, method: "POST", body: { supplierId: sup || undefined } })); } catch (e) { setErr(e.message); } }}>Propose</button></div>
+      <p className={`text-[11px] ${muted}`}>Choose a supplier invoice that the AI Bookkeeper has read. Inaya proposes which of your products each line is. Nothing is created until you approve the lines, and then only as a draft purchase order.</p>
+      <div className="flex gap-2"><PickField className="flex-1" orgId={orgId} value={bill} onChange={setBill} title="Choose a supplier invoice" button={bill.length ? "Choose a different invoice" : "Choose a supplier invoice"} placeholder="Search by supplier, invoice number or file name" empty="The AI Bookkeeper has no supplier documents yet." load={supplierBills(orgId)} /><button className={gbtn} disabled={!bill.length} onClick={async () => { setErr(""); try { setProp(await api(`supplier-documents/${bill[0].id}/proposal`, { orgId, method: "POST", body: { supplierId: sup || undefined } })); } catch (e) { setErr(e.message); } }}>Propose</button></div>
       {prop && <ProposalReview orgId={orgId} prop={prop} warehouses={warehouses} supplierId={sup || prop.supplier?.id} onDone={(m) => { setOk(m); setProp(null); }} setErr={setErr} />}
     </div>
     {ret && <Modal title="Return to supplier" onClose={() => setRet(null)}><div className="space-y-2">

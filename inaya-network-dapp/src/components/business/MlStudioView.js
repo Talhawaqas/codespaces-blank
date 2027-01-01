@@ -61,7 +61,7 @@ export default function MlStudioView({ orgId }) {
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Code execution (sandboxed)</h3>
-        {!sandbox.configured && <Note>No sandbox compute provider is configured on this server.</Note>}
+        {!sandbox.configured && <Note>Running code here isn't available yet.</Note>}
         {sandbox.configured && (
           <form onSubmit={run} className="max-w-xl space-y-3 rounded border border-white/10 p-4">
             <div>

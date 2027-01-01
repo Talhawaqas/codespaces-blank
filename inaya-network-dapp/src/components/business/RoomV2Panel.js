@@ -7,6 +7,7 @@
 // activity timeline. Everything here calls /api/orgs/data-rooms/[roomId]/v2 (FEATURE_DATA_ROOM_V2).
 
 import { useCallback, useEffect, useState } from "react";
+import PickField from "./ui/PickField";
 
 const muted = "text-[var(--inaya-text-muted)]";
 const btn = "text-[10px] font-bold uppercase bg-[var(--inaya-overlay-5)] border border-[var(--inaya-overlay-10)] px-2 py-1 rounded-lg text-[var(--inaya-text-primary)] hover:bg-[var(--inaya-overlay-10)] disabled:opacity-40";
@@ -25,7 +26,7 @@ export default function RoomV2Panel({ orgId, roomId, closed }) {
   const [ov, setOv] = useState(null); const [tab, setTab] = useState("overview"); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [extra, setExtra] = useState({}); const [sel, setSel] = useState(new Set());
   const [s, setS] = useState({ watermark: true, defaultPermission: "view", sessionHours: 168, ipAllow: "", requireDeviceBinding: false, ndaRequired: false, ndaText: "", sections: "" });
-  const [docIds, setDocIds] = useState(""); const [docSection, setDocSection] = useState(""); const [docPerm, setDocPerm] = useState("");
+  const [picked, setPicked] = useState([]); const [docSection, setDocSection] = useState(""); const [docPerm, setDocPerm] = useState("");
   const [inv, setInv] = useState({ emails: "", group: "", sections: [], role: "viewer", hours: "", ip: "" }); const [links, setLinks] = useState([]); const [grp, setGrp] = useState({ name: "", emails: "" });
 
   const load = useCallback(async () => {
@@ -71,9 +72,9 @@ export default function RoomV2Panel({ orgId, roomId, closed }) {
       </div>)}
 
       {tab === "documents" && v2 && (<div className="space-y-2 text-[11px]">
-        {!closed && <div className="flex flex-wrap gap-2 items-end"><textarea aria-label="Document ids" className={`${field} flex-1 min-w-[200px]`} rows={2} value={docIds} onChange={(e) => setDocIds(e.target.value)} placeholder="Document IDs to add (one per line or comma separated)" />
+        {!closed && <div className="flex flex-wrap gap-2 items-end"><PickField className="flex-1 min-w-[200px]" orgId={orgId} multiple value={picked} onChange={setPicked} />
           <select aria-label="Section" className={`${field} !w-auto`} value={docSection} onChange={(e) => setDocSection(e.target.value)}><option value="">No section</option>{ov.sections.map((x) => <option key={x}>{x}</option>)}</select>
-          <button className={accent} disabled={!list(docIds).length} onClick={async () => { const r = await run({ action: "addDocuments", documentIds: list(docIds), section: docSection || null }, (x) => `${x.added} added${x.missing.length ? `, ${x.missing.length} not found` : ""}.`); if (r) setDocIds(""); }}>Add</button></div>}
+          <button className={accent} disabled={!picked.length} onClick={async () => { const r = await run({ action: "addDocuments", documentIds: picked.map((d) => d.id), section: docSection || null }, (x) => `${x.added} added${x.missing.length ? `, ${x.missing.length} not found` : ""}.`); if (r) setPicked([]); }}>Add</button></div>}
         {ids.length > 0 && !closed && <div className="flex flex-wrap gap-1 items-center"><span>{ids.length} selected:</span>
           <select aria-label="Move to section" className={`${field} !w-auto`} value={docSection} onChange={(e) => setDocSection(e.target.value)}><option value="">Section…</option>{ov.sections.map((x) => <option key={x}>{x}</option>)}</select><button className={btn} disabled={!docSection} onClick={() => run({ action: "updateDocuments", documentIds: ids, patch: { section: docSection } }, (x) => `${x.updated} moved${x.refused.length ? `, ${x.refused.length} refused (${x.refused[0].reason})` : ""}.`)}>Move</button>
           <button className={btn} onClick={() => run({ action: "updateDocuments", documentIds: ids, patch: { permission: "view" } }, "Set to view-only.")}>View-only</button><button className={btn} onClick={() => run({ action: "updateDocuments", documentIds: ids, patch: { permission: "download" } }, "Download allowed.")}>Allow download</button>

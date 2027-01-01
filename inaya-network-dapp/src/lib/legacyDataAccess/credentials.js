@@ -86,7 +86,7 @@ function validateCredentialFields(connectorType, credentials) {
  *  layer, never returned to a client. */
 export async function storeDataSourceCredential({ orgId, dataSourceId, connectorType, credentials, actorEmail, membership }) {
   if (!canManageDataSources(membership)) return { error: "Only a data source manager can store a connection credential.", status: 403 };
-  if (!isLegacyCredentialCryptoConfigured()) return { error: "Data source credential storage is not configured on this deployment.", status: 503 };
+  if (!isLegacyCredentialCryptoConfigured()) return { error: "Connecting data sources isn't available yet. Please contact support.", status: 503 };
   const validationError = validateCredentialFields(connectorType, credentials);
   if (validationError) return { error: validationError, status: 400 };
 

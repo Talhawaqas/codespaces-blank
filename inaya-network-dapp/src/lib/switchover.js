@@ -14,6 +14,7 @@
 // Assisted mode: the owner turns on "Let Inaya set this up for me" (7 days, can be withdrawn); only then can an Inaya
 // admin session plan and run a switch for that company. Every action is in the company's activity log.
 
+import { OWN_DEPARTMENTS } from "./systemDepartments.js";
 import { createHash } from "node:crypto";
 import { getOrgCollections, toObjectId } from "./orgs.js";
 import { canManageOrg } from "./orgGates.js";
@@ -36,7 +37,7 @@ async function ensureBasics({ orgId, departmentId, needsWarehouse, actorEmail, d
   const c = await getOrgCollections(); const oid = toObjectId(orgId); const created = [];
   let dept = null;
   if (departmentId) dept = await c.departments.findOne({ _id: toObjectId(departmentId), orgId: oid });
-  else { const all = await c.departments.find({ orgId: oid }).limit(2).toArray(); if (all.length === 1) dept = all[0]; else if (all.length > 1) return fail("Choose which department the records go into."); }
+  else { const all = await c.departments.find({ orgId: oid, ...OWN_DEPARTMENTS }).limit(2).toArray(); if (all.length === 1) dept = all[0]; else if (all.length > 1) return fail("Choose which department the records go into."); }
   if (departmentId && !dept) return fail("Department not found.", 404);
   if (!dept) {
     if (dryRun) { created.push("a department called Main"); }
@@ -178,7 +179,7 @@ export async function listSwitches({ orgId, membership, actorEmail, assisted = f
   const acc = await switchAccess({ orgId, membership, actorEmail, assisted }); if (acc.error) return acc;
   const { migrationRuns, departments } = await getOrgCollections();
   // Departments, so the screen can ask where the records go when there is more than one.
-  const depts = (await departments.find({ orgId: toObjectId(orgId) }, { projection: { name: 1 } }).sort({ createdAt: 1 }).limit(200).toArray()).map((d) => ({ id: String(d._id), name: d.name || "(no name)" }));
+  const depts = (await departments.find({ orgId: toObjectId(orgId), ...OWN_DEPARTMENTS }, { projection: { name: 1 } }).sort({ createdAt: 1 }).limit(200).toArray()).map((d) => ({ id: String(d._id), name: d.name || "(no name)" }));
   return { departments: depts, plans: (await migrationRuns.find({ orgId: toObjectId(orgId), kind: "switchover" }, { projection: { tables: 0 } }).sort({ createdAt: -1 }).limit(30).toArray()).map(planView) };
 }
 

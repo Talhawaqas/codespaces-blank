@@ -49,7 +49,7 @@ function PhoneAuthInner() {
       {!callback ? (
         <p className="text-red-400 text-sm">Missing callback — reopen this page from the Inaya app.</p>
       ) : !isFirebaseConfigured() ? (
-        <p className="text-red-400 text-sm">Phone verification isn't configured yet.</p>
+        <p className="text-red-400 text-sm">Codes by text message aren't available yet. Please use an authenticator app.</p>
       ) : !bounced ? (
         <div className="w-full max-w-xs">
           <FirebasePhoneAuth onVerified={handleVerified} initialPhoneNumber={initialPhoneNumber} />

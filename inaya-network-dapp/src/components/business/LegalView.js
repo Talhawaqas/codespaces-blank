@@ -12,6 +12,7 @@ import { useState, useEffect, useCallback } from "react";
 import EmptyState from "../EmptyState";
 import { useErpSection } from "./erp/ErpNavContext";
 import BaseModal from "./ui/Modal.js";
+import PickField from "./ui/PickField";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -127,14 +128,14 @@ function CreateMatterModal({ orgId, onClose, onCreated }) {
   return (
     <Modal title="Open matter" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <input aria-label="Matter name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Matter name" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <select value={type} onChange={(e) => setType(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Matter name <span className="text-red-400">*</span></span><input aria-label="Matter name" value={name} onChange={(e) => setName(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Matter type</span><select value={type} onChange={(e) => setType(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="litigation">Litigation</option>
           <option value="corporate">Corporate</option>
           <option value="regulatory">Regulatory</option>
           <option value="advisory">Advisory</option>
-        </select>
-        <input aria-label="Jurisdiction (optional)" value={jurisdiction} onChange={(e) => setJurisdiction(e.target.value)} placeholder="Jurisdiction (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Jurisdiction (optional)</span><input aria-label="Jurisdiction (optional)" value={jurisdiction} onChange={(e) => setJurisdiction(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !name.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Opening…" : "Open matter"}</button>
       </form>
@@ -267,7 +268,7 @@ function DeadlinesSection({ orgId, matterId, deadlines, onChanged }) {
     <Section title={`Deadlines (${deadlines.length})`}>
       <form onSubmit={create} className="flex flex-wrap gap-2 mb-2">
         <input aria-label="Description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" className="flex-1 min-w-[120px] bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input value={dueAt} onChange={(e) => setDueAt(e.target.value)} type="datetime-local" className="bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-[var(--inaya-text-primary)]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Due</span><input value={dueAt} onChange={(e) => setDueAt(e.target.value)} type="datetime-local" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-[var(--inaya-text-primary)]" /></label>
         <button className="text-[11px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3 py-1.5 rounded-lg">Add</button>
       </form>
       {error && <p className="text-red-400 text-[11px] mb-1">{error}</p>}
@@ -387,7 +388,7 @@ function DiscoverySection({ orgId, matterId }) {
   const [requestingParty, setRequestingParty] = useState("");
   const [respondingParty, setRespondingParty] = useState("");
   const [created, setCreated] = useState(null);
-  const [docIds, setDocIds] = useState("");
+  const [picked, setPicked] = useState([]);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
 
@@ -403,11 +404,11 @@ function DiscoverySection({ orgId, matterId }) {
     }
   }
   async function addDocs() {
-    const ids = docIds.split(",").map((s) => s.trim()).filter(Boolean);
+    const ids = picked.map((d) => d.id);
     if (!ids.length) return;
     try {
       const data = await api("/api/orgs/legal/discovery", { method: "PATCH", body: JSON.stringify({ orgId, discoveryId: created.id, action: "addDocuments", documentIds: ids }) });
-      setDocIds("");
+      setPicked([]);
       setStatus(`${data.added} document(s) added`);
     } catch (err) {
       setError(err.message);
@@ -434,8 +435,8 @@ function DiscoverySection({ orgId, matterId }) {
         <div className="space-y-2">
           <p className="text-[var(--inaya-text-primary)] text-xs">{created.requestingParty} ↔ {created.respondingParty} — <span className="font-mono text-[var(--inaya-text-muted)]">{created.status}</span></p>
           <div className="flex flex-wrap gap-2">
-            <input aria-label="Document IDs, comma-separated" value={docIds} onChange={(e) => setDocIds(e.target.value)} placeholder="Document IDs, comma-separated" className="flex-1 min-w-[160px] bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-            <button onClick={addDocs} className="text-[11px] font-bold uppercase text-[#00f2fe] px-3 py-1.5">Add documents</button>
+            <PickField className="flex-1 min-w-[160px]" orgId={orgId} multiple value={picked} onChange={setPicked} />
+            <button onClick={addDocs} disabled={!picked.length} className="text-[11px] font-bold uppercase text-[#00f2fe] px-3 py-1.5 disabled:opacity-40">Add documents</button>
           </div>
           <p className="text-[11px] text-[var(--inaya-text-muted)]">Document tagging (responsive/privileged) is done per-document via the API; the production step below automatically excludes anything tagged privileged even if responsive.</p>
           <button onClick={produce} className="text-[11px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3 py-1.5 rounded-lg">Produce</button>
@@ -448,16 +449,16 @@ function DiscoverySection({ orgId, matterId }) {
 }
 
 function RedactionSection({ orgId, matterId }) {
-  const [originalDocumentId, setOriginalDocumentId] = useState("");
+  const [original, setOriginal] = useState([]);
   const [error, setError] = useState("");
   const [created, setCreated] = useState(null);
   async function create(e) {
     e.preventDefault();
-    if (!originalDocumentId.trim()) return;
+    if (!original.length) return;
     try {
-      const data = await api("/api/orgs/legal/redaction", { method: "POST", body: JSON.stringify({ orgId, matterId, originalDocumentId: originalDocumentId.trim() }) });
+      const data = await api("/api/orgs/legal/redaction", { method: "POST", body: JSON.stringify({ orgId, matterId, originalDocumentId: original[0].id }) });
       setCreated(data.request);
-      setOriginalDocumentId("");
+      setOriginal([]);
     } catch (err) {
       setError(err.message);
     }
@@ -466,8 +467,8 @@ function RedactionSection({ orgId, matterId }) {
     <Section title="Redaction">
       <p className="text-[11px] text-[var(--inaya-text-muted)] mb-2">Redacting a document never mutates the original — it produces a new, separately-linked redacted document.</p>
       <form onSubmit={create} className="flex flex-wrap gap-2">
-        <input aria-label="Original document ID" value={originalDocumentId} onChange={(e) => setOriginalDocumentId(e.target.value)} placeholder="Original document ID" className="flex-1 min-w-[140px] bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <button className="text-[11px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3 py-1.5 rounded-lg">Request redaction</button>
+        <PickField className="flex-1 min-w-[140px]" orgId={orgId} value={original} onChange={setOriginal} />
+        <button disabled={!original.length} className="text-[11px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3 py-1.5 rounded-lg disabled:opacity-40">Request redaction</button>
       </form>
       {error && <p className="text-red-400 text-[11px] mt-1">{error}</p>}
       {created && <p className="text-emerald-400 text-[11px] mt-1">Redaction request {created.id} created — status {created.status}.</p>}

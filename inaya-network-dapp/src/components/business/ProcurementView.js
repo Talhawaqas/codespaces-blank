@@ -11,6 +11,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import EmptyState from "../EmptyState";
+import { WordCopyLink } from "./documents/WordDesigns";
 import ConfirmButton from "./ConfirmButton";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import { computePoTotals } from "../../lib/purchase-order-totals.js";
@@ -21,6 +22,7 @@ import { CustomFieldsSection } from "./CustomFields";
 import { useTerms } from "../../lib/customization/client";
 import Shown from "./Shown";
 import Modal from "./ui/Modal.js";
+import PickField from "./ui/PickField";
 
 const DESTRUCTIVE_ACTIONS = new Set(["cancel", "reject"]);
 
@@ -199,12 +201,12 @@ function CreateSupplierModal({ orgId, departments, onClose, onCreated }) {
   return (
     <Modal title="New supplier" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Department <span className="text-red-400">*</span></span><select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <input aria-label="Supplier name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Supplier name" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input aria-label="Contact email (optional)" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" placeholder="Contact email (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Supplier name <span className="text-red-400">*</span></span><input aria-label="Supplier name" value={name} onChange={(e) => setName(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Contact email (optional)</span><input aria-label="Contact email (optional)" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} type="email" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !departmentId || !name.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create supplier"}</button>
       </form>
@@ -319,12 +321,12 @@ function CreateRequestModal({ orgId, departments, onClose, onCreated }) {
   return (
     <Modal title="New purchase request" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Department <span className="text-red-400">*</span></span><select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <input aria-label="What do you need to buy?" value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="What do you need to buy?" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input aria-label="Estimated cost in USD (optional)" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} type="number" min="0" placeholder="Estimated cost in USD (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">What do you need to buy? <span className="text-red-400">*</span></span><input aria-label="What do you need to buy?" value={title} onChange={(e) => setTitle(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Estimated cost in USD (optional)</span><input aria-label="Estimated cost in USD (optional)" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} type="number" min="0" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !departmentId || !title.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create request"}</button>
       </form>
@@ -473,17 +475,17 @@ function CreateOrderModal({ orgId, departments, onClose, onCreated }) {
   return (
     <Modal title="New purchase order" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Department <span className="text-red-400">*</span></span><select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <select aria-label={tw("supplier", "Supplier")} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">{tw("supplier", "Supplier")} <span className="text-red-400">*</span></span><select aria-label={tw("supplier", "Supplier")} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
           <option value="">Supplier…</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Currency</span><select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           {SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </select></label>
 
         <div className="space-y-2">
           <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">Line items</p>
@@ -570,7 +572,7 @@ function OrderDetailModal({ orgId, orderId, onClose, onChanged }) {
     setEmailStatus("");
     try {
       const result = await api(`/api/orgs/procurement/orders/${orderId}/email`, { method: "POST", body: JSON.stringify({ orgId }) });
-      setEmailStatus(result.sent ? `Sent to ${result.to}.` : `Not sent: ${result.reason || "email isn't configured"}.`);
+      setEmailStatus(result.sent ? `Sent to ${result.to}.` : `Not sent: ${result.reason || "email isn't set up yet"}.`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -684,6 +686,7 @@ function OrderDetailModal({ orgId, orderId, onClose, onChanged }) {
           <a href={`/api/orgs/procurement/orders/${orderId}/print?orgId=${orgId}`} target="_blank" rel="noreferrer" className="text-[11px] font-bold uppercase px-2.5 py-1.5 rounded-md bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10">
             Print / Save as PDF
           </a>
+          <WordCopyLink orgId={orgId} documentType="purchase_order" sourceId={orderId} className="text-[11px] font-bold uppercase px-2.5 py-1.5 rounded-md bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10" />
         </div>
         {emailStatus && <p className="text-[#00f2fe] text-[11px] font-semibold">{emailStatus}</p>}
         {error && <p className="text-red-400 text-xs">{error}</p>}
@@ -842,7 +845,7 @@ function PoReportsTab({ orgId }) {
 // Receiving with problems (Inaya Commerce Phase 3, Master SOW 7.9): damaged units (optionally held in the quarantine
 // location for a supplier return), discrepancy notes and the supplier's packing slip, on top of the normal receipt.
 function ReceiveWithProblems({ orgId, po, onDone }) {
-  const [open, setOpen] = useState(false); const [rows, setRows] = useState(() => po.items.map(() => ({ received: "", damaged: "", toQuarantine: true }))); const [note, setNote] = useState(""); const [type, setType] = useState("DAMAGED"); const [slip, setSlip] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false); const [rows, setRows] = useState(() => po.items.map(() => ({ received: "", damaged: "", toQuarantine: true }))); const [note, setNote] = useState(""); const [type, setType] = useState("DAMAGED"); const [slip, setSlip] = useState([]); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const fld = "w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]";
   if (!open) return <button onClick={() => setOpen(true)} className="py-2 px-3 rounded-xl text-[11px] font-bold uppercase bg-white/5 border border-white/10 text-[var(--inaya-text-muted)]">Receive with problems (damaged / wrong / short)</button>;
   return <div className="space-y-2 border-t border-white/5 pt-3 text-xs">
@@ -851,13 +854,13 @@ function ReceiveWithProblems({ orgId, po, onDone }) {
       <input aria-label={`Damaged units ${it.description}`} className={fld} type="number" min="0" placeholder="damaged" value={rows[i].damaged} onChange={(e) => setRows(rows.map((r, k) => (k === i ? { ...r, damaged: e.target.value } : r)))} />
       <label className="text-[var(--inaya-text-muted)] flex items-center gap-1"><input type="checkbox" checked={rows[i].toQuarantine} onChange={(e) => setRows(rows.map((r, k) => (k === i ? { ...r, toQuarantine: e.target.checked } : r)))} />quarantine</label></div>)}
     <div className="grid grid-cols-[130px_1fr] gap-1.5"><select aria-label="Problem type" className={fld} value={type} onChange={(e) => setType(e.target.value)}><option value="DAMAGED">Damaged</option><option value="WRONG_ITEM">Wrong item</option><option value="SHORT">Short</option><option value="OTHER">Other</option></select><input aria-label="Problem note" className={fld} placeholder="What was wrong?" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-    <input aria-label="Packing slip document id" className={fld} placeholder="Packing slip (Documents id, optional)" value={slip} onChange={(e) => setSlip(e.target.value)} />
+    <PickField label="Packing slip (optional)" orgId={orgId} value={slip} onChange={setSlip} />
     {err && <p className="text-red-400">{err}</p>}
     <button disabled={busy} className="py-2 px-3 rounded-xl text-[11px] font-bold uppercase bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40" onClick={async () => {
       setBusy(true); setErr("");
       try {
         const receipts = rows.map((r, i) => ({ itemIndex: i, quantity: Number(r.received) || 0, damaged: Number(r.damaged) || 0, toQuarantine: r.toQuarantine })).filter((r) => r.quantity > 0 || r.damaged > 0);
-        const res = await fetch(`/api/orgs/procurement/orders/${po.id}/receive`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, receipts, discrepancies: note ? [{ type, note }] : [], packingSlipDocumentId: slip || null }) });
+        const res = await fetch(`/api/orgs/procurement/orders/${po.id}/receive`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orgId, receipts, discrepancies: note ? [{ type, note }] : [], packingSlipDocumentId: slip[0]?.id || null }) });
         const d = await res.json().catch(() => ({})); if (!res.ok) throw new Error(d.error || "Could not receive.");
         setOpen(false); onDone();
       } catch (e) { setErr(e.message); } finally { setBusy(false); }

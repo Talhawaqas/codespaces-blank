@@ -167,7 +167,7 @@ export default function SwitchToInayaView({ orgId, admin = false }) {
           ? <Note tone="warn">{docs.length} document{docs.length === 1 ? "" : "s"} (PDFs, scans) left out: documents are encrypted with the company&apos;s own passkey, so the company uploads them itself.</Note>
           : <div className="space-y-1 text-sm">
             <p><b>Documents:</b> {docs.length} file{docs.length === 1 ? "" : "s"} (PDFs, scans, images) will go to Documents, in a folder called &quot;Moved from {source || "old system"}&quot;. They are encrypted on this device first.</p>
-            <input aria-label="Passkey for the documents" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="Passkey for the documents (you need it to open them)" className="w-full max-w-sm rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm" />
+            <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Passkey for the documents</span><input aria-label="Passkey for the documents" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="Passkey for the documents (you need it to open them)" className="w-full max-w-sm rounded border border-white/10 bg-transparent px-2 py-1.5 text-sm" /></label>
             {!canPlan && <Btn small busy={busy} disabled={!passkey} onClick={docsOnly}>Move the documents</Btn>}
           </div>)}
         {depts.length > 1 && (

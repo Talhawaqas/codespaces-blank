@@ -149,7 +149,7 @@ You are being used through a VOICE interface right now. Keep responses short, co
  *  server-authorized session behind it. */
 export async function mintVoiceToken({ orgId, membership, email, org, currentView, maxSessionSeconds }) {
   const ai = getGeminiClient();
-  if (!ai) return { error: "Voice AI is not configured.", status: 500 };
+  if (!ai) return { error: "The voice assistant isn't available yet.", status: 500 };
 
   const { model, systemInstruction, tools } = await buildVoiceLiveConfig({ orgId, membership, email, org, currentView });
   const sessionSeconds = Math.min(maxSessionSeconds || DEFAULT_MAX_SESSION_SECONDS, 20 * 60 * 60);

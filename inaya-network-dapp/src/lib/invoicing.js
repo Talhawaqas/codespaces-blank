@@ -304,7 +304,7 @@ export async function emailInvoice({ requestId, months, paymentLink }) {
     ].join("\n"),
     attachments: [{ filename: `${number}.pdf`, content: pdf.toString("base64"), contentType: "application/pdf" }],
   });
-  if (sent && sent.sent === false) return { error: "Email is not configured on the server, so the invoice was not sent.", status: 500 };
+  if (sent && sent.sent === false) return { error: "Email isn't set up yet, so the invoice was not sent.", status: 500 };
 
   const invoice = { number, issuedAt, dueAt, currency, total, months: periods, method, emailedTo: r.requestedByEmail };
   await col.updateOne({ _id: r._id }, { $push: { invoices: invoice }, $set: { lastInvoiceNumber: number, lastInvoicedAt: issuedAt } });

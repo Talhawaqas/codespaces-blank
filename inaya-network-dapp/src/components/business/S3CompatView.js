@@ -162,7 +162,7 @@ export default function S3CompatView({ orgId }) {
             <div className="flex gap-2 flex-wrap">
               <input aria-label="Bucket (e.g. finance)" value={scopeBucket} onChange={(e) => setScopeBucket(e.target.value)} placeholder="Bucket (e.g. finance)" className="flex-1 min-w-[160px] bg-black/45 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-[var(--inaya-text-primary)]" />
               <input aria-label="Prefix (e.g. invoices/2026/)" value={scopePrefix} onChange={(e) => setScopePrefix(e.target.value)} disabled={!scopeBucket} placeholder="Prefix (e.g. invoices/2026/)" className="flex-1 min-w-[160px] bg-black/45 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40" />
-              <input type="date" value={scopeExpiry} onChange={(e) => setScopeExpiry(e.target.value)} className="bg-black/45 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-[var(--inaya-text-primary)]" />
+              <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Expires</span><input type="date" value={scopeExpiry} onChange={(e) => setScopeExpiry(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-[var(--inaya-text-primary)]" /></label>
             </div>
             <div className="flex gap-1.5 flex-wrap">
               {["READ", "WRITE", "DELETE", "LIST"].map((op) => (

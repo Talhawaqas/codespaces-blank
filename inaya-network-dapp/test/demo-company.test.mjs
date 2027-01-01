@@ -32,6 +32,10 @@ test("each presenter gets their own copy; reset is in place and only touches tha
   assert.equal(org.features?.FEATURE_COMMERCE, true); assert.match(org.ownerEmail, /@inaya-demo\.test$/); assert.match(org.name, /presenter-a/);
   const { getSettings } = await import("../src/lib/commerce/store.js");
   const cs = await getSettings(a.orgId); assert.equal(cs.currency, "USD"); assert.equal(cs.timezone, "America/New_York");
+  // Billing details are filled, so a sent invoice passes the e-invoice check.
+  const { partiesFrom, validateForPeppol } = await import("../src/lib/einvoice/ubl.js"); const ds = await d.collection("documentAutomationSettings").findOne({ orgId: oa });
+  const sent = await d.collection("invoices").find({ orgId: oa, status: { $in: ["SENT", "OVERDUE", "PAID"] } }).toArray(); assert.ok(sent.length > 0);
+  for (const inv of sent) { const contact = await d.collection("crm_contacts").findOne({ _id: inv.contactId }); assert.deepEqual(validateForPeppol(inv, partiesFrom({ org, billingProfile: ds?.billingProfile, contact: contact || {} })), [], `${inv.invoiceNumber} ${contact?.name}`); }
   // Adding the same presenter again builds nothing new.
   const again = await D.buildDemo({ presenters: "presenter-a@example.test", actor: "test" });
   assert.equal(again.built.length, 0); assert.deepEqual(again.existing, ["presenter-a@example.test"]);

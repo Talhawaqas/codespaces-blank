@@ -17,6 +17,9 @@
 
 import { useState, useEffect, useCallback } from "react";
 import EmptyState from "../EmptyState";
+import { EXPENSE_CATEGORIES, OTHER_CATEGORY } from "../../lib/expenseCategories.js";
+import { WordCopyLink } from "./documents/WordDesigns";
+import FormField from "./ui/FormField";
 import { uploadDocumentFile, abandonChunkedUpload } from "../viewer/documentFiles";
 import { SUPPORTED_CURRENCIES } from "../../lib/currency.js";
 import ConfirmButton from "./ConfirmButton";
@@ -192,18 +195,18 @@ function CreateInvoiceModal({ orgId, departments, onClose, onCreated }) {
   return (
     <Modal title="New invoice" onClose={onClose} wide>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setContactId(""); }} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Department <span className="text-red-400">*</span></span><select aria-label="Department" value={departmentId} onChange={(e) => { setDepartmentId(e.target.value); setContactId(""); }} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <select aria-label={tw("customer", "Customer")} value={contactId} onChange={(e) => setContactId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">{tw("customer", "Customer")} <span className="text-red-400">*</span></span><select aria-label={tw("customer", "Customer")} value={contactId} onChange={(e) => setContactId(e.target.value)} required disabled={!departmentId} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)] disabled:opacity-40">
           <option value="">Customer…</option>
           {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <input value={dueDate} onChange={(e) => setDueDate(e.target.value)} type="date" required className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
-        <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Due date <span className="text-red-400">*</span></span><input value={dueDate} onChange={(e) => setDueDate(e.target.value)} type="date" required className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Currency</span><select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           {SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </select></label>
 
         <div className="space-y-2 border-t border-white/5 pt-3">
           <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">Line items</p>
@@ -226,7 +229,7 @@ function CreateInvoiceModal({ orgId, departments, onClose, onCreated }) {
           ))}
           <p className="col-span-2 text-[10px] text-[var(--inaya-text-muted)]">The stored total is computed exactly by the server (tax, discount, shipping and fees included) - the amount shown above is only a line-item estimate.</p>
         </div>
-        <textarea aria-label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Notes (optional)</span><textarea aria-label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !departmentId || !contactId || !dueDate} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create invoice"}</button>
       </form>
@@ -299,8 +302,9 @@ function InvoiceDetailModal({ orgId, invoice, onClose, onChanged }) {
           target="_blank" rel="noreferrer"
           className="inline-block text-[11px] font-bold uppercase px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10"
         >
-          Generate PDF Invoice
+          Print / Save as PDF
         </a>
+        <WordCopyLink orgId={orgId} documentType="invoice" sourceId={invoice.id} className="ml-2 inline-block text-[11px] font-bold uppercase px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[var(--inaya-text-primary)] hover:bg-white/10" />
         <EInvoiceButton orgId={orgId} invoice={invoice} />
 
         <div className="space-y-1 border-t border-white/5 pt-3">
@@ -477,7 +481,15 @@ function ExpensesTab({ orgId, email, departments }) {
 function CreateExpenseModal({ orgId, departments, onClose, onCreated }) {
   const [departmentId, setDepartmentId] = useState("");
   const [vendor, setVendor] = useState("");
-  const [category, setCategory] = useState("");
+  const [picked, setPicked] = useState("");
+  const [other, setOther] = useState("");
+  const [own, setOwn] = useState([]);
+  useEffect(() => { // expense accounts the company added itself, next to the standard list
+    api(`/api/orgs/finance/ledger/accounts?orgId=${orgId}`).then((r) => setOwn((r.accounts || []).filter((a) => a.type === "EXPENSE" && !a.system).map((a) => a.name))).catch(() => {});
+  }, [orgId]);
+  const standard = EXPENSE_CATEGORIES.map((c) => c.name);
+  const choices = [...standard, ...own.filter((n) => !standard.some((x) => x.toLowerCase() === n.trim().toLowerCase()))].sort((x, y) => x.localeCompare(y));
+  const category = picked === OTHER_CATEGORY ? other : picked;
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [expenseDate, setExpenseDate] = useState("");
@@ -506,20 +518,25 @@ function CreateExpenseModal({ orgId, departments, onClose, onCreated }) {
   return (
     <Modal title="New expense" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
-          <option value="">Department…</option>
+        <FormField label="Department" htmlFor="exp-department" required><select id="exp-department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+          <option value="">Choose a department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <input aria-label="Vendor" value={vendor} onChange={(e) => setVendor(e.target.value)} required placeholder="Vendor" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} required placeholder="Category" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <div className="flex gap-2">
-          <input aria-label={`Amount (${currency})`} value={amount} onChange={(e) => setAmount(e.target.value)} type="number" min="0.01" step="0.01" required placeholder={`Amount (${currency})`} className="flex-1 min-w-0 bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-          <select aria-label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        </select></FormField>
+        <FormField label="Paid to" htmlFor="exp-vendor" required><input id="exp-vendor" value={vendor} onChange={(e) => setVendor(e.target.value)} required placeholder="e.g. City Power" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></FormField>
+        <FormField label="Category" htmlFor="exp-category" required hint={picked === OTHER_CATEGORY ? undefined : "Each category has its own line in your profit and loss report."}><select id="exp-category" value={picked} onChange={(e) => setPicked(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+          <option value="">Choose a category…</option>
+          {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value={OTHER_CATEGORY}>{OTHER_CATEGORY}</option>
+        </select></FormField>
+        {picked === OTHER_CATEGORY && <FormField label="What was it for?" htmlFor="exp-other" required><input id="exp-other" value={other} onChange={(e) => setOther(e.target.value)} required maxLength={80} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></FormField>}
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <FormField label="Amount" htmlFor="exp-amount" required><input id="exp-amount" value={amount} onChange={(e) => setAmount(e.target.value)} type="number" min="0.01" step="0.01" required className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></FormField>
+          <FormField label="Currency" htmlFor="exp-currency"><select id="exp-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="bg-black/45 border border-white/15 rounded-lg px-2.5 py-2.5 text-xs text-[var(--inaya-text-primary)]">
             {SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </select></FormField>
         </div>
-        <input value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
-        <textarea aria-label="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (optional)" rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        <FormField label="Expense date" htmlFor="exp-date"><input id="exp-date" value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></FormField>
+        <FormField label="Description (optional)" htmlFor="exp-description"><textarea id="exp-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></FormField>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !departmentId || !vendor.trim() || !category.trim() || !amount} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create expense"}</button>
       </form>
@@ -621,7 +638,7 @@ function ExpenseDetailModal({ orgId, expense, onClose, onChanged }) {
           )}
           <form onSubmit={handleUploadReceipt} className="space-y-1.5">
             <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-[11px] text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-[#00f2fe]/10 file:text-[#00f2fe]" />
-            <input aria-label="Encryption passkey" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="Encryption passkey" className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" />
+            <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Encryption passkey</span><input aria-label="Encryption passkey" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" /></label>
             <button disabled={uploading || !file || !passkey} className="w-full py-1.5 rounded-lg text-[11px] font-bold uppercase bg-white/10 text-[var(--inaya-text-primary)] disabled:opacity-40">{uploading ? "Uploading…" : "Attach receipt"}</button>
           </form>
         </div>
@@ -811,19 +828,19 @@ function CreatePaymentModal({ orgId, departments, purchaseOrders, onClose, onCre
   return (
     <Modal title="Record payment" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Department <span className="text-red-400">*</span></span><select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <select value={direction} onChange={(e) => setDirection(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Money in or out</span><select value={direction} onChange={(e) => setDirection(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="INCOMING">Incoming</option>
           <option value="OUTGOING">Outgoing</option>
-        </select>
+        </select></label>
         {direction === "OUTGOING" && (
-          <select aria-label="Link to a purchase order (optional)" value={relatedPurchaseOrderId} onChange={(e) => { setRelatedPurchaseOrderId(e.target.value); const po = (purchaseOrders || []).find((p) => p.id === e.target.value); if (po?.currency) setCurrency(po.currency); }} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Link to a purchase order (optional)</span><select aria-label="Link to a purchase order (optional)" value={relatedPurchaseOrderId} onChange={(e) => { setRelatedPurchaseOrderId(e.target.value); const po = (purchaseOrders || []).find((p) => p.id === e.target.value); if (po?.currency) setCurrency(po.currency); }} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
             <option value="">Link to a purchase order (optional)…</option>
             {(purchaseOrders || []).map((po) => <option key={po.id} value={po.id}>{po.id.slice(-6)} · {po.items.length} item{po.items.length === 1 ? "" : "s"} · {po.currency}</option>)}
-          </select>
+          </select></label>
         )}
         <div className="flex gap-2">
           <input aria-label={`Amount (${currency})`} value={amount} onChange={(e) => setAmount(e.target.value)} type="number" min="0.01" step="0.01" required placeholder={`Amount (${currency})`} className="flex-1 min-w-0 bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
@@ -831,8 +848,8 @@ function CreatePaymentModal({ orgId, departments, purchaseOrders, onClose, onCre
             {SUPPORTED_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <input aria-label="Method (e.g. bank transfer)" value={method} onChange={(e) => setMethod(e.target.value)} placeholder="Method (e.g. bank transfer)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Method</span><input aria-label="Method (e.g. bank transfer)" value={method} onChange={(e) => setMethod(e.target.value)} placeholder="Method (e.g. bank transfer)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Payment date</span><input value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !departmentId || !amount} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Recording…" : "Record payment"}</button>
       </form>

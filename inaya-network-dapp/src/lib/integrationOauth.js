@@ -106,7 +106,7 @@ export async function startOauthFlow({ orgId, providerId, actorEmail, membership
     }
     orgConfig = { ...existing.oauthConfig, clientSecret: decryptIntegrationSecret(existing.oauthClientSecretEncrypted) };
   } else if (!adapter.isConfigured({})) {
-    return { error: `This server has no ${providerId} app credentials configured yet — an administrator must set them before anyone can connect.`, status: 503 };
+    return { error: `This connection isn't available yet. Please contact support if you need it.`, status: 503 };
   }
 
   const state = generateState();

@@ -33,7 +33,7 @@ export default function FirebasePhoneAuth({ onVerified, initialPhoneNumber = "" 
   async function sendCode() {
     setError("");
     if (!isFirebaseConfigured()) {
-      setError("Phone verification isn't configured yet.");
+      setError("Codes by text message aren't available yet. Please use an authenticator app.");
       return;
     }
     setBusy(true);

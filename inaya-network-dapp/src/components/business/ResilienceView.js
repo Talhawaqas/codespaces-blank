@@ -174,17 +174,17 @@ function CreatePolicyModal({ orgId, onClose, onCreated }) {
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
       <form onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit} className="bg-[var(--inaya-surface)] border border-white/10 rounded-2xl p-5 w-full max-w-md space-y-3">
         <h4 className="text-[var(--inaya-text-primary)] font-bold text-sm">New resilience policy</h4>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Policy name (e.g. Core Financial Systems)" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Policy name</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Policy name (e.g. Core Financial Systems)" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
         <div className="flex gap-2">
-          <input type="number" value={rto} onChange={(e) => setRto(e.target.value)} placeholder="Required RTO (minutes)" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" />
-          <input type="number" value={rpo} onChange={(e) => setRpo(e.target.value)} placeholder="Required RPO (minutes)" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Target time to recover (minutes)</span><input type="number" value={rto} onChange={(e) => setRto(e.target.value)} placeholder="Required RTO (minutes)" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Most data you can lose (minutes)</span><input type="number" value={rpo} onChange={(e) => setRpo(e.target.value)} placeholder="Required RPO (minutes)" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
         </div>
-        <input value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="Categories, e.g. Finance:CRITICAL, HR:HIGH" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" />
-        <select value={frequency} onChange={(e) => setFrequency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Categories</span><input value={categories} onChange={(e) => setCategories(e.target.value)} placeholder="Categories, e.g. Finance:CRITICAL, HR:HIGH" className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">How often</span><select value={frequency} onChange={(e) => setFrequency(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2 text-sm text-[var(--inaya-text-primary)]">
           <option value="daily">Daily</option>
           <option value="weekly">Weekly</option>
           <option value="monthly">Monthly</option>
-        </select>
+        </select></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <div className="flex gap-2 justify-end pt-1">
           <button type="button" onClick={onClose} className="text-xs px-3 py-2 rounded-lg bg-white/5 text-[var(--inaya-text-muted)]">Cancel</button>

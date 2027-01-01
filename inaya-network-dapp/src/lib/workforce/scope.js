@@ -8,6 +8,7 @@
 //
 // Plan limits (owner decision 22 Nov 2026, "Option A"): the Business + Commerce bundle includes up to 2 selling branches and
 // 3 tills; Enterprise is unlimited; extra branches/tills are purchasable (org.commerceExtraBranches / commerceExtraTills).
+import { isSystemDepartment, departmentLabel } from "../systemDepartments.js";
 import { getOrgCollections, toObjectId, canManageOrg } from "../orgs.js";
 import { oid, sid, fail, nowIso, audit } from "../commerce/store.js";
 
@@ -62,8 +63,9 @@ export async function listUsers({ orgId, membership }) {
   const ws = await warehouses.find({ orgId: oid(orgId) }, { projection: { name: 1, city: 1 } }).sort({ name: 1 }).toArray();
   const names = new Map(ws.map((w) => [sid(w._id), w.name]));
   const rows = await orgMembers.find({ orgId: oid(orgId), status: { $ne: "removed" } }).sort({ email: 1 }).toArray();
-  const depts = await departments.find({ orgId: oid(orgId) }, { projection: { name: 1 } }).toArray();
-  return { users: rows.map((m) => view(m, names)), locations: ws.map((w) => ({ id: sid(w._id), name: w.name, city: w.city || null })), departments: depts.map((d) => ({ id: sid(d._id), name: d.name })), templates: Object.entries(ROLE_TEMPLATES).map(([k, v]) => ({ key: k, label: v.label })), limits: await branchLimits(orgId) };
+  const given = new Set(rows.flatMap((m) => (m.departmentIds || []).map(String))); // a department Inaya made itself is listed only if someone was already given it
+  const depts = (await departments.find({ orgId: oid(orgId) }, { projection: { name: 1 } }).toArray()).filter((d) => !isSystemDepartment(d) || given.has(sid(d._id)));
+  return { users: rows.map((m) => view(m, names)), locations: ws.map((w) => ({ id: sid(w._id), name: w.name, city: w.city || null })), departments: depts.map((d) => ({ id: sid(d._id), name: departmentLabel(d) })), templates: Object.entries(ROLE_TEMPLATES).map(([k, v]) => ({ key: k, label: v.label })), limits: await branchLimits(orgId) };
 }
 /** Owner/admin sets a member's role, module permissions, branches and status. Nobody can change their own access, the owner's
  *  access can't be changed here, and every change is audited with before/after. */

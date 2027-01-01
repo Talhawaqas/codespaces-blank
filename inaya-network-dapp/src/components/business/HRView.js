@@ -160,14 +160,14 @@ function CreateEmployeeModal({ orgId, departments, onClose, onCreated }) {
   return (
     <Modal title="New employee" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Department <span className="text-red-400">*</span></span><select aria-label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">Department…</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select>
-        <input aria-label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required placeholder="Full name" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input aria-label="Job title (optional)" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Job title (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input aria-label="Linked workspace login (optional)" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} type="email" placeholder="Linked workspace login (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
-        <input value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" />
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Full name <span className="text-red-400">*</span></span><input aria-label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Job title (optional)</span><input aria-label="Job title (optional)" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Linked workspace login (optional)</span><input aria-label="Linked workspace login (optional)" value={memberEmail} onChange={(e) => setMemberEmail(e.target.value)} type="email" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Joining date</span><input value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} type="date" className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !departmentId || !fullName.trim()} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Creating…" : "Create employee"}</button>
       </form>
@@ -246,6 +246,8 @@ function EmployeeDetailModal({ orgId, email, employee, employees = [], onClose, 
         </div>
         {employee.jobTitle && <p className="text-[var(--inaya-text-primary)] text-sm">{employee.jobTitle}</p>}
         <p className="text-[12px] font-mono text-[var(--inaya-text-muted)]">Joined {new Date(employee.joiningDate).toLocaleDateString()}</p>
+        {(employee.contactEmail || employee.memberEmail) && <p className="text-xs text-[var(--inaya-text-primary)] break-all"><span className="text-[var(--inaya-text-muted)]">Email: </span><a className="underline" href={`mailto:${employee.contactEmail || employee.memberEmail}`}>{employee.contactEmail || employee.memberEmail}</a></p>}
+        {employee.contactPhone && <p className="text-xs text-[var(--inaya-text-primary)]"><span className="text-[var(--inaya-text-muted)]">Phone: </span><a className="underline" href={`tel:${String(employee.contactPhone).replace(/[^+\d]/g, "")}`}>{employee.contactPhone}</a></p>}
 
         {balance && (
           <div className="border-t border-white/5 pt-3 flex items-center justify-between text-xs">
@@ -283,7 +285,7 @@ function EmployeeDetailModal({ orgId, email, employee, employees = [], onClose, 
           {attachments && attachments.length === 0 && <p className="text-[#8a96ab] text-xs italic">No documents yet.</p>}
           <form onSubmit={handleUploadDoc} className="space-y-1.5">
             <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-[11px] text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-[#00f2fe]/10 file:text-[#00f2fe]" />
-            <input aria-label="Encryption passkey" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} placeholder="Encryption passkey" className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" />
+            <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Encryption passkey</span><input aria-label="Encryption passkey" type="password" value={passkey} onChange={(e) => setPasskey(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-[var(--inaya-text-primary)]" /></label>
             <button disabled={uploading || !file || !passkey} className="w-full py-1.5 rounded-lg text-[11px] font-bold uppercase bg-white/10 text-[var(--inaya-text-primary)] disabled:opacity-40">{uploading ? "Uploading…" : "Upload document"}</button>
           </form>
         </div>
@@ -598,21 +600,21 @@ function CreateLeaveModal({ orgId, email, onClose, onCreated }) {
   return (
     <Modal title="Request leave" onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <select aria-label="Employee" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Employee <span className="text-red-400">*</span></span><select aria-label="Employee" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="">Employee…</option>
           {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.fullName}{emp.memberEmail === email ? " (you)" : ""}</option>)}
-        </select>
-        <select value={leaveType} onChange={(e) => setLeaveType(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
+        </select></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Type of leave</span><select value={leaveType} onChange={(e) => setLeaveType(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]">
           <option value="ANNUAL">Annual</option>
           <option value="SICK">Sick</option>
           <option value="UNPAID">Unpaid</option>
           <option value="OTHER">Other</option>
-        </select>
+        </select></label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input value={startDate} onChange={(e) => setStartDate(e.target.value)} type="date" required className="bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" />
-          <input value={endDate} onChange={(e) => setEndDate(e.target.value)} type="date" required className="bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" />
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">First day <span className="text-red-400">*</span></span><input value={startDate} onChange={(e) => setStartDate(e.target.value)} type="date" required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
+          <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Last day <span className="text-red-400">*</span></span><input value={endDate} onChange={(e) => setEndDate(e.target.value)} type="date" required className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
         </div>
-        <textarea aria-label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (optional)" rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Reason (optional)</span><textarea aria-label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="w-full bg-black/45 border border-white/15 rounded-lg px-3 py-2 text-sm text-[var(--inaya-text-primary)] placeholder-[#8a96ab]" /></label>
         {error && <p className="text-red-400 text-xs">{error}</p>}
         <button disabled={submitting || !employeeId || !startDate || !endDate} className="w-full py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-gradient-to-r from-[#00f2fe] to-[#4facfe] text-black disabled:opacity-40">{submitting ? "Submitting…" : "Submit request"}</button>
       </form>

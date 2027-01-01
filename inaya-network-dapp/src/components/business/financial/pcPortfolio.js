@@ -107,7 +107,7 @@ export function BoardSection({ orgId, portfolioCompanyId }) {
   return (
     <div className="space-y-2">
       <form onSubmit={schedule} className="flex flex-wrap gap-2">
-        <input value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} type="datetime-local" className="bg-black/45 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-[var(--inaya-text-primary)]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Date and time</span><input value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} type="datetime-local" className="w-full bg-black/45 border border-white/15 rounded-lg px-2 py-1 text-[10px] text-[var(--inaya-text-primary)]" /></label>
         <button disabled={!scheduledAt} className="text-[10px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-2.5 py-1 rounded-lg disabled:opacity-40">Schedule meeting</button>
       </form>
       {error && <p className="text-red-400 text-[10px]">{error}</p>}

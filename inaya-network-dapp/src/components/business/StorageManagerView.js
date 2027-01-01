@@ -197,9 +197,9 @@ function PoliciesTab({ orgId }) {
     <div className="space-y-4">
       <form onSubmit={handleCreate} className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-4 space-y-2">
         <p className="text-[11px] font-bold uppercase text-[var(--inaya-text-muted)]">New policy version</p>
-        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Policy key (e.g. customer-data)" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" />
-        <input value={classification} onChange={(e) => setClassification(e.target.value)} placeholder="Data classification (e.g. CONFIDENTIAL)" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" />
-        <input value={regions} onChange={(e) => setRegions(e.target.value)} placeholder="Allowed regions, comma-separated" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Policy key</span><input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Policy key (e.g. customer-data)" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Data classification</span><input value={classification} onChange={(e) => setClassification(e.target.value)} placeholder="Data classification (e.g. CONFIDENTIAL)" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Allowed regions, comma-separated</span><input value={regions} onChange={(e) => setRegions(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
         <button disabled={submitting || !key.trim()} className="text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3.5 py-2 rounded-lg disabled:opacity-40">{submitting ? "Saving…" : "Create policy version"}</button>
       </form>
       {error && <p className="text-red-400 text-xs">{error}</p>}
@@ -254,8 +254,8 @@ function ResidencyTab({ orgId }) {
         <p className="text-amber-400 text-xs font-semibold">Declared preference only — no pinning provider routes by region today. This is never enforced, only recorded.</p>
       </div>
       <form onSubmit={handleSave} className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-4 space-y-2">
-        <input value={primaryRegion} onChange={(e) => setPrimaryRegion(e.target.value)} placeholder="Primary region (e.g. us-east)" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" />
-        <input value={failoverRegion} onChange={(e) => setFailoverRegion(e.target.value)} placeholder="Failover region (optional)" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" />
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Primary region</span><input value={primaryRegion} onChange={(e) => setPrimaryRegion(e.target.value)} placeholder="Primary region (e.g. us-east)" className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
+        <label className="block min-w-0"><span className="block text-[11px] font-bold uppercase tracking-wide text-[var(--inaya-text-muted)] mb-1">Failover region (optional)</span><input value={failoverRegion} onChange={(e) => setFailoverRegion(e.target.value)} className="w-full bg-black/45 border border-white/15 rounded-lg px-2.5 py-2 text-xs text-[var(--inaya-text-primary)]" /></label>
         <button disabled={submitting} className="text-[12px] font-bold uppercase text-black bg-gradient-to-r from-[#00f2fe] to-[#4facfe] px-3.5 py-2 rounded-lg disabled:opacity-40">{submitting ? "Saving…" : "Save preference"}</button>
       </form>
       {error && <p className="text-red-400 text-xs">{error}</p>}

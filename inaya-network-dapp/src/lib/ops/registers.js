@@ -1,6 +1,7 @@
 // src/lib/ops/registers.js -- Manage Orders SOW sections 12 and 17: the Purchase Order register (a READ view over the
 // existing Procurement records; creating, approving and receiving stay in Procurement) and the reports/dashboards.
 // Every report reads authoritative data and applies company, branch and department scoping.
+import { OWN_DEPARTMENTS } from "../systemDepartments.js";
 import { getOrgCollections } from "../orgs.js";
 import { canAccessDepartment, canManageOrg } from "../orgGates.js";
 import { ccol, oid, sid, fail, K, opsAccess, can, scopeFilter, allowedLocation, denyLocation, minutesBetween } from "./core.js";
@@ -92,7 +93,7 @@ export async function lookups({ orgId, membership, kind, q }) {
   if (kind === "products") return { items: (await col.products.find({ orgId: o, deletedAt: null, ...(rx ? { $or: [{ name: rx }, { sku: rx }] } : {}) }, { projection: { name: 1, sku: 1, unitPrice: 1 } }).limit(30).toArray()).map((p) => ({ id: sid(p._id), name: p.name, sku: p.sku || null, unitPrice: p.unitPrice ?? null })) };
   if (kind === "contacts") return { items: (await col.crmContacts.find({ orgId: o, deletedAt: null, ...(rx ? { $or: [{ name: rx }, { email: rx }, { phone: rx }] } : {}) }, { projection: { name: 1, email: 1, phone: 1 } }).limit(30).toArray()).map((x) => ({ id: sid(x._id), name: x.name, email: x.email || null, phone: x.phone || null })) };
   if (kind === "members") return { items: (await col.orgMembers.find({ orgId: o, status: "active" }, { projection: { email: 1, role: 1, opsRole: 1, financeRole: 1 } }).limit(500).toArray()).map((m) => ({ email: m.email, role: m.role, opsRole: m.opsRole || null, financeRole: m.financeRole || null })) };
-  if (kind === "departments") return { items: (await col.departments.find({ orgId: o }, { projection: { name: 1 } }).toArray()).filter((x) => canAccessDepartment(membership, sid(x._id))).map((x) => ({ id: sid(x._id), name: x.name })) };
+  if (kind === "departments") return { items: (await col.departments.find({ orgId: o, ...OWN_DEPARTMENTS }, { projection: { name: 1 } }).toArray()).filter((x) => canAccessDepartment(membership, sid(x._id))).map((x) => ({ id: sid(x._id), name: x.name })) };
   if (kind === "branches") { const ids = (await import("./core.js")).memberLocations(membership); return { items: (await col.warehouses.find({ orgId: o, ...(ids ? { _id: { $in: ids.map(oid) } } : {}) }, { projection: { name: 1 } }).toArray()).map((w) => ({ id: sid(w._id), name: w.name })) }; }
   if (kind === "expenses") return { items: (await col.expenses.find({ orgId: o, deletedAt: null, status: "APPROVED", ...(rx ? { vendor: rx } : {}) }, { projection: { vendor: 1, amount: 1, currency: 1, departmentId: 1, expenseDate: 1 } }).sort({ createdAt: -1 }).limit(50).toArray()).filter((x) => canAccessDepartment(membership, sid(x.departmentId))).map((x) => ({ id: sid(x._id), vendor: x.vendor, amount: x.amount, currency: x.currency, date: x.expenseDate })) };
 }

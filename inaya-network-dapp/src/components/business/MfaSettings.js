@@ -10,6 +10,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import FirebasePhoneAuth from "../FirebasePhoneAuth";
+import { isFirebaseConfigured } from "../../lib/firebaseClient";
 
 async function api(path, options) {
   const res = await fetch(path, { ...options, headers: { "Content-Type": "application/json", ...options?.headers } });
@@ -96,6 +97,7 @@ export default function MfaSettings({ onChange = null, appFirst = false }) {
   if (!status) return <p className="text-[var(--inaya-text-muted)] font-mono text-sm">Loading…</p>;
 
   const mfaEnabled = status.totpEnabled || status.smsEnabled;
+  const canText = isFirebaseConfigured() || status.smsEnabled; // text messages only once they are set up, or for someone who already uses them
 
   return (
     <div className="space-y-6 max-w-lg">
@@ -153,8 +155,8 @@ export default function MfaSettings({ onChange = null, appFirst = false }) {
       </div>
 
       {/* SMS */}
-      {!showPhone && !status.totpEnabled && <button type="button" onClick={() => setShowPhone(true)} className="text-xs underline text-[var(--inaya-text-muted)]">I can't use an app. Send me codes by text message instead</button>}
-      {showPhone && <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-5">
+      {canText && !showPhone && !status.totpEnabled && <button type="button" onClick={() => setShowPhone(true)} className="text-xs underline text-[var(--inaya-text-muted)]">I can't use an app. Send me codes by text message instead</button>}
+      {showPhone && canText && <div className="bg-[var(--inaya-surface)] border border-white/5 rounded-2xl p-5">
         <div className="flex items-center justify-between">
           <p className="text-[var(--inaya-text-primary)] text-sm font-bold">Phone Number (SMS)</p>
           {status.smsEnabled && <span className="text-[11px] font-bold uppercase text-emerald-400 bg-emerald-400/10 border border-emerald-400/30 rounded-full px-2 py-0.5">Enabled · •••{status.smsPhoneLast4}</span>}
