@@ -9,6 +9,7 @@
 import { getNodeHistoryCollections, classifyNodeHealth } from "./nodeUptimeHistory.js";
 import { liveUptimeScoreBps } from "./nodeReputation.js";
 import { getOnChainNodeInfo } from "./nodeChainReads.js";
+import { NODE_SHARE_PERCENT } from "./dappPricing.js";
 import { ensureSecurityIndexes, getReputationSnapshot } from "./security.js";
 
 /** Returns {error,status} or the full per-node summary object used by both
@@ -48,7 +49,7 @@ export async function getNodeOperatorSummary(walletAddress) {
       restartCount: node.restartCount ?? null,
     },
     tier: onChain.isRegistered
-      ? { source: "on_chain", name: onChain.tier, commissionPct: onChain.commissionPct, totalEarnedUsdt: onChain.totalEarnedUsdt }
+      ? { source: "on_chain", capacityGB: onChain.capacityGB, nodeSharePct: NODE_SHARE_PERCENT, totalEarnedUsdt: onChain.totalEarnedUsdt }
       : { source: "unavailable", reason: onChain.error || "Not yet registered on-chain." },
     threatReporting: {
       scoreBps: reputation.scoreBps,

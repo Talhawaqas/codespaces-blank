@@ -30,7 +30,7 @@ const clean = (s, n) => String(s || "").replace(/[\u0000-\u0008\u000b-\u001f]/g,
 
 /** The caller's own situation as counts only (no names, amounts or emails). */
 export function statusLines(d) {
-  const L = [`Role: ${d.me.role === "owner" ? "owner (approves)" : "Finance & Sales Operations Lead (prepares)"}`, `Month being closed: ${d.period}`];
+  const L = [`Role: ${d.me.role === "owner" ? "owner (approves)" : "Director, Sales and Finance (prepares)"}`, `Month being closed: ${d.period}`];
   for (const x of d.deadlines || []) L.push(`Deadline: ${x.label} on ${x.date} (${x.daysLeft >= 0 ? `${x.daysLeft} days left` : `${-x.daysLeft} days overdue`})`);
   for (const t of (d.todo || []).filter((t) => t.count)) L.push(`To do: ${t.label}: ${t.count}`);
   for (const k of (d.bank?.checks || []).filter((k) => k.count)) L.push(`Month-end check: ${k.label}: ${k.count} (${k.status.toLowerCase()})`);

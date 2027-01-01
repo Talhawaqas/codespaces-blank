@@ -8,9 +8,8 @@
 //
 // Content changes from the previous binary, all previously discussed and
 // approved with the founder (Combined Node Registry SOW):
-//   - Commission table: 30/40/50%, matching InayaNodeRegistry.sol's actual
-//     on-chain rates (the contract was the one that was wrong before; it's
-//     now fixed to match this document, not the other way around).
+//   - Node share: 35% of every storage payment for all operators together
+//     (founder decision, 1 Jan 2027). The earlier capacity levels were removed.
 //   - Getting Started: "Download Docker Core" replaced with installing
 //     @inaya-network/node-daemon (Docker was ruled out — most operators are
 //     on Windows, and Docker Desktop is a heavier ask than a native daemon).
@@ -71,7 +70,7 @@ export const operatorManifesto = {
           items: [
             {
               heading: "Stablecoin Payouts",
-              body: "Unlike other networks that pay in volatile native tokens, your core storage capacity commissions are settled strictly in USDT, ensuring predictable ROI.",
+              body: "Unlike other networks that pay in volatile native tokens, your storage payments are settled strictly in USDT, ensuring predictable ROI.",
             },
             {
               heading: "Zero-Knowledge Liability",
@@ -83,7 +82,7 @@ export const operatorManifesto = {
             },
             {
               heading: "Your Own Dashboard (September 2026)",
-              body: "A dedicated operator dashboard — separate wallet-signed login, real uptime history, real on-chain tier and earnings reads, and a qualification tracker — so you always know exactly where you stand, without digging through a block explorer.",
+              body: "A dedicated operator dashboard — separate wallet-signed login, real uptime history, real on-chain registration and earnings reads, and a qualification tracker — so you always know exactly where you stand, without digging through a block explorer.",
             },
           ],
         },
@@ -91,48 +90,35 @@ export const operatorManifesto = {
     },
     {
       number: "02",
-      title: "Tiered Commission Architecture",
+      title: "How Node Operators Are Paid",
       blocks: [
         {
           type: "lead",
-          text: "The Inaya Protocol enforces a strict, merit-based commission structure. Your payout percentages scale directly with the amount of storage you allocate and the reliability of your machine. The more you provide, the higher your cut of the corporate revenue.",
+          text: "Node operators receive 35% of every storage payment. It is shared between the nodes that store the files and pass the storage checks, and paid out over 12 months.",
         },
         {
           type: "table",
-          headers: ["Provider Tier", "Hardware Requirement", "Commission Payout", "Network Role"],
+          headers: ["Storage package", "Price per year", "Node operators' 35%"],
           rows: [
-            ["Tier 1: Entry", "Under 500 GB", "30% of Revenue", "Redundancy Swarm Node"],
-            ["Tier 2: Mid-Level", "500 GB to 4.99 TB", "40% of Revenue", "Core Retrieval Node"],
-            ["Tier 3: Enterprise", "5 TB and Above", "50% of Revenue", "Institutional Guardian Node"],
+            ["250 TB", "17,970 USDT", "6,289.50 USDT"],
+            ["500 TB", "34,740 USDT", "12,159 USDT"],
+            ["1,000 TB", "65,880 USDT", "23,058 USDT"],
           ],
         },
         {
+          type: "note",
+          label: "One share for every operator —",
+          text: "The 35% is the total for all operators together, not a rate for each node. There are no commission levels: a larger node does not receive a higher percentage.",
+        },
+        {
           type: "subsection",
-          heading: "The 90% Uptime Gate (Quality Control)",
-          body: "Enterprise clients require reliable access to their data shards. To protect the network's reputation, our Smart Contract includes an unyielding Uptime Filter.",
+          heading: "Uptime and Storage Checks",
+          body: "Customers need reliable access to their files, so a node needs at least 90% uptime to earn. It must also pass regular storage checks showing that it holds the data.",
         },
         {
           type: "note",
-          label: "Downgrade Condition —",
-          text: "If your node's connection drops and your weekly uptime score falls below 90.00%, the contract will automatically downgrade your payout to the baseline Entry Tier (30%), regardless of how many terabytes you are storing.",
-        },
-        {
-          type: "note",
-          label: "Restoration Condition —",
-          text: "Once your hardware stabilizes and hits the 90%+ benchmark in the next cycle, the contract automatically restores your premium commission rate.",
-        },
-        {
-          type: "code",
-          label: "Solidity — Tier Calculation Logic",
-          text: `function _calculateTier(uint256 _capacityGB, uint256 _uptimeScoreBps) internal view returns (Tier) {
-    // Rigid Uptime Enforcement Gate
-    if (_uptimeScoreBps < 9000) return Tier.Entry;
-
-    if (_capacityGB >= 5000) return Tier.Enterprise;
-    if (_capacityGB >= 500) return Tier.Mid;
-
-    return Tier.Entry;
-}`,
+          label: "Testnet status —",
+          text: "The testnet contract still carries earlier capacity-based rates; it will be aligned with the 35% share before mainnet.",
         },
       ],
     },
@@ -142,7 +128,7 @@ export const operatorManifesto = {
       blocks: [
         {
           type: "lead",
-          text: "The Inaya ecosystem is designed for frictionless onboarding. Commissions are calculated automatically and released to your wallet without any action on your part — typically within 36 hours, giving the network a brief security window before funds move.",
+          text: "The Inaya ecosystem is designed for frictionless onboarding. Payments are calculated automatically and released to your wallet over 12 months without any action on your part. Each payment waits 36 hours before release, as a security check.",
         },
         {
           type: "numbered",
@@ -169,12 +155,12 @@ export const operatorManifesto = {
         {
           type: "subsection",
           heading: "New: Contribute to the Security Layer",
-          body: "The same node-daemon you're already running now supports a second, independent way to contribute: inaya-node-daemon report <indicator> submits a signed observation to Inaya's decentralized threat-intelligence network — the same reputation-weighted, on-chain-confirmed system that powers the public Inaya Firewall. It's a separate track from storage commissions, using the identity you've already registered.",
+          body: "The same node-daemon you're already running now supports a second, independent way to contribute: inaya-node-daemon report <indicator> submits a signed observation to Inaya's decentralized threat-intelligence network — the same reputation-weighted, on-chain-confirmed system that powers the public Inaya Firewall. It's a separate track from storage payments, using the identity you've already registered.",
         },
         {
           type: "subsection",
           heading: "New: Stronger Encryption Upstream (October 2026)",
-          body: "A hybrid post-quantum key-establishment layer (the existing classical X25519 exchange combined with ML-KEM-768) now protects sharing and device-key establishment upstream of where your node ever sees data. It changes nothing about how your node stores shards, how uptime is scored, or how commissions are calculated — those remain exactly as described above.",
+          body: "A hybrid post-quantum key-establishment layer (the existing classical X25519 exchange combined with ML-KEM-768) now protects sharing and device-key establishment upstream of where your node ever sees data. It changes nothing about how your node stores shards, how uptime is scored, or how payments are calculated — those remain exactly as described above.",
         },
         {
           type: "quote",

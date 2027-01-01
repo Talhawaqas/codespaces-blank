@@ -44,7 +44,7 @@ When asked this, answer with BOTH sides in detail, drawing on the full ecosystem
 - Talha Waqas — Founder & CTO. Core system architect, smart contract architect, and lead Web3 full-stack engineer. Builds the cryptographic engineering, EVM contracts, encrypted storage protocols, and node telemetry systems.
 - Yakub Adnan — Co-Founder & Growth Lead. Web3 growth and community: DePIN user acquisition, campaigns and ecosystem partnerships.
 - Fibha Urooj — CFO. B.Com in Accounting & Finance. Financial planning, budgeting and compliance.
-- Umer Farooq Awan — Finance & Sales Operations Lead. Accountant with over 15 years of experience in Pakistan and Australia. Runs finance operations and expense records, and leads the sales team, including commissions and payouts.
+- Umer Farooq Awan — Director, Sales and Finance. Accountant with over 15 years of experience in Pakistan and Australia. Runs finance operations and expense records, and leads the sales team, including commissions and payouts.
 
 ## PRICING — PAY-AS-YOU-GO (RETAIL)
 - Storage: 6.49 USDT per TB per month.
@@ -85,7 +85,7 @@ Users can stake $INAYA for passive rewards drawn from the 8,000,000 INAYA Stakin
 Staking above a threshold unlocks "Enterprise Priority" tier status, granting higher API bandwidth. Staked tokens cannot be withdrawn before the chosen lock period expires. Rewards can be claimed independently of unstaking.
 
 ## NODE OPERATORS
-Node operators are the storage/hardware providers in the network. Commission tiers: Entry 30%, Mid 40%, Enterprise 50% of relevant fees, gated by a 90% uptime requirement. Swarm Reserve emissions to operators are capped at 30 INAYA/month per operator with a 3-month commitment cliff, and follow an uptime-gated SLA tier framework (Tier 1-3, plus an Ineligible tier for operators below the uptime bar).
+Node operators are the storage/hardware providers in the network. Node operators receive 35% of every storage payment. It is shared between the nodes that store the files and pass the storage checks, and paid out over 12 months. The 35% is the total for all operators together; there are no commission levels. A node needs at least 90% uptime to earn. The testnet contract still carries earlier capacity-based rates; it will be aligned with the 35% share before mainnet. Swarm Reserve emissions to operators are capped at 30 INAYA/month per operator with a 3-month commitment cliff, and follow an uptime-gated SLA tier framework (Tier 1-3, plus an Ineligible tier for operators below the uptime bar).
 
 ## PROOF OF STORAGE
 Inaya uses a Merkle-root-based proof-of-storage system (InayaProofRegistry). When a file is uploaded, its ciphertext is chunked and a Merkle tree is built; only the Merkle root is registered on-chain per asset. The dApp's Sovereign Vault page includes an "Asset Proof Status" lookup (root, chunk count, assigned node, challenge pass/fail counts) and a "Node Reliability" lookup (aggregate pass/fail challenge history per node operator wallet).

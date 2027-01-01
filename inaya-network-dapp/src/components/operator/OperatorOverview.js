@@ -92,9 +92,9 @@ export default function OperatorOverview({ initialData, onRefresh }) {
           {primary.telemetry.lastHeartbeatAt && <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono">{new Date(primary.telemetry.lastHeartbeatAt).toLocaleString()}</p>}
         </div>
         <div className="bg-[var(--inaya-surface)] border border-[var(--inaya-border)] rounded-2xl p-4">
-          <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono mb-1">Node Tier</p>
+          <p className="text-[var(--inaya-text-muted)] text-[11px] font-mono mb-1">Node Operators' Share</p>
           {primary.tier.source === "on_chain" ? (
-            <p className="text-[var(--inaya-text-primary)] text-lg font-bold">{primary.tier.name} <span className="text-[var(--inaya-text-muted)] text-xs font-mono">({primary.tier.commissionPct}%)</span></p>
+            <p className="text-[var(--inaya-text-primary)] text-lg font-bold">{primary.tier.nodeSharePct}% <span className="text-[var(--inaya-text-muted)] text-xs font-mono">of storage payments, shared by all operators</span></p>
           ) : (
             <p className="text-[var(--inaya-text-muted)] text-xs italic">{primary.tier.reason}</p>
           )}

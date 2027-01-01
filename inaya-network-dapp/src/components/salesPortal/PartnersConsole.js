@@ -14,7 +14,7 @@ export default function PartnersConsole() {
   const mgr = d.me.roles.includes("manager"), fin = d.me.roles.includes("prep");
   const pendingLeads = (d.leads || []).filter((l) => ["submitted", "duplicate_review", "under_review"].includes(l.status)).length;
   const nav = [["overview", "Sales Overview"], ...(mgr ? [["partners", "Sales Partners"], ["leads", "Lead Management", pendingLeads || null], ["pipeline", "Pipeline"], ["success", "Customer Success", ((d.csAccounts || []).filter((x) => x.risk || (x.fee?.second?.status === "not_earned" && x.fee?.second?.dueAt && Date.parse(x.fee.second.dueAt) <= Date.now())).length) || null], ["affiliates", "Affiliates", ((d.affiliates || []).filter((a) => a.status === "applied").length + (d.affiliateQueue || []).filter((l) => ["duplicate_review", "submitted"].includes(l.status)).length) || null], ["library", "Sales Library"], ["announce", "Announcements & Support"]] : []), ...(fin ? [["commission", "Commission Review"], ...(mgr ? [] : [["success", "Customer Success fees"]])] : []), ...(d.me.isOwner ? [["settings", "Policy & Settings"]] : [])];
-  const P = { d, act, say, pName: (id) => d.partners.find((p) => p.id === id)?.name || "–", payeeName: (e) => (e.earner === "ops" || e.kind === "ops" ? `${d.opsLead?.name || d.opsLead?.email || "Finance & Sales Ops Lead"} (team member)` : d.partners.find((p) => p.id === e.partnerId)?.name || "–") };
+  const P = { d, act, say, pName: (id) => d.partners.find((p) => p.id === id)?.name || "–", payeeName: (e) => (e.earner === "ops" || e.kind === "ops" ? `${d.opsLead?.name || d.opsLead?.email || "Director, Sales and Finance"} (team member)` : d.partners.find((p) => p.id === e.partnerId)?.name || "–") };
   const signOut = async () => { await fetch("/api/orgs/logout", { method: "POST", credentials: "include" }).catch(() => {}); location.reload(); };
   return (
     <Shell title="Inaya Partner Console" subtitle="Sales partner management" nav={nav} tab={tab} setTab={setTab} user={`${d.me.email} · ${d.me.roles.map((r) => ({ manager: "sales manager", finance: "finance", prep: "finance preparer" }[r] || r)).join(", ")}`} onSignOut={signOut}>
@@ -33,7 +33,7 @@ export default function PartnersConsole() {
   );
 }
 
-// Per-Account-Manager performance and commission by customer (Finance & Sales Ops Lead's request, 19 Dec 2026). Built from the
+// Per-Account-Manager performance and commission by customer (Director, Sales and Finance's request, 19 Dec 2026). Built from the
 // console's own data (leads, opportunities, ledger); downloads are plain CSV made in the browser.
 const inMonth = (v, m) => !m || String(v || "").slice(0, 7) === m;
 const csvDownload = (name, head, rows) => { const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`; const blob = new Blob(["\ufeff" + [head, ...rows].map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };

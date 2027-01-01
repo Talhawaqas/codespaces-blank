@@ -123,7 +123,7 @@ export default function OperatorFleet({ linkedWallets, onLinked }) {
                   <th className="text-left py-1.5 pr-4 font-bold">Uptime</th>
                   <th className="text-left py-1.5 pr-4 font-bold">Last Seen</th>
                   <th className="text-left py-1.5 pr-4 font-bold">Version</th>
-                  <th className="text-left py-1.5 pr-4 font-bold">Tier</th>
+                  <th className="text-left py-1.5 pr-4 font-bold">Capacity</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,7 +139,7 @@ export default function OperatorFleet({ linkedWallets, onLinked }) {
                     <td className="py-1.5 pr-4 text-[var(--inaya-text-primary)] font-mono">{n.telemetry?.uptimeScoreBps != null ? `${(n.telemetry.uptimeScoreBps / 100).toFixed(1)}%` : "—"}</td>
                     <td className="py-1.5 pr-4 text-[var(--inaya-text-muted)] font-mono">{n.telemetry?.lastHeartbeatAt ? new Date(n.telemetry.lastHeartbeatAt).toLocaleString() : "Never"}</td>
                     <td className="py-1.5 pr-4 text-[var(--inaya-text-muted)] font-mono">{n.version?.daemonVersion || "—"}</td>
-                    <td className="py-1.5 pr-4 text-[var(--inaya-text-primary)]">{n.tier?.source === "on_chain" ? n.tier.name : "—"}</td>
+                    <td className="py-1.5 pr-4 text-[var(--inaya-text-primary)]">{n.tier?.source === "on_chain" ? `${n.tier.capacityGB} GB` : "—"}</td>
                   </tr>
                 ))}
               </tbody>

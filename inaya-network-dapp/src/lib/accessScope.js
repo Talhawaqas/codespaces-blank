@@ -4,7 +4,7 @@
 // role, finance/sales roles or departments would otherwise allow. Checked centrally in requireMembership (orgs.js), so a
 // module that forgets its own gate still cannot leak to a restricted member. Fails closed: an unknown scope allows nothing.
 //
-// "finance_sales_ops": Inaya's Finance & Sales Operations Lead. Works in /ops (and /partners, which uses the sales
+// "finance_sales_ops": Inaya's Director, Sales and Finance. Works in /ops (and /partners, which uses the sales
 // portal's own checks). Never: data rooms, cap table, investor or founder records, settings, members, HR, admin.
 
 // "outside_accountant" and "outside_auditor": somebody from another firm, invited until a date (lib/outsideAccess.js). They see the

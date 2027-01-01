@@ -1,11 +1,10 @@
 // src/lib/nodeChainReads.js
 //
-// Node Operator Dashboard SOW — read-only on-chain reads for tier,
-// commission-adjacent earnings, and the 36-hour settlement timelock.
-// Tier/commission (Entry 30% / Mid 40% / Enterprise 50%) is computed
-// entirely on-chain by InayaNodeRegistry.sol's _calculateTier() — the
-// off-chain `tier` string on the `nodes` doc is set once at registration
-// and never revisited, so it is NOT authoritative. This file reads the
+// Node Operator Dashboard SOW — read-only on-chain reads for capacity,
+// earnings, and the 36-hour settlement timelock.
+// The testnet contract still stores an earlier capacity level per node; it is
+// not shown or used here. Node operators share 35% of every storage payment
+// (NODE_SHARE_PERCENT in dappPricing.js). This file reads the
 // contract directly instead, using the exact same ABI fragments already
 // used elsewhere in this codebase (custody-sdk's node-daemon constants.js
 // for `nodes(address)`, and settlements/release/route.js for
@@ -33,9 +32,6 @@ const REGISTRY_ABI = [
   "function queuedSettlements(uint256) view returns (address operator, uint256 amount, uint256 unlockTime, bool released)",
 ];
 
-const TIER_NAMES = ["Entry", "Mid", "Enterprise"];
-const TIER_COMMISSION_PCT = { Entry: 30, Mid: 40, Enterprise: 50 };
-
 let providerSingleton = null;
 function getProvider() {
   if (!providerSingleton) providerSingleton = new ethers.JsonRpcProvider(RPC_URL);
@@ -55,7 +51,7 @@ async function cached(key, fn) {
 }
 
 /** Reads this wallet's on-chain node record. Returns {isRegistered:false}
- *  (never throws, never fabricates a tier) when the wallet has no on-chain
+ *  (never throws, never fabricates a figure) when the wallet has no on-chain
  *  registration yet, or when the RPC call itself fails — the caller is
  *  expected to render an honest "not available" state in either case. */
 export async function getOnChainNodeInfo(walletAddress) {
@@ -65,14 +61,10 @@ export async function getOnChainNodeInfo(walletAddress) {
       const registry = getRegistry();
       const result = await registry.nodes(wallet);
       if (!result.isRegistered) return { isRegistered: false };
-      const tierIndex = Number(result.tier);
-      const tierName = TIER_NAMES[tierIndex] || "Entry";
       return {
         isRegistered: true,
         capacityGB: Number(result.capacityGB),
         uptimeScore: Number(result.uptimeScore),
-        tier: tierName,
-        commissionPct: TIER_COMMISSION_PCT[tierName] ?? null,
         totalEarnedUsdt: ethers.formatUnits(result.totalEarnedUsdt, 18),
       };
     } catch (err) {

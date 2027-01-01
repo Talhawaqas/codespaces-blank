@@ -91,7 +91,7 @@ export const ecosystemDevDeepdive = {
           bullets: [
             "registerNode(uint256 capacityGB) — self-serve",
             "updateNodeMetrics(...) — verifier-only",
-            "queueSettlement / queueSettlementsBatch — verifier-only, computes commission (30/40/50% by Entry/Mid/Enterprise tier), does not move funds",
+            "queueSettlement / queueSettlementsBatch — verifier-only, computes the operator's payment, does not move funds. The testnet contract still carries earlier capacity-based rates; it will be aligned with the 35% share before mainnet.",
             "releaseSettlement / releaseSettlementsBatch — public, callable by anyone, only after SETTLEMENT_DELAY = 36 hours",
             "owner-only: setVerifierWallet, setTierThresholds, withdrawExcessReserve",
           ],
@@ -664,7 +664,7 @@ export const ecosystemDevDeepdive = {
           rows: [
             ["nodeOperatorAuth.js: loginWithWalletSignature, requireNodeSession, linkWalletToSession", "New node_sessions collection, 12h cookie (inaya_node_session), reuses the existing verifyNodeAuth() signature check unchanged; fleet-linking requires the linked wallet's own signature"],
             ["nodeUptimeHistory.js: getUptimeForWindow", "Hourly-cron-populated node_uptime_snapshots; sets insufficientData:true and reports the real coverage window rather than backfilling or estimating history it doesn't have"],
-            ["nodeChainReads.js: getOnChainNodeInfo", "Real ethers.JsonRpcProvider reads against the deployed node-registry contract (same address the existing settlement-release cron uses); tier/commission explicitly sourced on_chain since the off-chain Mongo tier field is set once and never revisited; fails honest-empty, never fabricates a tier"],
+            ["nodeChainReads.js: getOnChainNodeInfo", "Real ethers.JsonRpcProvider reads against the deployed node-registry contract (same address the existing settlement-release cron uses); registration and earnings are sourced on_chain; fails honest-empty, never fabricates a figure"],
             ["GET /api/nodes/operator/{me,uptime,qualification,rewards,events,network,fleet}, POST .../link, .../login, .../logout", "network is the only unauthenticated route (public aggregate stats); every other route scopes strictly to the session's own wallet — no client-supplied node ID is ever trusted"],
             ["GET /api/cron/nodes-snapshot", "Bearer CRON_SECRET-gated hourly snapshot job, registered in vercel.json"],
             ["src/app/operator/page.js + OperatorOverview/Uptime/Qualification/Rewards/Events/Network/Fleet.js", "Seven-tab dashboard, standalone MetaMask connect-and-sign login independent of the dApp's WalletContext and Business OS's session"],
@@ -672,7 +672,7 @@ export const ecosystemDevDeepdive = {
         },
         {
           type: "note",
-          text: "No claim/release control anywhere in the dashboard — settlement stays fully automated by the pre-existing timelock cron. Public /network reports off-chain tier distribution, not a live per-node chain read, an explicitly disclosed scalability trade-off. Tested with real ethers.Wallet signatures, treated internally as the highest-risk new surface in this pass.",
+          text: "No claim/release control anywhere in the dashboard — settlement stays fully automated by the pre-existing timelock cron. Tested with real ethers.Wallet signatures, treated internally as the highest-risk new surface in this pass.",
         },
       ],
     },

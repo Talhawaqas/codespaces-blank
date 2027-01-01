@@ -121,7 +121,7 @@ export const gtmStrategy = {
         type: "columns",
         items: [
           { heading: "Engine 1 — Storage network (DePIN)", body: "Buyer: developers, Web3 and AI teams, enterprises with storage-cost or sovereignty problems.\nProduct: encrypted, sharded storage on BNB Chain, SDKs, S3 and Azure Blob compatible APIs.\nPrice: 6.49 USDT per TB a month; Corporate Reserve 17,970 / 34,740 / 65,880 USDT a year.\nStatus: live on testnet; mainnet follows the security audit." },
-          { heading: "Engine 2 — Business OS (SaaS)", body: "Buyer: small and mid-sized companies, by industry.\nProduct: back office (CRM, finance, HR, inventory, purchasing, documents, booking and email), front office and online selling (Inaya Commerce: point of sale, web store, Shopify and WooCommerce) and WhatsApp (Inaya Connect), in eight editions.\nPrice: $7.99 / $39 / $99 / $799 a month (PKR 8,000–60,000 in Pakistan).\nStatus: live; public launch 1 January 2027." },
+          { heading: "Engine 2 — Business OS (SaaS)", body: "Buyer: small and mid-sized companies, by industry.\nProduct: back office (CRM, finance, HR, inventory, purchasing, documents, booking and email), front office and online selling (Inaya Commerce: point of sale, web store, Shopify and WooCommerce) and WhatsApp (Inaya Connect), in eight editions.\nPrice: $7.99 / $39 / $199 / $799 a month (PKR 8,000–60,000 in Pakistan).\nStatus: live; public launch 1 January 2027." },
         ],
       },
       {

@@ -81,7 +81,7 @@ const NAV_ITEMS = [
   { key: "overview", label: "Overview", icon: "overview", group: "overview" },
   { key: "uptime", label: "Uptime & Telemetry", icon: "uptime", group: "health" },
   { key: "qualification", label: "Qualification", icon: "qualification", group: "health" },
-  { key: "rewards", label: "Tier & Rewards", icon: "rewards", group: "rewards" },
+  { key: "rewards", label: "Rewards", icon: "rewards", group: "rewards" },
   { key: "events", label: "Events", icon: "events", group: "network" },
   { key: "network", label: "Network", icon: "network", group: "network" },
   { key: "fleet", label: "Fleet", icon: "fleet", group: "network" },

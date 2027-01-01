@@ -6187,7 +6187,7 @@ export default function Home() {
                   { icon: '🎓', label: 'Inaya Learn', desc: 'Web3, AI, and programming learning with an integrated AI tutor.', action: () => setCurrentPage('Learn') },
                   { icon: '📱', label: 'Mobile & Desktop', desc: 'Native applications for accessing the Inaya ecosystem.', href: '/download' },
                   { icon: '🤝', label: 'Network Participation', desc: 'Watcher Pioneer, node staking, and referrals — real participation, real rewards.', action: () => setCurrentPage('Referrals') },
-                  { icon: '🛰️', label: 'Node Operator Dashboard', desc: 'Real-time health, uptime, tier, and rewards for your own registered node.', href: '/operator' },
+                  { icon: '🛰️', label: 'Node Operator Dashboard', desc: 'Real-time health, uptime, and rewards for your own registered node.', href: '/operator' },
                 ].map((item, idx) => {
                   const isInteractive = !!(item.action || item.href);
                   const Tag = isInteractive ? 'button' : 'div';
@@ -6328,7 +6328,7 @@ export default function Home() {
                   {[
                     { tag: 'For teams & companies', tagClass: 'text-violet-300 bg-violet-400/10 border-violet-400/20', title: 'Inaya Business OS', desc: "Run your company's documents, finance, sales and team on the same encrypted platform.", links: [{ label: 'See pricing', href: '/business/pricing', primary: true }, { label: 'Explore', href: '/business' }] },
                     !isTauriApp && { tag: 'Desktop app', tagClass: 'text-[#00f2fe] bg-[#00f2fe]/10 border-[#00f2fe]/20', title: 'Inaya on your desktop', desc: 'Faucet, node registry, staking, KYC and referrals as an app for Windows, Mac and Linux.', links: [{ label: 'Download', href: '/download', primary: true, sameTab: true }] },
-                    { tag: 'For node operators', tagClass: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/20', title: 'Track your node', desc: "Your node's measured health, uptime, tier and rewards, in real time.", links: [{ label: 'Open dashboard', href: '/operator', primary: true }] },
+                    { tag: 'For node operators', tagClass: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/20', title: 'Track your node', desc: "Your node's measured health, uptime and rewards, in real time.", links: [{ label: 'Open dashboard', href: '/operator', primary: true }] },
                   ].filter(Boolean).map((c) => (
                     <div key={c.title} className="bg-[#090d16]/80 border border-white/10 rounded-2xl p-5 flex flex-col gap-2">
                       <span className={`self-start text-[11px] font-bold uppercase tracking-wide border rounded-full px-2.5 py-1 ${c.tagClass}`}>{c.tag}</span>

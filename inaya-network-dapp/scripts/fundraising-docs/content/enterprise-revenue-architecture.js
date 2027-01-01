@@ -91,7 +91,7 @@ export const enterpriseRevenueArchitecture = {
         },
         {
           type: "note",
-          text: "Worked example, real tier: a 250 TB / Year Corporate Reserve customer pays 17,970 USDT/yr. At the 35% node-operator commission, that's 6,289.50 USDT/yr escrowed for the operator — about 524.13 USDT/month across the 12 fixed releases, or roughly 17.47 USDT/day under a 30-day-month convention (524.13 ÷ 30).",
+          text: "Worked example, real tier: a 250 TB / Year Corporate Reserve customer pays 17,970 USDT/yr. At the 35% node operators' share, that's 6,289.50 USDT/yr set aside for all node operators together — about 524.13 USDT/month across the 12 fixed releases, or roughly 17.47 USDT/day under a 30-day-month convention (524.13 ÷ 30).",
         },
       ],
     },
@@ -162,7 +162,7 @@ export const enterpriseRevenueArchitecture = {
         },
         {
           type: "note",
-          text: "InayaNodeRegistry's tier/commission logic is confirmed directly in the deployed contract code; the emission-cap schedule above is the tokenomics design that logic implements.",
+          text: "The schedule above is the tokenomics design for INAYA token rewards. It is separate from the 35% USDT share of storage payments. The testnet contract still carries earlier capacity-based rates; it will be aligned with the 35% share before mainnet.",
         },
       ],
     },

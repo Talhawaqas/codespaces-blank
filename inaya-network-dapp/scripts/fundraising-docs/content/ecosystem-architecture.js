@@ -112,7 +112,7 @@ export const ecosystemArchitecture = {
             ["InayaCustody\n(\"Core Custody Contract\")", "0x7F5E6c...5a888", "Asset-ownership ledger. batchRegisterAssets() writes fileHash → {owner, shard CIDs, size, timestamp}. This is the single source of truth for \"who owns this file.\" Note: its Solidity source isn't in this repo — only its interface (IInayaCustody) is, referenced from InayaProofRegistry. It's deployed and live, just not tracked as source here yet."],
             ["Mock USDT (mUSDT)", "0x6f16E2...45D", "Testnet stand-in for USDT — every fee, stake, escrow, and invoice in the protocol is denominated in this token until mainnet."],
             ["$INAYA Token", "0x3966a3...e94e", "The real ERC-20 utility/governance token. Fixed supply, 30,000,000 tokens (per tokenomics)."],
-            ["InayaNodeRegistry", "0xd12a38...FD881", "Node operator registry + timelocked commission settlement. registerNode(capacityGB), tiered commission (30/40/50% by Entry/Mid/Enterprise), verifier-attested metrics, 36-hour settlement delay before anyone can call releaseSettlement()."],
+            ["InayaNodeRegistry", "0xd12a38...FD881", "Node operator registry + timelocked commission settlement. registerNode(capacityGB), verifier-attested metrics, 36-hour settlement delay before anyone can call releaseSettlement()."],
             ["RevenueRouter", "0x76B0d4...3256", "processCorporateInvoice(usdtAmount) — entry point for Corporate Reserve plan purchases. Source not in this repo, referenced by address from the Stripe webhook and page.js."],
             ["InayaProofRegistry", "0xEdF431...CEBcB", "Merkle-root storage per asset + chunk-proof verification (registerMerkleRoot, verifyChunkProof). Reads InayaCustody to confirm the caller owns the asset before letting them register a root."],
           ],
@@ -255,9 +255,9 @@ export const ecosystemArchitecture = {
           type: "bullets",
           lead: "Settlement flow (InayaNodeRegistry, off-daemon):",
           items: [
-            "An authorized verifier wallet calls queueSettlement / queueSettlementsBatch — computes commission by tier, does not move funds yet.",
+            "An authorized verifier wallet calls queueSettlement / queueSettlementsBatch — computes the operator's payment, does not move funds yet. The testnet contract still carries earlier capacity-based rates; it will be aligned with the 35% share before mainnet.",
             "After a mandatory 36-hour delay, releaseSettlement is publicly callable by anyone (deliberately — a single compromised verifier key can queue a bad settlement but can never immediately drain funds).",
-            "Corporate invoice revenue flows separately: RevenueRouter.processCorporateInvoice() → InayaCorporateEscrow.createEscrow() escrows a node operator's 35% share and drips it out over 12 monthly releases via releaseMonthlyPayout(), callable by anyone once due.",
+            "Corporate invoice revenue flows separately: RevenueRouter.processCorporateInvoice() → InayaCorporateEscrow.createEscrow() escrows the node operators' 35% share and drips it out over 12 monthly releases via releaseMonthlyPayout(), callable by anyone once due.",
           ],
         },
       ],
@@ -1205,7 +1205,7 @@ export const ecosystemArchitecture = {
         {
           type: "subsection",
           heading: "Real on-chain reads, with an honest accuracy trade-off disclosed",
-          body: "Tier and commission are read live from the same deployed node-registry contract the existing settlement-release cron already relies on — explicitly the source of truth, since the off-chain tier field on a node's own record is set once at registration and never revisited. Every chain read fails honestly (an explicit 'could not reach the chain right now' response) rather than fabricating a tier. The one disclosed simplification: the public, no-login Network tab shows tier distribution from off-chain records, not a live per-node chain read for every operator — documented in the code as a real accuracy trade-off made for scalability, not an oversight.",
+          body: "Registration and earnings are read live from the same deployed node-registry contract the existing settlement-release cron already relies on — explicitly the source of truth. Every chain read fails honestly (an explicit 'could not reach the chain right now' response) rather than showing made-up figures.",
         },
         {
           type: "note",

@@ -69,7 +69,7 @@ export async function managerFromRequest(req) {
   if (m && ["owner", "admin"].includes(m.role)) { roles.add("manager"); roles.add("finance"); }
   if (m?.salesRole === "manager") roles.add("manager");
   if (m && ["manager", "controller"].includes(m.financeRole)) roles.add("finance");
-  // Finance preparer (Finance & Sales Operations Lead): reviews the ledger, prepares payout batches, records payment
+  // Finance preparer (Director, Sales and Finance): reviews the ledger, prepares payout batches, records payment
   // references. Approval of commission and payouts is the owner's alone (Team Member Agreement clause 3).
   if (m && m.financePreparer === true && ["staff", "manager", "controller"].includes(m.financeRole)) roles.add("prep");
   if (roles.has("finance")) roles.add("prep");
@@ -368,7 +368,7 @@ export async function ackAnnouncement(p, id) { const c = await col(); await c.up
 // ---------------------------------------------------------------- commission policy (rates live ONLY here)
 export const DEFAULT_POLICY = { version: 1, effectiveFrom: "2026-11-29", protectionDays: 90, extensionDays: 90, refundWindowDays: 90, monthlyMonths: 10, partialRefund: "proportional", resignTailDays: 30, annualTailDaysWithoutCause: 60, rates: { business: { annual: 0.15, monthly: 0.10 }, enterprise: { annual: 0.20, monthly: 0.15 }, elite: { annual: 0.25, monthly: 0.15 } }, source: "Independent Sales Representative Agreement v1.0, Schedule A and clauses 3, 4, 12; Elite annual 25% by the founder, 27 Dec 2026" };
 export async function currentPolicy() { const c = await col(); const p = await c.find({ ...scope(), kind: K.policy }).sort({ version: -1 }).limit(1).next(); return p ? p.policy : DEFAULT_POLICY; }
-/** The Finance & Sales Operations Lead's own commission (Team Member Agreement clause 4), kept in the same versioned policy.
+/** The Director, Sales and Finance's own commission (Team Member Agreement clause 4), kept in the same versioned policy.
  *  Personal details live only in the database, never in code. null = not configured. */
 export function cleanOpsLead(v) {
   if (v === null) return null;

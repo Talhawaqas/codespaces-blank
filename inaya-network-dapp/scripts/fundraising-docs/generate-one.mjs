@@ -20,7 +20,10 @@ import { companyProfile } from "./content/company-profile.js";
 import { saasBusinessModel } from "./content/saas-business-model.js";
 import { communityFaqs } from "./content/community-faqs.js";
 import { workspaceOnboardingGuide } from "./content/workspace-onboarding-guide.js";
-import { buildInvestmentMemorandumHTML, buildCustomerGuideHTML, buildStrategyBookHTML } from "./template.js";
+import { operatorManifesto } from "./content/operator-manifesto.js";
+import { whitepaper } from "./content/whitepaper.js";
+import { enterpriseRevenueArchitecture } from "./content/enterprise-revenue-architecture.js";
+import { buildOperatorManifestoHTML, buildInvestmentMemorandumHTML, buildCustomerGuideHTML, buildStrategyBookHTML } from "./template.js";
 import { gtmStrategy } from "./content/gtm-strategy.js";
 
 // Running line + "page X of Y" for flowing documents (drawn in the page margins, so not on the full-bleed cover).
@@ -34,6 +37,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.resolve(__dirname, "../../public/documents");
 
 const REGISTRY = {
+  "operator-manifesto": { name: "inaya-operator-manifesto.pdf", html: buildOperatorManifestoHTML(operatorManifesto) },
+  "whitepaper": { name: "inaya-whitepaper.pdf", html: buildInvestmentMemorandumHTML(whitepaper) },
+  "enterprise-revenue-architecture": { name: "inaya-enterprise-revenue-node-reward-architecture.pdf", html: buildInvestmentMemorandumHTML(enterpriseRevenueArchitecture) },
   "gtm-strategy": { name: "inaya-gtm-strategy.pdf", html: buildStrategyBookHTML(gtmStrategy) },
   "ecosystem-overview": { name: "inaya-ecosystem-overview.pdf", html: buildInvestmentMemorandumHTML(ecosystemOverview) },
   "ecosystem-architecture": { name: "inaya-ecosystem-architecture.pdf", html: buildInvestmentMemorandumHTML(ecosystemArchitecture) },

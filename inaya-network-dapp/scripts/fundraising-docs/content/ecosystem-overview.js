@@ -91,7 +91,7 @@ export const ecosystemOverview = {
         {
           type: "bullets",
           items: [
-            "Registration and identity live on-chain — a node's stake, tier, and track record are public and verifiable.",
+            "Registration and identity live on-chain — a node's stake, capacity, and track record are public and verifiable.",
             "Payouts are deliberately delayed and verifier-attested rather than instant and self-reported — this protects the system from a single bad actor (or a single compromised key) draining funds in one move.",
             "Today, the software an operator runs handles registration and reporting — it doesn't yet handle the actual physical hosting of file shards. That's a known, stated gap in the current build, not a hidden one.",
           ],
@@ -388,7 +388,7 @@ export const ecosystemOverview = {
           type: "bullets",
           items: [
             "Real uptime history, not guessed — and if the dashboard doesn't yet have enough history to answer a question honestly (say, 90 days of data on day one), it says so instead of estimating.",
-            "Real numbers read directly from the blockchain for the things that matter most — an operator's tier and earnings — not a copy that could go stale.",
+            "Real numbers read directly from the blockchain for the things that matter most — an operator's registration and earnings — not a copy that could go stale.",
             "There's deliberately no 'release my payment' button — payouts are already fully automatic on a timer nothing in this dashboard can shortcut; it can only show you where things stand.",
           ],
         },

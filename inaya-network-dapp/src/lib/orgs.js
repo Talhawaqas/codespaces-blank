@@ -1157,7 +1157,7 @@ export async function requireMembership(req, orgId, { requireManage = false } = 
     return { error: "Invalid company ID.", status: 400 };
   }
   if (!membership) return { error: "You're not a member of this company.", status: 403 };
-  // Restricted members (e.g. Inaya's Finance & Sales Operations Lead): only an allow-list of APIs, whatever their roles say.
+  // Restricted members (e.g. Inaya's Director, Sales and Finance): only an allow-list of APIs, whatever their roles say.
   if (membership.accessScope) {
     const { accessScopeGate } = await import("./accessScope.js");
     const denied = accessScopeGate(req, membership);

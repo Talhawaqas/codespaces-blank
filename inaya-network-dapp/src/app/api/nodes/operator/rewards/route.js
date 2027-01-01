@@ -1,6 +1,6 @@
 // app/api/nodes/operator/rewards/route.js
 //
-// GET /api/nodes/operator/rewards — tier/commission + settlement status,
+// GET /api/nodes/operator/rewards — capacity, node operators' share + settlement status,
 // combining nodeChainReads.js's two on-chain reads. Read-only: there is no
 // claim/release action here, because releasing an unlocked settlement is
 // already fully automated by the existing cron
@@ -9,6 +9,7 @@
 
 import { NextResponse } from "next/server";
 import { requireNodeSession } from "../../../../../lib/nodeOperatorAuth.js";
+import { NODE_SHARE_PERCENT } from "../../../../../lib/dappPricing.js";
 import { getOnChainNodeInfo, getSettlementsForOperator } from "../../../../../lib/nodeChainReads.js";
 
 export async function GET(req) {
@@ -30,8 +31,8 @@ export async function GET(req) {
 
     return NextResponse.json({
       available: true,
-      tier: onChain.tier,
-      commissionPct: onChain.commissionPct,
+      capacityGB: onChain.capacityGB,
+      nodeSharePct: NODE_SHARE_PERCENT,
       totalEarnedUsdt: onChain.totalEarnedUsdt,
       settlements: settlements.map((s) => ({
         amount: s.amount,
