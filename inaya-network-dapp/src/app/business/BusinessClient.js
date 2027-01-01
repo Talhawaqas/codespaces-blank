@@ -854,6 +854,7 @@ function AuthScreen({ notice, onAuthed, onMfaRequired }) {
             <button type="button" onClick={() => openForm("signin")} className="px-6 py-3 rounded-xl text-sm font-bold border border-[var(--inaya-border)] text-[var(--inaya-text-primary)] bg-[var(--inaya-surface)] hover:border-[var(--inaya-accent)] transition-all">
               Sign in
             </button>
+            <a href="/business/tour" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline px-1">Try it in five minutes, no sign-up</a>
             <a href="/business/demo" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline px-1">▶ Watch the demo</a>
             <a href="/business/pricing" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline px-1">See pricing</a>
             <a href="/business/countries" className="text-sm font-semibold text-[var(--inaya-accent)] hover:underline px-1">Prices by country</a>
@@ -1727,6 +1728,9 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
   // to the header's right-side controls area). "dashboard" removed: the
   // former separate "Dashboard" screen was a redundant second home screen
   // (see the audit's #3.2) and has been consolidated into "OS Home" below.
+  const SIMPLE_TITLES = { // the Simple view's own, plainer names
+    apps: ["More"], crm: ["Customers", "Who buys from you, and how to reach them."], inventory: [null, "What you sell, and how much you have."], pos: [null, "Take a sale at the counter."],
+  };
   const VIEW_TITLES = {
     osHome: { title: "Home", description: `Welcome back — ${membership.orgName}. One place for what's happening across your organization.` },
     insights: { title: "Business Insights", description: "KPIs, trends, and alerts for this company." },
@@ -1835,9 +1839,14 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
     } catch { /* URL sync is a convenience */ }
   }, []);
   const consumeRequest = useCallback((id) => setErpRequest((r) => (r && r.id === id ? null : r)), []);
+  // "What next" buttons inside a screen: open another screen, and only offer one this person has.
+  const goRef = useRef(null); goRef.current = navigate;
+  const go = useCallback((view, target) => goRef.current(view, target), []);
+  const openable = navItems.filter((item) => isNavItemVisible(item, { canManage, membership, vertical: orgVertical })).map((i) => i.key).join(" ");
+  const canOpen = useCallback((view) => openable.split(" ").includes(view) && (view !== "pos" || posReady === true), [openable, posReady]);
   const erpNav = useMemo(() => ({
-    erp: erp.active, simple, section: activeSection, record: activeRecord, find: activeFind, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections,
-  }), [erp.active, simple, activeSection, activeRecord, activeFind, erpRequest, consumeRequest, reportSection]);
+    erp: erp.active, simple, section: activeSection, record: activeRecord, find: activeFind, request: erpRequest, consumeRequest, reportSection, registerSections: setErpSections, go, canOpen,
+  }), [erp.active, simple, activeSection, activeRecord, activeFind, erpRequest, consumeRequest, reportSection, go, canOpen]);
 
   // What a company with a restricted license sees instead of the modules (Help & Support stays reachable).
   const restrictedContent = (
@@ -2141,8 +2150,8 @@ function Workspace({ email, membership, orgs, selectedOrgId, onSwitchOrg, onLogo
                   ))}
                 </ol>
               </nav>
-              <h1 className="text-lg font-extrabold text-[var(--inaya-text-primary)] tracking-tight truncate">{simple && activeView === "apps" ? "More" : VIEW_TITLES[activeView]?.title}</h1>
-              <p className="text-[var(--inaya-text-muted)] text-[13px] truncate" title={email}>{simple && activeView === "osHome" ? membership.orgName : VIEW_TITLES[activeView]?.description}</p>
+              <h1 className="text-lg font-extrabold text-[var(--inaya-text-primary)] tracking-tight truncate">{(simple && SIMPLE_TITLES[activeView]?.[0]) || VIEW_TITLES[activeView]?.title}</h1>
+              <p className="text-[var(--inaya-text-muted)] text-[13px] truncate" title={email}>{simple && activeView === "osHome" ? membership.orgName : (simple && SIMPLE_TITLES[activeView]?.[1]) || VIEW_TITLES[activeView]?.description}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

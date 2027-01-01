@@ -10,7 +10,7 @@ export default function SectionTabs({ tabs, main, value, onChange, guidePrefix }
   const [more, setMore] = useState(false);
   const guide = (key) => (guidePrefix ? { "data-guide-id": `${guidePrefix}${key}` } : {});
   if (!simple) return (
-    <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit">
+    <div className="flex bg-[var(--inaya-surface)] border border-white/5 rounded-xl p-1 w-fit max-w-full flex-wrap">
       {tabs.map(([key, label]) => (
         <button key={key} {...guide(key)} onClick={() => onChange(key)} className={`px-4 py-2 text-xs font-bold uppercase rounded-lg ${value === key ? "bg-[#00f2fe]/15 text-[#00f2fe]" : "text-[var(--inaya-text-muted)]"}`}>{label}</button>
       ))}

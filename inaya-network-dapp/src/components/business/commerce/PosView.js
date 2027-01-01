@@ -8,7 +8,9 @@
 // Touch-friendly controls; keyboard: F2 search, F4 customer, F8 park, F9 pay, Esc closes dialogs.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useErpSection } from "../erp/ErpNavContext";
+import { useErpSection, useSimpleView, useGo } from "../erp/ErpNavContext";
+import SectionTabs from "../ui/SectionTabs";
+import { NextStep, mainButton, plainButton } from "../ui/Simple";
 import { setAppBusy } from "../AppUpdateNotice";
 import dynamic from "next/dynamic";
 import { CameraScanner, cameraAvailable, usePhoneScanner, PhonePairDialog } from "./CameraScanner";
@@ -36,6 +38,7 @@ async function api(path, { orgId, method = "GET", body } = {}) {
 
 export default function PosView({ orgId }) {
   const [tab, setTab] = useErpSection("register", ["register", "sales", "shifts", "approvals", "reports", "labels", "offline", "setup"]);
+  const simple = useSimpleView();
   const [settings, setSettings] = useState(null); const [role, setRole] = useState(null); const [blocked, setBlocked] = useState(null);
   useEffect(() => { api("settings", { orgId }).then((d) => { setSettings(d.settings); setRole(d.role); }).catch((e) => setBlocked(e)); }, [orgId]);
   if (blocked) return (
@@ -48,10 +51,10 @@ export default function PosView({ orgId }) {
   const tabs = [["register", "Register"], ["sales", "Sales"], ["shifts", "Shifts"], ...(role !== "cashier" ? [["approvals", "Approvals"], ["reports", "Reports"], ["labels", "Labels"], ...(settings.offlineSelling?.enabled ? [["offline", "Offline review"]] : [])] : []), ...(role === "manager" ? [["setup", "Setup"]] : [])];
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2" role="tablist">
+      {simple ? <SectionTabs tabs={tabs.map(([k, l]) => (k === "register" ? [k, "Sell"] : k === "sales" ? [k, "Past sales"] : [k, l]))} main={["register", "sales"]} value={tab} onChange={setTab} /> : <div className="flex flex-wrap gap-2" role="tablist">
         {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? primary : btn} onClick={() => setTab(k)}>{l}</button>)}
         <span className={`ml-auto self-center text-xs ${muted}`}>Signed in as {role} · prices in {settings.currency} ({settings.taxMode === "inclusive" ? "tax included" : "tax added"})</span>
-      </div>
+      </div>}
       {tab === "register" && <Register orgId={orgId} settings={settings} role={role} />}
       {tab === "sales" && <Sales orgId={orgId} settings={settings} role={role} />}
       {tab === "shifts" && <Shifts orgId={orgId} settings={settings} role={role} />}
@@ -70,6 +73,7 @@ function Register({ orgId, settings, role }) {
   const [q, setQ] = useState(""); const [category, setCategory] = useState(""); const [cart, setCart] = useState([]); const [orderDiscount, setOrderDiscount] = useState(null);
   useEffect(() => { setAppBusy("pos-cart", cart.length > 0); return () => setAppBusy("pos-cart", false); }, [cart.length]); // the update notice waits for an open sale
   const [customer, setCustomer] = useState(null); const [notes, setNotes] = useState(""); const [coupons, setCoupons] = useState([]); const [redeemPoints, setRedeemPoints] = useState(0); const [priced, setPriced] = useState(null); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
+  const simple = useSimpleView(); const { go, canOpen } = useGo(); const [tools, setTools] = useState(false); const all = !simple || tools; // Simple view: the extra buttons wait under "More options"
   const [dialog, setDialog] = useState(null); const [parkedId, setParkedId] = useState(null); const searchRef = useRef(null); const cartRef = useRef(null);
   const [registerId, setRegisterIdState] = useState(() => savedRegister(orgId));
   const setRegisterId = useCallback((v) => { setRegisterIdState(v); try { localStorage.setItem(regKey(orgId), v || ""); } catch { /* ignore */ } }, [orgId]);
@@ -136,22 +140,22 @@ function Register({ orgId, settings, role }) {
       <ShiftBar orgId={orgId} settings={settings} role={role} warehouseId={warehouseId} registerId={registerId} setRegisterId={setRegisterId} onShift={setShiftId} queued={till.queued} />
       <div className={`${card} p-3 space-y-3`}>
         <div className="flex flex-wrap gap-2">
-          <input ref={searchRef} autoFocus aria-label="Search or scan" className={`${field} flex-1 min-w-[200px]`} placeholder="Search name or SKU, or scan a barcode (F2)" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onScan} />
+          <input ref={searchRef} autoFocus aria-label="Search or scan" className={`${field} flex-1 min-w-[200px]`} placeholder={simple ? "Search, or scan a barcode" : "Search name or SKU, or scan a barcode (F2)"} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onScan} />
           {cameraAvailable() && <button className={btn} aria-label="Scan with camera" title="Scan with camera" onClick={() => setDialog({ type: "camera" })}>Camera</button>}
-          <button className={phone.pair ? primary : btn} aria-label="Use a phone as the scanner" title="Use a phone as the scanner" onClick={() => setDialog({ type: "phone" })}>{phone.pair ? (phone.seenAt ? "Phone ✓" : "Phone…") : "Phone"}</button>
-          <select aria-label="Location" className={`${field} !w-auto`} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+          {all && <button className={phone.pair ? primary : btn} aria-label="Use a phone as the scanner" title="Use a phone as the scanner" onClick={() => setDialog({ type: "phone" })}>{phone.pair ? (phone.seenAt ? "Phone ✓" : "Phone…") : "Phone"}</button>}
+          {(all || warehouses.length > 1) && <select aria-label="Location" className={`${field} !w-auto`} value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}
         </div>
         {categories.length > 0 && <div className="flex flex-wrap gap-2">{["", ...categories].map((c) => <button key={c || "all"} className={category === c ? primary : btn} onClick={() => setCategory(c)}>{c || "All"}</button>)}</div>}
         {msg && <p className="text-sm text-amber-600" role="status">{msg}</p>}
-        {!products ? <p className={muted}>Loading products…</p> : !products.length ? <p className={muted}>No sellable products yet. Add products in Inventory.</p> : (
+        {!products ? <p className={muted}>Loading products…</p> : !products.length ? (simple && canOpen("inventory") ? <NextStep text="There is nothing to sell yet. Add a product with its price first." action={["Add a product", () => go("inventory", { section: "products", action: "new" })]} /> : <p className={muted}>No sellable products yet. Add products in Inventory.</p>) : (
           <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(112px,1fr))]">
             {visible.map((group) => group.length > 1 ? (
               <button key={group[0].variantGroupId} className={`${card} p-3 text-left min-h-[84px] hover:border-[var(--inaya-accent)]`} onClick={() => setDialog({ type: "variant", group })}>
                 <p className="font-semibold text-sm">{group[0].variantGroupName || group[0].name}</p><p className={`text-xs ${muted}`}>{group.length} options</p>
               </button>
             ) : (
-              <button key={group[0].id} className={`${card} p-3 text-left min-h-[84px] hover:border-[var(--inaya-accent)]`} onClick={() => add(group[0])}>
-                <p className="font-semibold text-sm">{group[0].name}</p><p className={`text-xs ${muted}`}>{group[0].sku}</p>
+              <button key={group[0].id} className={`${card} p-3 text-left min-h-[84px] hover:border-[var(--inaya-accent)]`} onClick={() => (simple && group[0].unitPrice === null && group[0].productType !== "GIFT_CARD" ? setMsg(`${group[0].name} has no price yet. Add one in ${canOpen("inventory") ? "Inventory" : "Inventory, or ask a manager"}, then sell it.`) : add(group[0]))}>
+                <p className="font-semibold text-sm">{group[0].name}</p>{!simple && <p className={`text-xs ${muted}`}>{group[0].sku}</p>}
                 <p className="text-sm font-bold mt-1">{group[0].unitPrice !== null ? money(group[0].unitPrice, settings.currency) : "No price"}</p>
                 {group[0].productType === "STOCK" && <p className={`text-xs ${group[0].totalStock > 0 ? muted : "text-red-500"}`}>{group[0].totalStock} in stock</p>}
               </button>
@@ -162,11 +166,11 @@ function Register({ orgId, settings, role }) {
 
       <div ref={cartRef} className={`${card} p-3 flex flex-col gap-2`}>
         <div className="flex items-center gap-2">
-          <button className={btn} onClick={() => setDialog({ type: "customer" })}>{customer ? `Customer: ${customer.name}` : "Guest sale · add customer (F4)"}</button>
+          <button className={btn} onClick={() => setDialog({ type: "customer" })}>{customer ? `Customer: ${customer.name}` : simple ? "Add a customer (optional)" : "Guest sale · add customer (F4)"}</button>
           {customer && <button className={btn} aria-label="Remove customer" onClick={() => setCustomer(null)}>✕</button>}
-          <button className={`${btn} ml-auto`} onClick={() => setDialog({ type: "parked" })}>Parked</button>
+          {all && <button className={`${btn} ml-auto`} onClick={() => setDialog({ type: "parked" })}>Parked</button>}
         </div>
-        {!cart.length ? <p className={`${muted} py-8 text-center`}>Scan or tap a product to start a sale.</p> : (
+        {!cart.length ? <p className={`${muted} py-8 text-center`}>{simple ? "Tap a product to start a sale." : "Scan or tap a product to start a sale."}</p> : (
           <ul className="divide-y divide-[var(--inaya-border)] max-h-[48vh] overflow-auto">
             {cart.map((l, i) => { const pl = priced?.lines?.[i]; return (
               <li key={i} className="py-2">
@@ -196,6 +200,7 @@ function Register({ orgId, settings, role }) {
             {priced.approvals.length > 0 && <p className="text-xs text-amber-600">Needs a {priced.approvals.some((a) => a.needed === "manager") ? "manager" : "supervisor"}'s approval before payment.</p>}
           </div>
         )}
+        {all && <>
         <div className="flex flex-wrap gap-2">
           <button className={btn} disabled={!cart.length} onClick={() => { const code = window.prompt("Coupon code"); if (code && code.trim()) setCoupons((x) => [...new Set([...x, code.trim().toUpperCase()])]); }}>Coupon{coupons.length ? ` (${coupons.length})` : ""}</button>
           {coupons.length > 0 && <button className={btn} onClick={() => setCoupons([])}>Remove codes</button>}
@@ -207,12 +212,14 @@ function Register({ orgId, settings, role }) {
           <button className={btn} disabled={!cart.length} onClick={() => { if (window.confirm("Clear this sale?")) clearSale(); }}>Clear</button>
         </div>
         <textarea aria-label="Sale notes" className={`${field} min-h-[44px]`} placeholder="Sale note (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
-        <button className={primary} disabled={!priced} onClick={() => setDialog({ type: "pay" })}>Pay {priced ? money(priced.totals.total, settings.currency) : ""} (F9)</button>
+        </>}
+        {simple && <div className="flex flex-wrap gap-2 mt-auto">{cart.length > 0 && !tools && <button className={btn} onClick={() => { if (window.confirm("Clear this sale?")) clearSale(); }}>Start again</button>}<button className={btn} aria-expanded={tools} onClick={() => setTools(!tools)}>{tools ? "Show less" : "More options"}</button></div>}
+        <button className={simple ? `${mainButton} text-lg ${cart.length ? "max-lg:hidden" : ""}` : primary} disabled={!priced} onClick={() => setDialog({ type: "pay" })}>{simple ? "Take payment" : "Pay"} {priced ? money(priced.totals.total, settings.currency) : ""}{simple ? "" : " (F9)"}</button>
       </div>
 
       {cart.length > 0 && <div className="lg:hidden sticky bottom-2 z-30 p-2 pr-16 rounded-xl shadow-lg bg-[var(--inaya-surface)] border border-[var(--inaya-border)] flex items-center gap-2">
         <button className={btn} onClick={() => cartRef.current?.scrollIntoView({ behavior: "smooth" })}>Cart ({cart.reduce((n, l) => n + l.quantity, 0)})</button>
-        <button className={`${primary} flex-1`} disabled={!priced} onClick={() => setDialog({ type: "pay" })}>Pay {priced ? money(priced.totals.total, settings.currency) : ""}</button>
+        <button className={`${primary} flex-1`} disabled={!priced} onClick={() => setDialog({ type: "pay" })}>{simple ? "Take payment" : "Pay"} {priced ? money(priced.totals.total, settings.currency) : ""}</button>
       </div>}
       {dialog?.type === "variant" && <Modal title={dialog.group[0].variantGroupName || "Choose an option"} onClose={() => setDialog(null)}>
         <div className="grid grid-cols-2 gap-2">{dialog.group.map((p) => <button key={p.id} className={btn} onClick={() => { add(p); setDialog(null); }}>{Object.values(p.variantAttributes || {}).join(" / ") || p.name}<br /><span className={`text-xs ${muted}`}>{money(p.unitPrice, settings.currency)} · {p.totalStock} in stock</span></button>)}</div>
@@ -339,12 +346,14 @@ function ReceiptDialog({ orgId, saleId, onClose, giftCards = [] }) {
         if (ps.backup !== "none") setTimeout(() => printReceipt(r), 300); } })();
   }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
   const yesOpen = async () => { try { await logDrawer(); await openDrawer(); setHw({ msg: "Drawer opened." }); } catch (e) { setHw({ err: e.message || String(e) }); } };
+  const simple = useSimpleView();
   return <Modal title="Sale complete" onClose={onClose}>
+    {simple && r && <div className="mb-3"><NextStep done text="Paid. Your stock and today's sales are up to date." action={["New sale", onClose]} /></div>}
     {err && <p className="text-red-500">{err}</p>}
     {giftCards.length > 0 && <div className="mb-3 p-2 rounded-lg border border-emerald-500 text-sm"><p className="font-bold">New gift card code{giftCards.length > 1 ? "s" : ""}: write {giftCards.length > 1 ? "them" : "it"} on the card or print the receipt now. It is shown only once.</p>{giftCards.map((g) => <p key={g.code} className="font-mono text-lg">{g.code}</p>)}</div>}
     {hw?.msg && <p className="text-sm text-emerald-600 mb-2">{hw.msg}</p>}{hw?.err && <p className="text-sm text-red-500 mb-2" role="alert">Printer: {hw.err}</p>}
     {hw?.ask && <div className="mb-3 p-2 rounded-lg border border-amber-500 text-sm flex items-center gap-2 flex-wrap print:hidden"><span className="font-semibold">Open cash drawer?</span><button className={primary} onClick={yesOpen}>Open drawer</button><button className={btn} onClick={() => setHw(null)}>No</button></div>}
-    {r && <><Receipt r={r} /><div className="flex flex-wrap gap-2 mt-3 print:hidden"><button className={primary} onClick={() => printReceipt(r)}>Print receipt</button><PrintOnButton r={r} /><button className={btn} onClick={onClose}>New sale</button></div><ReceiptActions orgId={orgId} saleId={saleId} /></>}
+    {r && <><Receipt r={r} /><div className="flex flex-wrap gap-2 mt-3 print:hidden"><button className={simple ? btn : primary} onClick={() => printReceipt(r)}>Print receipt</button><PrintOnButton r={r} />{!simple && <button className={btn} onClick={onClose}>New sale</button>}</div><ReceiptActions orgId={orgId} saleId={saleId} /></>}
   </Modal>;
 }
 export function Receipt({ r }) {
