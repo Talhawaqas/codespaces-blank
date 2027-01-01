@@ -52,6 +52,7 @@ export default function AdminDemoCompanyPage() {
                 <td>{x.productCount}</td>
                 <td>{x.resetAt ? new Date(x.resetAt).toLocaleString() : "—"}</td>
                 <td className="text-right space-x-1">
+                  <button type="button" className={ghost} disabled={busy || x.allOn} onClick={() => run({ action: "all_on", orgId: x.orgId }, "Everything is on for this demo company.")}>{x.allOn ? "Everything is on" : "Turn everything on"}</button>
                   <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "reset", orgId: x.orgId }, (r) => `Copy reset to the starting data.${r.missing?.length ? ` Not available right now: ${r.missing.join(" and ")}.` : ""}`)}>Reset</button>
                   <button type="button" className={ghost} disabled={busy || confirm !== "REMOVE"} onClick={() => run({ action: "remove", orgId: x.orgId, confirm }, "Copy removed.")}>Remove</button>
                 </td>
