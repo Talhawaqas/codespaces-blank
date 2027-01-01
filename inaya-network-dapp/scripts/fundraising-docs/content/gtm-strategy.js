@@ -39,7 +39,7 @@
 // without naming anyone, flagged at the time as contradicting the
 // solo-founder narrative elsewhere in this document set. The founder has
 // since confirmed the actual current team directly: Talha Waqas (Founder &
-// CTO), Yakub Adnan (Co-Founder & Growth Lead), Fibha Urooj (CFO) — the
+// CTO), Yakub Adnan (Co-Founder & Growth Director), Fibha Urooj (CFO) — the
 // same roster already live on the website's About Us page. Updated below
 // and propagated to Investment Memorandum Section 16 / Executive Summary's
 // Team section in the same pass, so the narrative is now consistent
@@ -82,7 +82,7 @@
 // v1.3 (26 Nov 2026): TWO-ENGINE EDITION at founder direction ("both DePIN and Business OS must receive
 // investor focus; the main revenue comes from DePIN"). Positioning, segments, competitors, sales motion,
 // funnels, KPIs, execution, 24-month roadmap, five-year vision and Why Inaya Wins now cover both engines.
-// Every revenue figure is from the Combined Financial Model (Base): DePIN 91% of Year 1 and 98% of Year 5.
+// Every revenue figure is from the Combined Financial Model (Base): DePIN 83% of Year 1 and 98% of Year 5.
 //
 // v1.2 (26 Nov 2026): factual refresh only: Inaya Commerce and its approved price table, Inaya Connect
 // (WhatsApp, Business + Enterprise only), Why Inaya page and its comparison set, roadmap counts (41 of 46),
@@ -121,7 +121,7 @@ export const gtmStrategy = {
         type: "columns",
         items: [
           { heading: "Engine 1 — Storage network (DePIN)", body: "Buyer: developers, Web3 and AI teams, enterprises with storage-cost or sovereignty problems.\nProduct: encrypted, sharded storage on BNB Chain, SDKs, S3 and Azure Blob compatible APIs.\nPrice: 6.49 USDT per TB a month; Corporate Reserve 17,970 / 34,740 / 65,880 USDT a year.\nStatus: live on testnet; mainnet follows the security audit." },
-          { heading: "Engine 2 — Business OS (SaaS)", body: "Buyer: small and mid-sized companies, by industry.\nProduct: back office (CRM, finance, HR, inventory, purchasing, documents, booking and email), front office and online selling (Inaya Commerce: point of sale, web store, Shopify and WooCommerce) and WhatsApp (Inaya Connect), in eight editions.\nPrice: $7.99 / $39 / $199 / $799 a month (PKR 8,000–60,000 in Pakistan).\nStatus: live; public launch 1 January 2027." },
+          { heading: "Engine 2 — Business OS (SaaS)", body: "Buyer: small and mid-sized companies, by industry.\nProduct: back office (CRM, finance, HR, inventory, purchasing, documents, booking and email), front office and online selling (Inaya Commerce: point of sale, web store, Shopify and WooCommerce) and WhatsApp (Inaya Connect), in eight editions.\nPrice: $7.99 / $39 / $199 / $299 / $799 / $1,299 a month (PKR 8,000–60,000 in Pakistan).\nStatus: live; public launch 1 January 2027." },
         ],
       },
       {
@@ -129,8 +129,8 @@ export const gtmStrategy = {
         headers: ["Base-case revenue (Combined Financial Model)", "Year 1", "Year 3", "Year 5", "Role"],
         rows: [
           ["Engine 1 — DePIN storage", "$499K", "$8.65M", "$71.3M", "The main revenue and the main value: Corporate Reserve storage, sold from Q3 2027 and on-chain from mainnet"],
-          ["Engine 2 — Inaya Business OS", "$47K", "$488K", "$1.17M", "Revenue independent of the token and of mainnet; proves we can sell and brings companies onto the same infrastructure"],
-          ["Total", "$546K", "$9.13M", "$72.4M", "Profitable from Year 2; the $2M pre-seed covers the Year 1 loss. Year 1 = Q3 2027 to Q2 2028"],
+          ["Engine 2 — Inaya Business OS", "$100K", "$783K", "$1.72M", "Revenue independent of the token and of mainnet; proves we can sell and brings companies onto the same infrastructure"],
+          ["Total", "$600K", "$9.43M", "$73.0M", "Profitable from Year 2; the $2M pre-seed covers the Year 1 loss. Year 1 = Q3 2027 to Q2 2028"],
         ],
       },
       {
@@ -250,7 +250,7 @@ export const gtmStrategy = {
         {
           type: "note",
           label: "Two engines, two motions, one company.",
-          text: "Inaya runs two go-to-market motions in parallel. Engine 1, the DePIN storage network, is sold developer-first and through Corporate Reserve contracts; in the Base case of the Combined Financial Model it produces 91% of Year 1 revenue and 98% of Year 5 revenue (Year 1 = Q3 2027 to Q2 2028), and the company's profit. Engine 2, Inaya Business OS, is sold directly to small and mid-sized companies by a sales team; it does not depend on the token or on mainnet, and proves commercial execution alongside the storage network's own sales. Neither engine is a side project: one carries the scale, the other carries the near-term proof.",
+          text: "Inaya runs two go-to-market motions in parallel. Engine 1, the DePIN storage network, is sold developer-first and through Corporate Reserve contracts; in the Base case of the Combined Financial Model it produces 83% of Year 1 revenue and 98% of Year 5 revenue (Year 1 = Q3 2027 to Q2 2028), and the company's profit. Engine 2, Inaya Business OS, is sold directly to small and mid-sized companies by a sales team; it does not depend on the token or on mainnet, and proves commercial execution alongside the storage network's own sales. Neither engine is a side project: one carries the scale, the other carries the near-term proof.",
         },
         {
           type: "subsection",
@@ -271,7 +271,7 @@ export const gtmStrategy = {
           heading: "Revenue Strategy",
           body: "Inaya combines multiple complementary revenue streams designed to scale with network adoption:",
           bullets: [
-            "Pay-As-You-Go storage (6.49 USDT per TB a month)", "Corporate Reserve subscriptions (17,970 / 34,740 / 65,880 USDT a year)", "Business OS packages ($7.99 to $799 a month, or PKR 8,000 to 60,000 in Pakistan)", "Inaya Commerce add-ons ($49 to $269 a month; included in Enterprise)",
+            "Pay-As-You-Go storage (6.49 USDT per TB a month)", "Corporate Reserve subscriptions (17,970 / 34,740 / 65,880 USDT a year)", "Business OS packages ($7.99 to $1,299 a month, or PKR 8,000 to 60,000 in Pakistan)", "Inaya Commerce add-ons ($49 to $269 a month; included in Enterprise)",
             "Extra users and one-time setup fees", "Enterprise storage plans and API consumption", "Future premium enterprise services",
           ],
         },
@@ -1304,16 +1304,18 @@ export const gtmStrategy = {
         {
           type: "subsection",
           heading: "Business OS Packages (live; public launch 1 January 2027)",
-          body: "Four packages, priced monthly or yearly (about 17% less). Requested inside the Workspace and paid by NayaPay or bank transfer before the workspace opens. Extra users cost $3 a month (PKR 2,500) up to each package's limit; above it, a company moves up a package.",
+          body: "Six packages, priced monthly or yearly (about 17% less). Requested inside the Workspace and paid by NayaPay or bank transfer before the workspace opens. Extra users cost $3 a month (PKR 2,500) up to each package's limit; above it, a company moves up a package.",
         },
         {
           type: "table",
           headers: ["Package", "Users", "Storage", "USD a month", "USD a year", "PKR a month", "Setup (Pakistan)"],
           rows: [
             ["Starter", "2", "250 GB", "$7.99", "$79", "8,000", "10,000"],
-            ["Professional", "5", "1 TB", "$39", "$390", "20,000", "25,000"],
+            ["Professional", "5", "500 GB", "$39", "$390", "20,000", "25,000"],
             ["Business", "10", "5 TB", "$199", "$1,990", "30,000", "25,000"],
+            ["Business ERP", "10", "5 TB", "$299", "$2,990", "45,000", "25,000"],
             ["Enterprise", "25", "10 TB", "$799", "$7,990", "60,000", "25,000"],
+            ["Elite", "50", "10 TB", "$1,299", "$12,990", "Not sold", "Not sold"],
           ],
         },
         {
@@ -1362,7 +1364,7 @@ export const gtmStrategy = {
         {
           type: "subsection",
           heading: "Revenue Stream Four — Business OS Subscriptions",
-          body: "Monthly or yearly package fees from companies, paid before the workspace opens, plus extra users and one-time setup fees (PKR 10,000 or 25,000 in Pakistan; from $99 to $1,499 for USD customers). This stream does not depend on the token, the mainnet date or crypto adoption.",
+          body: "Monthly or yearly package fees from companies, paid before the workspace opens, plus extra users and one-time setup fees (PKR 10,000 or 25,000 in Pakistan; from $99 to $2,999 for USD customers). This stream does not depend on the token, the mainnet date or crypto adoption.",
         },
         {
           type: "table",
@@ -1627,12 +1629,12 @@ export const gtmStrategy = {
           // RESOLVED — see module header comment.
           type: "subsection",
           heading: "Phase One Team (Current)",
-          body: "Current leadership: Talha Waqas (Founder & CTO), Yakub Adnan (Co-Founder & Growth Lead), and Fibha Urooj (CFO). During the early stage, the founding team continues performing multiple responsibilities across product, engineering, business development, marketing, community, and investor relations — a founder-led approach that maximizes capital efficiency while ensuring rapid decision-making, with AI-assisted development remaining a core part of the technical execution model.",
+          body: "Current leadership: Talha Waqas (Founder & CTO), Yakub Adnan (Co-Founder & Growth Director), and Fibha Urooj (Co-Founder & CFO), with Umer Farooq Awan (Director, Sales and Finance) and Svetoslav Simeonov (Customer Success Manager). During the early stage, the founding team continues performing multiple responsibilities across product, engineering, business development, marketing, community, and investor relations — a founder-led approach that maximizes capital efficiency while ensuring rapid decision-making, using AI tools to move faster.",
         },
         {
           type: "subsection",
           heading: "Phase Two Hiring",
-          body: "As developer adoption accelerates, the first strategic hires will include a Senior Full-Stack Engineer (platform scalability, SDK improvements, mobile development, infrastructure optimization), Developer Relations (documentation, community support, tutorials, conference presentations, developer advocacy), and a Customer Success Manager (enterprise onboarding, technical support, customer expansion, retention).",
+          body: "As developer adoption accelerates, the first strategic hires will include a Senior Full-Stack Engineer (platform scalability, SDK improvements, mobile development, infrastructure optimization), Developer Relations (documentation, community support, tutorials, conference presentations, developer advocacy), and a second Customer Success Manager (enterprise onboarding, technical support, customer expansion, retention).",
         },
         {
           type: "subsection",
@@ -1712,7 +1714,7 @@ export const gtmStrategy = {
         {
           type: "subsection",
           heading: "Within Five Years",
-          body: "Inaya will become the leading developer-first sovereign storage platform, and Inaya Business OS the everyday operations platform for growing companies across Pakistan and Asia. In the Base case of the Combined Financial Model, Year 5 revenue is $72.4M: $71.3M from DePIN storage and $1.17M from Business OS.",
+          body: "Inaya will become the leading developer-first sovereign storage platform, and Inaya Business OS the everyday operations platform for growing companies across Pakistan and Asia. In the Base case of the Combined Financial Model, Year 5 revenue is $73.0M: $71.3M from DePIN storage and $1.72M from Business OS.",
           bullets: ["Global developer ecosystem", "Enterprise customer base", "Mature SDK ecosystem", "Strong recurring revenue", "Widely recognized brand", "Large-scale decentralized infrastructure", "Thousands of companies running their operations on Inaya Business OS"],
         },
         {

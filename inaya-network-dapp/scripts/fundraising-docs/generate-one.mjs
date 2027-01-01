@@ -20,10 +20,12 @@ import { companyProfile } from "./content/company-profile.js";
 import { saasBusinessModel } from "./content/saas-business-model.js";
 import { communityFaqs } from "./content/community-faqs.js";
 import { workspaceOnboardingGuide } from "./content/workspace-onboarding-guide.js";
+import { executiveSummary } from "./content/executive-summary.js";
+import { storageBusinessModel } from "./content/storage-business-model.js";
 import { operatorManifesto } from "./content/operator-manifesto.js";
 import { whitepaper } from "./content/whitepaper.js";
 import { enterpriseRevenueArchitecture } from "./content/enterprise-revenue-architecture.js";
-import { buildOperatorManifestoHTML, buildInvestmentMemorandumHTML, buildCustomerGuideHTML, buildStrategyBookHTML } from "./template.js";
+import { buildExecutiveSummaryHTML, buildOperatorManifestoHTML, buildInvestmentMemorandumHTML, buildCustomerGuideHTML, buildStrategyBookHTML } from "./template.js";
 import { gtmStrategy } from "./content/gtm-strategy.js";
 
 // Running line + "page X of Y" for flowing documents (drawn in the page margins, so not on the full-bleed cover).
@@ -37,6 +39,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = path.resolve(__dirname, "../../public/documents");
 
 const REGISTRY = {
+  "executive-summary": { name: "inaya-executive-summary.pdf", html: buildExecutiveSummaryHTML(executiveSummary) },
+  "storage-business-model": { name: "inaya-business-model.pdf", html: buildInvestmentMemorandumHTML(storageBusinessModel) },
   "operator-manifesto": { name: "inaya-operator-manifesto.pdf", html: buildOperatorManifestoHTML(operatorManifesto) },
   "whitepaper": { name: "inaya-whitepaper.pdf", html: buildInvestmentMemorandumHTML(whitepaper) },
   "enterprise-revenue-architecture": { name: "inaya-enterprise-revenue-node-reward-architecture.pdf", html: buildInvestmentMemorandumHTML(enterpriseRevenueArchitecture) },

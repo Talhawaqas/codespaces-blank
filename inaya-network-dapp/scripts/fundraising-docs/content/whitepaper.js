@@ -283,12 +283,12 @@ export const whitepaper = {
         },
         {
           type: "profile",
-          name: "Yakub Adnan — Co-Founder & Growth Lead",
+          name: "Yakub Adnan — Co-Founder & Growth Director",
           paragraphs: ["Web3 growth operator and community strategist specializing in DePIN, user acquisition, and AI-driven ecosystem scaling. Leads growth architecture, community operations, and campaign distribution."],
         },
         {
           type: "profile",
-          name: "Fibha Urooj — CFO",
+          name: "Fibha Urooj — Co-Founder & CFO",
           paragraphs: ["Leads financial planning, budgeting, compliance, and operational finance — building the financial foundation supporting Inaya Network's long-term growth."],
         },
       ],

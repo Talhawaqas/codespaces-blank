@@ -8,7 +8,7 @@ export const executiveSummary = {
     kicker: "Sovereign Storage DePIN",
     title: "INAYA NETWORK",
     badge: "One-Page Executive Summary",
-    date: "December 2026",
+    date: "January 2027",
   },
   columns: [
     [
@@ -27,7 +27,7 @@ export const executiveSummary = {
       {
         heading: "Product & Traction — Current Stage",
         bullets: [
-          "Live on BNB Chain Testnet (founded July 2026)",
+          "Live on BNB Chain Testnet (building since June 2026)",
           "Working web dApp + mobile application",
           "Custody SDK v1.0 complete (encryption, sharding, file/folder ops, sharing, events, retries)",
           "Open-source: React package, CLI, create-inaya-dapp, Storybook, templates",
@@ -53,7 +53,7 @@ export const executiveSummary = {
       },
       {
         heading: "Team",
-        body: "Talha Waqas (Founder & CTO), Yakub Adnan (Co-Founder & Growth Lead), Fibha Urooj (CFO), Umer Farooq Awan (Finance & Sales Operations Lead). Founder-led with AI-assisted development driving extremely high execution velocity — a full product surface and developer platform shipped within four months of founding. Expanding the broader team is a core use of proceeds.",
+        body: "Talha Waqas (Founder & CTO), Yakub Adnan (Co-Founder & Growth Director), Fibha Urooj (Co-Founder & CFO), Umer Farooq Awan (Director, Sales and Finance), Svetoslav Simeonov (Customer Success Manager). Three founders built Inaya Network, using AI tools to move faster: a full product surface and developer platform shipped within four months of founding. Expanding the broader team is a core use of proceeds.",
       },
       {
         heading: "Fundraising Objective",

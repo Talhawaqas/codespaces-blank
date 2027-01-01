@@ -22,18 +22,23 @@ const leadership = [
   },
   {
     name: "Yakub Adnan",
-    title: "Co-Founder & Growth Lead",
+    title: "Co-Founder & Growth Director",
     bio: "Web3 growth operator and community strategist, specializing in DePIN, user acquisition, and AI-driven ecosystem scaling.",
   },
   {
     name: "Fibha Urooj",
-    title: "Chief Financial Officer",
+    title: "Co-Founder & CFO",
     bio: "B.Com in Accounting & Finance. Leads financial planning, budgeting, compliance, and operational finance.",
   },
   {
     name: "Umer Farooq Awan",
     title: "Director, Sales and Finance",
     bio: "Accountant with over 15 years of experience in Pakistan and Australia, covering month-end close, payroll, tax compliance and accounting-software support for more than 200 dealerships across North America. Runs Inaya's finance operations and expense records, and leads the sales team, including commissions and payouts.",
+  },
+  {
+    name: "Svetoslav Simeonov",
+    title: "Customer Success Manager",
+    bio: "Helps new Inaya Business OS customers set up their workspace, bring in their data and get started.",
   },
 ];
 

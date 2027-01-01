@@ -125,25 +125,27 @@ export const saasBusinessModel = {
       blocks: [
         {
           type: "lead",
-          text: "Four packages, priced monthly or annually (about 17% less on annual billing). Since 15 November 2026 every package, Enterprise included, is requested from inside the Workspace and paid by NayaPay or bank transfer against an emailed invoice; the workspace opens when the payment arrives. Since 7 December 2026, invoices in USD, EUR and GBP can also carry a single-use card payment link (via Payoneer) for amounts above 20. There is no automatic checkout and no free trial: companies that have not paid for a package are restricted from 1 January 2027. Since 7 December 2026 visitors in Europe and the UK see fixed euro and pound price lists (EUR uses the USD numbers, for example Professional €39; GBP sits at sterling price points, for example Starter £6.99, Professional £35, Business £169, Enterprise £699 a month), invoiced and paid in that currency. Quality control and available-to-promise is included in Enterprise and is a $29 a month add-on (PKR 5,000, €29, £25) on Professional and Business.",
+          text: "Six packages, priced monthly or annually (about 17% less on annual billing). Since 15 November 2026 every package, Enterprise included, is requested from inside the Workspace and paid by NayaPay or bank transfer against an emailed invoice; the workspace opens when the payment arrives. Since 7 December 2026, invoices in USD, EUR and GBP can also carry a single-use card payment link (via Payoneer) for amounts above 20. There is no automatic checkout and no free trial: companies that have not paid for a package are restricted from 1 January 2027. Since 7 December 2026 visitors in Europe and the UK see fixed euro and pound price lists (EUR uses the USD numbers, for example Professional €39; GBP sits at sterling price points, for example Starter £6.99, Professional £35, Business £169, Enterprise £699 a month), invoiced and paid in that currency. Quality control and available-to-promise is included in Enterprise and is a $29 a month add-on (PKR 5,000, €29, £25) on Professional and Business.",
         },
         {
           type: "table",
           headers: ["Plan", "Price", "Users", "Storage", "Max File Size"],
           rows: [
             ["Starter", "$7.99/mo · $79/yr", "2", "250 GB", "5 GB"],
-            ["Professional (Most Popular)", "$39/mo · $390/yr", "5", "1 TB", "10 GB"],
+            ["Professional (Most Popular)", "$39/mo · $390/yr", "5", "500 GB", "10 GB"],
             ["Business", "$199/mo · $1,990/yr", "10", "5 TB", "25 GB"],
+            ["Business ERP", "$299/mo · $2,990/yr", "10", "5 TB", "25 GB"],
             ["Enterprise", "$799/mo · $7,990/yr", "Up to 25", "10 TB", "100 GB"],
+            ["Elite", "$1,299/mo · $12,990/yr", "50", "10 TB", "100 GB"],
           ],
         },
         {
           type: "bullets",
-          lead: "Add-ons available on every plan:",
+          lead: "Extra users and storage:",
           items: [
             "Additional users — $3/user/month (PKR 2,500 in Pakistan), up to 3 on Starter, 10 on Professional, 15 on Business and 20 on Enterprise; beyond that a company moves to the next package",
-            "Additional storage — $19.99/TB/month",
-            "Beyond Enterprise's own listed capacity (45+ users or 10+ TB) — custom pricing via direct sales engagement",
+            "Additional storage — $30/TB/month, on Professional only",
+            "Companies with 50 or more users — the Elite package (up to 250 users); larger companies are quoted directly. Elite is not sold in Pakistan, where Enterprise can add up to 100 extra users",
           ],
         },
         {
@@ -153,6 +155,7 @@ export const saasBusinessModel = {
             ["Starter", "PKR 8,000", "PKR 80,000", "PKR 10,000"],
             ["Professional", "PKR 20,000", "PKR 200,000", "PKR 25,000"],
             ["Business", "PKR 30,000", "PKR 300,000", "PKR 25,000"],
+            ["Business ERP", "PKR 45,000", "PKR 450,000", "PKR 25,000"],
             ["Enterprise", "PKR 60,000", "PKR 600,000", "PKR 25,000"],
           ],
         },
@@ -193,10 +196,10 @@ export const saasBusinessModel = {
         {
           type: "bullets",
           items: [
-            "Recurring subscription revenue. Monthly or annual per-company billing across four packages, invoiced and paid by NayaPay or bank transfer before the workspace opens (prepaid, so no unpaid usage).",
-            "One-time setup fees. Charged per company in Pakistan (PKR 10,000 or 25,000) and for USD customers ($99 (Starter), $299 (Professional), $599 (Business) or $1,499 (Enterprise: data migration and configuration, with dedicated onboarding included)), covering setup time.",
+            "Recurring subscription revenue. Monthly or annual per-company billing across six packages, invoiced and paid by NayaPay or bank transfer before the workspace opens (prepaid, so no unpaid usage).",
+            "One-time setup fees. Charged per company in Pakistan (PKR 10,000 or 25,000) and for USD customers ($99 (Starter), $299 (Professional), $599 (Business and Business ERP), $1,499 (Enterprise: data migration and configuration, with dedicated onboarding included) or from $2,999 (Elite)), covering setup time.",
             "Seat and storage expansion revenue. Companies that outgrow their package's limits pay incrementally for additional users or storage rather than being forced into a full package jump.",
-            "Enterprise contracts. Organizations beyond Enterprise's listed capacity are handled as direct sales engagements with custom pricing.",
+            "Enterprise contracts. Organizations with more than 250 users are handled as direct sales engagements with custom pricing.",
             "Inaya Commerce add-on revenue. Commerce Starter, the Commerce add-on, the Business + Commerce bundle, extra branches and tills, and extra online-order blocks ($15 / PKR 2,500 per 1,000 orders, added 24 Nov 2026 and not yet in the forecast below). The Combined Financial Model's base case (take-up of 20% of Professional, 30% of Business and 50% of Enterprise customers) puts Commerce revenue at about $2.2K in year 1 rising to about $57.5K in year 5, shown separately from the package revenue above.",
             "Shared infrastructure economics. Business OS runs on the same encrypted storage backend as Inaya's core DePIN product — SaaS subscription revenue and DePIN storage/staking revenue draw on shared infrastructure investment rather than requiring a separate cost base.",
           ],
@@ -256,8 +259,8 @@ export const saasBusinessModel = {
           rows: [
             ["Early traction", "100 Starter", "$799"],
             ["Modest adoption", "200 Starter + 100 Professional", "$5,498"],
-            ["Established base", "300 Starter + 200 Professional + 50 Business", "$15,147"],
-            ["Broader base", "500 Starter + 400 Professional + 150 Business + 10 Enterprise", "$42,435"],
+            ["Established base", "300 Starter + 200 Professional + 50 Business", "$20,147"],
+            ["Broader base", "500 Starter + 400 Professional + 150 Business + 10 Enterprise", "$57,435"],
           ],
         },
       ],
