@@ -18,7 +18,6 @@ import { ecosystemArchitecture } from "./content/ecosystem-architecture.js";
 import { ecosystemDevDeepdive } from "./content/ecosystem-dev-deepdive.js";
 import { companyProfile } from "./content/company-profile.js";
 import { saasBusinessModel } from "./content/saas-business-model.js";
-import { hospitalitySummary } from "./content/hospitality-summary.js";
 import { communityFaqs } from "./content/community-faqs.js";
 import { workspaceOnboardingGuide } from "./content/workspace-onboarding-guide.js";
 import { buildInvestmentMemorandumHTML, buildCustomerGuideHTML, buildStrategyBookHTML } from "./template.js";
@@ -45,7 +44,6 @@ const REGISTRY = {
   "company-profile": { name: "inaya-company-profile.pdf", html: buildInvestmentMemorandumHTML(companyProfile) },
   "saas-business-model": { name: "inaya-saas-business-model.pdf", html: buildInvestmentMemorandumHTML(saasBusinessModel) },
   // Confidential: written to the founder's Downloads folder, never to public/documents.
-  "hospitality-summary": { name: "Inaya-Hospitality-OS-Summary.pdf", dir: path.join(os.homedir(), "Downloads"), html: buildInvestmentMemorandumHTML(hospitalitySummary) },
 };
 
 const CANDIDATE_CHROME_PATHS = [
