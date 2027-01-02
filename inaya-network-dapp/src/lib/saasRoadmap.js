@@ -244,7 +244,7 @@ export const ROADMAP_STAGES = [
       { title: "Inventory", items: ["Products / items", "Stock levels", "Warehouses", "Stock movements"] },
     ],
     notes:
-      "All four modules are real and shipped: task status workflows, a unified Lead/Customer CRM with a sales pipeline, purchase requests/orders with a real approval chain, and inventory with real stock movements — including purchase orders that actually move inventory when received. Every record is department-scoped and queryable by the AI assistant. See BUSINESS_OPERATIONS_TASKS.md, _CRM.md, _PROCUREMENT.md, and _INVENTORY.md for what's covered and what's explicitly not yet (e.g. warehouse-to-warehouse transfer UI, PO line-item editing after creation).",
+      "All four modules are real and shipped: task status workflows, a unified Lead/Customer CRM with a sales pipeline, purchase requests/orders with a real approval chain, and inventory with real stock movements — including purchase orders that actually move inventory when received. Every record is department-scoped and queryable by the AI assistant. Added since: stock transfers between branches, changing the lines of a purchase order, and printing it or saving it as PDF.",
   },
   {
     number: 7,
@@ -262,7 +262,7 @@ export const ROADMAP_STAGES = [
       },
     ],
     notes:
-      "Both modules are real and shipped: invoices with a cron-driven overdue status, expense approval workflows, payment recording/approval, and CSV financial reporting; employee lifecycle management, computed leave balances, leave approval, and Department Manager assignment. A testnet demonstration/validation layer, not regulated banking, tax filing, or payroll processing — every Finance/HR screen carries a visible \"Testnet / Beta\" badge. See BUSINESS_OPERATIONS_FINANCE.md and _HR.md for what's covered and what's explicitly not yet (e.g. no PDF invoice generation, no multi-currency conversion).",
+      "Both modules are real and shipped: invoices with a cron-driven overdue status, expense approval workflows, payment recording/approval, and CSV financial reporting; employee lifecycle management, computed leave balances, leave approval, and Department Manager assignment. A testnet demonstration/validation layer, not regulated banking, tax filing, or payroll processing — every Finance/HR screen carries a visible \"Testnet / Beta\" badge. Added since: PDF invoices, several currencies, and payroll with payslips (stage 47).",
   },
   {
     number: 8,
@@ -287,7 +287,7 @@ export const ROADMAP_STAGES = [
       "“Give me my weekly brief.”",
     ],
     notes:
-      "Real and shipped: KPI cards, period-over-period comparison, trend charts, and business alerts all compute from the same permission-scoped data every other Business OS module already reads — no separate, weaker-scoped path. The AI Business Assistant answers KPI/trend/alert questions directly via a dedicated get_business_insights tool. The Business Brief (new 2026-09-01) is a periodic recap on the same real data — deterministic highlight bullets plus a best-effort AI narrative paragraph on top, available as its own Workspace view and conversationally via get_business_brief. See BUSINESS_OPERATIONS_INSIGHTS.md for what's covered and what's explicitly not yet (no custom date-range picker, no trend charts on mobile yet).",
+      "Real and shipped: KPI cards, period-over-period comparison, trend charts, and business alerts all compute from the same permission-scoped data every other Business OS module already reads — no separate, weaker-scoped path. The AI Business Assistant answers KPI/trend/alert questions directly via a dedicated get_business_insights tool. The Business Brief (new 2026-09-01) is a periodic recap on the same real data — deterministic highlight bullets plus a best-effort AI narrative paragraph on top, available as its own Workspace view and conversationally via get_business_brief. Added since: choose your own dates.",
   },
   {
     number: 9,
@@ -314,7 +314,7 @@ export const ROADMAP_STAGES = [
       "Self-service, independently verifiable audit export (JSON / CSV)",
     ],
     notes:
-      "Real and shipped across 9 domains, covered by 19 automated tests including 11 adversarial security scenarios (forged approval, cross-tenant access, replay, expired-proposal execution, prompt injection, and more — all fail safely). Explicitly not yet covered: AI-driven record creation (a new task/contact/etc.), task reassignment, transaction categorization, and drafting/sending customer communications — none of these exist anywhere in the app yet, gated or not, so there's nothing yet to guard. See docs/ai-controlled-actions.md for the full phase-by-phase breakdown.",
+      "Real and shipped across 9 domains, covered by 19 automated tests including 11 adversarial security scenarios (forged approval, cross-tenant access, replay, expired-proposal execution, prompt injection, and more — all fail safely). Added since: the assistant can prepare a new task, a new contact, an invoice, or a change of who does a task. Nothing is saved until a person approves it. Sorting of bank transactions is in the AI Bookkeeper (stage 25). See docs/ai-controlled-actions.md for the full phase-by-phase breakdown.",
   },
   {
     number: 10,
@@ -361,7 +361,7 @@ export const ROADMAP_STAGES = [
       "Vertical-locked API across every phase — a general or mismatched-vertical org is rejected, not just hidden from",
     ],
     notes:
-      "Live-verified end-to-end against the running app across every phase: control creation and activation, a failing test auto-opening a finding and walking its full state machine to closed, the dashboard's unknown/failing/passing distinction, the full policy lifecycle including the immutability guard and amend-creates-a-new-version behavior, an examiner magic-link's issue/exchange/one-time-use cycle, entity-scoped fund/deal visibility, and the board-report/export-package immutability guards. Not yet built: mobile screens for these verticals (Financial Services OS/Private Capital OS/Regulated Enterprise OS have zero mobile presence today — web only), and real third-party integrations (every adapter is a documented, honest not-configured stub). No compliance certification of any kind exists or is claimed.",
+      "Live-verified end-to-end against the running app across every phase: control creation and activation, a failing test auto-opening a finding and walking its full state machine to closed, the dashboard's unknown/failing/passing distinction, the full policy lifecycle including the immutability guard and amend-creates-a-new-version behavior, an examiner magic-link's issue/exchange/one-time-use cycle, entity-scoped fund/deal visibility, and the board-report/export-package immutability guards. Mobile screens were added in December 2026. Not yet built: real third-party integrations (every adapter is a documented, honest not-configured stub). No compliance certification of any kind exists or is claimed.",
   },
   {
     number: 12,
@@ -383,7 +383,7 @@ export const ROADMAP_STAGES = [
       "Vertical-locked API — a general or mismatched-vertical org is rejected, not just hidden from",
     ],
     notes:
-      "Live-verified: the Government OS vertical option renders correctly in the org-creation flow, and every new API route is statically confirmed to lock to the government vertical. 51 new automated tests cover the two load-bearing properties (citizen-record access requires an actual assignment; a published policy knowledge base entry can never be mutated in place) plus case-workflow transition legality, dashboard honesty (unknown is never shown as passing), and AI tool need-to-know enforcement. Not yet built: mobile screens (Government OS has zero mobile presence today, same gap as Financial/Private Capital/Regulated Enterprise OS), a real pilot-agency onboarding, and any government-specific procurement rule beyond an explicitly informational, non-binding competitive-bid threshold flag. No government certification, accreditation, FedRAMP authorization, or jurisdiction-specific compliance claim exists or is claimed — that requires separate authorities entirely outside this codebase.",
+      "Live-verified: the Government OS vertical option renders correctly in the org-creation flow, and every new API route is statically confirmed to lock to the government vertical. 51 new automated tests cover the two load-bearing properties (citizen-record access requires an actual assignment; a published policy knowledge base entry can never be mutated in place) plus case-workflow transition legality, dashboard honesty (unknown is never shown as passing), and AI tool need-to-know enforcement. Mobile screens were added in December 2026. Not yet done: a real pilot-agency onboarding, and any government-specific procurement rule beyond an explicitly informational, non-binding competitive-bid threshold flag. No government certification, accreditation, FedRAMP authorization, or jurisdiction-specific compliance claim exists or is claimed — that requires separate authorities entirely outside this codebase.",
   },
   {
     number: 13,
@@ -423,7 +423,7 @@ export const ROADMAP_STAGES = [
       "Additive integration into Unified Search, the Activity Center digest, Trust Health, and manager notifications for high-risk events — none of it changing how those existing systems already worked",
     ],
     notes:
-      "Live-verified: 47 tests for the Evidence Graph layer and 9 tests for the Digital Twin layer, all passing against the real database, with zero regressions to any pre-existing test suite. The single strongest test in both layers is the same: run every simulation/scenario type, snapshot every record it reads before and after, and assert byte-for-byte equality — proving a simulation can never silently become a real action. Cross-organization Digital Twins (e.g., one company privately checking another's fulfilment capacity without seeing their internal data) were researched — zero-knowledge proofs, secure multiparty computation, and trusted-execution options were all evaluated — and deliberately deferred rather than built, since no validated customer need for it exists yet and building that cryptography speculatively isn't justified. Not yet built: a graph-visualization UI, versioned Twin snapshots for reproducibility, and natural-language scenario creation — the underlying model and API are complete and tested; the UI layer that would sit on top of them is a later pass.",
+      "Live-verified: 47 tests for the Evidence Graph layer and 9 tests for the Digital Twin layer, all passing against the real database, with zero regressions to any pre-existing test suite. The single strongest test in both layers is the same: run every simulation/scenario type, snapshot every record it reads before and after, and assert byte-for-byte equality — proving a simulation can never silently become a real action. Cross-organization Digital Twins (e.g., one company privately checking another's fulfilment capacity without seeing their internal data) were researched — zero-knowledge proofs, secure multiparty computation, and trusted-execution options were all evaluated — and deliberately deferred rather than built, since no validated customer need for it exists yet and building that cryptography speculatively isn't justified. The Evidence Graph can now be seen as a picture on screen. Not yet built: versioned Twin snapshots and describing a scenario in your own words.",
   },
   {
     number: 15,
@@ -440,7 +440,7 @@ export const ROADMAP_STAGES = [
       "A mandatory capability audit was produced and published before any of the four features was built, classifying every proposed capability as already-implemented, reusable, or a genuine gap — nothing here duplicates an existing system",
     ],
     notes:
-      "Live-verified: Data Room Templates covered by 8 automated tests (zero regressions to the pre-existing external-data-room suite); Cloud Backup Scheduler by 12 tests, including a genuine end-to-end run through the real migration engine and real storage write path via Node's module-mocking (only the external cloud source is substituted); What-If Studio extends the existing, already-tested Digital Twin test suite with 2 additional tests. DirectSync is covered by 7 unit tests plus 1 real, non-mocked end-to-end test — a real folder watched, real files uploaded, real duplicate-safety, real rename, and real delete-preserves-remote-copy behavior, all run on real Windows hardware. DirectSync's Windows support is real and tested; Linux is built on the same already-proven cross-platform components (the identical S3 client already verified working on Linux elsewhere in the platform) but has not yet been run on a real Linux machine, so it is stated as not yet verified rather than claimed. A real bug — a rename only updating local bookkeeping without actually relocating the object in storage — was found by the end-to-end test and fixed before this stage was marked live.",
+      "Live-verified: Data Room Templates covered by 8 automated tests (zero regressions to the pre-existing external-data-room suite); Cloud Backup Scheduler by 12 tests, including a genuine end-to-end run through the real migration engine and real storage write path via Node's module-mocking (only the external cloud source is substituted); What-If Studio extends the existing, already-tested Digital Twin test suite with 2 additional tests. DirectSync is covered by 7 unit tests plus 1 real, non-mocked end-to-end test — a real folder watched, real files uploaded, real duplicate-safety, real rename, and real delete-preserves-remote-copy behavior, all run on real Windows hardware. DirectSync is tested on Windows and on Linux. A real bug — a rename only updating local bookkeeping without actually relocating the object in storage — was found by the end-to-end test and fixed before this stage was marked live.",
   },
   {
     number: 16,
@@ -587,7 +587,7 @@ export const ROADMAP_STAGES = [
       "Help & Support: a Business OS view that files tickets in Inaya's own support desk from the verified account, five requests per hour, idempotent against double submission, with an email copy to the support mailbox (Reply-To set to the requester)",
     ],
     notes:
-      "Verified against the real database; Help & Support verified by seven automated tests and a live production check of the endpoints. NOT yet verified against real providers: reply-by-email through the inbound email provider (built, setup pending), company single sign-on, and the malware scanner. To make Help & Support fully visible to dApp visitors, the Inaya Network organization's portal must be switched on in Customer Support settings.",
+      "Verified against the real database; Help & Support verified by seven automated tests and a live production check of the endpoints. Reply by email has been live and checked since October 2026. NOT yet verified against real providers: single sign-on for the customer portal, and the outside malware scanner. To make Help & Support fully visible to dApp visitors, the Inaya Network organization's portal must be switched on in Customer Support settings.",
   },
   {
     number: 24,
@@ -641,7 +641,7 @@ export const ROADMAP_STAGES = [
       "Test-suite health: the standard contract test run works again (175 passing), a test-runner hang that would freeze automated checks was fixed, and non-breaking dependency fixes were applied",
     ],
     notes:
-      "In progress. Done: main dApp routes, bridge, payments, S3 layer against the AWS CLI and rclone, contract suite, dependency audit. Still to do: Azure, Google Cloud Storage and Terraform against Inaya storage with their real tools; mobile, desktop and Inaya Drive on real devices (needs hardware); concurrency and failure injection; smart-contract static analysis; performance; CI review; and a complete re-run of the 179 test files. Open risks recorded: wallet-address metadata reads are unauthenticated by design, card-customer identity is the payer's email, the main dApp is on a Next.js version whose fix needs a major upgrade. Deleted objects now free their provider copy (S3 objects at once, other documents after a 30-day grace period). Provider plan limits (Pinata blocked, Filebase at its 500-pin free limit) need the owner's action.",
+      "In progress. Done: main dApp routes, bridge, payments, S3 layer against the AWS CLI and rclone, contract suite, dependency audit. Done in December 2026: Azure, Google Cloud Storage and Terraform against Inaya storage with their real tools; an attack test of every Business OS endpoint; many people acting at the same moment; a load test at 250 to 300 companies; and desktop apps on Windows, Mac and Linux machines. Still to do: more checks on real phones and hardware, and an outside audit of the smart contracts. The web framework was upgraded, and card customers are now recognized by a signed cookie. Recorded limit: file details listed by wallet address can be read without signing in, by design. Deleted objects now free their provider copy (S3 objects at once, other documents after a 30-day grace period). When one storage provider refuses a file, the next one takes it.",
   },
   {
     number: 27,
@@ -651,6 +651,7 @@ export const ROADMAP_STAGES = [
       "A real, provisioned PostgreSQL database managed from inside Inaya Business OS; a general document-understanding studio that reads any document, not just invoices; and an AI workbench for cataloguing data, checking its quality, registering models, and running one governed piece of code at a time in an isolated, disposable sandbox.",
     securityStatement: "Provisioning a database and running code are owner/admin-only, rate-limited and fully audited. The sandbox never receives Inaya's own server secrets and has no internet access unless a person explicitly turns it on for one run. Inaya does not train AI models on its own infrastructure — registering a model tracks a real file a team already produced elsewhere.",
     features: [
+      "Databases is being prepared and is not open to customers yet. Document Intelligence and AI/ML Studio are available now.",
       "Databases: provision, start, stop, list backups, restore to a point in time, and query a real PostgreSQL database through a real external provider (Supabase) — Inaya's own serverless hosting cannot run a database engine itself",
       "Databases (Dec 2026): read replicas in another region, read failover to a replica when the primary is down (the provider fails over writes itself with High Availability), and live metrics (connections, size, memory, disk, CPU) from the provider's Prometheus scrape. Built to Supabase's published API and tested at the network boundary; not yet run against a live paid project",
       "Document Intelligence: built-in readers for invoices, purchase orders, receipts and contracts, plus custom analyzers with a real draft-to-live lifecycle; every extracted field shows its confidence and whether it was actually found in the document's own text",
@@ -659,7 +660,7 @@ export const ROADMAP_STAGES = [
       "A single governed way to run one Python or Node.js snippet in a fresh, network-off-by-default sandbox that is destroyed the instant it finishes — deliberately not a persistent notebook",
     ],
     notes:
-      "Live. 26 real tests passing across all three workstreams, including live runs against a real, disposable cloud sandbox created and destroyed for each test — not simulated. A real bug (an Evidence Graph collection-name mismatch) was found and fixed by the tests before shipping. Not built: read replicas / failover for the managed database (not yet verified through a real incident), and REGEX-type data-quality rules (the reference SQL connector has no portable REGEXP).",
+      "Document Intelligence and AI/ML Studio are live. Databases is built and tested, and will open after its provider account is set up. 26 real tests passing across all three workstreams, including live runs against a real, disposable cloud sandbox created and destroyed for each test — not simulated. A real bug (an Evidence Graph collection-name mismatch) was found and fixed by the tests before shipping. Not built: REGEX-type data-quality rules (the reference SQL connector has no portable REGEXP).",
   },
   {
     number: 28,
@@ -709,7 +710,7 @@ export const ROADMAP_STAGES = [
       },
     ],
     notes:
-      "Built across 26 workstreams and deployed to the live website behind feature flags, 3–5 October 2026 (from 26 November 2026 several are limited to the packages that include them). Honest ledger of 114 tracked deliverables: 49 finished and independently checked against the real database and, where there's a screen, a real browser; 35 built and tested in code but not yet proven against a real outside system; 27 partly built; 3 not built (mobile chat and push notifications — left for later by deliberate choice, not an oversight). The Sovereign Gateway, NTFS/Active-Directory folder-permission bridge, high-availability site replication, and Microsoft 365/Outlook integration are built and tested but not yet proven against a real company file server or a real Microsoft 365 tenant. The chat protocol's open-source library implementation has not had an independent security audit. The project's own final verification report states plainly that the SOW is not yet complete — this stage stays IN_PROGRESS until it is.",
+      "Built across 26 workstreams and deployed to the live website behind feature flags, 3–5 October 2026 (from 26 November 2026 several are limited to the packages that include them). Honest ledger of 114 tracked deliverables: 49 finished and independently checked against the real database and, where there's a screen, a real browser; 35 built and tested in code but not yet proven against a real outside system; 27 partly built; 3 not built at that time (mobile chat and push notifications). Phone notifications for decisions were added in December 2026; chat in the mobile app is still to come. The Sovereign Gateway, NTFS/Active-Directory folder-permission bridge, high-availability site replication, and Microsoft 365/Outlook integration are built and tested but not yet proven against a real company file server or a real Microsoft 365 tenant. The chat protocol's open-source library implementation has not had an independent security audit. The project's own final verification report states plainly that the SOW is not yet complete — this stage stays IN_PROGRESS until it is.",
   },
   {
     number: 29,
@@ -1375,7 +1376,7 @@ export const ROADMAP_STAGES = [
     groups: [
       { title: "Built and tested", items: ["Branch shortages: a transfer from another branch first, then a draft purchase request in whole packs", "Bank lines matched to one invoice, with unclear lines left for a person", "Paid web orders and customer orders nobody has started, and shifts without enough people", "Buying: the supplier order, the email to the supplier, the delivery and the bill, shown as one case that stops when a price or a quantity differs", "Payment reminders in the company's own wording, customer orders reserved and started, and open shifts offered to staff who are free", "Rules for all 105 modules, each with its own automated test. For each check the owner chooses what happens: open a task, tell people, run a What-If check or start an automation, and where it fits do the work or write the email", "Your own rules: say when and what should happen, for 41 kinds of records in 29 modules, with your own Studio fields", "What-If and the Digital Twin: ask what would be hit before you decide, or let a rule run the check", "Email for urgent decisions and one daily summary for the rest, and approval through the AI assistant with a check before anything runs"] },
       { title: "Control", items: ["Four settings per workflow: observe only, recommend, approve, or act by itself within limits the owner sets", "By itself, only if the owner allows it: stock transfers, internal steps, reminders in approved wording, small orders to a known supplier, and a bank line that fits exactly one invoice", "Pause one workflow or stop everything at once", "Measures: accepted, dismissed and why, held back, and what was asked for against what arrived"] },
-      { title: "Still to do", items: ["Decisions on the phone: built, waiting for the next app update", "What the first companies in the beta tell us"] },
+      { title: "Still to do", items: ["What the first companies in the beta tell us"] },
     ],
     notes: "Open beta since 23 December 2026 for Professional, Business and Enterprise, free during the beta. Tested in our demo company with fictional data and by automated tests against a real database. It isn't on sale.",
   },
@@ -1443,7 +1444,21 @@ export const ROADMAP_STAGES = [
         ],
       },
     ],
-    notes: "Live since 26 December 2026 on the pricing page. Prices exclude VAT where it applies. Nothing has been sold yet: commercial launch is 1 January 2027.",
+    notes: "Live since 26 December 2026 on the pricing page. Prices exclude VAT where it applies. Commercial launch was on 1 January 2027.",
+  },
+  {
+    number: 59,
+    title: "January 2027: Document Versions, a Fuller CRM, Your Own Document Designs and an Easier Start",
+    status: ROADMAP_STATUS.LIVE,
+    description: "Improvements made around the commercial launch, many of them from the first people who tried Inaya Business OS.",
+    securityStatement: "An earlier version of a document is never overwritten: making it current adds a new version. Creating a company and applying to the affiliate program now include a check that a person is there, not a bot.",
+    groups: [
+      { title: "Documents", items: ["Version history: download any version, upload a new one, or make an earlier one current", "Use your own Word design for invoices and purchase orders", "Print a purchase order or save it as PDF"] },
+      { title: "Customers and sales", items: ["One timeline for each customer, a lead score that learns, and suggestions for the next step", "Find and merge duplicates, lead forms for your website, and a list of complaints"] },
+      { title: "Easier to start", items: ["Simpler Inventory, Customers and Sales screens", "A five-minute practice tour", "A calculator on the pricing page"] },
+      { title: "Safer", items: ["An authenticator app for sign-in, which the owner can ask everyone to use", "A list of sign-ins, an email when a new device signs in, and sign out everywhere"] },
+    ],
+    notes: "Live between 26 December 2026 and 2 January 2027.",
   },
 ];
 

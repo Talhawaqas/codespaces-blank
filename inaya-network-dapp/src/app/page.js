@@ -3314,7 +3314,7 @@ export default function Home() {
         // Written and code-reviewed, not yet run against a real machine —
         // same honesty standard as every other unverified claim in this
         // roadmap (see e.g. "Protocol stress testing"'s comment above).
-        { text: "Desktop OS-level firewall enforcement (Windows/Linux) — built, not yet verified on real hardware", done: false },
+        { text: "Inaya Firewall on the desktop (Windows and Linux): blocks confirmed harmful addresses after the owner says yes, tested on Windows and Linux machines", done: true },
         // Added August 2026 — Oracle & Automation Layer: on-chain oracle
         // registry + adapter, an automation task registry, and an
         // off-chain keeper, deployed and verified live on BSC Testnet
@@ -3408,7 +3408,7 @@ export default function Home() {
         { text: "Customer Portal & Customer Service — tickets, customer portal, SLAs, knowledge base, AI assist and Help & Support for Inaya's own users; inbound email and single sign-on are built but not yet verified with real providers", done: true },
         { text: "Identity Integration — Microsoft Entra directory pull and SCIM joiner/leaver verified against a real Entra tenant with six verified revocation steps; Active Directory is now also verified for real via a new on-prem sync agent tested against a genuine Windows Server domain controller; Rewst and Okta are built but not yet verified", done: true },
         { text: "AI Bookkeeper — statement import, document extraction, matching, reconciliation and a human review queue that never posts without a person; live bank feeds, real email and WhatsApp accounts and OCR are not yet verified, and Inaya has no general ledger", done: true },
-        { text: "Whole-codebase quality review — critical bridge, payment and storage defects found and fixed with regression tests, plus sweeps proving cross-company and anonymous access control; the review is still in progress (Azure/Google/Terraform tooling, mobile/desktop devices, concurrency and performance remain)", done: false },
+        { text: "Whole-codebase quality review — critical bridge, payment and storage defects found and fixed with regression tests, plus sweeps proving cross-company and anonymous access control; Azure, Google and Terraform tools, desktop apps, many users at once and load were tested in December 2026; real phones and an outside audit of the smart contracts remain", done: false },
         { text: "Managed Database, Document Intelligence & AI/ML Studio — a real provisioned PostgreSQL database (via Supabase), a document-understanding studio for any document type with confidence and grounding on every field, and an AI/ML workbench (data catalogue, quality checks, model registry, evaluations, and a governed, network-off-by-default sandboxed code runner); 26 real tests passing, including live runs against a real, disposable cloud sandbox", done: true },
         // Added October 2026 — Watcher Pioneer social login, a round of
         // real-tool-driven hardening (cross-chain bridge, scoped storage
