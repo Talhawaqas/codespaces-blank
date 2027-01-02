@@ -693,6 +693,7 @@ export const gtmStrategy = {
           type: "table",
           headers: ["Pilot programme (November 2026)", "Who", "Terms"],
           rows: [
+            ["United States", "Small and mid-size companies", "Our main revenue market. Priced in USD at the standard website prices."],
             ["Pakistan", "Mid-size manufacturers and pharma, traders and distributors, clinics, schools", "Priced in PKR. The first 5 yearly customers get 30% off the first year and free setup"],
             ["Asia — India, Bangladesh, Sri Lanka, UAE, Saudi Arabia, Malaysia, Indonesia, Singapore, Philippines", "The same four industries", "Priced in USD. 10 pilot places per country at 30% off for 6 months; setup always charged (from $99)"],
             ["United Kingdom", "Food and drink producers, cosmetics, food supplements, trade wholesale", "Direct email outreach to company role addresses"],
