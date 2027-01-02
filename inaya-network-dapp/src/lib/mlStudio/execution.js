@@ -36,19 +36,22 @@ const LANGUAGES = {
 
 const truncate = (s) => (s.length > MAX_OUTPUT_CHARS ? `${s.slice(0, MAX_OUTPUT_CHARS)}\n...[truncated]` : s);
 
-export function isSandboxConfigured() {
+export function isSandboxConfigured(req = null) {
+  // On the live site Vercel puts its OIDC token on the REQUEST (x-vercel-oidc-token), not in the environment; the
+  // Sandbox library reads it from there by itself, so here it only has to be noticed. VERCEL_OIDC_TOKEN exists during
+  // a build and as a locally pulled dev token.
   // Real Vercel OIDC (automatic once this app runs ON Vercel, or a locally pulled dev token) or an explicit
   // access-token triple for non-Vercel hosting -- either is a real, working credential path, never assumed.
-  return !!(process.env.VERCEL_OIDC_TOKEN || (process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID && process.env.VERCEL_PROJECT_ID));
+  return !!(req?.headers?.get?.("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN || (process.env.VERCEL_TOKEN && process.env.VERCEL_TEAM_ID && process.env.VERCEL_PROJECT_ID));
 }
 
 /**
  * Runs one code snippet in a fresh, isolated Vercel Sandbox and stops it immediately after. Returns
  * { ok, exitCode, stdout, stderr, durationMs } or a { error, status } pair.
  */
-export async function runCodeSnippet({ orgId, membership, actorEmail, language, code, relatedModelId = null, allowNetwork = false, timeoutMs = 30000 }) {
+export async function runCodeSnippet({ orgId, membership, actorEmail, language, code, relatedModelId = null, allowNetwork = false, timeoutMs = 30000, req = null }) {
   if (!canManageOrg(membership)) return fail("Only the owner or an admin can run code in a sandbox.", 403);
-  if (!isSandboxConfigured()) return fail("No sandbox compute provider is configured on this server.", 400);
+  if (!isSandboxConfigured(req)) return fail("No sandbox compute provider is configured on this server.", 400);
   if (!LANGUAGES[language]) return fail(`language must be one of ${Object.keys(LANGUAGES).join(", ")}.`, 400);
   const src = String(code || "");
   if (!src.trim()) return fail("code is required.", 400);

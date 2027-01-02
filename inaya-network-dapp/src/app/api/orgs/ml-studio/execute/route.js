@@ -15,7 +15,7 @@ export async function GET(req) {
     if (!orgId) return NextResponse.json({ error: "orgId is required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
-    return NextResponse.json({ configured: isSandboxConfigured() });
+    return NextResponse.json({ configured: isSandboxConfigured(req) });
   } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio sandbox status failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
 }
 
@@ -25,7 +25,7 @@ export async function POST(req) {
     if (!orgId || !language || !code) return NextResponse.json({ error: "orgId, language and code are required." }, { status: 400 });
     await ensureOrgIndexes();
     const auth = await requireMembership(req, orgId, { requireManage: true }); if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status });
-    const r = await runCodeSnippet({ orgId, membership: auth.membership, actorEmail: auth.session.email, language, code, relatedModelId: relatedModelId || null, allowNetwork: !!allowNetwork, timeoutMs });
+    const r = await runCodeSnippet({ orgId, membership: auth.membership, actorEmail: auth.session.email, language, code, relatedModelId: relatedModelId || null, allowNetwork: !!allowNetwork, timeoutMs, req });
     if (r.error) return NextResponse.json({ error: r.error }, { status: r.status || 400 });
     return NextResponse.json(r);
   } catch (err) { const bad = badInput(err); if (bad) return bad; console.error("ml-studio sandbox execute failed:", err?.message); return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 }); }
