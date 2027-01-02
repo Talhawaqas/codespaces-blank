@@ -651,7 +651,7 @@ export const ROADMAP_STAGES = [
       "A real, provisioned PostgreSQL database managed from inside Inaya Business OS; a general document-understanding studio that reads any document, not just invoices; and an AI workbench for cataloguing data, checking its quality, registering models, and running one governed piece of code at a time in an isolated, disposable sandbox.",
     securityStatement: "Provisioning a database and running code are owner/admin-only, rate-limited and fully audited. The sandbox never receives Inaya's own server secrets and has no internet access unless a person explicitly turns it on for one run. Inaya does not train AI models on its own infrastructure — registering a model tracks a real file a team already produced elsewhere.",
     features: [
-      "Databases is being prepared and is not open to customers yet. Document Intelligence and AI/ML Studio are available now.",
+      "Databases is being prepared and is not open to customers yet.",
       "Databases: provision, start, stop, list backups, restore to a point in time, and query a real PostgreSQL database through a real external provider (Supabase) — Inaya's own serverless hosting cannot run a database engine itself",
       "Databases (Dec 2026): read replicas in another region, read failover to a replica when the primary is down (the provider fails over writes itself with High Availability), and live metrics (connections, size, memory, disk, CPU) from the provider's Prometheus scrape. Built to Supabase's published API and tested at the network boundary; not yet run against a live paid project",
       "Document Intelligence: built-in readers for invoices, purchase orders, receipts and contracts, plus custom analyzers with a real draft-to-live lifecycle; every extracted field shows its confidence and whether it was actually found in the document's own text",
@@ -660,7 +660,7 @@ export const ROADMAP_STAGES = [
       "A single governed way to run one Python or Node.js snippet in a fresh, network-off-by-default sandbox that is destroyed the instant it finishes — deliberately not a persistent notebook",
     ],
     notes:
-      "Document Intelligence and AI/ML Studio are live. Databases is built and tested, and will open after its provider account is set up. 26 real tests passing across all three workstreams, including live runs against a real, disposable cloud sandbox created and destroyed for each test — not simulated. A real bug (an Evidence Graph collection-name mismatch) was found and fixed by the tests before shipping. Not built: REGEX-type data-quality rules (the reference SQL connector has no portable REGEXP).",
+      "Live, except Databases, which is built and tested and will open after its provider account is set up. 26 real tests passing across all three workstreams, including live runs against a real, disposable cloud sandbox created and destroyed for each test — not simulated. A real bug (an Evidence Graph collection-name mismatch) was found and fixed by the tests before shipping. Not built: REGEX-type data-quality rules (the reference SQL connector has no portable REGEXP).",
   },
   {
     number: 28,
@@ -1456,7 +1456,7 @@ export const ROADMAP_STAGES = [
       { title: "Documents", items: ["Version history: download any version, upload a new one, or make an earlier one current", "Use your own Word design for invoices and purchase orders", "Print a purchase order or save it as PDF"] },
       { title: "Customers and sales", items: ["One timeline for each customer, a lead score that learns, and suggestions for the next step", "Find and merge duplicates, lead forms for your website, and a list of complaints"] },
       { title: "Easier to start", items: ["Simpler Inventory, Customers and Sales screens", "A five-minute practice tour", "A calculator on the pricing page"] },
-      { title: "Safer", items: ["An authenticator app for sign-in, which the owner can ask everyone to use", "A list of sign-ins, an email when a new device signs in, and sign out everywhere"] },
+      { title: "Safer", items: ["A list of sign-ins, an email when a new device signs in, and sign out everywhere"] },
     ],
     notes: "Live between 26 December 2026 and 2 January 2027.",
   },

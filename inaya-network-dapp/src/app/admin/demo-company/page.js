@@ -45,18 +45,18 @@ export default function AdminDemoCompanyPage() {
           {copies.length > 1 ? <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "reset" }, (r) => `All ${r.copies} copies reset to the starting data.${r.missing?.length ? ` Not available right now: ${r.missing.join(" and ")}.` : ""}`)}>Reset all</button> : null}
         </div>
         {!copies.length ? <p className="text-[12px] text-[#94a3b8]">None yet. Add presenters above.</p> : (
-          <table className="w-full text-[12px]"><thead><tr className="text-left text-[#64748b]"><th className="py-1">Presenter</th><th>Products</th><th>Last reset</th><th></th></tr></thead>
+          <div className="overflow-x-auto"><table className="w-full text-[12px]"><thead><tr className="text-left text-[#64748b]"><th className="py-1">Presenter</th><th>Products</th><th>Last reset</th><th></th></tr></thead>
             <tbody>{copies.map((x) => (
               <tr key={x.orgId} className="border-t border-white/5 text-[#cbd5e1]">
                 <td className="py-1.5">{x.presenter || `Shared (${x.presenters.join(", ") || "no presenters"})`}</td>
                 <td>{x.productCount}</td>
                 <td>{x.resetAt ? new Date(x.resetAt).toLocaleString() : "—"}</td>
-                <td className="text-right space-x-1">
+                <td className="py-1.5"><div className="flex flex-wrap justify-end gap-1">
                   <button type="button" className={ghost} disabled={busy || x.allOn} onClick={() => run({ action: "all_on", orgId: x.orgId }, "Everything is on for this demo company.")}>{x.allOn ? "Everything is on" : "Turn everything on"}</button>
                   <button type="button" className={ghost} disabled={busy} onClick={() => run({ action: "reset", orgId: x.orgId }, (r) => `Copy reset to the starting data.${r.missing?.length ? ` Not available right now: ${r.missing.join(" and ")}.` : ""}`)}>Reset</button>
                   <button type="button" className={ghost} disabled={busy || confirm !== "REMOVE"} onClick={() => run({ action: "remove", orgId: x.orgId, confirm }, "Copy removed.")}>Remove</button>
-                </td>
-              </tr>))}</tbody></table>
+                </div></td>
+              </tr>))}</tbody></table></div>
         )}
         {copies.length ? <input aria-label="Type REMOVE to enable Remove" className={`${input} max-w-[200px]`} value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Type REMOVE to enable Remove" /> : null}
       </section>
