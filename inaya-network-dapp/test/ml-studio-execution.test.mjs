@@ -12,6 +12,14 @@ let skip = false;
 
 before(() => { skip = !isSandboxConfigured(); if (skip) console.log("SKIPPING: no Vercel Sandbox credential (VERCEL_OIDC_TOKEN / VERCEL_TOKEN+TEAM+PROJECT) is available in this environment."); });
 
+test("the live site's token, which arrives on the request, counts as configured", () => {
+  const keep = process.env.VERCEL_OIDC_TOKEN; delete process.env.VERCEL_OIDC_TOKEN;
+  try {
+    assert.equal(isSandboxConfigured(new Request("https://x.test", { headers: { "x-vercel-oidc-token": "t" } })), true);
+    if (!process.env.VERCEL_TOKEN) assert.equal(isSandboxConfigured(new Request("https://x.test")), false);
+  } finally { if (keep) process.env.VERCEL_OIDC_TOKEN = keep; }
+});
+
 test("a plain member cannot run code in the sandbox", async () => {
   if (skip) return;
   const r = await runCodeSnippet({ orgId: "test-org", membership: member, actorEmail: "x@example.com", language: "python", code: "print(1)" });
