@@ -30,7 +30,7 @@ before(async () => {
   collections = await getOrgCollections();
   await ensureS3CompatIndexes(collections.db);
   orgId = new ObjectId();
-  await collections.orgs.insertOne({ _id: orgId, name: `ds-e2e-${RUN}`, createdAt: new Date().toISOString() });
+  await collections.orgs.insertOne({ _id: orgId, name: `ds-e2e-${RUN}`, createdAt: new Date().toISOString(), transitionExempt: { at: new Date().toISOString() } });
   await ensureOwnerS3Passphrase({ type: "org", orgId: String(orgId) });
   credential = await issueS3Credential({ owner: { type: "org", orgId: String(orgId) }, label: "directsync e2e", actorEmail: "t@example.com" });
 });
