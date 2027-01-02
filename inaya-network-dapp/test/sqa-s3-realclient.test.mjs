@@ -30,7 +30,7 @@ const ok = (r, what) => assert.equal(r.status, 0, `${what}: ${(r.stderr || r.std
 
 async function setup() {
   await ensureOrgIndexes(); const c = await getOrgCollections(); await ensureS3CompatIndexes(c.db);
-  orgId = (await c.orgs.insertOne({ name: `sqa-rc-${RUN}`, createdAt: new Date().toISOString() })).insertedId;
+  orgId = (await c.orgs.insertOne({ name: `sqa-rc-${RUN}`, createdAt: new Date().toISOString(), transitionExempt: { at: new Date().toISOString() } })).insertedId;
   const cred = await issueS3Credential({ owner: { type: "org", orgId: String(orgId) }, label: "sqa-realclient", actorEmail: `sqa-${RUN}@example.com` });
   env = { AWS_ACCESS_KEY_ID: cred.accessKeyId, AWS_SECRET_ACCESS_KEY: cred.secretAccessKey, AWS_DEFAULT_REGION: "inaya", AWS_EC2_METADATA_DISABLED: "true" };
 }

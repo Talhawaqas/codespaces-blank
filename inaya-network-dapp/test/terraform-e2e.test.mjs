@@ -66,7 +66,7 @@ before(async () => {
   fs.mkdirSync(cache, { recursive: true });
   await ensureOrgIndexes(); c = await getOrgCollections(); await ensureS3CompatIndexes(c.db);
   orgId = new ObjectId();
-  await c.orgs.insertOne({ _id: orgId, name: `tf-e2e-${RUN}`, createdAt: new Date().toISOString() });
+  await c.orgs.insertOne({ _id: orgId, name: `tf-e2e-${RUN}`, createdAt: new Date().toISOString(), transitionExempt: { at: new Date().toISOString() } });
   await ensureOwnerS3Passphrase({ type: "org", orgId: String(orgId) });
   cred = await issueS3Credential({ owner: { type: "org", orgId: String(orgId) }, label: "terraform e2e", actorEmail: "t@example.com" });
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "tf-e2e-"));

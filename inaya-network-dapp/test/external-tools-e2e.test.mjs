@@ -31,7 +31,7 @@ before(async () => {
   if (!up) return;
   await ensureOrgIndexes(); c = await getOrgCollections(); await ensureS3CompatIndexes(c.db);
   orgId = new ObjectId();
-  await c.orgs.insertOne({ _id: orgId, name: `tools-e2e-${RUN}`, createdAt: new Date().toISOString() });
+  await c.orgs.insertOne({ _id: orgId, name: `tools-e2e-${RUN}`, createdAt: new Date().toISOString(), transitionExempt: { at: new Date().toISOString() } });
   await ensureOwnerS3Passphrase({ type: "org", orgId: String(orgId) });
   cred = await issueS3Credential({ owner: { type: "org", orgId: String(orgId) }, label: "tools e2e", actorEmail: "t@example.com" });
   work = fs.mkdtempSync(path.join(os.tmpdir(), "tools-e2e-"));
